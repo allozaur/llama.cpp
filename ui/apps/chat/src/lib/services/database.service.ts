@@ -8,12 +8,15 @@
 
 import {
 	IDXDB_STORE_SCHEMAS,
+	IDXDB_STORES_MEMORY,
 	IDXDB_STORES_V1,
 	IDXDB_TABLES,
 	IDXDB_VERSION,
+	IDXDB_VERSION_GROUPS,
 	STORAGE_APP_NAME
 } from '#lib/constants/index.ts';
 import { MessageRole } from '#lib/enums/index.ts';
+import type { DatabaseMemoryEntry } from '#lib/types/database.js';
 import type { McpServerOverride } from '#lib/types/database.js';
 import type { ExportedConversation } from '#lib/types/database.js';
 import type { Group } from '#lib/types/groups.js';
@@ -23,15 +26,17 @@ import Dexie, { type EntityTable } from 'dexie';
 class LlamaUiDatabase extends Dexie {
 	[IDXDB_TABLES.conversations]!: EntityTable<DatabaseConversation, string>;
 	[IDXDB_TABLES.groups]!: EntityTable<Group, 'id'>;
+	[IDXDB_TABLES.memoryEntries]!: EntityTable<DatabaseMemoryEntry, 'name'>;
 	[IDXDB_TABLES.messages]!: EntityTable<DatabaseMessage, string>;
 
 	constructor() {
 		super(STORAGE_APP_NAME);
 
 		this.version(1).stores(IDXDB_STORES_V1);
-		this.version(IDXDB_VERSION).stores({
+		this.version(IDXDB_VERSION_GROUPS).stores({
 			[IDXDB_TABLES.groups]: IDXDB_STORE_SCHEMAS.groups
 		});
+		this.version(IDXDB_VERSION).stores(IDXDB_STORES_MEMORY);
 	}
 }
 
@@ -131,6 +136,13 @@ export class DatabaseService {
 		});
 
 		return result;
+	}
+
+	/**
+	 * Removes every memory entry.
+	 */
+	static async clearMemoryEntries(): Promise<void> {
+		await db[IDXDB_TABLES.memoryEntries].clear();
 	}
 
 	/**
@@ -349,6 +361,21 @@ export class DatabaseService {
 					});
 			}
 		);
+	}
+
+	/**
+	 * Removes one memory entry.
+	 *
+	 * @returns False when the entry did not exist
+	 */
+	static async deleteMemoryEntry(name: string): Promise<boolean> {
+		const entry = await db[IDXDB_TABLES.memoryEntries].get(name);
+
+		if (!entry) return false;
+
+		await db[IDXDB_TABLES.memoryEntries].delete(name);
+
+		return true;
 	}
 
 	/**
@@ -573,6 +600,20 @@ export class DatabaseService {
 	}
 
 	/**
+	 * Returns every memory entry, sorted by name.
+	 */
+	static async getMemoryEntries(): Promise<DatabaseMemoryEntry[]> {
+		return db[IDXDB_TABLES.memoryEntries].orderBy('name').toArray();
+	}
+
+	/**
+	 * Returns one memory entry, or undefined when it does not exist.
+	 */
+	static async getMemoryEntry(name: string): Promise<DatabaseMemoryEntry | undefined> {
+		return db[IDXDB_TABLES.memoryEntries].get(name);
+	}
+
+	/**
 	 * Gets the messages written at or after `timestamp`, in any conversation.
 	 *
 	 * @param timestamp - Epoch ms
@@ -628,6 +669,21 @@ export class DatabaseService {
 		);
 	}
 
+	/**
+	 * Runs a scope in a read-write transaction on the memory entries table,
+	 * keeping a read-modify-write atomic under parallel tool calls.
+	 */
+	static async memoryTransaction<T>(scope: () => Promise<T>): Promise<T> {
+		return db.transaction('rw', db[IDXDB_TABLES.memoryEntries], scope);
+	}
+
+	/**
+	 * Creates or replaces one memory entry.
+	 */
+	static async putMemoryEntry(entry: DatabaseMemoryEntry): Promise<void> {
+		await db[IDXDB_TABLES.memoryEntries].put(entry);
+	}
+
 	/** Run `fn` in a readonly transaction over all tables. `fn` must await only Dexie calls, else the transaction commits early */
 	static async readOnly<T>(
 		fn: (tables: Pick<LlamaUiDatabase, keyof typeof IDXDB_TABLES>) => Promise<T>
@@ -678,6 +734,14 @@ export class DatabaseService {
 
 		return newPinnedState;
 	}
+
+	/**
+	 *
+	 *
+	 * Memory entries
+	 *
+	 *
+	 */
 
 	/**
 	 * Updates a conversation. `lastModified` is never stamped implicitly;

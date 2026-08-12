@@ -7,12 +7,18 @@
 	import { Label } from '@ggml-org/llama-ui/ui/label';
 	import * as RadioGroup from '@ggml-org/llama-ui/ui/radio-group';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
-	import { Check, Download, Trash2 } from '@lucide/svelte';
+	import { Check, Download, Trash2, Upload } from '@lucide/svelte';
 	import { DialogConfirmation, DialogConversationSelection } from '#lib/components/app/index.ts';
 	import SettingsGroup from '#lib/components/app/settings/SettingsGroup.svelte';
-	import { ICON_CLASS_DEFAULT } from '#lib/constants/index.ts';
-	import { ConversationSelectionMode, DataExportScope } from '#lib/enums/index.ts';
+	import { ICON_CLASS_DEFAULT, MEMORY_EXPORT_FILENAME_PREFIX } from '#lib/constants/index.ts';
+	import {
+		ConversationSelectionMode,
+		DataExportScope,
+		FileExtensionText,
+		HtmlInputType
+	} from '#lib/enums/index.ts';
 	import { ConversationTransferService } from '#lib/services/index.ts';
+	import { MemoryService } from '#lib/services/memory.service.ts';
 	import { conversationsStore, settingsStore } from '#lib/stores/index.ts';
 	import { createMessageCountMap } from '#lib/utils/index.ts';
 	import { fade } from 'svelte/transition';
@@ -40,6 +46,15 @@
 		IMPORT_NOTE_SHORT:
 			'Conversations, your settings or both, from a .jsonl, a .zip or a .json. You see what each file holds before anything changes.',
 		INCLUDE_SENSITIVE: 'Include API keys and MCP server headers',
+		MEMORY: 'Memory',
+		MEMORY_DELETE_ALL: 'Delete all memory',
+		MEMORY_DELETE_ALL_DESCRIPTION:
+			'Permanently delete all memory entries. This action cannot be undone. Consider exporting your memory first if you want to keep a backup.',
+		MEMORY_EXPORT: 'Export memory',
+		MEMORY_EXPORT_DESCRIPTION: 'Download your memory entries as a JSON file.',
+		MEMORY_IMPORT: 'Import memory',
+		MEMORY_IMPORT_DESCRIPTION:
+			'Import memory entries from a previously exported JSON file. An entry already in memory is left untouched.',
 		SENSITIVE_INCLUDED:
 			'The file will hold your credentials: share it with no one you do not trust.',
 		SENSITIVE_LEFT_OUT: 'Left out by default to keep your credentials safe.'
@@ -72,6 +87,7 @@
 	let messageCountMap = $state<Map<string, number>>(new Map());
 
 	let showDeleteDialog = $state(false);
+	let showMemoryDeleteDialog = $state(false);
 
 	async function handleExport() {
 		try {
@@ -165,6 +181,107 @@
 	function handleDeleteAllCancel() {
 		showDeleteDialog = false;
 	}
+
+	function memoryEntryNoun(count: number) {
+		return count === 1 ? 'entry' : 'entries';
+	}
+
+	async function handleMemoryExport() {
+		try {
+			const data = await MemoryService.exportEntries();
+
+			if (data.entries.length === 0) {
+				toast.info('No memory entries to export');
+
+				return;
+			}
+
+			const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+			const url = URL.createObjectURL(blob);
+			const a = document.createElement('a');
+
+			a.href = url;
+			a.download = `${MEMORY_EXPORT_FILENAME_PREFIX}${new Date().toISOString().split('T')[0]}.json`;
+			document.body.appendChild(a);
+			a.click();
+			document.body.removeChild(a);
+			URL.revokeObjectURL(url);
+
+			toast.success(
+				`Exported ${data.entries.length} memory ${memoryEntryNoun(data.entries.length)}`
+			);
+		} catch (err) {
+			console.error('Failed to export memory:', err);
+			toast.error('Failed to export memory');
+		}
+	}
+
+	function handleMemoryImport() {
+		try {
+			const input = document.createElement('input');
+
+			input.type = HtmlInputType.FILE;
+			input.accept = FileExtensionText.JSON;
+
+			input.onchange = async (e) => {
+				const file = (e.target as HTMLInputElement)?.files?.[0];
+
+				if (!file) return;
+
+				try {
+					const data = JSON.parse(await file.text());
+					const { imported, skipped } = await MemoryService.importEntries(data);
+
+					if (skipped > 0) {
+						toast.info(`Skipped ${skipped} ${memoryEntryNoun(skipped)} already in memory`);
+					}
+
+					toast.success(`Imported ${imported} memory ${memoryEntryNoun(imported)}`);
+				} catch (err) {
+					console.error('Failed to import memory:', err);
+					toast.error(err instanceof Error ? err.message : 'Failed to import memory');
+				}
+			};
+
+			input.click();
+		} catch (err) {
+			console.error('Failed to open file picker:', err);
+			toast.error('Failed to open file picker');
+		}
+	}
+
+	async function handleMemoryDeleteAllClick() {
+		try {
+			const entries = await MemoryService.listEntries();
+
+			if (entries.length === 0) {
+				toast.info('No memory entries to delete');
+
+				return;
+			}
+
+			showMemoryDeleteDialog = true;
+		} catch (err) {
+			console.error('Failed to load memory entries for deletion:', err);
+			toast.error('Failed to load memory entries');
+		}
+	}
+
+	async function handleMemoryDeleteAllConfirm() {
+		try {
+			await MemoryService.clearEntries();
+
+			showMemoryDeleteDialog = false;
+			toast.success('Memory cleared');
+		} catch (err) {
+			console.error('Failed to delete memory entries:', err);
+			toast.error('Failed to delete memory entries');
+		}
+	}
+
+	function handleMemoryDeleteAllCancel() {
+		showMemoryDeleteDialog = false;
+	}
 </script>
 
 {#snippet sensitiveNote()}
@@ -228,6 +345,37 @@
 				<InsetListRow icon={Download} onclick={handleExport}>{TEXT.EXPORT}</InsetListRow>
 			</InsetList>
 		</div>
+
+		<InsetList title={TEXT.MEMORY}>
+			<SettingsChatImportExportSection
+				IconComponent={Download}
+				buttonText={TEXT.MEMORY_EXPORT}
+				description={TEXT.MEMORY_EXPORT_DESCRIPTION}
+				inset
+				onclick={handleMemoryExport}
+				title={TEXT.EXPORT}
+			/>
+
+			<SettingsChatImportExportSection
+				IconComponent={Upload}
+				buttonText={TEXT.MEMORY_IMPORT}
+				description={TEXT.MEMORY_IMPORT_DESCRIPTION}
+				inset
+				onclick={handleMemoryImport}
+				title={TEXT.IMPORT}
+			/>
+
+			<SettingsChatImportExportSection
+				IconComponent={Trash2}
+				buttonText={TEXT.MEMORY_DELETE_ALL}
+				buttonVariant="destructive"
+				description={TEXT.MEMORY_DELETE_ALL_DESCRIPTION}
+				inset
+				onclick={handleMemoryDeleteAllClick}
+				title={TEXT.DELETE_ALL_TITLE}
+				titleClass="text-destructive"
+			/>
+		</InsetList>
 
 		<InsetList title={TEXT.DELETE}>
 			<SettingsChatImportExportSection
@@ -301,6 +449,35 @@
 			</Button>
 		</SettingsGroup>
 
+		<SettingsGroup title={TEXT.MEMORY}>
+			<SettingsChatImportExportSection
+				IconComponent={Download}
+				buttonText={TEXT.MEMORY_EXPORT}
+				description={TEXT.MEMORY_EXPORT_DESCRIPTION}
+				onclick={handleMemoryExport}
+				title={TEXT.EXPORT}
+			/>
+
+			<SettingsChatImportExportSection
+				IconComponent={Upload}
+				buttonText={TEXT.MEMORY_IMPORT}
+				description={TEXT.MEMORY_IMPORT_DESCRIPTION}
+				onclick={handleMemoryImport}
+				title={TEXT.IMPORT}
+			/>
+
+			<SettingsChatImportExportSection
+				IconComponent={Trash2}
+				buttonClass="justify-start justify-self-start md:w-auto"
+				buttonText={TEXT.MEMORY_DELETE_ALL}
+				buttonVariant="destructive"
+				description={TEXT.MEMORY_DELETE_ALL_DESCRIPTION}
+				onclick={handleMemoryDeleteAllClick}
+				title={TEXT.DELETE_ALL_TITLE}
+				titleClass="text-destructive"
+			/>
+		</SettingsGroup>
+
 		<SettingsGroup title={TEXT.DELETE}>
 			<SettingsChatImportExportSection
 				IconComponent={Trash2}
@@ -334,5 +511,17 @@
 	onCancel={handleDeleteAllCancel}
 	onConfirm={handleDeleteAllConfirm}
 	title={TEXT.DELETE_ALL}
+	variant="destructive"
+/>
+
+<DialogConfirmation
+	bind:open={showMemoryDeleteDialog}
+	cancelText="Cancel"
+	confirmText="Delete All"
+	description="Are you sure you want to delete all memory entries? This action cannot be undone and will permanently remove everything the model has memorized."
+	icon={Trash2}
+	onCancel={handleMemoryDeleteAllCancel}
+	onConfirm={handleMemoryDeleteAllConfirm}
+	title="Delete all memory"
 	variant="destructive"
 />

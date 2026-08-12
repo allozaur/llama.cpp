@@ -5,6 +5,7 @@
 		SettingsChatDesktopSidebar,
 		SettingsChatFields,
 		SettingsChatImportExportTab,
+		SettingsChatMemoryEntries,
 		SettingsChatMobileHeader,
 		SettingsChatToolsTab,
 		SettingsChatVoiceTab,
@@ -236,6 +237,10 @@
 										Reload app
 									</Button>
 								</div>
+							{/if}
+
+							{#if currentSection.slug === SETTINGS_SECTION_SLUGS.MEMORY}
+								<SettingsChatMemoryEntries />
 							{/if}
 						</div>
 					{/if}
