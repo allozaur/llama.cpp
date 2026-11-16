@@ -14,13 +14,12 @@
 		ATTACHMENT_MODALITY_TEXT,
 		attachmentTooltipText,
 		ICON_CLASS_DEFAULT,
-		MODALITY_ICONS,
-		SETTINGS_KEYS
+		MODALITY_ICONS
 	} from '#lib/constants/index.ts';
 	import { getChatFormActionsContext } from '#lib/contexts/index.ts';
 	import { AttachmentAction, AttachmentItemEnabledWhen, ModelModality } from '#lib/enums/index.ts';
 	import { useAttachmentMenu } from '#lib/hooks/use-attachment-menu.svelte.ts';
-	import { settingsStore, toolsStore } from '#lib/stores/index.ts';
+	import { toolsStore } from '#lib/stores/index.ts';
 	import type { Component } from 'svelte';
 
 	interface Props {
@@ -29,8 +28,8 @@
 
 	let { class: className = '' }: Props = $props();
 
-	// the core reads the Enable MCP setting itself: the MCP store belongs to the MCP extension
-	const isMcpOn = $derived(Boolean(settingsStore.config[SETTINGS_KEYS.ENABLE_MCP]));
+	// the tools store says whether MCP servers are in use: the MCP store belongs to the MCP extension
+	const isMcpOn = $derived(toolsStore.areMcpServersEnabled);
 
 	const chatFormActions = getChatFormActionsContext();
 

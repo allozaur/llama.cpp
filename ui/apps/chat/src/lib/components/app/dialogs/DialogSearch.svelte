@@ -27,7 +27,6 @@
 		ICON_CLASS_DEFAULT,
 		ICON_CLASS_SM,
 		ICON_CLASS_XS,
-		SETTINGS_KEYS,
 		SETTINGS_SEARCH_TEXT,
 		SETTINGS_SECTION_SLUGS,
 		settingsChatSections,
@@ -48,7 +47,6 @@
 		deviceStore,
 		modelsDiscoverStore,
 		serverStore,
-		settingsStore,
 		toolsStore,
 		uiStore
 	} from '#lib/stores/index.ts';
@@ -385,7 +383,7 @@
 				chatsGetTools: toolsStore.isAvailable,
 				mcpServersShown: settingsChatSections(
 					agenticMode.enabled,
-					settingsStore.config[SETTINGS_KEYS.ENABLE_MCP] !== false,
+					toolsStore.areMcpServersEnabled,
 					false
 				).some((section) => section.slug === SETTINGS_SECTION_SLUGS.EXTENSIONS),
 				serverRunsAgents: agenticMode.enabled
