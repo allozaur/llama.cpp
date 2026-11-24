@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 // a router with a chat model that hears and every recommended MCP server added
 const SETTLED: OnboardingStepsInput = {
 	apiKeyRequired: false,
+	canImportChats: false,
 	contributedSteps: [],
 	hasAudioModel: true,
 	isRouter: true,
@@ -73,6 +74,16 @@ describe('resolveOnboardingSteps', () => {
 			OnboardingStep.POWER_UPS,
 			OnboardingStep.DONE
 		]);
+	});
+
+	it('offers the chat import where a folder can be picked, after the MCP servers', () => {
+		expect(setupSteps({ canImportChats: true })).toEqual([
+			OnboardingStep.IMPORT,
+			OnboardingStep.DONE
+		]);
+		expect(
+			setupSteps({ canImportChats: true, contributedSteps: [OnboardingStep.POWER_UPS] })
+		).toEqual([OnboardingStep.POWER_UPS, OnboardingStep.IMPORT, OnboardingStep.DONE]);
 	});
 
 	it('keeps a visited step after its condition is gone, in the flow order', () => {
