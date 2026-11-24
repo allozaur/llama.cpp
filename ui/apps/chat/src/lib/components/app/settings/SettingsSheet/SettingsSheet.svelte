@@ -17,7 +17,7 @@
 	import { SHEET_CONTENT_CLASS } from '@ggml-org/llama-ui/constants';
 	import * as AlertDialog from '@ggml-org/llama-ui/ui/alert-dialog';
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
-	import { RefreshCw, RotateCcw, SlidersHorizontal } from '@lucide/svelte';
+	import { GraduationCap, RefreshCw, RotateCcw, SlidersHorizontal } from '@lucide/svelte';
 	import { SearchInput } from '#lib/components/app/index.ts';
 	import {
 		SettingsChatFieldsInset,
@@ -53,7 +53,8 @@
 		modelsStore,
 		serverStore,
 		settingsStore,
-		toolsStore
+		toolsStore,
+		uiStore
 	} from '#lib/stores/index.ts';
 	import { settingsReverts } from '#lib/stores/settings-reverts.svelte.ts';
 	import type { SettingsSection, SettingsTarget } from '#lib/types/index.ts';
@@ -77,6 +78,9 @@
 
 	/** The smallest value a positive whole number setting takes when its field names none. */
 	const POSITIVE_INTEGER_MIN = 1;
+
+	/** How long the sheet takes to slide away, before a dialog opens in its place. */
+	const SHEET_CLOSE_MS = 300;
 
 	const pages = useSheetPages<Page>({ id: SettingsSheetPage.ROOT });
 	const page = $derived(pages.page);
@@ -260,6 +264,12 @@
 		setMode(settingsStore.config.theme as ColorMode);
 		showResetDialog = false;
 		toast.success(SETTINGS_SHEET_TEXT.RESET_DONE);
+	}
+
+	// a dialog of its own opens once the sheet is out of the way
+	function closeThen(run: () => void) {
+		open = false;
+		setTimeout(run, SHEET_CLOSE_MS);
 	}
 </script>
 
@@ -511,6 +521,10 @@
 			<InsetList title={SETTINGS_SHEET_TEXT.APP}>
 				<InsetListRow icon={RefreshCw} onclick={() => window.location.reload()}>
 					{SETTINGS_SHEET_TEXT.RELOAD_APP}
+				</InsetListRow>
+
+				<InsetListRow icon={GraduationCap} onclick={() => closeThen(() => uiStore.openOnboarding())}>
+					{SETTINGS_SHEET_TEXT.SHOW_ONBOARDING}
 				</InsetListRow>
 
 				{#if settingsStore.hasCustomSettings}
