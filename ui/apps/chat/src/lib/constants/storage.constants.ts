@@ -64,6 +64,9 @@ export const MODEL_OVERRIDES_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.modelOverri
 export const DISMISSED_RECOMMENDED_MCP_SERVERS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.dismissedRecommendedMcpServers`;
 export const DISMISSED_MCP_STDIO_HOW_TO_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.dismissedMcpStdioHowTo`;
 
+/** Set once the onboarding was finished or dismissed, so it opens by itself only once. */
+export const ONBOARDING_COMPLETED_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.onboardingCompleted`;
+
 /** Key prefix for per-conversation resumable stream state, conversationId is appended */
 export const STREAM_RESUME_LOCALSTORAGE_KEY_PREFIX = `${STORAGE_APP_NAME}.streamResume.`;
 
