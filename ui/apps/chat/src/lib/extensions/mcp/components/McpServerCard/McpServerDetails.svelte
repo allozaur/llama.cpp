@@ -22,6 +22,7 @@
 	import { useMcpServerView } from '#lib/extensions/mcp/components/McpServerCard/mcp-server-view.svelte.ts';
 	import McpServerCardHuggingFace from '#lib/extensions/mcp/components/McpServerCard/McpServerCardHuggingFace.svelte';
 	import McpServerCardSignIn from '#lib/extensions/mcp/components/McpServerCard/McpServerCardSignIn.svelte';
+	import McpServerCardSkillsList from '#lib/extensions/mcp/components/McpServerCard/McpServerCardSkillsList.svelte';
 	import McpServerCardToken from '#lib/extensions/mcp/components/McpServerCard/McpServerCardToken.svelte';
 	import McpServerDetailsSection from '#lib/extensions/mcp/components/McpServerCard/McpServerDetailsSection.svelte';
 	import {
@@ -357,6 +358,11 @@
 				TEXT.PROMPTS_HINT,
 				promptsBody
 			)}
+		{/if}
+
+		<!-- listed over a live connection, which only a server that is on has -->
+		{#if view.isConnected && view.capabilities?.server.skills}
+			<McpServerCardSkillsList serverId={server.id} />
 		{/if}
 
 		{#if view.capabilities?.server.resources}
