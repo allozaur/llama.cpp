@@ -263,6 +263,8 @@ export interface ChatCommandsOptions {
 	hasCwdTools: () => boolean;
 	/** Gates `/system-message`. */
 	canEditSystemMessage: () => boolean;
+	/** Gates `/skill`. */
+	hasSkills: () => boolean;
 }
 
 interface ChatFormCommandBase {

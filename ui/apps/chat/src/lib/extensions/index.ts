@@ -7,11 +7,7 @@ export type {
 	ComposerPickerExports,
 	ComposerPickerProps
 } from '#lib/extensions/points/composer.ts';
-export type {
-	PromptCardProps,
-	PromptEntry,
-	PromptSource
-} from '#lib/extensions/points/prompts.ts';
+export type { PromptCardProps, PromptEntry, PromptSource } from '#lib/extensions/points/prompts.ts';
 export { findAttachmentRenderer, findMessageRenderer } from './points/renderers';
 export type {
 	AttachmentRenderer,
@@ -24,7 +20,7 @@ export type {
 	OnboardingStepProps
 } from '#lib/extensions/points/onboarding.ts';
 export type { SettingsAction } from './points/settings';
-export type { SkillEntry, SkillSource } from './points/skills';
+export type { SkillEntry, SkillPermission, SkillSource } from './points/skills';
 export type {
 	FlowHook,
 	FlowInfo,
