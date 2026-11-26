@@ -42,6 +42,8 @@ export interface MCPCapabilitiesInfo {
 		logging?: boolean;
 		completions?: boolean;
 		tasks?: boolean;
+		/** The server publishes skills (the Skills extension, SEP-2640). */
+		skills?: boolean;
 	};
 	client: {
 		roots?: { listChanged?: boolean };
