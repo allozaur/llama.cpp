@@ -13,6 +13,7 @@ import type {
 import type { OnboardingStepContribution } from '#lib/extensions/points/onboarding.ts';
 import type { PromptSource } from '#lib/extensions/points/prompts.ts';
 import type { AttachmentRenderer, MessageRenderer } from '#lib/extensions/points/renderers.ts';
+import type { SkillSource } from '#lib/extensions/points/skills.ts';
 import type { FlowHook, ToolProvider } from '#lib/extensions/points/tools.ts';
 
 /** An extension the app is composed with, before its code is loaded. */
@@ -61,6 +62,8 @@ export interface ExtensionPoints {
 	messageRenderers: MessageRenderer;
 	/** Setup steps of the first-run onboarding the extension fills. */
 	onboardingSteps: OnboardingStepContribution;
+	/** Skills from somewhere other than the machine's folders, listed with those in the Library. */
+	skillSources: SkillSource;
 	/** What the extension manages from Settings, as pages of the MCP section. */
 	settingsActions: SettingsAction;
 	/** Tools the model can call, listed and run by the extension. */
