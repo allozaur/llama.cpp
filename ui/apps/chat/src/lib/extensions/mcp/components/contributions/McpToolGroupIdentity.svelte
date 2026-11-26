@@ -3,8 +3,6 @@
 	import { ICON_CLASS_DEFAULT } from '#lib/constants/index.ts';
 	import { McpServerIdentity } from '#lib/extensions/mcp/components/index.ts';
 	import { LLAMA_SERVER_MCP_GROUP_PREFIX } from '#lib/extensions/mcp/llama-server.ts';
-	import { MCP_SKILLS_TOOL_GROUP_ID } from '#lib/extensions/mcp/skills/constants.ts';
-	import { MCP_SKILL_ICON } from '#lib/extensions/mcp/skills/icon.ts';
 	import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
 	import type { ToolGroupIdentityProps } from '#lib/extensions/points/tools.ts';
 
@@ -15,13 +13,6 @@
 {#if groupId.startsWith(LLAMA_SERVER_MCP_GROUP_PREFIX)}
 	<span class="flex min-w-0 items-center gap-1.5">
 		<SquareTerminal class="{ICON_CLASS_DEFAULT} shrink-0 text-muted-foreground" />
-
-		<span class="truncate">{label}</span>
-	</span>
-{:else if groupId === MCP_SKILLS_TOOL_GROUP_ID}
-	<!-- the skill tools are the app's own, for the skills of every server -->
-	<span class="flex min-w-0 items-center gap-1.5">
-		<MCP_SKILL_ICON class="{ICON_CLASS_DEFAULT} shrink-0 text-muted-foreground" />
 
 		<span class="truncate">{label}</span>
 	</span>
