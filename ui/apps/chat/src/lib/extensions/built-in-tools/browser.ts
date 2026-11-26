@@ -1,7 +1,7 @@
 /**
  * The tools that run in the browser: the time, the JavaScript sandbox, searching earlier
- * chats, managing sessions, reading media from the working folder, and the browser's `get_info` where
- * llama-server has none.
+ * chats, managing sessions, reading media from the working folder, listing and loading skills, and the
+ * browser's `get_info` where llama-server has none.
  */
 
 import {
@@ -15,9 +15,10 @@ import {
 import { BuiltInTool, ToolSource } from '#lib/enums/index.ts';
 import { parseToolArguments } from '#lib/extensions/built-in-tools/arguments.ts';
 import { conversationCwd } from '#lib/extensions/built-in-tools/cwd.ts';
-import type { ToolProvider } from '#lib/extensions/points/tools.ts';
+import type { ToolProvider, ToolProviderCall } from '#lib/extensions/points/tools.ts';
 import { SandboxService, SearchChatsService, UpdateSessionService } from '#lib/services/index.ts';
 import { ReadMediaService } from '#lib/services/read-media.service.ts';
+import { SKILL_TOOL_DEFINITIONS, SkillToolsService } from '#lib/services/skill-tools.service.ts';
 import { modelsStore, settingsStore, toolsStore } from '#lib/stores/index.ts';
 import type { OpenAIToolDefinition } from '#lib/types/index.ts';
 import {
@@ -57,6 +58,9 @@ function definitions(): OpenAIToolDefinition[] {
 
 	if (readMedia) tools.push(readMedia);
 
+	// the skills of the machine's folders and of the extensions' sources, such as MCP servers
+	if (SkillToolsService.isOnOffer) tools.push(...SKILL_TOOL_DEFINITIONS);
+
 	// llama-server's get_info, when it has one, answers in place of the browser's
 	if (!toolsStore.hasServerTool(BuiltInTool.SERVER_GET_INFO)) {
 		tools.push(buildBrowserInfoToolDefinition());
@@ -66,7 +70,14 @@ function definitions(): OpenAIToolDefinition[] {
 }
 
 export const browserToolProvider: ToolProvider = {
-	entries: () => definitions().map((definition) => ({ definition })),
+	entries: () =>
+		definitions().map((definition) => ({
+			// a load asks for the skill it names, not for the tool
+			...(definition.function.name === BuiltInTool.BROWSER_LOAD_SKILL && {
+				callPermission: (call: ToolProviderCall) => SkillToolsService.callPermission(call)
+			}),
+			definition
+		})),
 
 	async execute(call, { conversationId, model, signal }) {
 		const args = parseToolArguments(call.arguments);
@@ -76,6 +87,9 @@ export const browserToolProvider: ToolProvider = {
 				return executeGetDatetimeTool();
 			case BuiltInTool.SERVER_GET_INFO:
 				return executeBrowserInfoTool();
+			case BuiltInTool.BROWSER_LIST_SKILLS:
+			case BuiltInTool.BROWSER_LOAD_SKILL:
+				return SkillToolsService.execute(call);
 			case BuiltInTool.BROWSER_SEARCH_CHATS:
 				return SearchChatsService.executeTool(args, conversationId);
 			case BuiltInTool.BROWSER_UPDATE_SESSION:
