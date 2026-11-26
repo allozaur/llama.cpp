@@ -326,6 +326,14 @@ export class StickToBottom {
 		if (performance.now() < this.landingUntil) this.scrollToBottom();
 	}
 
+	/** Stops following, for a landing somewhere else than the bottom: a jump to a message. */
+	release(): void {
+		this.stopGlide();
+		this.glideSettleUntil = 0;
+		this.stick = false;
+		this.syncAnchor();
+	}
+
 	/** The first message is on the page: lets go of the hold once the page stops growing. */
 	releaseLanding(): void {
 		const el = this.container;
