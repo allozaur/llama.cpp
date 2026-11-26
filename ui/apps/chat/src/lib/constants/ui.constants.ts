@@ -1,4 +1,4 @@
-import { MODEL_ICON } from './icons.constants';
+import { LIBRARY_ICON, MODEL_ICON } from './icons.constants';
 import {
 	SHORTCUT_MODELS,
 	SHORTCUT_NEW_CHAT,
@@ -147,6 +147,8 @@ export const SIDEBAR_RECENTS_LABEL = 'Recents';
 
 export const FORK_TREE_DEPTH_PADDING = 8;
 export const SYSTEM_MESSAGE_PLACEHOLDER = 'System message';
+/** Between a system message and a prompt added to it. */
+export const SYSTEM_PROMPT_PART_SEPARATOR = '\n\n';
 
 /** Data attributes for app-level DOM contracts. */
 export const UI_DATA_ATTRS = {
@@ -277,8 +279,8 @@ export const MAX_HEIGHT_CODE_BLOCK = '22rem';
 
 /**
  * The sidebar's actions, all at its top: a new chat and a search, then the app around the chats -
- * the models, the MCP servers while Enable MCP is on, and the settings, each waiting behind its
- * own setting.
+ * what is kept for them, the models, the MCP servers while Enable MCP is on, and the settings, each
+ * but the Library waiting behind its own setting.
  */
 export const SIDEBAR_ACTIONS_ITEMS: DesktopIconStripItem[] = [
 	{
@@ -288,6 +290,12 @@ export const SIDEBAR_ACTIONS_ITEMS: DesktopIconStripItem[] = [
 		tooltip: 'New'
 	},
 	{ action: SidebarAction.SEARCH, icon: Search, keys: SHORTCUT_SEARCH, tooltip: 'Search' },
+	{
+		action: SidebarAction.LIBRARY,
+		activeRouteId: ROUTES.LIBRARY,
+		icon: LIBRARY_ICON,
+		tooltip: 'Library'
+	},
 	{
 		action: SidebarAction.MANAGE_MODELS,
 		activeRouteId: ROUTES.MODELS,

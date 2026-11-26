@@ -74,6 +74,7 @@ export const ATTACHMENT_MENU_TEXT = {
 	BACK: 'Back',
 	CAMERA: 'Camera',
 	CLOSE: 'Close',
+	CREATE_PROMPT: 'Create new',
 	DESCRIPTION: 'Add files, system prompt or pick the tools the model may call',
 	ENABLE_SERVER_FAILED: (server: string, error: unknown) =>
 		`Could not turn on ${server}: ${error instanceof Error ? error.message : String(error)}`,
@@ -83,7 +84,7 @@ export const ATTACHMENT_MENU_TEXT = {
 	MCP_SERVERS: 'MCP Servers',
 	NO_TOOLS: 'No tools available',
 	NONE: 'None',
-	SYSTEM_MESSAGE: 'System Message',
+	PROMPT: 'Prompt',
 	TOOLS: 'Tools',
 	TOOLS_FAILED: 'Failed to load tools',
 	WORKING_DIRECTORY: 'Working directory'
