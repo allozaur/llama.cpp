@@ -8,6 +8,7 @@
  */
 
 import { ToolPermissionDecision } from '#lib/enums/index.ts';
+import type { ToolProviderCall } from '#lib/extensions/index.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
 import { permissionsStore } from '#lib/stores/permissions.svelte.ts';
@@ -129,28 +130,44 @@ export class AgenticGates {
 		});
 	}
 
+	/**
+	 * Ask the user before a tool call runs, unless it was allowed for good. A
+	 * call whose provider gives it a permission of its own (one skill, where
+	 * the tool loads any) is asked for that, and the provider keeps the answer.
+	 */
 	async requestPermission(
 		conversationId: string,
-		toolName: string,
+		call: ToolProviderCall,
 		serverLabel: string,
-		toolCallId: string,
 		signal?: AbortSignal
 	): Promise<ToolPermissionDecision> {
+		const toolName = call.name;
+		const permission = await toolsStore.callPermission(call);
 		const permissionKey = toolsStore.getPermissionKey(toolName);
 		// the run's own conversation decides, not the one on screen: a run goes on in the background
 		const conversation =
 			conversationsStore.conversations.find((c) => c.id === conversationId) ?? null;
+		const mode = conversationsStore.preferences.permissionMode(conversation);
 
-		if (
-			permissionsStore.runsWithoutAsking(
-				permissionKey,
-				conversationsStore.preferences.permissionMode(conversation)
-			)
-		) {
+		if (permission) {
+			if (permission.isGranted) return ToolPermissionDecision.ONCE;
+
+			// a mode that runs every call without asking allows what the call loads, for now
+			if (permissionsStore.runsWithoutAsking(null, mode)) {
+				permission.allow(false);
+
+				return ToolPermissionDecision.ONCE;
+			}
+		} else if (permissionsStore.runsWithoutAsking(permissionKey, mode)) {
 			return ToolPermissionDecision.ONCE;
 		}
 
-		this.pendingPermissions.set(conversationId, { serverLabel, toolCallId, toolName });
+		this.pendingPermissions.set(conversationId, {
+			permission,
+			serverLabel: permission?.source ?? serverLabel,
+			toolCallId: call.id,
+			toolName
+		});
 
 		return new Promise<ToolPermissionDecision>((resolve) => {
 			if (signal?.aborted) {
@@ -163,7 +180,11 @@ export class AgenticGates {
 			this.permissionResolvers.set(conversationId, (decision) => {
 				this.pendingPermissions.set(conversationId, null);
 
-				if (decision === ToolPermissionDecision.ALWAYS && permissionKey) {
+				if (permission) {
+					if (decision !== ToolPermissionDecision.DENY) {
+						permission.allow(decision !== ToolPermissionDecision.ONCE);
+					}
+				} else if (decision === ToolPermissionDecision.ALWAYS && permissionKey) {
 					permissionsStore.allowTool(permissionKey);
 				} else if (decision === ToolPermissionDecision.ALWAYS_SERVER) {
 					const serverToolKeys = toolsStore.allTools
