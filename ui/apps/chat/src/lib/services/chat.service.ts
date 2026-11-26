@@ -197,7 +197,14 @@ export class ChatService {
 			}
 		}
 
-		if (!message.extra || message.extra.length === 0) {
+		// a system message's link to its prompt has no text of its own: with nothing else attached,
+		// the message goes as plain text, which is also what keeps it from being dropped as empty
+		const sendsExtras = message.extra?.some(
+			(extra: DatabaseMessageExtra) =>
+				extra.type !== AttachmentType.PROMPT || Boolean(extra.content)
+		);
+
+		if (!message.extra || !sendsExtras) {
 			const result: ApiChatMessageData = {
 				content: message.content,
 				role: message.role as MessageRole
@@ -338,6 +345,16 @@ export class ChatService {
 					mcpPrompt.content,
 					mcpPrompt.serverName
 				),
+				type: ContentPartType.TEXT
+			});
+		}
+
+		// a prompt of the library sent with the message; a system message's link has no text
+		for (const prompt of message.extra) {
+			if (prompt.type !== AttachmentType.PROMPT || !prompt.content) continue;
+
+			contentParts.push({
+				text: formatAttachmentText(AttachmentLabel.PROMPT, prompt.name, prompt.content),
 				type: ContentPartType.TEXT
 			});
 		}

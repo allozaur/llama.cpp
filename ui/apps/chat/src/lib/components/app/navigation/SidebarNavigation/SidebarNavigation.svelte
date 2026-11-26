@@ -683,6 +683,10 @@
 				openSearch();
 
 				break;
+			case SidebarAction.LIBRARY:
+				navigateBehind(() => goto(resolve(ROUTES.LIBRARY)));
+
+				break;
 			case SidebarAction.MANAGE_MODELS:
 				openDialog(() => uiStore.openModelsManager());
 
@@ -831,17 +835,15 @@
 					: ''}"
 				inert={isStripHidden}
 			>
-				<!-- a phone has New chat and Settings pinned under the conversations instead; the
-				     actions read as far under the logo as the conversations read under them: the logo
-				     is a filled key and a row's label sits inside its own padding, so the margin above
-				     is the larger one -->
-				{#if !isOnMobile}
-					<SidebarNavigationActions
-						class="px-2"
-						onAction={handleSidebarAction}
-						onNavigate={navigateBehind}
-					/>
-				{/if}
+				<!-- a phone has New chat and Settings pinned under the conversations and Search across
+				     from the logo, so only the Library is listed here; the actions read as far under the
+				     logo as the conversations read under them: the logo is a filled key and a row's label
+				     sits inside its own padding, so the margin above is the larger one -->
+				<SidebarNavigationActions
+					class="px-2"
+					onAction={handleSidebarAction}
+					onNavigate={navigateBehind}
+				/>
 
 				<!-- on a phone only the conversations scroll, down to the screen's foot: they fade out
 				     under the floating keys, and end a gap above them -->

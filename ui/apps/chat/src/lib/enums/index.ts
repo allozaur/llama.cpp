@@ -135,3 +135,5 @@ export { ChatFormVoiceState, VoiceInputMode, VoiceMode, VoiceModelRole } from '.
 export { AddSheetPage, ModelsSheetPage, SettingsSheetPage } from './sheet.enums';
 
 export { OnboardingStep } from './onboarding.enums';
+
+export { PromptDrift, PromptUse } from './prompt.enums';

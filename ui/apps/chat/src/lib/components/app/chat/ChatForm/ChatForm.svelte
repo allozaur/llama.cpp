@@ -19,6 +19,7 @@
 		ChatFormInput,
 		ChatFormInputFileInputInvisible,
 		ChatFormPermissionMode,
+		ChatFormPickerPrompts,
 		ChatFormPickers,
 		ChatFormSystemMessageAttachment,
 		ChatFormSystemMessageChip,
@@ -43,6 +44,7 @@
 		CLIPBOARD_CONTENT_QUOTE_PREFIX,
 		ICON_CLASS_DEFAULT,
 		OPEN_OVERLAY_SELECTOR,
+		PROMPTS_PICKER_ID,
 		SETTING_CONFIG_DEFAULT,
 		SETTINGS_KEYS,
 		SYSTEM_MESSAGE_PLACEHOLDER,
@@ -55,10 +57,17 @@
 		KeyboardKey,
 		MessageRole,
 		MimeTypeText,
+		PromptUse,
 		SpecialFileType,
 		ToolSource
 	} from '#lib/enums/index.ts';
-	import { type ComposerHandle, extensions } from '#lib/extensions/index.ts';
+	import {
+		type ComposerHandle,
+		type ComposerPicker,
+		extensions,
+		type PromptEntry,
+		type PromptSource
+	} from '#lib/extensions/index.ts';
 	import { useChatFormExpansion } from '#lib/hooks/use-chat-form-expansion.svelte.ts';
 	import { useChatFormPickers } from '#lib/hooks/use-chat-form-pickers.svelte.ts';
 	import {
@@ -312,10 +321,19 @@
 	let showWorkingDirectoryChip = $derived(showWorkingDirectory && !deviceStore.isMobile);
 	let isWorkingDirectoryInAddMenu = $derived(showWorkingDirectory && !deviceStore.isMobile);
 
+	// the prompt picker is the form's own, mounted with the pickers extensions contribute
+	const PROMPTS_PICKER: ComposerPicker = {
+		component: ChatFormPickerPrompts,
+		id: PROMPTS_PICKER_ID
+	};
+
 	// what extensions add to the form: slash commands, the pickers they open, and
 	// attachments that wait outside the form's files
 	let contributedCommands = $derived(extensions.contributions('composerCommands'));
-	let contributedPickers = $derived(extensions.contributions('composerPickers'));
+	let contributedPickers = $derived([
+		PROMPTS_PICKER,
+		...extensions.contributions('composerPickers')
+	]);
 	let contributedAttachments = $derived(extensions.contributions('composerAttachments'));
 
 	const composer: ComposerHandle = {
@@ -951,6 +969,27 @@
 		}
 	}
 
+	/** A prompt picked in the System message list becomes the chat's system message. */
+	async function handlePromptUse(source: PromptSource, entry: PromptEntry, use: PromptUse) {
+		if (use === PromptUse.MESSAGE) {
+			source.attach(entry, composer);
+
+			return;
+		}
+
+		try {
+			const content = await source.resolve(entry, composer);
+
+			if (!content) return;
+
+			if (use === PromptUse.SYSTEM_APPEND) await chatStore.appendToSystemPrompt(content);
+			else await chatStore.saveSystemPrompt(content, { name: entry.title, promptId: entry.id });
+		} catch (error) {
+			console.error('Failed to use the prompt as the system message:', error);
+			toast.error(`Could not load the prompt "${entry.title}"`);
+		}
+	}
+
 	// Deferred so the closing popover's focus scope tears down first -
 	// bits-ui yanks a synchronous focus() back into the still-mounted popover.
 	function refocusInput() {
@@ -1080,7 +1119,11 @@
 
 {#snippet systemMessageLeading()}
 	{#if systemMessageAttachment}
-		<ChatFormSystemMessageAttachment content={systemMessageAttachment} {disabled} />
+		<ChatFormSystemMessageAttachment
+			content={systemMessageAttachment}
+			{disabled}
+			promptName={chatStore.pendingSystemPrompt?.name}
+		/>
 	{/if}
 {/snippet}
 
@@ -1359,6 +1402,7 @@
 							onModelSelectorCloseFocus={deviceStore.isMobile
 								? restoreFocusAfterModelSelector
 								: undefined}
+							onPromptUse={handlePromptUse}
 							{onStop}
 							onSystemModeExit={systemMode ? onSystemModeExit : undefined}
 							onSystemPromptClick={() =>

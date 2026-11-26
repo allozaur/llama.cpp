@@ -8,8 +8,10 @@
 	} from '@ggml-org/llama-ui/app/sheets';
 	import { SHEET_CONTENT_CLASS } from '@ggml-org/llama-ui/constants';
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
-	import { Camera, Folder, MessageSquare, Paperclip, PencilRuler } from '@lucide/svelte';
+	import { Skeleton } from '@ggml-org/llama-ui/ui/skeleton';
+	import { Camera, Folder, Paperclip, PencilRuler, Plus } from '@lucide/svelte';
 	import { ChatFormCurrentWorkingDirectory } from '#lib/components/app/chat/index.ts';
+	import { ChatFormPickerPromptOrigin, DialogPrompt } from '#lib/components/app/index.ts';
 	import SettingsSheetTools, {
 		type SettingsToolsView
 	} from '#lib/components/app/settings/SettingsSheet/SettingsSheetTools.svelte';
@@ -17,13 +19,17 @@
 		ATTACHMENT_MENU_TEXT,
 		BUILT_IN_TOOLS_GROUP_KEY,
 		BUILT_IN_TOOLS_LABEL,
+		PROMPT_ICON,
+		PROMPT_SKELETON_ROWS,
+		PROMPT_USE_OPTIONS,
 		SHEET_SHORT_HEIGHT_CLASS
 	} from '#lib/constants/index.ts';
 	import { getChatFormActionsContext } from '#lib/contexts/index.ts';
 	import { AddSheetPage, AttachmentAction, SettingsSheetPage } from '#lib/enums/index.ts';
 	import { useAttachmentMenu } from '#lib/hooks/use-attachment-menu.svelte.ts';
+	import { type PromptItem, usePromptList } from '#lib/hooks/use-prompt-list.svelte.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
-	import { toolsStore } from '#lib/stores/index.ts';
+	import { chatStore, promptsStore, toolsStore } from '#lib/stores/index.ts';
 	import { getToolDisplay } from '#lib/utils/index.ts';
 	import { page as appPage } from '$app/state';
 	import type { Snippet } from 'svelte';
@@ -38,10 +44,12 @@
 	const chatFormActions = getChatFormActionsContext();
 
 	/**
-	 * The sheet's pages: the root menu, the tools settings (their own pages, a level down each) and
-	 * the working directory picker.
+	 * The sheet's pages: the root menu, the prompts and what a picked one is used for, the
+	 * tools settings (their own pages, a level down each) and the working directory picker.
 	 */
 	type Page =
+		| { id: AddSheetPage.PROMPT_USE; item: PromptItem }
+		| { id: AddSheetPage.PROMPTS }
 		| { id: AddSheetPage.ROOT }
 		| { id: AddSheetPage.TOOLS; view: SettingsToolsView }
 		| { id: AddSheetPage.WORKING_DIRECTORY };
@@ -50,6 +58,7 @@
 	let workingDirectoryQuery = $state('');
 
 	let drawerOpen = $state(false);
+	let isPromptDialogOpen = $state(false);
 	const pages = useSheetPages<Page>({ id: AddSheetPage.ROOT });
 	const page = $derived(pages.page);
 
@@ -79,6 +88,10 @@
 	// the camera only makes sense for a model that can see what it gives
 	const canUseCamera = $derived(chatFormActions.hasVisionModality && canPickFiles);
 
+	const prompts = usePromptList();
+	const promptUses = $derived(
+		PROMPT_USE_OPTIONS.filter((option) => !option.needsSystemMessage || chatStore.systemPrompt)
+	);
 	const toolsPanel = useToolsPanel();
 	const computerGroup = $derived(toolsPanel.computerGroup);
 	const computerOn = $derived(!!computerGroup && toolsPanel.isGroupChecked(computerGroup));
@@ -86,6 +99,10 @@
 	const toolCounts = $derived(toolsPanel.allToolCounts);
 
 	const title = $derived.by(() => {
+		if (page.id === AddSheetPage.PROMPTS) return ATTACHMENT_MENU_TEXT.PROMPT;
+
+		if (page.id === AddSheetPage.PROMPT_USE) return page.item.entry.title;
+
 		if (page.id === AddSheetPage.WORKING_DIRECTORY) return ATTACHMENT_MENU_TEXT.WORKING_DIRECTORY;
 
 		if (page.id === AddSheetPage.TOOLS) return toolsTitle(page.view);
@@ -99,7 +116,10 @@
 	}
 
 	function push(next: Page) {
-		toolsPanel.handleOpen();
+		// opening a page is the need for what it lists
+		if (next.id === AddSheetPage.PROMPTS) void prompts.load();
+		else if (next.id !== AddSheetPage.PROMPT_USE) toolsPanel.handleOpen();
+
 		pages.push(next);
 	}
 
@@ -179,6 +199,10 @@
 			>
 				{#if page.id === AddSheetPage.ROOT}
 					{@render rootPage()}
+				{:else if page.id === AddSheetPage.PROMPTS}
+					{@render promptsPage()}
+				{:else if page.id === AddSheetPage.PROMPT_USE}
+					{@render promptUsePage(page.item)}
 				{:else if page.id === AddSheetPage.TOOLS}
 					<!-- the tools settings, as the settings sheet draws them: each page a level down -->
 					<SettingsSheetTools
@@ -203,6 +227,9 @@
 	</Drawer.Root>
 </div>
 
+<!-- outside the sheet, which is gone by the time the dialog opens -->
+<DialogPrompt bind:open={isPromptDialogOpen} onSave={(draft) => void promptsStore.add(draft)} />
+
 {#snippet rootPage()}
 	<InsetList>
 		{#if canUseCamera}
@@ -225,11 +252,8 @@
 	</InsetList>
 
 	<InsetList>
-		<InsetListRow
-			icon={MessageSquare}
-			onclick={() => attachmentMenu.callbacks[AttachmentAction.SYSTEM_PROMPT_CLICK]()}
-		>
-			{ATTACHMENT_MENU_TEXT.SYSTEM_MESSAGE}
+		<InsetListRow chevron icon={PROMPT_ICON} onclick={() => push({ id: AddSheetPage.PROMPTS })}>
+			<span class="flex-1">{ATTACHMENT_MENU_TEXT.PROMPT}</span>
 		</InsetListRow>
 	</InsetList>
 
@@ -264,4 +288,78 @@
 			</InsetListRow>
 		</InsetList>
 	{/if}
+{/snippet}
+
+{#snippet promptsPage()}
+	<InsetList>
+		<InsetListRow
+			icon={Plus}
+			onclick={() => {
+				drawerOpen = false;
+				isPromptDialogOpen = true;
+			}}
+		>
+			{ATTACHMENT_MENU_TEXT.CREATE_PROMPT}
+		</InsetListRow>
+	</InsetList>
+
+	{#each prompts.groups as group (group.source.id)}
+		<InsetList title={group.source.label}>
+			{#each group.entries as entry (entry.id)}
+				<!-- a prompt's uses open a level down -->
+				<InsetListRow
+					bodyClass="flex-col items-start gap-0.5 py-2.5"
+					chevron
+					onclick={() =>
+						push({ id: AddSheetPage.PROMPT_USE, item: { entry, source: group.source } })}
+				>
+					<!-- the library's prompts sit under its own title: only another origin is named -->
+					{#if entry.origin !== group.source.label}
+						<ChatFormPickerPromptOrigin {entry} source={group.source} />
+					{/if}
+
+					<span class="line-clamp-1 text-left">{entry.title}</span>
+
+					{#if entry.excerpt ?? entry.description}
+						<span class="line-clamp-2 text-left text-body-sm text-muted-foreground">
+							{entry.excerpt ?? entry.description}
+						</span>
+					{/if}
+				</InsetListRow>
+			{/each}
+		</InsetList>
+	{/each}
+
+	<!-- a source that has not answered yet holds its place -->
+	{#each prompts.pendingSources as source (source.id)}
+		<InsetList title={source.label}>
+			<!-- eslint-disable-next-line @typescript-eslint/no-unused-vars -->
+			{#each { length: PROMPT_SKELETON_ROWS } as _, index (index)}
+				<div aria-hidden="true" class="flex flex-col gap-2 px-4 py-3">
+					<Skeleton class="h-4 w-2/5" />
+
+					<Skeleton class="h-3.5 w-4/5" />
+				</div>
+			{/each}
+		</InsetList>
+	{/each}
+{/snippet}
+
+{#snippet promptUsePage({ entry, source }: PromptItem)}
+	<InsetList>
+		{#each promptUses as option (option.use)}
+			<InsetListRow
+				bodyClass="flex-col items-start gap-0.5 py-2.5"
+				icon={option.icon}
+				onclick={() => {
+					drawerOpen = false;
+					chatFormActions.onPromptUse?.(source, entry, option.use);
+				}}
+			>
+				<span class="text-left">{option.label}</span>
+
+				<span class="text-left text-body-sm text-muted-foreground">{option.description}</span>
+			</InsetListRow>
+		{/each}
+	</InsetList>
 {/snippet}
