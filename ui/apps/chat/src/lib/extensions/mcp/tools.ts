@@ -1,9 +1,10 @@
 /**
  * MCP's side of the `tools` and `flow` extension points: the tools of the MCP
  * servers the browser connects to, listed and run through mcpStore, the tools
- * of the MCP servers llama-server runs (see `llama-server.ts`), the tools that
- * list and load the skills servers publish (see `skills/tools.ts`), and the
- * hold an agentic flow takes on the connections.
+ * of the MCP servers llama-server runs (see `llama-server.ts`), and the hold
+ * an agentic flow takes on the connections. The skills servers publish are
+ * listed and loaded by the core's skill tools, through the skill source (see
+ * `skills/source.ts`).
  */
 
 import { JsonSchemaType, ServerToolType, ToolCallType, ToolSource } from '#lib/enums/index.ts';
@@ -14,7 +15,6 @@ import {
 	isLlamaServerMcpTool,
 	llamaServerMcpServers
 } from '#lib/extensions/mcp/llama-server.ts';
-import { executeSkillTool, isSkillTool, skillToolEntries } from '#lib/extensions/mcp/skills/tools.ts';
 import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
 import type { FlowHook, ToolProvider, ToolProviderEntry } from '#lib/extensions/points/tools.ts';
 import type { ExtensionContext } from '#lib/extensions/types.ts';
@@ -231,7 +231,7 @@ const toolProvider: ToolProvider = {
 		toolsLabel: MCP_TOOLS_LABEL
 	}),
 	enabled: () => mcpStore.isFeatureEnabled,
-	entries: () => [...listTools(), ...skillToolEntries(skillServersInUse())],
+	entries: listTools,
 	async execute(call, { signal }) {
 		// a name both offer is the browser server's, its tool is the one listed first, unless
 		// that server is switched off: then the tool the model was given is llama-server's
@@ -241,11 +241,6 @@ const toolProvider: ToolProvider = {
 
 		if (!runsInBrowser && isLlamaServerMcpTool(call.name)) {
 			return executeLlamaServerMcpTool(call.name, call.arguments, signal);
-		}
-
-		// a server's own tool of the same name is listed first, so the call is that server's
-		if (isSkillTool(call.name) && !mcpStore.hasTool(call.name)) {
-			return executeSkillTool(call, skillServersInUse());
 		}
 
 		const result = await mcpStore.executeTool(
