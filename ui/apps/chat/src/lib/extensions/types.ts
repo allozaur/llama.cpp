@@ -11,6 +11,7 @@ import type {
 	ComposerPicker
 } from '#lib/extensions/points/composer.ts';
 import type { OnboardingStepContribution } from '#lib/extensions/points/onboarding.ts';
+import type { PromptSource } from '#lib/extensions/points/prompts.ts';
 import type { AttachmentRenderer, MessageRenderer } from '#lib/extensions/points/renderers.ts';
 import type { FlowHook, ToolProvider } from '#lib/extensions/points/tools.ts';
 
@@ -52,6 +53,8 @@ export interface ExtensionPoints {
 	composerPickers: ComposerPicker;
 	/** Runs around every agentic flow. */
 	flow: FlowHook;
+	/** Prompts from somewhere other than the library, listed with the library's. */
+	promptSources: PromptSource;
 	/** Draws the attachments it claims, in place of the default attachment chip. */
 	attachmentRenderers: AttachmentRenderer;
 	/** Draws the messages it claims, in place of the default message. */
