@@ -17,6 +17,7 @@ import {
 	REASONING_EFFORT_TOKENS,
 	SETTINGS_KEYS,
 	SYSTEM_MESSAGE_PLACEHOLDER,
+	SYSTEM_PROMPT_PART_SEPARATOR,
 	TITLE_GENERATION
 } from '#lib/constants/index.ts';
 import {
@@ -52,7 +53,8 @@ import type {
 	ChatStreamCallbacks,
 	DatabaseMessage,
 	DatabaseMessageExtra,
-	ErrorDialogState
+	ErrorDialogState,
+	PromptLink
 } from '#lib/types/index.ts';
 import { worktreeBranch } from '#lib/utils/git-worktree.ts';
 import {
@@ -70,6 +72,7 @@ import {
 	keptSteps,
 	normalizeModelName,
 	overflowKeptSteps,
+	promptLinkExtra,
 	shouldAutoCompact,
 	sliceAtLastCompaction,
 	timingsTokens,
@@ -96,6 +99,8 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 	pendingEditMessageId = $state<string | null>(null);
 	/** A system message written on the new-chat screen, stored with the conversation on its first send. */
 	pendingSystemMessage = $state<string | null>(null);
+	/** The prompt the pending system message is made from, if any. */
+	pendingSystemPrompt = $state<PromptLink | null>(null);
 	// resumable stream connection state for the active conversation
 	// streaming -> bytes flowing normally, resuming -> waiting on /v1/stream reconnect, lost -> unrecoverable
 	streamConnectionState = $state<StreamConnectionState>(StreamConnectionState.STREAMING);
@@ -129,6 +134,19 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 	}
 
 	/**
+	 * The system message the chat has, or the one a chat not sent yet would start with: the one
+	 * written for it, else the default of the settings. Empty for none.
+	 */
+	get systemPrompt(): string {
+		const written = conversationsStore.activeConversation
+			? conversationsStore.activeMessages.find((message) => message.role === MessageRole.SYSTEM)
+					?.content
+			: (this.pendingSystemMessage ?? settingsStore.config.systemMessage?.toString());
+
+		return written && written !== SYSTEM_MESSAGE_PLACEHOLDER ? written.trim() : '';
+	}
+
+	/**
 	 * Abort the current agentic flow signal without clearing loading state.
 	 * Used by "Send immediately" to force the agentic loop to exit so that
 	 * the pending steering message can be re-sent.
@@ -147,7 +165,6 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 			this.abortControllers.delete(convId);
 		}
 	}
-
 	async addMessage(
 		role: MessageRole,
 		content: string,
@@ -195,6 +212,7 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 
 		return message;
 	}
+
 	async addSystemPrompt(draft?: { message: string; files: ChatUploadedFile[] }): Promise<void> {
 		if (!conversationsStore.activeConversation) {
 			await conversationsStore.createConversation(undefined, draft);
@@ -205,13 +223,25 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 		// the message opens in its editor in the chat
 		if (id) this.pendingEditMessageId = id;
 	}
+	/**
+	 * Adds text after the chat's system message. The message is then more than one prompt, so
+	 * it keeps none.
+	 */
+	async appendToSystemPrompt(content: string): Promise<void> {
+		const current = this.systemPrompt;
 
+		await this.saveSystemPrompt(
+			current ? `${current}${SYSTEM_PROMPT_PART_SEPARATOR}${content}` : content,
+			null
+		);
+	}
 	cancelPreEncode(): void {
 		if (this.preEncodeAbortController) {
 			this.preEncodeAbortController.abort();
 			this.preEncodeAbortController = null;
 		}
 	}
+
 	/**
 	 * Whether the branch holds a step to summarize before the steps a
 	 * compaction preserves.
@@ -219,6 +249,7 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 	canCompact(messages: DatabaseMessage[]): boolean {
 		return canCompactMessages(messages, this.stepsToKeep(sliceAtLastCompaction(messages)));
 	}
+
 	/**
 	 * Resets the loading, streaming and processing state for a conversation
 	 * after a generation ends or errors. Shared by the flows' exit paths.
@@ -228,7 +259,6 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 		this.clearChatStreaming(convId);
 		this.processing.setState(convId, null);
 	}
-
 	clearChatStreaming(convId: string, messageId?: string): void {
 		// session aware: a stale generation must not wipe a newer one's streaming state on the
 		// same conversation, that would drop the frozen stop identity and stop the wrong session
@@ -240,14 +270,15 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 
 		this.chatStreamingStates.delete(convId);
 	}
-
 	clearEditMode(): void {
 		this.isEditModeActive = false;
 		this.addFilesHandler = null;
 	}
+
 	clearPendingEditMessageId(): void {
 		this.pendingEditMessageId = null;
 	}
+
 	clearPendingMessage(convId: string): void {
 		this.pendingMessages.delete(convId);
 	}
@@ -578,6 +609,7 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 	async removeSystemPrompt(): Promise<void> {
 		if (!conversationsStore.activeConversation) {
 			this.pendingSystemMessage = null;
+			this.pendingSystemPrompt = null;
 
 			return;
 		}
@@ -639,8 +671,12 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 	}
 
 	/**
-	 * Saves the system message written in the chat form or its dialog. A new chat keeps it
-	 * pending until the first message is sent, so no empty conversation is created.
+	 * Saves the system message written in the chat form or its dialog, or made from a prompt.
+	 * A new chat keeps it pending until the first message is sent, so no empty conversation is
+	 * created.
+	 *
+	 * @param prompt - The prompt the text comes from. The message keeps it, to show where it
+	 *   came from; without one, a message keeps the prompt it had, and null takes it away.
 	 */
 	/**
 	 * Hand the message queued while `convId` is busy back to its input box as
@@ -664,9 +700,11 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 		);
 	}
 
-	async saveSystemPrompt(content: string): Promise<void> {
+	async saveSystemPrompt(content: string, prompt?: PromptLink | null): Promise<void> {
 		if (!conversationsStore.activeConversation) {
 			this.pendingSystemMessage = content;
+
+			if (prompt !== undefined) this.pendingSystemPrompt = prompt;
 
 			return;
 		}
@@ -676,11 +714,16 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 
 		if (!id) return;
 
-		await DatabaseService.updateMessage(id, { content });
+		const updates =
+			prompt === undefined
+				? { content }
+				: { content, extra: prompt ? [promptLinkExtra(prompt)] : [] };
+
+		await DatabaseService.updateMessage(id, updates);
 
 		const index = conversationsStore.findMessageIndex(id);
 
-		if (index !== -1) conversationsStore.updateMessageAtIndex(index, { content });
+		if (index !== -1) conversationsStore.updateMessageAtIndex(index, updates);
 	}
 
 	async sendMessage(content: string, extras?: DatabaseMessageExtra[]): Promise<void> {
@@ -741,8 +784,11 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 				const systemPrompt = (
 					this.pendingSystemMessage ?? currentConfig.systemMessage?.toString()
 				)?.trim();
+				// only a system message written or picked for this chat can come from a prompt
+				const systemPromptLink = this.pendingSystemMessage ? this.pendingSystemPrompt : null;
 
 				this.pendingSystemMessage = null;
+				this.pendingSystemPrompt = null;
 
 				let sysOrRootId = rootId;
 
@@ -750,7 +796,8 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 					const systemMessage = await DatabaseService.createSystemMessage(
 						currentConv.id,
 						systemPrompt,
-						rootId
+						rootId,
+						systemPromptLink ? [promptLinkExtra(systemPromptLink)] : undefined
 					);
 
 					conversationsStore.addMessageToActive(systemMessage);

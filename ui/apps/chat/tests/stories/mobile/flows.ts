@@ -40,6 +40,15 @@ export const ADD_FLOW: Flow = {
 	trigger: '+ in the chat form'
 };
 
+export const ADD_PROMPT_FLOW: Flow = {
+	pages: [
+		{ note: 'The Prompt row', title: 'Add to chat' },
+		{ note: 'Create new, then the prompts of each source', title: 'Prompt' },
+		{ note: 'Send in message, add to or use as system message', title: 'A prompt' }
+	],
+	trigger: '+ in the chat form, then Prompt'
+};
+
 export const MODELS_FLOW: Flow = {
 	pages: [
 		{ note: "The chat's model and those in reach", title: 'Select model' },

@@ -3,8 +3,12 @@
 	import * as DropdownMenu from '@ggml-org/llama-ui/ui/dropdown-menu';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
 	import { cn } from '@ggml-org/llama-ui/utils';
-	import { MessageSquare, Paperclip, Plus } from '@lucide/svelte';
-	import { ChatFormActionAddToolsRow } from '#lib/components/app/chat/index.ts';
+	import { Paperclip, Plus } from '@lucide/svelte';
+	import {
+		ChatFormActionAddPromptSubmenu,
+		ChatFormActionAddToolsRow
+	} from '#lib/components/app/chat/index.ts';
+	import { DialogPrompt } from '#lib/components/app/index.ts';
 	import {
 		ATTACHMENT_MENU_TEXT,
 		attachmentTooltipText,
@@ -12,11 +16,11 @@
 		ICON_CLASS_DEFAULT
 	} from '#lib/constants/index.ts';
 	import { getChatFormActionsContext } from '#lib/contexts/index.ts';
-	import { AttachmentAction, ChatSidePanel } from '#lib/enums/index.ts';
+	import { AttachmentAction } from '#lib/enums/index.ts';
 	import { useAttachmentMenu } from '#lib/hooks/use-attachment-menu.svelte.ts';
-	import { isChatSidePanelInSight } from '#lib/hooks/use-chat-side-panel-cards.svelte.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
 	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
+	import { promptsStore } from '#lib/stores/index.ts';
 	import { chatFormCardAnchor } from '#lib/utils/index.ts';
 
 	interface Props {
@@ -36,6 +40,7 @@
 	// The system message action moves focus to the message editor, so the menu
 	// must not restore focus to the trigger on close
 	let suppressCloseAutoFocus = false;
+	let isPromptDialogOpen = $state(false);
 
 	const attachmentMenu = useAttachmentMenu(
 		() => ({
@@ -130,21 +135,16 @@
 				</span>
 			</DropdownMenu.Item>
 
-			<!-- a session whose side panel shows the System message card leaves the row out: the
-			     message is set there. Hide the card, fold it or close the panel, and the row is back -->
-			{#if !isChatSidePanelInSight(ChatSidePanel.SYSTEM_MESSAGE)}
-				<DropdownMenu.Item
-					class="flex cursor-pointer items-center gap-2"
-					onclick={() => {
-						suppressCloseAutoFocus = true;
-						chatFormActions.onSystemPromptClick?.();
-					}}
-				>
-					<MessageSquare class={ICON_CLASS_DEFAULT} />
-
-					<span>{ATTACHMENT_MENU_TEXT.SYSTEM_MESSAGE}</span>
-				</DropdownMenu.Item>
-			{/if}
+			<!-- the prompts of every source, each to send in the message or to make the system
+			     message of; always here, as a prompt is not only a system message -->
+			<ChatFormActionAddPromptSubmenu
+				onCreateNew={() => {
+					// the dialog takes the focus, not the menu's trigger
+					suppressCloseAutoFocus = true;
+					isPromptDialogOpen = true;
+				}}
+				onPromptUse={() => (suppressCloseAutoFocus = true)}
+			/>
 
 			<!-- what the chat can call: every tool, the MCP servers' too, whether or not the side
 			     panel shows the Environment card. The servers themselves are a click away in the
@@ -161,3 +161,6 @@
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>
 </div>
+
+<!-- outside the menu, which is gone by the time the dialog opens -->
+<DialogPrompt bind:open={isPromptDialogOpen} onSave={(draft) => void promptsStore.add(draft)} />

@@ -7,9 +7,11 @@ import type {
 	ChatFormCommandAction,
 	ErrorDialogType,
 	FileMentionEntryType,
-	MessageRole
+	MessageRole,
+	PromptUse
 } from '#lib/enums/index.ts';
 import type { ComposerCommand } from '#lib/extensions/points/composer.ts';
+import type { PromptEntry, PromptSource } from '#lib/extensions/points/prompts.ts';
 import type { Component } from 'svelte';
 
 /**
@@ -49,6 +51,8 @@ export interface ChatUploadedFile {
 		promptName: string;
 		arguments?: Record<string, string>;
 	};
+	/** The library prompt a chip holds. */
+	promptId?: string;
 	isLoading?: boolean;
 	loadError?: string;
 	/** A voice message recorded in the chat form. */
@@ -401,6 +405,8 @@ export interface ChatFormActionsContext {
 	onAddMenuOpen?: () => void;
 	/** Opens the tools panel under the chat form; set where the + menu offers it. */
 	onToolsClick?: () => void;
+	/** A prompt was picked in the Prompt list, with what to use it for. */
+	onPromptUse?: (source: PromptSource, entry: PromptEntry, use: PromptUse) => void;
 	/** Opens the working directory picker; set where the phone's add sheet offers it. */
 	onWorkingDirectoryClick?: () => void;
 	/** The working directory's abbreviated path, or null when none is set. */
