@@ -3,7 +3,7 @@
 	import * as DropdownMenu from '@ggml-org/llama-ui/ui/dropdown-menu';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
 	import { cn } from '@ggml-org/llama-ui/utils';
-	import { Plus } from '@lucide/svelte';
+	import { MessageSquare, Plus } from '@lucide/svelte';
 	import ChatFormActionAddConnectorsSubmenu from './ChatFormActionAddConnectorsSubmenu.svelte';
 	import ChatFormActionAddToolsSubmenu from './ChatFormActionAddToolsSubmenu.svelte';
 	import {
@@ -140,6 +140,8 @@
 					chatFormActions.onSystemPromptClick?.();
 				}}
 			>
+				<MessageSquare class={ICON_CLASS_DEFAULT} />
+
 				<span>{ATTACHMENT_MENU_TEXT.SYSTEM_MESSAGE}</span>
 			</DropdownMenu.Item>
 

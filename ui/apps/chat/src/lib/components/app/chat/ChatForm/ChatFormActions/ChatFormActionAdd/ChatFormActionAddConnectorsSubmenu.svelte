@@ -1,10 +1,11 @@
 <script lang="ts">
 	import * as DropdownMenu from '@ggml-org/llama-ui/ui/dropdown-menu';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
-	import { ATTACHMENT_MENU_TEXT, SETTINGS_SECTION_SLUGS } from '#lib/constants/index.ts';
+	import { Blocks, Settings2 } from '@lucide/svelte';
+	import { ATTACHMENT_MENU_TEXT, ICON_CLASS_DEFAULT, SETTINGS_SECTION_SLUGS } from '#lib/constants/index.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
 	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
-	import { uiStore } from '#lib/stores/index.ts';
+	import { toolsStore, uiStore } from '#lib/stores/index.ts';
 
 	const toolsPanel = useToolsPanel();
 
@@ -15,6 +16,8 @@
 {#if agenticMode.fromServer}
 	<DropdownMenu.Sub onOpenChange={(open) => open && toolsPanel.handleOpen()}>
 		<DropdownMenu.SubTrigger class="flex cursor-pointer items-center gap-2">
+			<Blocks class={ICON_CLASS_DEFAULT} />
+
 			<span class="flex-1">{ATTACHMENT_MENU_TEXT.CONNECTORS}</span>
 		</DropdownMenu.SubTrigger>
 
@@ -29,6 +32,17 @@
 						toolsPanel.toggleGroupByKey(group.key);
 					}}
 				>
+					{@const GroupIdentity = toolsStore.getGroupIdentity(group)}
+					{@const favicon = toolsStore.getGroupIcon(group)}
+
+					{#if GroupIdentity && group.serverId}
+						<GroupIdentity groupId={group.serverId} label={group.label} />
+					{:else if favicon}
+						<img alt="" class="{ICON_CLASS_DEFAULT} shrink-0 rounded-sm" src={favicon} />
+					{:else}
+						<Blocks class="{ICON_CLASS_DEFAULT} shrink-0" />
+					{/if}
+
 					<span class="min-w-0 flex-1 truncate">{group.label}</span>
 
 					<Switch
@@ -47,6 +61,8 @@
 				class="cursor-pointer"
 				onSelect={() => uiStore.openSettingsSection(SETTINGS_SECTION_SLUGS.EXTENSIONS)}
 			>
+				<Settings2 class={ICON_CLASS_DEFAULT} />
+
 				<span>{ATTACHMENT_MENU_TEXT.MANAGE_CONNECTORS}</span>
 			</DropdownMenu.Item>
 		</DropdownMenu.SubContent>
