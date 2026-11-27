@@ -4,10 +4,8 @@
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
 	import { cn } from '@ggml-org/llama-ui/utils';
 	import { Plus } from '@lucide/svelte';
-	import {
-		ChatFormActionAddConnectorsSubmenu,
-		ChatFormActionAddToolsSubmenu
-	} from '#lib/components/app/index.ts';
+	import ChatFormActionAddConnectorsSubmenu from './ChatFormActionAddConnectorsSubmenu.svelte';
+	import ChatFormActionAddToolsSubmenu from './ChatFormActionAddToolsSubmenu.svelte';
 	import {
 		ATTACHMENT_FILE_ITEMS,
 		ATTACHMENT_MENU_TEXT,
@@ -118,10 +116,12 @@
 					<span>{ATTACHMENT_MENU_TEXT.ADD_FILES}</span>
 
 					{#if supportedModalities.length > 0}
-						<span class="flex items-center gap-1 text-caption text-muted-foreground">
+						<span class="flex items-center gap-0.75 text-muted-foreground">
 							{#each supportedModalities as modality (modality.label)}
 								<Tooltip.Root>
-									<Tooltip.Trigger class="text-muted-foreground">{modality.label}</Tooltip.Trigger>
+									<Tooltip.Trigger>
+										<modality.icon class="size-2.75" />
+									</Tooltip.Trigger>
 
 									<Tooltip.Content>
 										<p>{modality.label}</p>
