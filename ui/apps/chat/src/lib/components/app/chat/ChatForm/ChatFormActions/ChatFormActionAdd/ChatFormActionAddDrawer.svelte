@@ -10,14 +10,24 @@
 	import { SHEET_CONTENT_CLASS } from '@ggml-org/llama-ui/constants';
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
-	import { ATTACHMENT_MENU_TEXT, SHEET_SHORT_HEIGHT_CLASS } from '#lib/constants/index.ts';
+	import {
+		ATTACHMENT_FILE_ITEMS,
+		ATTACHMENT_MENU_TEXT,
+		ATTACHMENT_MODALITY_TEXT,
+		MODALITY_ICONS,
+		SHEET_SHORT_HEIGHT_CLASS
+	} from '#lib/constants/index.ts';
 	import { getChatFormActionsContext } from '#lib/contexts/index.ts';
-	import { AddSheetPage } from '#lib/enums/index.ts';
+	import {
+		AddSheetPage,
+		AttachmentItemEnabledWhen,
+		ModelModality
+	} from '#lib/enums/index.ts';
 	import { useAttachmentMenu } from '#lib/hooks/use-attachment-menu.svelte.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
 	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
 	import type { ToolGroup } from '#lib/types/index.ts';
-	import type { Snippet } from 'svelte';
+	import type { Component, Snippet } from 'svelte';
 
 	interface Props {
 		class?: string;
@@ -25,6 +35,26 @@
 	}
 
 	let { class: className = '', trigger }: Props = $props();
+
+	const FILE_MODALITY_ICONS: Record<string, { icon: Component; label: string }> = {
+		[AttachmentItemEnabledWhen.HAS_AUDIO_MODALITY]: {
+			icon: MODALITY_ICONS[ModelModality.AUDIO],
+			label: ATTACHMENT_MODALITY_TEXT[AttachmentItemEnabledWhen.HAS_AUDIO_MODALITY]
+		},
+		[AttachmentItemEnabledWhen.HAS_VIDEO_MODALITY]: {
+			icon: MODALITY_ICONS[ModelModality.VIDEO],
+			label: ATTACHMENT_MODALITY_TEXT[AttachmentItemEnabledWhen.HAS_VIDEO_MODALITY]
+		},
+		[AttachmentItemEnabledWhen.HAS_VISION_MODALITY]: {
+			icon: MODALITY_ICONS[ModelModality.VISION],
+			label: ATTACHMENT_MODALITY_TEXT[AttachmentItemEnabledWhen.HAS_VISION_MODALITY]
+		}
+	};
+	const supportedModalities = $derived.by(() =>
+		ATTACHMENT_FILE_ITEMS.filter((item) => attachmentMenu.isItemEnabled(item.enabledWhen))
+			.map((item) => FILE_MODALITY_ICONS[item.enabledWhen ?? ''])
+			.filter((modality) => modality !== undefined)
+	);
 
 	const chatFormActions = getChatFormActionsContext();
 
@@ -157,6 +187,14 @@
 
 		<InsetListRow onclick={handleAddFiles}>
 			<span class="flex-1">{ATTACHMENT_MENU_TEXT.ADD_FILES}</span>
+
+			{#if supportedModalities.length > 0}
+				<span class="flex items-center gap-1 text-muted-foreground">
+					{#each supportedModalities as modality (modality.label)}
+						<modality.icon aria-label={modality.label} class="size-3" />
+					{/each}
+				</span>
+			{/if}
 		</InsetListRow>
 	</InsetList>
 
