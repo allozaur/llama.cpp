@@ -38,7 +38,7 @@
 
 	let { initialSection, mobileHeaderClass, onClose, onSectionChange }: Props = $props();
 
-	const sections = $derived(settingsChatSections(agenticMode.enabled));
+	const sections = $derived(settingsChatSections(agenticMode.fromServer));
 
 	let activeSlug = $derived(initialSection ?? SETTINGS_SECTION_SLUGS.GENERAL);
 

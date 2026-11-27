@@ -24,6 +24,8 @@
 		SettingsHuggingFaceAccount
 	} from '#lib/components/app/settings/index.ts';
 	import {
+		BUILT_IN_TOOLS_GROUP_KEY,
+		BUILT_IN_TOOLS_LABEL,
 		NUMERIC_FIELDS,
 		POSITIVE_INTEGER_FIELDS,
 		SETTINGS_CHAT_SECTIONS,
@@ -72,7 +74,7 @@
 	const toolsPanel = useToolsPanel();
 
 	// a plain chat has no Agent section, as in the settings dialog
-	const sections = $derived(settingsChatSections(agenticMode.enabled));
+	const sections = $derived(settingsChatSections(agenticMode.fromServer));
 	const allFields = SETTINGS_CHAT_SECTIONS.flatMap((entry) => entry.fields ?? []);
 
 	let config = $derived(settingsStore.config);
@@ -108,7 +110,9 @@
 				return SETTINGS_SHEET_TEXT.TOOLS;
 			case SettingsSheetPage.TOOL_GROUP:
 				return (
-					toolsStore.toolGroups.find((group) => group.key === page.groupKey)?.label ??
+					(page.groupKey === BUILT_IN_TOOLS_GROUP_KEY
+						? BUILT_IN_TOOLS_LABEL
+						: toolsStore.toolGroups.find((group) => group.key === page.groupKey)?.label) ??
 					SETTINGS_SHEET_TEXT.TOOLS
 				);
 			case SettingsSheetPage.TOOL: {

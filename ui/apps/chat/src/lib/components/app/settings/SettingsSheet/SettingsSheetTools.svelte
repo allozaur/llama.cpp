@@ -20,9 +20,12 @@
 		TOOL_SETTINGS_TEXT,
 		TOOL_SHOWN_ARG_PICK
 	} from '#lib/constants/index.ts';
-	import { useToolSettings } from '#lib/hooks/use-tool-settings.svelte.ts';
+	import {
+		type ToolSettingsGroup,
+		useToolSettings
+	} from '#lib/hooks/use-tool-settings.svelte.ts';
 	import { conversationsStore, permissionsStore, toolsStore } from '#lib/stores/index.ts';
-	import type { ToolEntry, ToolGroup } from '#lib/types/index.ts';
+	import type { ToolEntry } from '#lib/types/index.ts';
 	import { getToolArgNames, getToolDisplay } from '#lib/utils/index.ts';
 
 	interface Props {
@@ -35,7 +38,7 @@
 	const toolSettings = useToolSettings();
 	const preferences = $derived(conversationsStore.preferences);
 
-	let groups = $derived(toolsStore.toolGroups);
+	let groups = $derived(toolSettings.groups);
 
 	let currentGroup = $derived(
 		view.id === SettingsSheetPage.TOOL_GROUP
@@ -48,16 +51,16 @@
 			: undefined
 	);
 
-	function enabledCount(group: ToolGroup): number {
+	function enabledCount(group: ToolSettingsGroup): number {
 		return group.tools.filter((entry) => preferences.isToolEnabled(entry.key)).length;
 	}
 </script>
 
-{#snippet groupSwitch(group: ToolGroup, label?: string)}
+{#snippet groupSwitch(group: ToolSettingsGroup, label?: string)}
 	<Switch
 		aria-label={label}
-		checked={preferences.isGroupChecked(group)}
-		onCheckedChange={() => void preferences.toggleGroup(group)}
+		checked={toolSettings.isGroupChecked(group)}
+		onCheckedChange={() => toolSettings.toggleGroup(group)}
 		size="lg"
 	/>
 {/snippet}
@@ -79,7 +82,7 @@
 	{:else}
 		<InsetList caption={toolSettings.scopeNote}>
 			{#each groups as group (group.key)}
-				{@const favicon = toolsStore.getGroupIcon(group)}
+				{@const favicon = toolsStore.getGroupIcon(group.members[0])}
 
 				<InsetListSplitRow
 					onclick={() => onOpen({ groupKey: group.key, id: SettingsSheetPage.TOOL_GROUP })}

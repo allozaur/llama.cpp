@@ -128,7 +128,6 @@ class ToolsStore {
 		const tools: OpenAIToolDefinition[] = [
 			buildGetDatetimeToolDefinition(),
 			buildSandboxToolDefinition(!!settingsStore.config.symbolicMathEnabled),
-			// disabled by default, see searchChatsDefaultDisabledMigration
 			buildSearchChatsToolDefinition()
 		];
 		const readMedia = this.readMediaTool();
@@ -493,8 +492,8 @@ class ToolsStore {
 	resolveServerHome(): Promise<string | null> {
 		if (this._serverHome !== undefined) return Promise.resolve(this._serverHome);
 
-		// a plain chat never calls the server's tools
-		if (!agenticMode.enabled) return Promise.resolve(null);
+		// without the server's tools there is none to ask
+		if (!agenticMode.fromServer) return Promise.resolve(null);
 
 		// callers at the same time (a send, the pickers) share one request
 		this._serverHomeRequest ??= this.requestServerHome().finally(() => {

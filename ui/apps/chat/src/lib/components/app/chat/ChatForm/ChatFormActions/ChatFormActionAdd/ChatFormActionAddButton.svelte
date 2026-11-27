@@ -22,13 +22,13 @@
 			type="button"
 			variant="ghost"
 		>
-			<span class="sr-only">{attachmentTooltipText(agenticMode.enabled)}</span>
+			<span class="sr-only">{attachmentTooltipText(agenticMode.fromServer)}</span>
 
 			<Plus class={ICON_CLASS_DEFAULT} />
 		</Button>
 	</Tooltip.Trigger>
 
 	<Tooltip.Content>
-		<p>{attachmentTooltipText(agenticMode.enabled)}</p>
+		<p>{attachmentTooltipText(agenticMode.fromServer)}</p>
 	</Tooltip.Content>
 </Tooltip.Root>

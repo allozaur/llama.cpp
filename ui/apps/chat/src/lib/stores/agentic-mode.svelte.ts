@@ -1,16 +1,14 @@
 /**
- * agenticMode - Whether the agentic features are on
+ * agenticMode - What of the agentic features is on
  *
- * They are on when the build has them (see AGENTIC_ENABLED) and llama-server
- * asks for them: with its built-in tools or its proxy, which `--agent` turns
- * on together, or with `--ui-agent`, which offers neither and leaves the
- * tools that run in the browser and the MCP servers the browser reaches
- * itself. Without them Llama Chat is a plain chat: a message and its reply,
- * with no tools, no MCP and no agentic loop.
+ * A build that has them (see AGENTIC_ENABLED) always runs the agentic loop,
+ * with the tools that run in the browser: they are on, and only Settings >
+ * Tools lists them. Tools in the + menu, MCP and the Agentic settings show only
+ * when llama-server offers the agentic features: its built-in tools or its
+ * proxy, which `--agent` turns on together.
  *
- * The server says so in two places: `/props` reports the proxy and
- * `--ui-agent`, and `/tools` lists the built-in tools, which the tools store
- * reports here.
+ * The server says what it offers in two places: `/props` reports the proxy,
+ * and `/tools` lists the built-in tools, which the tools store reports here.
  */
 
 import { AGENTIC_ENABLED } from '#lib/constants/app.constants.ts';
@@ -23,16 +21,19 @@ class AgenticMode {
 	/** Set by the tools store once the server has answered about its tools, either way. */
 	serverToolsKnown = $state(false);
 
+	/** The loop runs and the model gets tools, the browser's own at least. */
 	get enabled(): boolean {
-		const props = serverStore.props;
+		return AGENTIC_ENABLED;
+	}
 
+	/** llama-server offers its tools or its proxy: the interface shows tools, MCP and their settings. */
+	get fromServer(): boolean {
 		return (
-			AGENTIC_ENABLED &&
-			(this.serverHasTools || (props?.cors_proxy_enabled ?? false) || (props?.ui_agent ?? false))
+			AGENTIC_ENABLED && (this.serverHasTools || (serverStore.props?.cors_proxy_enabled ?? false))
 		);
 	}
 
-	/** True once the server has said what it offers, so a page can act on `enabled` being false. */
+	/** True once the server has said what it offers, so a page can act on `fromServer` being false. */
 	get settled(): boolean {
 		return !AGENTIC_ENABLED || (serverStore.props !== null && this.serverToolsKnown);
 	}

@@ -16,8 +16,6 @@
 		File,
 		Folder,
 		Globe,
-		Info,
-		Loader2,
 		MessageSquare,
 		PencilRuler,
 		Server
@@ -28,15 +26,15 @@
 		ATTACHMENT_MODALITY_TEXT,
 		ICON_CLASS_DEFAULT,
 		MODALITY_ICONS,
-		SHEET_SHORT_HEIGHT_CLASS
+		SHEET_SHORT_HEIGHT_CLASS,
+		TOOL_ENVIRONMENT_UI
 	} from '#lib/constants/index.ts';
 	import { getChatFormActionsContext } from '#lib/contexts/index.ts';
 	import { AttachmentAction, AttachmentItemEnabledWhen } from '#lib/enums/attachment.enums.ts';
-	import { AddSheetPage, ModelModality, ToolSource } from '#lib/enums/index.ts';
+	import { AddSheetPage, ModelModality, ToolEnvironment, ToolSource } from '#lib/enums/index.ts';
 	import { useAttachmentMenu } from '#lib/hooks/use-attachment-menu.svelte.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
 	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
-	import { toolsStore } from '#lib/stores/index.ts';
 	import type { ToolGroup } from '#lib/types/index.ts';
 	import type { Component, Snippet } from 'svelte';
 
@@ -49,11 +47,8 @@
 
 	const chatFormActions = getChatFormActionsContext();
 
-	/** The sheet's pages: the root menu, the tools list, and one tool group's tools. */
-	type Page =
-		| { id: AddSheetPage.ROOT }
-		| { id: AddSheetPage.TOOLS }
-		| { groupKey: string; id: AddSheetPage.TOOL_GROUP };
+	/** The sheet's pages: the root menu, and one tool group's tools. */
+	type Page = { id: AddSheetPage.ROOT } | { groupKey: string; id: AddSheetPage.TOOL_GROUP };
 
 	let drawerOpen = $state(false);
 	const pages = useSheetPages<Page>({ id: AddSheetPage.ROOT });
@@ -113,10 +108,9 @@
 	const canUseCamera = $derived(chatFormActions.hasVisionModality && canPickFiles);
 
 	const toolsPanel = useToolsPanel();
-	const allGroups = $derived([...toolsPanel.categoryGroups, ...toolsPanel.providerGroups]);
-	const enabledToolCount = $derived(
-		allGroups.reduce((n, group) => n + toolsPanel.getEnabledToolCount(group), 0)
-	);
+	const computerGroup = $derived(toolsPanel.computerGroup);
+	const computerOn = $derived(!!computerGroup && toolsPanel.isGroupChecked(computerGroup));
+	const allGroups = $derived([...(computerGroup ? [computerGroup] : []), ...toolsPanel.otherGroups]);
 	const currentGroup = $derived(
 		page.id === AddSheetPage.TOOL_GROUP
 			? allGroups.find((group) => group.key === page.groupKey)
@@ -124,8 +118,6 @@
 	);
 
 	const title = $derived.by(() => {
-		if (page.id === AddSheetPage.TOOLS) return ATTACHMENT_MENU_TEXT.TOOLS;
-
 		if (page.id === AddSheetPage.TOOL_GROUP)
 			return currentGroup?.label ?? ATTACHMENT_MENU_TEXT.TOOLS;
 
@@ -138,8 +130,7 @@
 	}
 
 	function push(next: Page) {
-		if (next.id === AddSheetPage.TOOLS) toolsPanel.handleOpen();
-
+		toolsPanel.handleOpen();
 		pages.push(next);
 	}
 
@@ -194,8 +185,6 @@
 			>
 				{#if page.id === AddSheetPage.ROOT}
 					{@render rootPage()}
-				{:else if page.id === AddSheetPage.TOOLS}
-					{@render toolsPage()}
 				{:else if currentGroup}
 					{@render groupPage(currentGroup)}
 				{/if}
@@ -232,74 +221,56 @@
 		>
 			{ATTACHMENT_MENU_TEXT.SYSTEM_MESSAGE}
 		</InsetListRow>
-
-		{#if chatFormActions.onWorkingDirectoryClick}
-			<InsetListRow
-				chevron
-				icon={Folder}
-				onclick={() => {
-					drawerOpen = false;
-					chatFormActions.onWorkingDirectoryClick?.();
-				}}
-			>
-				<span class="shrink-0">{ATTACHMENT_MENU_TEXT.WORKING_DIRECTORY}</span>
-
-				<span class="min-w-0 flex-1 truncate text-right text-body-sm text-muted-foreground">
-					{chatFormActions.workingDirectory ?? ATTACHMENT_MENU_TEXT.NONE}
-				</span>
-			</InsetListRow>
-		{/if}
-
-		<!-- a plain chat has no tools to pick -->
-		{#if agenticMode.enabled}
-			<InsetListRow chevron icon={PencilRuler} onclick={() => push({ id: AddSheetPage.TOOLS })}>
-				<span class="flex-1">{ATTACHMENT_MENU_TEXT.TOOLS}</span>
-
-				{#if toolsPanel.totalToolCount > 0}
-					<span class="text-body-sm text-muted-foreground tabular-nums">
-						{enabledToolCount}/{toolsPanel.totalToolCount}
-					</span>
-				{/if}
-			</InsetListRow>
-		{/if}
 	</InsetList>
-{/snippet}
 
-{#snippet toolsPage()}
-	{#if toolsPanel.totalToolCount === 0}
-		<InsetList class="px-4 py-4 text-body-sm text-muted-foreground">
-			{#if toolsStore.loading}
-				<span class="flex items-center justify-center gap-2">
-					<Loader2 class="{ICON_CLASS_DEFAULT} animate-spin" />
+	<!-- what llama-server's tools add: the computer's section, then the other groups -->
+	{#if agenticMode.fromServer && computerGroup}
+		<InsetList>
+			<InsetListRow as="label" icon={TOOL_ENVIRONMENT_UI[ToolEnvironment.COMPUTER].icon}>
+				<span class="flex-1">{computerGroup.label}</span>
 
-					{ATTACHMENT_MENU_TEXT.LOADING_TOOLS}
-				</span>
-			{:else if toolsStore.error && !toolsStore.isToolsEndpointUnreachable}
-				<span class="text-center">{ATTACHMENT_MENU_TEXT.TOOLS_FAILED}</span>
-			{:else}
-				<span class="flex gap-2">
-					<Info class="mt-0.5 {ICON_CLASS_DEFAULT} shrink-0" />
+				{@render groupSwitch(computerGroup)}
+			</InsetListRow>
 
-					<span>{toolsPanel.noToolsInfoMessage ?? ATTACHMENT_MENU_TEXT.NO_TOOLS}</span>
-				</span>
+			{#if computerOn}
+				{#if chatFormActions.onWorkingDirectoryClick}
+					<InsetListRow
+						chevron
+						icon={Folder}
+						onclick={() => {
+							drawerOpen = false;
+							chatFormActions.onWorkingDirectoryClick?.();
+						}}
+					>
+						<span class="shrink-0">{ATTACHMENT_MENU_TEXT.WORKING_DIRECTORY}</span>
+
+						<span class="min-w-0 flex-1 truncate text-right text-body-sm text-muted-foreground">
+							{chatFormActions.workingDirectory ?? ATTACHMENT_MENU_TEXT.NONE}
+						</span>
+					</InsetListRow>
+				{/if}
+
+				<InsetListRow
+					chevron
+					icon={PencilRuler}
+					onclick={() => push({ groupKey: computerGroup.key, id: AddSheetPage.TOOL_GROUP })}
+				>
+					<span class="flex-1">{ATTACHMENT_MENU_TEXT.TOOLS}</span>
+
+					<span class="text-body-sm text-muted-foreground tabular-nums">
+						{toolsPanel.getEnabledToolCount(computerGroup)}/{computerGroup.tools.length}
+					</span>
+				</InsetListRow>
 			{/if}
 		</InsetList>
-	{:else}
-		{#if toolsPanel.categoryGroups.length > 0}
-			<InsetList>
-				{#each toolsPanel.categoryGroups as group (group.key)}
-					{@render groupRow(group)}
-				{/each}
-			</InsetList>
-		{/if}
+	{/if}
 
-		{#if toolsPanel.providerGroups.length > 0}
-			<InsetList title={ATTACHMENT_MENU_TEXT.MCP_SERVERS}>
-				{#each toolsPanel.providerGroups as group (group.key)}
-					{@render groupRow(group)}
-				{/each}
-			</InsetList>
-		{/if}
+	{#if agenticMode.fromServer && toolsPanel.otherGroups.length > 0}
+		<InsetList>
+			{#each toolsPanel.otherGroups as group (group.key)}
+				{@render groupRow(group)}
+			{/each}
+		</InsetList>
 	{/if}
 {/snippet}
 

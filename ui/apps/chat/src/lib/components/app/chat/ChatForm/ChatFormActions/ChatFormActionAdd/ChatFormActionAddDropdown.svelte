@@ -3,7 +3,7 @@
 	import * as DropdownMenu from '@ggml-org/llama-ui/ui/dropdown-menu';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
 	import { cn } from '@ggml-org/llama-ui/utils';
-	import { File, Folder, MessageSquare, Plus } from '@lucide/svelte';
+	import { File, MessageSquare, Plus } from '@lucide/svelte';
 	import { ChatFormActionAddToolsSubmenu } from '#lib/components/app/index.ts';
 	import {
 		ATTACHMENT_FILE_ITEMS,
@@ -85,7 +85,7 @@
 						)}
 						disabled={chatFormActions.disabled}
 					>
-						<span class="sr-only">{attachmentTooltipText(agenticMode.enabled)}</span>
+						<span class="sr-only">{attachmentTooltipText(agenticMode.fromServer)}</span>
 
 						<Plus class={ICON_CLASS_DEFAULT} />
 					</DropdownMenu.Trigger>
@@ -93,7 +93,7 @@
 			</Tooltip.Trigger>
 
 			<Tooltip.Content>
-				<p>{attachmentTooltipText(agenticMode.enabled)}</p>
+				<p>{attachmentTooltipText(agenticMode.fromServer)}</p>
 			</Tooltip.Content>
 		</Tooltip.Root>
 
@@ -146,23 +146,15 @@
 				<span>{ATTACHMENT_MENU_TEXT.SYSTEM_MESSAGE}</span>
 			</DropdownMenu.Item>
 
-			{#if chatFormActions.onWorkingDirectoryClick}
-				<DropdownMenu.Item
-					class="flex cursor-pointer items-center gap-2"
-					onclick={() => {
+			<!-- what llama-server's tools add: the computer's section, then the other groups -->
+			{#if agenticMode.fromServer}
+				<ChatFormActionAddToolsSubmenu
+					onWorkingDirectory={() => {
 						// the picker takes the focus, not the menu's trigger
 						suppressCloseAutoFocus = true;
 						chatFormActions.onWorkingDirectoryClick?.();
 					}}
-				>
-					<Folder class={ICON_CLASS_DEFAULT} />
-
-					<span class="truncate">{chatFormActions.workingDirectoryLabel}</span>
-				</DropdownMenu.Item>
-			{/if}
-
-			{#if agenticMode.enabled}
-				<ChatFormActionAddToolsSubmenu />
+				/>
 			{/if}
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>

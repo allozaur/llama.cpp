@@ -1,4 +1,5 @@
 import { DEFAULT_AGENTIC_CONFIG } from './agentic.constants';
+import { AGENTIC_ENABLED } from './app.constants';
 import { CLI_FLAGS } from './cli-flags.constants';
 import { COMPACTION } from './compaction.constants';
 import { DEFAULT_MCP_CONFIG } from './mcp.constants';
@@ -919,15 +920,19 @@ function toSettingsSection(section: SettingsSectionEntry): SettingsSection {
 /** Sidebar sections in custom display order (the registry array order). */
 export const SETTINGS_CHAT_SECTIONS: SettingsSection[] = SETTINGS_REGISTRY.map(toSettingsSection);
 
-/** The sections to show: without the agentic features there are no tools, no loop and no MCP to set up, which are all in Tools and Agentic. */
-export function settingsChatSections(agentic: boolean): SettingsSection[] {
-	if (agentic) return SETTINGS_CHAT_SECTIONS;
+/**
+ * The sections to show. Tools lists what the model can call, the tools that run in the browser
+ * at least, so only a chat-only build is without it. Agentic sets up what llama-server offers
+ * (MCP, the loop's limits), so it waits for a server that offers it.
+ */
+export function settingsChatSections(serverOffersTools: boolean): SettingsSection[] {
+	return SETTINGS_CHAT_SECTIONS.filter((section) => {
+		if (section.slug === SETTINGS_SECTION_SLUGS.TOOLS) return AGENTIC_ENABLED;
 
-	return SETTINGS_CHAT_SECTIONS.filter(
-		(section) =>
-			section.slug !== SETTINGS_SECTION_SLUGS.TOOLS &&
-			section.slug !== SETTINGS_SECTION_SLUGS.AGENTIC
-	);
+		if (section.slug === SETTINGS_SECTION_SLUGS.AGENTIC) return serverOffersTools;
+
+		return true;
+	});
 }
 
 /** INPUT-type settings whose value is a number. */

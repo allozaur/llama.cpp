@@ -6,10 +6,11 @@
 	import { TruncatedText } from '#lib/components/app/index.ts';
 	import {
 		ICON_CLASS_DEFAULT,
+		TOOL_ENVIRONMENT_UI,
 		TOOL_SETTINGS_TEXT,
 		TOOL_SHOWN_ARG_PICK
 	} from '#lib/constants/index.ts';
-	import { useToolSettings } from '#lib/hooks/use-tool-settings.svelte.ts';
+	import { toolEnvironment, useToolSettings } from '#lib/hooks/use-tool-settings.svelte.ts';
 	import { conversationsStore, permissionsStore, toolsStore } from '#lib/stores/index.ts';
 	import { getToolArgNames, getToolDisplay } from '#lib/utils/index.ts';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -17,7 +18,7 @@
 	const toolSettings = useToolSettings();
 
 	let expandedGroups = new SvelteSet<string>();
-	let groups = $derived(toolsStore.toolGroups);
+	let groups = $derived(toolSettings.groups);
 
 	function toggleExpanded(key: string) {
 		if (expandedGroups.has(key)) {
@@ -51,16 +52,17 @@
 					{/if}
 
 					<Checkbox
-						checked={conversationsStore.preferences.isGroupChecked(group)}
-						onCheckedChange={() => void conversationsStore.preferences.toggleGroup(group)}
+						checked={toolSettings.isGroupChecked(group)}
+						onCheckedChange={() => toolSettings.toggleGroup(group)}
 						onclick={(e) => e.stopPropagation()}
 					/>
 
-					{@const GroupIdentity = toolsStore.getGroupIdentity(group)}
+					{@const member = group.members[0]}
+					{@const GroupIdentity = toolsStore.getGroupIdentity(member)}
 
 					<span class="inline-flex min-w-0 items-center gap-1.5 font-medium">
-						{#if GroupIdentity && group.serverId}
-							<GroupIdentity groupId={group.serverId} label={group.label} />
+						{#if GroupIdentity && member.serverId}
+							<GroupIdentity groupId={member.serverId} label={group.label} />
 						{:else}
 							<TruncatedText class="font-medium" text={group.label} />
 						{/if}
@@ -98,6 +100,7 @@
 							{@const permissionKey = entry.key}
 							{@const isAlwaysAllowed = permissionsStore.hasTool(permissionKey)}
 							{@const shownArg = toolSettings.shownArgPick(toolName)}
+							{@const environment = toolEnvironment(entry)}
 
 							<div
 								class="flex items-center gap-2 rounded px-2 py-1.5 text-body-sm hover:bg-muted/50"
@@ -108,6 +111,19 @@
 									{/if}
 
 									<TruncatedText class="min-w-0" showTooltip={true} text={displayLabel} />
+
+									{#if environment}
+										{@const where = TOOL_ENVIRONMENT_UI[environment]}
+
+										<span
+											class="flex shrink-0 items-center gap-1 text-caption text-muted-foreground"
+											title={where.description}
+										>
+											<where.icon class="size-icon-sm" />
+
+											{where.label}
+										</span>
+									{/if}
 								</span>
 
 								<div class="flex w-16 shrink-0 justify-center">

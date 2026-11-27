@@ -1,11 +1,33 @@
 import {
+	BUILT_IN_TOOLS_GROUP_KEY,
+	BUILT_IN_TOOLS_LABEL,
 	SETTINGS_KEYS,
 	TOOL_CALL_SHOWN_ARG_NONE,
+	TOOL_ENVIRONMENT_UI,
 	TOOL_SETTINGS_TEXT,
-	TOOL_SHOWN_ARG_PICK
+	TOOL_SHOWN_ARG_PICK,
+	TOOL_SOURCE_ENVIRONMENT
 } from '#lib/constants/index.ts';
-import { conversationsStore, settingsStore } from '#lib/stores/index.ts';
+import type { ToolEnvironment } from '#lib/enums/index.ts';
+import { conversationsStore, settingsStore, toolsStore } from '#lib/stores/index.ts';
+import type { ToolEntry, ToolGroup } from '#lib/types/index.ts';
 import { parseToolCallShownArgOverrides } from '#lib/utils/index.ts';
+
+/** A group as the Tools settings list it: one or more groups of the tool policy shown as one. */
+export interface ToolSettingsGroup {
+	key: string;
+	label: string;
+	/** The policy groups it stands for: switching it switches each of them. */
+	members: ToolGroup[];
+	tools: ToolEntry[];
+}
+
+const ENVIRONMENT_ORDER = Object.keys(TOOL_ENVIRONMENT_UI) as ToolEnvironment[];
+
+/** Where a built-in tool runs; undefined for a connector's tool or a custom one. */
+export function toolEnvironment(entry: ToolEntry): ToolEnvironment | undefined {
+	return entry.serverId ? undefined : TOOL_SOURCE_ENVIRONMENT[entry.source];
+}
 
 /**
  * State of the Tools settings, for the desktop's table and the phone sheet's pages: which argument
@@ -25,8 +47,49 @@ export function useToolSettings() {
 			? TOOL_SETTINGS_TEXT.SCOPE_CONVERSATION
 			: TOOL_SETTINGS_TEXT.SCOPE_NEW
 	);
+	// the tools Llama Chat comes with are one group, in the order of where they run; the policy
+	// keeps a group per place, so that the + menu can switch the computer's tools alone
+	const groups = $derived.by((): ToolSettingsGroup[] => {
+		// one read: the store builds the groups anew each time
+		const all = toolsStore.toolGroups;
+		const builtIn = all
+			.filter((group) => !group.serverId && TOOL_SOURCE_ENVIRONMENT[group.source])
+			.sort(
+				(a, b) =>
+					ENVIRONMENT_ORDER.indexOf(TOOL_SOURCE_ENVIRONMENT[a.source]!) -
+					ENVIRONMENT_ORDER.indexOf(TOOL_SOURCE_ENVIRONMENT[b.source]!)
+			);
+		const others = all.filter((group) => !builtIn.includes(group));
+
+		return [
+			...(builtIn.length > 0
+				? [
+						{
+							key: BUILT_IN_TOOLS_GROUP_KEY,
+							label: BUILT_IN_TOOLS_LABEL,
+							members: builtIn,
+							tools: builtIn.flatMap((group) => group.tools)
+						}
+					]
+				: []),
+			...others.map((group) => ({
+				key: group.key,
+				label: group.label,
+				members: [group],
+				tools: group.tools
+			}))
+		];
+	});
+
+	function isGroupChecked(group: ToolSettingsGroup): boolean {
+		return group.members.some((member) => conversationsStore.preferences.isGroupChecked(member));
+	}
 
 	return {
+		get groups() {
+			return groups;
+		},
+		isGroupChecked,
 		get scopeNote() {
 			return scopeNote;
 		},
@@ -56,6 +119,16 @@ export function useToolSettings() {
 			if (own === undefined) return TOOL_SHOWN_ARG_PICK.DEFAULT;
 
 			return own === TOOL_CALL_SHOWN_ARG_NONE ? TOOL_SHOWN_ARG_PICK.NONE : own;
+		},
+		/** Switch every policy group it stands for off, or all of them on when none is. */
+		toggleGroup(group: ToolSettingsGroup) {
+			const turnOn = !isGroupChecked(group);
+
+			for (const member of group.members) {
+				if (conversationsStore.preferences.isGroupChecked(member) !== turnOn) {
+					void conversationsStore.preferences.toggleGroup(member);
+				}
+			}
 		}
 	};
 }

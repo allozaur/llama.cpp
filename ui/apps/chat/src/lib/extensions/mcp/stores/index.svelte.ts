@@ -777,7 +777,7 @@ class MCPStore implements McpHealthHost {
 
 	getServers(): MCPServerSettingsEntry[] {
 		// a plain chat keeps the saved servers and connects to none
-		if (!agenticMode.enabled) return [];
+		if (!agenticMode.fromServer) return [];
 
 		const raw = settingsStore.config.mcpServers;
 
