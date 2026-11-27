@@ -28,7 +28,6 @@
 		SettingsHuggingFaceAccount
 	} from '#lib/components/app/settings/index.ts';
 	import {
-		AGENTIC_ENABLED,
 		NUMERIC_FIELDS,
 		POSITIVE_INTEGER_FIELDS,
 		SETTINGS_API_KEY_FIELDS,
@@ -109,7 +108,7 @@
 	// the data in a group of its own
 	const mcpSections = $derived(
 		settingsChatSections(
-			agenticMode.enabled,
+			agenticMode.fromServer,
 			Boolean(settingsStore.config[SETTINGS_KEYS.ENABLE_MCP]),
 			false
 		).filter((entry) => entry.slug === SETTINGS_SECTION_SLUGS.EXTENSIONS)
@@ -125,7 +124,7 @@
 	// every other setting, in sections by topic: the agent's only on a server that runs agents, the
 	// tools' in a plain chat too; a setting for another kind of device is left out
 	const advancedSections = $derived(
-		settingsAdvancedSections(agenticMode.enabled, toolsStore.isAvailable)
+		settingsAdvancedSections(agenticMode.fromServer, toolsStore.isAvailable)
 			.map((entry) => ({
 				...entry,
 				groups: entry.groups
@@ -472,7 +471,7 @@
 		/>
 	{/if}
 
-	{#if AGENTIC_ENABLED}
+	{#if agenticMode.fromServer}
 		<SettingsChatFieldsInset
 			fields={SETTINGS_FEATURE_FIELDS}
 			localConfig={config}

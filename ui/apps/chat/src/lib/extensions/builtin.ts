@@ -15,7 +15,7 @@ export const BUILT_IN_EXTENSIONS: ExtensionManifest[] = AGENTIC_ENABLED
 	? [
 			{
 				available: () =>
-					agenticMode.enabled || agenticMode.settled ? agenticMode.enabled : undefined,
+					agenticMode.fromServer || agenticMode.settled ? agenticMode.fromServer : undefined,
 				description: 'Connect MCP servers and use their tools, prompts and resources in chats.',
 				id: 'mcp',
 				load: () => import('./mcp'),

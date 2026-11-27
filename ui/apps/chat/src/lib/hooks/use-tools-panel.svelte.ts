@@ -1,4 +1,5 @@
-import { CLI_FLAGS } from '#lib/constants/index.ts';
+import { CLI_FLAGS, TOOL_SOURCE_ENVIRONMENT } from '#lib/constants/index.ts';
+import { ToolEnvironment, ToolSource } from '#lib/enums/index.ts';
 import type { ToolProviderEmptyHint } from '#lib/extensions/index.ts';
 import { conversationsStore, toolsStore } from '#lib/stores/index.ts';
 import type { ToolEntry, ToolGroup } from '#lib/types/index.ts';
@@ -12,6 +13,10 @@ export interface UseToolsPanelReturn {
 	readonly providerHints: ToolProviderEmptyHint[];
 	readonly totalToolCount: number;
 	readonly noToolsInfoMessage: string | null;
+	/** The tools of the machine llama-server runs on: the Computer section of the + menu. */
+	readonly computerGroup: ToolGroup | undefined;
+	/** Every other group listed: MCP servers' and custom tools. */
+	readonly otherGroups: ToolGroup[];
 	isGroupChecked(group: ToolGroup): boolean;
 	getEnabledToolCount(group: ToolGroup): number;
 	getGroupCheckState(group: ToolGroup): { checked: boolean; indeterminate: boolean };
@@ -39,10 +44,18 @@ export interface UseToolsPanelReturn {
  */
 export function useToolsPanel(): UseToolsPanelReturn {
 	const expandedGroups = new SvelteSet<string>();
-	const groups = $derived(toolsStore.toolGroups);
+	// the tools that run in the browser are always on and not listed
+	const groups = $derived(
+		toolsStore.toolGroups.filter((g) => g.source !== ToolSource.BROWSER || !!g.serverId)
+	);
 	// groups without an id are 1:1 with tool categories; a provider's tools group by id
 	const categoryGroups = $derived(groups.filter((g) => !g.serverId));
 	const providerGroups = $derived(groups.filter((g) => !!g.serverId));
+	const computerGroup = $derived(
+		categoryGroups.find(
+			(group) => TOOL_SOURCE_ENVIRONMENT[group.source] === ToolEnvironment.COMPUTER
+		)
+	);
 	const providerHints = $derived(
 		toolsStore.providers.flatMap((provider) => provider.emptyHint?.() ?? [])
 	);
@@ -50,7 +63,7 @@ export function useToolsPanel(): UseToolsPanelReturn {
 	const noToolsInfoMessage = $derived.by(() => {
 		if (toolsStore.loading) return null;
 
-		if (toolsStore.toolGroups.length > 0) return null;
+		if (groups.length > 0) return null;
 
 		const message = [
 			`To enable Server Tools you need to run llama-server with ${CLI_FLAGS.TOOLS} all or ${CLI_FLAGS.TOOLS} <name> flag.`,
@@ -140,6 +153,9 @@ export function useToolsPanel(): UseToolsPanelReturn {
 		get categoryGroups() {
 			return categoryGroups;
 		},
+		get computerGroup() {
+			return computerGroup;
+		},
 		expandedGroups,
 		getEnabledToolCount,
 		getFavicon,
@@ -151,6 +167,9 @@ export function useToolsPanel(): UseToolsPanelReturn {
 		isToolParentDisabled,
 		get noToolsInfoMessage() {
 			return noToolsInfoMessage;
+		},
+		get otherGroups() {
+			return [...categoryGroups, ...providerGroups].filter((group) => group !== computerGroup);
 		},
 		get providerGroups() {
 			return providerGroups;

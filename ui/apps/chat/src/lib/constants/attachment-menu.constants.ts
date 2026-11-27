@@ -57,8 +57,8 @@ export const ATTACHMENT_FILE_ITEMS: AttachmentMenuItem[] = [
 ];
 
 /**
- * What the add button offers: tools only while chats get tools, and MCP servers only while
- * Enable MCP is on too.
+ * What the add button offers: tools only with the agentic features on, and MCP servers only
+ * while Enable MCP is on too.
  */
 export function attachmentTooltipText(tools: boolean, mcp = tools): string {
 	if (!tools) return 'Add files or prompts';

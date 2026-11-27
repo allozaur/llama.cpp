@@ -16,7 +16,7 @@ import { MCPService } from '../services/mcp.service';
 import { MCPHealthCheckManager, type McpHealthHost } from './health.svelte';
 import { mcpResourceStore } from './resources.svelte';
 import type { ListChangedHandlers } from '@modelcontextprotocol/client';
-import { AGENTIC_ENABLED, SETTINGS_KEYS } from '#lib/constants/index.ts';
+import { SETTINGS_KEYS } from '#lib/constants/index.ts';
 import {
 	CACHE,
 	DEFAULT_MCP_CONFIG,
@@ -24,6 +24,7 @@ import {
 	MCP_SERVER_ID_PREFIX
 } from '#lib/constants/index.ts';
 import { ColorMode, HealthCheckStatus, MCPConnectionPhase, MCPRefType } from '#lib/enums/index.ts';
+import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
 import { serverStore } from '#lib/stores/llama-server.svelte.ts';
 import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
 import type { DatabaseMessageExtraMcpResource } from '#lib/types/database.js';
@@ -775,8 +776,8 @@ class MCPStore implements McpHealthHost {
 	}
 
 	getServers(): MCPServerSettingsEntry[] {
-		// a chat-only build keeps the saved servers and connects to none
-		if (!AGENTIC_ENABLED) return [];
+		// a plain chat keeps the saved servers and connects to none
+		if (!agenticMode.fromServer) return [];
 
 		const raw = settingsStore.config.mcpServers;
 

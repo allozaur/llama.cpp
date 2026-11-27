@@ -985,27 +985,26 @@ export const SETTINGS_ESSENTIAL_FIELDS: SettingsFieldConfig[] = FIRST_LEVEL_FIEL
 ).sort((a, b) => ESSENTIAL_TYPE_ORDER.indexOf(a.type) - ESSENTIAL_TYPE_ORDER.indexOf(b.type));
 
 /**
- * The sections to show: without the agentic features there are no server tools and no agent to
- * set up, which are in Tools and Agent. MCP shows while Enable MCP is on, for a plain chat too.
+ * The sections to show. Tools lists what the model can call, the tools that run in the browser
+ * at least, so only a chat-only build is without it. Agent sets up what llama-server offers
+ * (MCP, the loop's limits), so it waits for a server that offers it, and so does MCP, which
+ * shows while Enable MCP is on.
  */
 export function settingsChatSections(
-	agentic: boolean,
+	serverOffersTools: boolean,
 	mcpServersEnabled = true,
 	showAdvanced = true
 ): SettingsSection[] {
 	return SETTINGS_CHAT_SECTIONS.filter((section) => {
 		if (!showAdvanced && !ESSENTIAL_SECTION_SLUGS.includes(section.slug)) return false;
 
+		if (section.slug === SETTINGS_SECTION_SLUGS.TOOLS) return AGENTIC_ENABLED;
+
 		if (section.slug === SETTINGS_SECTION_SLUGS.EXTENSIONS) {
-			return AGENTIC_ENABLED && mcpServersEnabled;
+			return AGENTIC_ENABLED && serverOffersTools && mcpServersEnabled;
 		}
 
-		if (
-			section.slug === SETTINGS_SECTION_SLUGS.TOOLS ||
-			section.slug === SETTINGS_SECTION_SLUGS.AGENTIC
-		) {
-			return agentic;
-		}
+		if (section.slug === SETTINGS_SECTION_SLUGS.AGENTIC) return serverOffersTools;
 
 		return true;
 	});

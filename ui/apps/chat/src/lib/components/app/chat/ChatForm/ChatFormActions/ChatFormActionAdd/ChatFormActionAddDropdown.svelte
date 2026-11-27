@@ -3,11 +3,8 @@
 	import * as DropdownMenu from '@ggml-org/llama-ui/ui/dropdown-menu';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
 	import { cn } from '@ggml-org/llama-ui/utils';
-	import { File, Folder, MessageSquare, Plus } from '@lucide/svelte';
-	import {
-		ChatFormActionAddMcpServersSubmenu,
-		ChatFormActionAddToolsSubmenu
-	} from '#lib/components/app/index.ts';
+	import { File, MessageSquare, Plus } from '@lucide/svelte';
+	import { ChatFormActionAddToolsSubmenu } from '#lib/components/app/index.ts';
 	import {
 		ATTACHMENT_FILE_ITEMS,
 		ATTACHMENT_MENU_TEXT,
@@ -20,7 +17,8 @@
 	import { getChatFormActionsContext } from '#lib/contexts/index.ts';
 	import { AttachmentAction, AttachmentItemEnabledWhen, ModelModality } from '#lib/enums/index.ts';
 	import { useAttachmentMenu } from '#lib/hooks/use-attachment-menu.svelte.ts';
-	import { settingsStore, toolsStore } from '#lib/stores/index.ts';
+	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
+	import { settingsStore } from '#lib/stores/index.ts';
 	import type { Component } from 'svelte';
 
 	interface Props {
@@ -92,7 +90,7 @@
 						)}
 						disabled={chatFormActions.disabled}
 					>
-						<span class="sr-only">{attachmentTooltipText(toolsStore.isAvailable, isMcpOn)}</span>
+						<span class="sr-only">{attachmentTooltipText(agenticMode.fromServer, isMcpOn)}</span>
 
 						<Plus class={ICON_CLASS_DEFAULT} />
 					</DropdownMenu.Trigger>
@@ -100,7 +98,7 @@
 			</Tooltip.Trigger>
 
 			<Tooltip.Content>
-				<p>{attachmentTooltipText(toolsStore.isAvailable, isMcpOn)}</p>
+				<p>{attachmentTooltipText(agenticMode.fromServer, isMcpOn)}</p>
 			</Tooltip.Content>
 		</Tooltip.Root>
 
@@ -153,33 +151,20 @@
 				<span>{ATTACHMENT_MENU_TEXT.SYSTEM_MESSAGE}</span>
 			</DropdownMenu.Item>
 
-			{#if chatFormActions.onWorkingDirectoryClick}
-				<DropdownMenu.Item
-					class="flex cursor-pointer items-center gap-2"
-					onclick={() => {
-						// the picker takes the focus, not the menu's trigger
-						suppressCloseAutoFocus = true;
-						chatFormActions.onWorkingDirectoryClick?.();
-					}}
-				>
-					<Folder class={ICON_CLASS_DEFAULT} />
-
-					<span class="truncate">{chatFormActions.workingDirectoryLabel}</span>
-				</DropdownMenu.Item>
-			{/if}
-
-			<!-- every chat has the browser's tools, a plain one too, and the MCP servers while Enable
-			     MCP is on, with or without llama-server's agentic features -->
-			{#if toolsStore.isAvailable}
+			<!-- what llama-server's tools add: the computer's section, then the other groups -->
+			{#if agenticMode.fromServer}
 				<ChatFormActionAddToolsSubmenu
 					onTools={() => {
 						// the panel takes the focus, not the menu's trigger
 						suppressCloseAutoFocus = true;
 						chatFormActions.onToolsClick?.();
 					}}
+					onWorkingDirectory={() => {
+						// the picker takes the focus, not the menu's trigger
+						suppressCloseAutoFocus = true;
+						chatFormActions.onWorkingDirectoryClick?.();
+					}}
 				/>
-
-				<ChatFormActionAddMcpServersSubmenu />
 			{/if}
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>

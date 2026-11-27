@@ -146,7 +146,10 @@ const SETTINGS_ADVANCED_LAYOUT: SettingsLayoutSection[] = [
 	{
 		groups: [
 			{
-				keys: [SETTINGS_KEYS.SHOW_MODELS_MANAGER, SETTINGS_KEYS.USE_HUGGING_FACE_HUB],
+				keys: [
+					SETTINGS_KEYS.SHOW_MODELS_MANAGER,
+					SETTINGS_KEYS.USE_HUGGING_FACE_HUB
+				],
 				title: 'Models manager'
 			},
 			{
@@ -246,10 +249,10 @@ export const SETTINGS_API_KEY_FIELDS: SettingsFieldConfig[] = SETTINGS_CHAT_SECT
 
 /**
  * The advanced settings' sections with their fields: the agent's only on a server that runs
- * agents, the tools' while chats get tools (in a plain chat too, the browser's and the MCP
- * servers'). A section or group left with no field is dropped, unless the section draws its own
- * page; a registry setting no group names is listed under Other in the first section. The API key
- * is never here: General lists it for a server that asks for one.
+ * agents, the tools' while chats get tools (in a plain chat too, the browser's). A section or
+ * group left with no field is dropped, unless the section draws its own page; a registry setting
+ * no group names is listed under Other in the first section. The API key is never here: General
+ * lists it for a server that asks for one.
  * @param serverRunsAgents - The server offers the agentic features
  * @param chatsGetTools - Chats get tools, the browser's at least
  */
