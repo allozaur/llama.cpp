@@ -17,6 +17,7 @@
 		MODALITY_ICONS,
 		SHEET_SHORT_HEIGHT_CLASS
 	} from '#lib/constants/index.ts';
+	import { Paperclip } from '@lucide/svelte';
 	import { getChatFormActionsContext } from '#lib/contexts/index.ts';
 	import {
 		AddSheetPage,
@@ -185,7 +186,7 @@
 			</InsetListRow>
 		{/if}
 
-		<InsetListRow onclick={handleAddFiles}>
+		<InsetListRow icon={Paperclip} onclick={handleAddFiles}>
 			<span class="flex-1">{ATTACHMENT_MENU_TEXT.ADD_FILES}</span>
 
 			{#if supportedModalities.length > 0}
