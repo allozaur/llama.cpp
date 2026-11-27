@@ -69,6 +69,7 @@ export const ATTACHMENT_MENU_TEXT = {
 	BACK: 'Back',
 	CAMERA: 'Camera',
 	CLOSE: 'Close',
+	CONNECTORS: 'Connectors',
 	DESCRIPTION: 'Add files, system prompt or pick the tools the model may call',
 	DISABLE_GROUP: (group: string) => `Disable ${group}`,
 	ENABLE_GROUP: (group: string) => `Enable ${group}`,

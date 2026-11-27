@@ -219,6 +219,7 @@ export { default as ChatFormActionReasoning } from './ChatForm/ChatFormActions/C
  * <ChatFormActionAddToolsSubmenu />
  * ```
  */
+export { default as ChatFormActionAddConnectorsSubmenu } from './ChatForm/ChatFormActions/ChatFormActionAdd/ChatFormActionAddConnectorsSubmenu.svelte';
 export { default as ChatFormActionAddToolsSubmenu } from './ChatForm/ChatFormActions/ChatFormActionAdd/ChatFormActionAddToolsSubmenu.svelte';
 
 /**
