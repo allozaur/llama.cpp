@@ -74,6 +74,8 @@ export const ATTACHMENT_MENU_TEXT = {
 	DISABLE_GROUP: (group: string) => `Disable ${group}`,
 	ENABLE_GROUP: (group: string) => `Enable ${group}`,
 	LOADING_TOOLS: 'Loading tools...',
+	MANAGE_CONNECTORS: 'Manage connectors',
+	MANAGE_TOOLS: 'Manage tools',
 	MCP_SERVERS: 'MCP Servers',
 	NO_TOOLS: 'No tools available',
 	NONE: 'None',

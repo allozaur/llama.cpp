@@ -175,6 +175,23 @@
 	let selectedIds = new SvelteSet<string>();
 
 	let settingsDialogOpen = $state(false);
+	let settingsInitialSection = $state<string | undefined>(undefined);
+
+	// a menu's "Manage …" row asks for a section; a phone's sheet opens at its root
+	$effect(() => {
+		const slug = uiStore.settingsSectionRequest;
+
+		if (!slug) return;
+
+		uiStore.settingsSectionRequest = null;
+
+		if (isOnMobile) {
+			settingsSheetOpen = true;
+		} else {
+			settingsInitialSection = slug;
+			settingsDialogOpen = true;
+		}
+	});
 	// a phone's settings: a sheet over the page, where a desktop or tablet opens the dialog
 	let settingsSheetOpen = $state(false);
 	let renameDraft = $state('');
@@ -774,7 +791,7 @@
 	onConfirm={handleDeleteConfirm}
 />
 
-<DialogSettingsChat bind:open={settingsDialogOpen} />
+<DialogSettingsChat bind:open={settingsDialogOpen} initialSection={settingsInitialSection} />
 
 {#if isOnMobile}
 	<SettingsSheet bind:open={settingsSheetOpen} />

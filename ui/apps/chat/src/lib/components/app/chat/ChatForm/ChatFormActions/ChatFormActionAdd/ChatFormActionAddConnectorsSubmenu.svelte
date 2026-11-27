@@ -1,8 +1,10 @@
 <script lang="ts">
 	import * as DropdownMenu from '@ggml-org/llama-ui/ui/dropdown-menu';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
-	import { ATTACHMENT_MENU_TEXT } from '#lib/constants/index.ts';
+	import { ATTACHMENT_MENU_TEXT, SETTINGS_SECTION_SLUGS } from '#lib/constants/index.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
+	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
+	import { uiStore } from '#lib/stores/index.ts';
 
 	const toolsPanel = useToolsPanel();
 
@@ -10,7 +12,7 @@
 	const connectors = $derived(toolsPanel.otherGroups);
 </script>
 
-{#if connectors.length > 0}
+{#if agenticMode.fromServer}
 	<DropdownMenu.Sub onOpenChange={(open) => open && toolsPanel.handleOpen()}>
 		<DropdownMenu.SubTrigger class="flex cursor-pointer items-center gap-2">
 			<span class="flex-1">{ATTACHMENT_MENU_TEXT.CONNECTORS}</span>
@@ -37,6 +39,16 @@
 				</DropdownMenu.Item>
 			{/each}
 
+			{#if connectors.length > 0}
+				<DropdownMenu.Separator />
+			{/if}
+
+			<DropdownMenu.Item
+				class="cursor-pointer"
+				onSelect={() => uiStore.openSettingsSection(SETTINGS_SECTION_SLUGS.EXTENSIONS)}
+			>
+				<span>{ATTACHMENT_MENU_TEXT.MANAGE_CONNECTORS}</span>
+			</DropdownMenu.Item>
 		</DropdownMenu.SubContent>
 	</DropdownMenu.Sub>
 {/if}

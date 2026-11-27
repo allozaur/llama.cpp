@@ -2,9 +2,14 @@
 	import * as DropdownMenu from '@ggml-org/llama-ui/ui/dropdown-menu';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
 	import { Check } from '@lucide/svelte';
-	import { ATTACHMENT_MENU_TEXT, ICON_CLASS_DEFAULT } from '#lib/constants/index.ts';
+	import {
+		ATTACHMENT_MENU_TEXT,
+		ICON_CLASS_DEFAULT,
+		SETTINGS_SECTION_SLUGS
+	} from '#lib/constants/index.ts';
 	import { getChatFormActionsContext } from '#lib/contexts/index.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
+	import { uiStore } from '#lib/stores/index.ts';
 	import type { ToolGroup } from '#lib/types/index.ts';
 	import { getToolDisplay } from '#lib/utils/index.ts';
 
@@ -78,6 +83,15 @@
 							{/if}
 						</DropdownMenu.Item>
 					{/each}
+
+					<DropdownMenu.Separator />
+
+					<DropdownMenu.Item
+						class="cursor-pointer"
+						onSelect={() => uiStore.openSettingsSection(SETTINGS_SECTION_SLUGS.TOOLS)}
+					>
+						<span>{ATTACHMENT_MENU_TEXT.MANAGE_TOOLS}</span>
+					</DropdownMenu.Item>
 				</DropdownMenu.SubContent>
 			</DropdownMenu.Sub>
 		</div>

@@ -119,6 +119,7 @@ class UiStore {
 	modelsSelectorCloseSignal = $state(0);
 	/** The settings action of an extension whose dialog is open, by id; `null` while none is. */
 	settingsActionOpenId = $state<string | null>(null);
+	settingsSectionRequest = $state<string | null>(null);
 	/** Section ids in the order the user dragged them into, kept across reloads. */
 	sidebarSectionOrder = $state<string[]>(loadSidebarSectionOrder());
 	/** Expanded desktop sidebar width in px; null keeps the stylesheet default. */
@@ -255,6 +256,11 @@ class UiStore {
 		if (!this.isModelsManagerShown || this.isModelsPageOpen) return;
 
 		void goto(resolve(ROUTES.MODELS));
+	}
+
+	/** Asks for the settings dialog open on a section; the sidebar, which owns the dialog, takes it. */
+	openSettingsSection(slug: string): void {
+		this.settingsSectionRequest = slug;
 	}
 
 	/** Open the dialog of a settings action an extension contributed. */
