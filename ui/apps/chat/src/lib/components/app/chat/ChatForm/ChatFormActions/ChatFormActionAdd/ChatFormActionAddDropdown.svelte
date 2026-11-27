@@ -5,7 +5,7 @@
 	import * as DropdownMenu from '@ggml-org/llama-ui/ui/dropdown-menu';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
 	import { cn } from '@ggml-org/llama-ui/utils';
-	import { MessageSquare, Plus } from '@lucide/svelte';
+	import { MessageSquare, Paperclip, Plus } from '@lucide/svelte';
 	import {
 		ATTACHMENT_FILE_ITEMS,
 		ATTACHMENT_MENU_TEXT,
@@ -117,6 +117,8 @@
 				class="flex cursor-pointer items-center gap-2"
 				onclick={() => attachmentMenu.callbacks[AttachmentAction.FILE_UPLOAD]()}
 			>
+				<Paperclip class={ICON_CLASS_DEFAULT} />
+
 				<span class="flex min-w-0 items-center gap-2">
 					<span>{ATTACHMENT_MENU_TEXT.ADD_FILES}</span>
 
