@@ -3,8 +3,11 @@
 	import * as DropdownMenu from '@ggml-org/llama-ui/ui/dropdown-menu';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
 	import { cn } from '@ggml-org/llama-ui/utils';
-	import { File, MessageSquare, Plus } from '@lucide/svelte';
-	import { ChatFormActionAddToolsSubmenu } from '#lib/components/app/index.ts';
+	import { Plus } from '@lucide/svelte';
+	import {
+		ChatFormActionAddMcpServersSubmenu,
+		ChatFormActionAddToolsSubmenu
+	} from '#lib/components/app/index.ts';
 	import {
 		ATTACHMENT_FILE_ITEMS,
 		ATTACHMENT_MENU_TEXT,
@@ -116,18 +119,14 @@
 				class="flex cursor-pointer items-center gap-2"
 				onclick={() => attachmentMenu.callbacks[AttachmentAction.FILE_UPLOAD]()}
 			>
-				<File class={ICON_CLASS_DEFAULT} />
-
 				<span class="flex min-w-0 items-center gap-2">
 					<span>{ATTACHMENT_MENU_TEXT.ADD_FILES}</span>
 
 					{#if supportedModalities.length > 0}
-						<span class="flex items-center gap-0.75 text-muted-foreground">
+						<span class="flex items-center gap-1 text-caption text-muted-foreground">
 							{#each supportedModalities as modality (modality.label)}
 								<Tooltip.Root>
-									<Tooltip.Trigger>
-										<modality.icon class="size-2.75" />
-									</Tooltip.Trigger>
+									<Tooltip.Trigger class="text-muted-foreground">{modality.label}</Tooltip.Trigger>
 
 									<Tooltip.Content>
 										<p>{modality.label}</p>
@@ -146,13 +145,16 @@
 					chatFormActions.onSystemPromptClick?.();
 				}}
 			>
-				<MessageSquare class={ICON_CLASS_DEFAULT} />
-
 				<span>{ATTACHMENT_MENU_TEXT.SYSTEM_MESSAGE}</span>
 			</DropdownMenu.Item>
 
-			<!-- what llama-server's tools add: the computer's section, then the other groups -->
+			<!-- the other tool groups: MCP servers, switched as a group -->
 			{#if agenticMode.fromServer}
+				<DropdownMenu.Separator />
+
+				<ChatFormActionAddMcpServersSubmenu />
+
+				<!-- the computer: its switch, and what it opens up while it is on -->
 				<ChatFormActionAddToolsSubmenu
 					onTools={() => {
 						// the panel takes the focus, not the menu's trigger

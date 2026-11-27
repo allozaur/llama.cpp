@@ -10,33 +10,14 @@
 	import { SHEET_CONTENT_CLASS } from '@ggml-org/llama-ui/constants';
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
-	import {
-		Braces,
-		Camera,
-		File,
-		Folder,
-		Globe,
-		MessageSquare,
-		PencilRuler,
-		Server
-	} from '@lucide/svelte';
-	import {
-		ATTACHMENT_FILE_ITEMS,
-		ATTACHMENT_MENU_TEXT,
-		ATTACHMENT_MODALITY_TEXT,
-		ICON_CLASS_DEFAULT,
-		MODALITY_ICONS,
-		SHEET_SHORT_HEIGHT_CLASS,
-		TOOL_ENVIRONMENT_UI
-	} from '#lib/constants/index.ts';
+	import { ATTACHMENT_MENU_TEXT, SHEET_SHORT_HEIGHT_CLASS } from '#lib/constants/index.ts';
 	import { getChatFormActionsContext } from '#lib/contexts/index.ts';
-	import { AttachmentAction, AttachmentItemEnabledWhen } from '#lib/enums/attachment.enums.ts';
-	import { AddSheetPage, ModelModality, ToolEnvironment, ToolSource } from '#lib/enums/index.ts';
+	import { AddSheetPage } from '#lib/enums/index.ts';
 	import { useAttachmentMenu } from '#lib/hooks/use-attachment-menu.svelte.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
 	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
 	import type { ToolGroup } from '#lib/types/index.ts';
-	import type { Component, Snippet } from 'svelte';
+	import type { Snippet } from 'svelte';
 
 	interface Props {
 		class?: string;
@@ -53,12 +34,6 @@
 	let drawerOpen = $state(false);
 	const pages = useSheetPages<Page>({ id: AddSheetPage.ROOT });
 	const page = $derived(pages.page);
-
-	const TOOL_SOURCE_ICONS: Partial<Record<ToolSource, Component>> = {
-		[ToolSource.BROWSER]: Globe,
-		[ToolSource.CUSTOM]: Braces,
-		[ToolSource.SERVER]: Server
-	};
 
 	/** What the camera row's picker takes: a photo. */
 	const CAMERA_ACCEPT = 'image/*';
@@ -79,27 +54,6 @@
 		() => {
 			drawerOpen = false;
 		}
-	);
-
-	const FILE_MODALITY_ICONS: Record<string, { icon: Component; label: string }> = {
-		[AttachmentItemEnabledWhen.HAS_AUDIO_MODALITY]: {
-			icon: MODALITY_ICONS[ModelModality.AUDIO],
-			label: ATTACHMENT_MODALITY_TEXT[AttachmentItemEnabledWhen.HAS_AUDIO_MODALITY]
-		},
-		[AttachmentItemEnabledWhen.HAS_VIDEO_MODALITY]: {
-			icon: MODALITY_ICONS[ModelModality.VIDEO],
-			label: ATTACHMENT_MODALITY_TEXT[AttachmentItemEnabledWhen.HAS_VIDEO_MODALITY]
-		},
-		[AttachmentItemEnabledWhen.HAS_VISION_MODALITY]: {
-			icon: MODALITY_ICONS[ModelModality.VISION],
-			label: ATTACHMENT_MODALITY_TEXT[AttachmentItemEnabledWhen.HAS_VISION_MODALITY]
-		}
-	};
-
-	const supportedModalities = $derived.by(() =>
-		ATTACHMENT_FILE_ITEMS.filter((item) => attachmentMenu.isItemEnabled(item.enabledWhen))
-			.map((item) => FILE_MODALITY_ICONS[item.enabledWhen ?? ''])
-			.filter((modality) => modality !== undefined)
 	);
 
 	// the sheet's own pickers keep it open while the native picker is up; it closes once files arrive
@@ -196,27 +150,18 @@
 {#snippet rootPage()}
 	<InsetList>
 		{#if canUseCamera}
-			<InsetListRow icon={Camera} onclick={() => cameraInput?.click()}>
+			<InsetListRow onclick={() => cameraInput?.click()}>
 				{ATTACHMENT_MENU_TEXT.CAMERA}
 			</InsetListRow>
 		{/if}
 
-		<InsetListRow icon={File} onclick={handleAddFiles}>
+		<InsetListRow onclick={handleAddFiles}>
 			<span class="flex-1">{ATTACHMENT_MENU_TEXT.ADD_FILES}</span>
-
-			{#if supportedModalities.length > 0}
-				<span class="flex items-center gap-1 text-muted-foreground">
-					{#each supportedModalities as modality (modality.label)}
-						<modality.icon aria-label={modality.label} class="size-3" />
-					{/each}
-				</span>
-			{/if}
 		</InsetListRow>
 	</InsetList>
 
 	<InsetList>
 		<InsetListRow
-			icon={MessageSquare}
 			onclick={() => attachmentMenu.callbacks[AttachmentAction.SYSTEM_PROMPT_CLICK]()}
 		>
 			{ATTACHMENT_MENU_TEXT.SYSTEM_MESSAGE}
@@ -226,7 +171,7 @@
 	<!-- what llama-server's tools add: the computer's section, then the other groups -->
 	{#if agenticMode.fromServer && computerGroup}
 		<InsetList>
-			<InsetListRow as="label" icon={TOOL_ENVIRONMENT_UI[ToolEnvironment.COMPUTER].icon}>
+			<InsetListRow as="label">
 				<span class="flex-1">{computerGroup.label}</span>
 
 				{@render groupSwitch(computerGroup)}
@@ -236,7 +181,6 @@
 				{#if chatFormActions.onWorkingDirectoryClick}
 					<InsetListRow
 						chevron
-						icon={Folder}
 						onclick={() => {
 							drawerOpen = false;
 							chatFormActions.onWorkingDirectoryClick?.();
@@ -252,7 +196,6 @@
 
 				<InsetListRow
 					chevron
-					icon={PencilRuler}
 					onclick={() => push({ groupKey: computerGroup.key, id: AddSheetPage.TOOL_GROUP })}
 				>
 					<span class="flex-1">{ATTACHMENT_MENU_TEXT.TOOLS}</span>
@@ -292,21 +235,6 @@
 		dimmed={toolsPanel.isGroupDisabled(group)}
 		onclick={() => push({ groupKey: group.key, id: AddSheetPage.TOOL_GROUP })}
 	>
-		{#snippet leading()}
-			{#if favicon}
-				<img
-					alt=""
-					class="{ICON_CLASS_DEFAULT} shrink-0 rounded-sm"
-					onerror={(e) => {
-						(e.currentTarget as HTMLImageElement).style.display = 'none';
-					}}
-					src={favicon}
-				/>
-			{:else}
-				{@const SourceIcon = TOOL_SOURCE_ICONS[group.source] ?? Server}
-				<SourceIcon class="{ICON_CLASS_DEFAULT} shrink-0" />
-			{/if}
-		{/snippet}
 
 		<span class="min-w-0 flex-1 truncate">{group.label}</span>
 
@@ -327,7 +255,7 @@
 
 {#snippet groupPage(group: ToolGroup)}
 	<InsetList class={toolsPanel.isGroupDisabled(group) ? 'opacity-50' : undefined}>
-		<InsetListRow as="label" icon={PencilRuler}>
+		<InsetListRow as="label">
 			<span class="flex-1">{ATTACHMENT_MENU_TEXT.ALL_TOOLS}</span>
 
 			{@render groupSwitch(group)}

@@ -207,6 +207,7 @@ export { default as ChatFormActionReasoning } from './ChatForm/ChatFormActions/C
  *
  * Shows how many tools are on and opens the tools panel under the chat form.
  */
+export { default as ChatFormActionAddMcpServersSubmenu } from './ChatForm/ChatFormActions/ChatFormActionAdd/ChatFormActionAddMcpServersSubmenu.svelte';
 export { default as ChatFormActionAddToolsSubmenu } from './ChatForm/ChatFormActions/ChatFormActionAdd/ChatFormActionAddToolsSubmenu.svelte';
 
 /** The + menu's MCP Servers row: a switch per connected server, while Enable MCP is on. */
