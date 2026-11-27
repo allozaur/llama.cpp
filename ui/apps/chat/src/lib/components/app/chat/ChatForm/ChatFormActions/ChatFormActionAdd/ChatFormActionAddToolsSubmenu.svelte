@@ -1,9 +1,17 @@
 <script lang="ts">
 	import * as DropdownMenu from '@ggml-org/llama-ui/ui/dropdown-menu';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
-	import { ATTACHMENT_MENU_TEXT } from '#lib/constants/index.ts';
+	import { Folder, PencilRuler } from '@lucide/svelte';
+	import {
+		ATTACHMENT_MENU_TEXT,
+		ICON_CLASS_DEFAULT,
+		TOOL_ENVIRONMENT_UI
+	} from '#lib/constants/index.ts';
+	import { ToolEnvironment } from '#lib/enums/index.ts';
 	import { getChatFormActionsContext } from '#lib/contexts/index.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
+
+	const ComputerIcon = TOOL_ENVIRONMENT_UI[ToolEnvironment.COMPUTER].icon;
 
 	interface Props {
 		/** Opens the tools panel under the chat form. */
@@ -34,6 +42,8 @@
 			toolsPanel.toggleGroupByKey(computer.key);
 		}}
 	>
+		<ComputerIcon class={ICON_CLASS_DEFAULT} />
+
 		<span class="flex-1">{computer.label}</span>
 
 		<Switch checked={computerOn} class="pointer-events-none" tabindex={-1} />
@@ -46,6 +56,8 @@
 					class="flex cursor-pointer items-center gap-2 pl-4"
 					onclick={() => onWorkingDirectory?.()}
 				>
+					<Folder class={ICON_CLASS_DEFAULT} />
+
 					<span class="truncate">{chatFormActions.workingDirectoryLabel}</span>
 				</DropdownMenu.Item>
 			{/if}
@@ -58,6 +70,8 @@
 					onTools?.();
 				}}
 			>
+				<PencilRuler class={ICON_CLASS_DEFAULT} />
+
 				<span class="flex-1">{ATTACHMENT_MENU_TEXT.TOOLS}</span>
 
 				<span class="text-caption text-muted-foreground tabular-nums">
