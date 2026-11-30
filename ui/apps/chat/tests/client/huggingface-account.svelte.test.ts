@@ -201,15 +201,16 @@ describe('the Hugging Face account of Llama Chat', () => {
 			];
 		});
 
-		it('offers none to a sign-in with Hugging Face, which has shared to none yet', async () => {
+		it('offers every one to a sign-in with Hugging Face, and starts on none it has not shared to', async () => {
 			mockHub({ datasets, whoami: whoamiAs() });
 			await signInWithHuggingFace();
 			await vi.waitFor(() => expect(huggingFace.datasets).toHaveLength(3));
 
-			expect(huggingFace.writableDatasets).toEqual([]);
+			expect(huggingFace.writableDatasets).toHaveLength(3);
+			expect(huggingFace.defaultDataset).toBeNull();
 		});
 
-		it('offers the ones it shared to, the last one first, and remembers them', async () => {
+		it('offers the ones it shared to first, the last one leading, and remembers them', async () => {
 			mockHub({ datasets, whoami: whoamiAs() });
 			await signInWithHuggingFace();
 			await vi.waitFor(() => expect(huggingFace.datasets).toHaveLength(3));
@@ -217,14 +218,15 @@ describe('the Hugging Face account of Llama Chat', () => {
 			await huggingFace.uploadTrace({ ...TRACE, repoId: `${owner}/images` });
 			await huggingFace.uploadTrace({ ...TRACE, repoId: `${owner}/notes` });
 
-			expect(writableIds()).toEqual([`${owner}/notes`, `${owner}/images`]);
+			expect(writableIds()).toEqual([`${owner}/notes`, `${owner}/images`, `${owner}/traces`]);
+			expect(huggingFace.defaultDataset).toBe(`${owner}/notes`);
 
-			// the same account signing in again still has them
+			// the same account signing in again still has them first
 			huggingFace.signOut();
 			await signInWithHuggingFace();
 			await vi.waitFor(() => expect(huggingFace.datasets).toHaveLength(3));
 
-			expect(writableIds().sort()).toEqual([`${owner}/images`, `${owner}/notes`]);
+			expect(writableIds().slice(0, 2).sort()).toEqual([`${owner}/images`, `${owner}/notes`]);
 		});
 
 		it('stops offering one the Hub turns down', async () => {
@@ -239,7 +241,8 @@ describe('the Hugging Face account of Llama Chat', () => {
 			await expect(
 				huggingFace.uploadTrace({ ...TRACE, repoId: `${owner}/images` })
 			).rejects.toThrow(`cannot add traces to ${owner}/images`);
-			expect(huggingFace.writableDatasets).toEqual([]);
+			expect(writableIds()).not.toContain(`${owner}/images`);
+			expect(writableIds()).toHaveLength(2);
 		});
 
 		it('offers every one to a pasted token, and none to a token that only reads', async () => {

@@ -47,6 +47,10 @@ export class FakeAccount {
 	get writableDatasets(): HfDataset[] {
 		return this.datasets;
 	}
+
+	get defaultDataset(): string | null {
+		return this.datasets[0]?.id ?? null;
+	}
 }
 
 /** An account that can add to datasets of the given names, as the account `me`. */
