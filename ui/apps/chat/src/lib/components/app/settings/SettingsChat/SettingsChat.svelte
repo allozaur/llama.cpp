@@ -57,6 +57,9 @@
 	}
 
 	let localConfig: SettingsConfigType = $state({ ...settingsStore.config });
+	// the config as the form last read it: Save writes only what was changed since, so settings
+	// saved elsewhere meanwhile (a connector added, say) are not written back over
+	let baseline: SettingsConfigType = { ...settingsStore.config };
 
 	// the sections of the dialog: Connectors only while Enable connectors is on. Tools are not
 	// one of them here: on a desktop they open under the chat form, from the + menu
@@ -89,16 +92,7 @@
 
 	// inputs hand back strings for numeric fields, so compare stringified values
 	let hasChanges = $derived.by(() => {
-		const saved = settingsStore.config;
-		const keys = new Set([...Object.keys(saved), ...Object.keys(localConfig)]);
-
-		for (const key of keys) {
-			if (String(localConfig[key] ?? '') !== String(saved[key] ?? '')) {
-				return true;
-			}
-		}
-
-		return false;
+		return changedKeys().length > 0;
 	});
 
 	let mobileHeader: { updateCarousel: () => void } | undefined;
@@ -126,8 +120,23 @@
 		localConfig[key] = value;
 	}
 
+	/** The keys the form changed since it last read the config. */
+	function changedKeys(): string[] {
+		const keys = new Set([...Object.keys(baseline), ...Object.keys(localConfig)]);
+
+		return [...keys].filter(
+			(key) => String(localConfig[key] ?? '') !== String(baseline[key] ?? '')
+		);
+	}
+
+	/** Reads the config afresh into the form. */
+	function readConfig() {
+		baseline = { ...settingsStore.config };
+		localConfig = { ...baseline };
+	}
+
 	function handleReset() {
-		localConfig = { ...settingsStore.config };
+		readConfig();
 		setMode(localConfig.theme as ColorMode);
 		mobileHeader?.updateCarousel();
 	}
@@ -148,7 +157,9 @@
 			}
 		}
 
-		const processedConfig = { ...localConfig };
+		const processedConfig: Partial<SettingsConfigType> = Object.fromEntries(
+			changedKeys().map((key) => [key, localConfig[key]])
+		);
 
 		for (const field of NUMERIC_FIELDS) {
 			if (processedConfig[field] !== undefined && processedConfig[field] !== '') {
@@ -175,11 +186,12 @@
 		}
 
 		settingsStore.updateMultipleConfig(processedConfig);
+		readConfig();
 		onClose?.();
 	}
 
 	export function reset() {
-		localConfig = { ...settingsStore.config };
+		readConfig();
 	}
 </script>
 
