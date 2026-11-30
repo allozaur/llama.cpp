@@ -429,12 +429,18 @@ export class ModelStatusManager {
 	 */
 	getDraftSidecars(modelId: string): ModelSidecarBadge[] {
 		const repo = repoOf(modelId);
-		// one badge per kind: the args know the quant of this model's draft, the
-		// listing carries repo-wide kinds only, and a draft still coming down is
-		// pending rather than on disk
-		const merged = [...(this.draftSidecarsByModel.get(modelId) ?? [])];
+		// the args know the draft this model runs with, and its quant: that is the one it shows.
+		// The kinds a repo merely has on disk are choices, shown only while none is configured,
+		// or a model set up for one draft would look as if it ran them all
+		const configured = this.draftSidecarsByModel.get(modelId) ?? [];
+		const merged = [...configured];
+		// a draft still coming down is pending rather than on disk
+		const sources =
+			configured.length > 0
+				? [this.pendingSidecarsByRepo]
+				: [this.listedSidecarsByRepo, this.pendingSidecarsByRepo];
 
-		for (const source of [this.listedSidecarsByRepo, this.pendingSidecarsByRepo]) {
+		for (const source of sources) {
 			for (const badge of source.get(repo) ?? []) {
 				if (!merged.some((b) => b.kind === badge.kind && b.repo === badge.repo)) {
 					merged.push(badge);
