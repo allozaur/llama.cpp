@@ -22,6 +22,7 @@
 #include <mutex>
 #include <condition_variable>
 #include <cstring>
+#include <cctype>
 #include <cstdlib>
 #include <atomic>
 #include <chrono>
@@ -1152,6 +1153,68 @@ void server_models::load(const std::string & name) {
     load(name, load_options{});
 }
 
+// options POST /models/load may set for one load, by the env name of each. They only tune
+// how the model is loaded; nothing here reaches files, the network or other models
+static const std::set<std::string> load_override_envs = {
+    "LLAMA_ARG_CTX_SIZE",
+    "LLAMA_ARG_N_GPU_LAYERS",
+    "LLAMA_ARG_THREADS",
+    "LLAMA_ARG_BATCH",
+    "LLAMA_ARG_UBATCH",
+    "LLAMA_ARG_FLASH_ATTN",
+    "LLAMA_ARG_LOAD_MODE",
+    "LLAMA_ARG_KV_OFFLOAD",
+};
+
+common_preset server_models::parse_load_overrides(const std::string & name, const json & options) {
+    common_preset overrides;
+    if (options.is_null()) {
+        return overrides;
+    }
+    if (!options.is_object()) {
+        throw std::invalid_argument("options must be an object of option names and values");
+    }
+
+    auto meta = get_meta(name);
+    if (!meta.has_value()) {
+        throw std::invalid_argument("model '" + name + "' is not found");
+    }
+
+    for (const auto & [key, raw] : options.items()) {
+        auto it = ctx_preset.key_to_opt.find(key);
+        const char * env = it == ctx_preset.key_to_opt.end() ? nullptr : it->second.env;
+        if (env == nullptr || load_override_envs.find(env) == load_override_envs.end()) {
+            throw std::invalid_argument("option '" + key + "' cannot be set when loading a model");
+        }
+
+        // what the preset file or the router's command line sets is the operator's choice
+        std::string fixed;
+        if (meta->preset.get_option(env, fixed)) {
+            throw std::invalid_argument("option '" + key + "' is set by the server's configuration (" + fixed + ") and cannot be changed");
+        }
+
+        std::string value;
+        if (raw.is_boolean()) {
+            value = raw.get<bool>() ? "true" : "false";
+        } else if (raw.is_number_integer()) {
+            value = std::to_string(raw.get<int64_t>());
+        } else if (raw.is_string()) {
+            value = raw.get<std::string>();
+        }
+        // a value is one word: it is passed to the child as a single argument, never as a flag
+        const bool is_word = !value.empty() && value[0] != '-' && std::all_of(value.begin(), value.end(), [](unsigned char c) {
+            return std::isalnum(c) || c == '+' || c == '-' || c == '_';
+        });
+        if (!is_word) {
+            throw std::invalid_argument("option '" + key + "' has an invalid value");
+        }
+
+        overrides.set_option(ctx_preset, env, value);
+    }
+
+    return overrides;
+}
+
 void server_models::load(const std::string & name, const load_options & opts) {
     // the fake load time of a model; a download worker loads none
     if (debug_fake_timing && opts.role == SERVER_ROLE_INSTANCE) {
@@ -1241,7 +1304,14 @@ void server_models::load(const std::string & name, const load_options & opts) {
     {
         SRV_INF("spawning server instance with name=%s on port %d\n", inst.meta.name.c_str(), inst.meta.port);
 
+        // options of this load only go into the rendered args, not into the model's preset:
+        // the next load starts from the server's own configuration again
+        const common_preset own_preset = inst.meta.preset;
+        inst.meta.preset.merge(opts.overrides);
         inst.meta.update_args(ctx_preset, bin_path); // render args
+        if (!opts.overrides.options.empty()) {
+            inst.meta.preset = own_preset;
+        }
 
         std::vector<std::string> child_args = inst.meta.args; // copy
         std::vector<std::string> child_env  = base_env; // copy
@@ -2206,7 +2276,9 @@ void server_models_routes::init_routes() {
             res_err(res, format_error_response("model is already running", ERROR_TYPE_INVALID_REQUEST));
             return res;
         }
-        models.load(meta->name);
+        server_models::load_options load_opts;
+        load_opts.overrides = models.parse_load_overrides(meta->name, json_value(body, "options", json()));
+        models.load(meta->name, load_opts);
         res_ok(res, {{"success", true}});
         return res;
     };

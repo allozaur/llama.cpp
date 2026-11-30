@@ -347,7 +347,16 @@ public:
         // the partial files the download plan writes
         std::vector<std::string>             sidecars;
         std::vector<common_download_partial> partials;
+        // options for this load only, from POST /models/load: they are merged over the
+        // model's preset to render the child's args and never stored with the model
+        common_preset overrides;
     };
+
+    // the options a client may set for one load, from the request's "options" object.
+    // Only options that tune how a model is loaded are accepted, and one the server's own
+    // configuration (its preset file or command line) already sets cannot be changed.
+    // throws std::invalid_argument on anything else
+    common_preset parse_load_overrides(const std::string & name, const json & options);
 
     // load and unload model instances
     // these functions are thread-safe
