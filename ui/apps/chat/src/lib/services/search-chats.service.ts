@@ -5,7 +5,7 @@
  */
 
 import { DatabaseService } from './database.service';
-import type { DatabaseSession, DatabaseMessage } from '#lib/types/database.js';
+import type { DatabaseMessage, DatabaseSession } from '#lib/types/database.js';
 import type { ToolExecutionResult } from '#lib/types/index.ts';
 import {
 	parseSearchChatsParams,

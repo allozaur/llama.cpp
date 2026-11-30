@@ -28,7 +28,7 @@ import {
 	SEARCH_CHATS_TOOL_KEY
 } from '#lib/constants/index.ts';
 import { MessageRole, SearchChatsMessageSelection, SearchChatsOrder } from '#lib/enums/index.ts';
-import type { DatabaseSession, DatabaseMessage } from '#lib/types/database.js';
+import type { DatabaseMessage, DatabaseSession } from '#lib/types/database.js';
 
 export class SearchChatsError extends Error {
 	constructor(message: string) {
@@ -330,10 +330,7 @@ function buildMatcher(patterns: string[]): Matcher {
 }
 
 /** User and assistant text on the visible branch, in chat order */
-function visibleMessages(
-	conv: DatabaseSession,
-	messages: DatabaseMessage[]
-): DatabaseMessage[] {
+function visibleMessages(conv: DatabaseSession, messages: DatabaseMessage[]): DatabaseMessage[] {
 	if (messages.length === 0) return [];
 
 	return filterByLeafNodeId(messages, conv.currNode ?? '').filter(
@@ -442,14 +439,20 @@ function formatChat(
 	timed: boolean
 ): ChatBlock {
 	const { conv, inRange, matched, messages, titleMatched } = hit;
-	const summary = [`conv_id: ${conv.id}`, `updated ${formatDate(conv.lastModified)}`];
+	const fields = [`conv_id: ${conv.id}`, `updated ${formatDate(conv.lastModified)}`];
+
+	// what update_session wrote, so a summary read here needs no message replay
+	if (conv.summary) fields.push(`summary: ${JSON.stringify(conv.summary)}`);
+
+	if (conv.cwd) fields.push(`cwd: ${JSON.stringify(conv.cwd)}`);
+
 	// titles are user data, JSON quoting escapes quotes and newlines
 	const title = JSON.stringify(conv.title ?? '');
 
 	if (params.limitMessages === 0) {
 		return {
 			head: [
-				`- ${title}${SEARCH_CHATS_FIELD_SEPARATOR}${summary.join(SEARCH_CHATS_FIELD_SEPARATOR)}`
+				`- ${title}${SEARCH_CHATS_FIELD_SEPARATOR}${fields.join(SEARCH_CHATS_FIELD_SEPARATOR)}`
 			],
 			keepTail: false,
 			messages: []
@@ -461,7 +464,7 @@ function formatChat(
 		: `${messages.length} messages`;
 	const lines = [
 		`## Chat ${index}: ${title}`,
-		[...summary, counts].join(SEARCH_CHATS_FIELD_SEPARATOR)
+		[...fields, counts].join(SEARCH_CHATS_FIELD_SEPARATOR)
 	];
 	const n = params.limitMessages;
 

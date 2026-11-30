@@ -13,6 +13,7 @@ import {
 	buildGetDatetimeToolDefinition,
 	buildReadMediaToolDefinition,
 	buildSearchChatsToolDefinition,
+	buildSessionMetadataToolDefinition,
 	DISABLED_TOOL_CATEGORIES_LOCALSTORAGE_KEY,
 	DISABLED_TOOL_KEYS_LOCALSTORAGE_KEY,
 	HOME_TILDE,
@@ -122,7 +123,8 @@ class ToolsStore {
 			buildGetDatetimeToolDefinition(),
 			buildSandboxToolDefinition(!!settingsStore.config.symbolicMathEnabled),
 			// disabled by default, see searchChatsDefaultDisabledMigration
-			buildSearchChatsToolDefinition()
+			buildSearchChatsToolDefinition(),
+			buildSessionMetadataToolDefinition()
 		];
 		const readMedia = this.readMediaTool();
 
