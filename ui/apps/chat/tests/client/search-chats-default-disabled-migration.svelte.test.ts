@@ -6,7 +6,7 @@ import {
 } from '#lib/constants/index.ts';
 import { DatabaseService } from '#lib/services/database.service.ts';
 import { MigrationService } from '#lib/services/migration.service.ts';
-import type { ExportedConversation } from '#lib/types/database.js';
+import type { ExportedSession } from '#lib/types/database.js';
 import { withSearchChatsDisabled } from '#lib/utils/search-chats.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -20,9 +20,9 @@ async function runMigration() {
 
 const conversation = (id: string, disabledTools?: string[]) =>
 	({
-		conv: { currNode: null, disabledTools, id, lastModified: 0, name: id },
+		conv: { currNode: null, disabledTools, id, lastModified: 0, title: id },
 		messages: []
-	}) as unknown as ExportedConversation;
+	}) as unknown as ExportedSession;
 
 function storedDefaults(): unknown {
 	return JSON.parse(localStorage.getItem(DISABLED_TOOL_KEYS_LOCALSTORAGE_KEY) ?? 'null');
@@ -34,9 +34,9 @@ describe('search_chats default-disabled migration', () => {
 	});
 
 	afterEach(async () => {
-		const conversations = await DatabaseService.getAllConversations();
+		const conversations = await DatabaseService.getAllSessions();
 
-		await DatabaseService.bulkDeleteConversations(conversations.map((c) => c.id));
+		await DatabaseService.bulkDeleteSessions(conversations.map((c) => c.id));
 		localStorage.removeItem(DISABLED_TOOL_KEYS_LOCALSTORAGE_KEY);
 	});
 
@@ -55,27 +55,27 @@ describe('search_chats default-disabled migration', () => {
 	});
 
 	it('disables the tool in every existing conversation', async () => {
-		await DatabaseService.importConversations([
+		await DatabaseService.importSessions([
 			conversation('no-policy'),
 			conversation('with-policy', ['browser:run_javascript']),
 			conversation('already', [SEARCH_CHATS_TOOL_KEY])
 		]);
 		await runMigration();
 
-		expect((await DatabaseService.getConversation('no-policy'))?.disabledTools).toEqual([
+		expect((await DatabaseService.getSession('no-policy'))?.disabledTools).toEqual([
 			SEARCH_CHATS_TOOL_KEY
 		]);
-		expect((await DatabaseService.getConversation('with-policy'))?.disabledTools).toEqual([
+		expect((await DatabaseService.getSession('with-policy'))?.disabledTools).toEqual([
 			'browser:run_javascript',
 			SEARCH_CHATS_TOOL_KEY
 		]);
-		expect((await DatabaseService.getConversation('already'))?.disabledTools).toEqual([
+		expect((await DatabaseService.getSession('already'))?.disabledTools).toEqual([
 			SEARCH_CHATS_TOOL_KEY
 		]);
 	});
 
 	it('keeps the tool policy of the source chat on fork', async () => {
-		await DatabaseService.importConversations([
+		await DatabaseService.importSessions([
 			{
 				conv: {
 					currNode: 'm1',
@@ -96,12 +96,12 @@ describe('search_chats default-disabled migration', () => {
 						type: 'text'
 					}
 				]
-			} as unknown as ExportedConversation
+			} as unknown as ExportedSession
 		]);
 
-		const fork = await DatabaseService.forkConversation('source', 'm1', {
+		const fork = await DatabaseService.forkSession('source', 'm1', {
 			includeAttachments: false,
-			name: 'fork'
+			title: 'fork'
 		});
 
 		expect(fork.disabledTools).toEqual([SEARCH_CHATS_TOOL_KEY]);

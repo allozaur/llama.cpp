@@ -8,11 +8,11 @@
 	import { SvelteSet } from 'svelte/reactivity';
 
 	interface Props {
-		conversations: DatabaseConversation[];
+		conversations: DatabaseSession[];
 		messageCountMap?: Map<string, number>;
 		mode: 'export' | 'import';
 		onCancel: () => void;
-		onConfirm: (selectedConversations: DatabaseConversation[]) => void;
+		onConfirm: (selectedConversations: DatabaseSession[]) => void;
 		isOpen?: boolean;
 	}
 
@@ -34,7 +34,7 @@
 
 	let filteredConversations = $derived(
 		conversations.filter((conv) => {
-			const name = conv.name || 'Untitled conversation';
+			const name = conv.title || 'Untitled conversation';
 
 			return name.toLowerCase().includes(searchQuery.toLowerCase());
 		})
@@ -155,8 +155,8 @@
 								</td>
 
 								<td class="p-3 text-body-sm">
-									<div class="max-w-68 truncate" title={conv.name || 'Untitled conversation'}>
-										{conv.name || 'Untitled conversation'}
+									<div class="max-w-68 truncate" title={conv.title || 'Untitled conversation'}>
+										{conv.title || 'Untitled conversation'}
 									</div>
 								</td>
 

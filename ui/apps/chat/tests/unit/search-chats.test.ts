@@ -3,14 +3,14 @@ import {
 	SEARCH_CHATS_PATTERN_MAX_CHARS
 } from '#lib/constants/index.ts';
 import { MessageRole, MessageType } from '#lib/enums/index.ts';
-import type { DatabaseConversation, DatabaseMessage } from '#lib/types/database.js';
+import type { DatabaseSession, DatabaseMessage } from '#lib/types/database.js';
 import { formatLocalIso } from '#lib/utils/formatters.ts';
 import { parseSearchChatsParams, searchChats, SearchChatsError } from '#lib/utils/search-chats.ts';
 import { describe, expect, it } from 'vitest';
 
 type Turn = [role: 'user' | 'assistant' | 'tool', content: string];
 
-const conversations: DatabaseConversation[] = [];
+const conversations: DatabaseSession[] = [];
 const messages: DatabaseMessage[] = [];
 // fixture times are in minutes, ISO timestamps only carry seconds
 const MINUTE = 60_000;
@@ -48,7 +48,7 @@ function addChat(id: string, name: string, startMinute: number, turns: Turn[]): 
 
 	const lastModified = start + (turns.length - 1) * MINUTE;
 
-	conversations.push({ currNode: ids.at(-1)!, id, lastModified, name } as DatabaseConversation);
+	conversations.push({ currNode: ids.at(-1)!, id, lastModified, title: name } as DatabaseSession);
 
 	return ids;
 }

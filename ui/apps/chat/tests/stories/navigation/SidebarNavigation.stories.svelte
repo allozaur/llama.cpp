@@ -14,7 +14,7 @@
 
 <script lang="ts">
 	// Mock conversations for the sidebar
-	const mockConversations: DatabaseConversation[] = [
+	const mockConversations: DatabaseSession[] = [
 		{
 			currNode: 'msg-1',
 			id: 'conv-1',

@@ -505,8 +505,8 @@
 		cancelText="Not now"
 		confirmText="Open"
 		description={dropImport.ui.openImported?.alreadyInLibrary
-			? `"${dropImport.ui.openImported.conv.name}" was already in your library. Open it now?`
-			: `"${dropImport.ui.openImported?.conv.name ?? ''}" is now in your library. Open it now?`}
+			? `"${dropImport.ui.openImported.conv.title}" was already in your library. Open it now?`
+			: `"${dropImport.ui.openImported?.conv.title ?? ''}" is now in your library. Open it now?`}
 		onCancel={dropImport.cancelOpenImported}
 		onConfirm={dropImport.confirmOpenImported}
 		title={dropImport.ui.openImported?.alreadyInLibrary

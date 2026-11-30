@@ -1,9 +1,9 @@
 import { MessageRole, MessageType } from '#lib/enums/index.ts';
 import { DatabaseService } from '#lib/services/database.service.ts';
-import type { ExportedConversation } from '#lib/types/database.js';
+import type { ExportedSession } from '#lib/types/database.js';
 import { afterEach, describe, expect, it } from 'vitest';
 
-function makeSession(id: string): ExportedConversation {
+function makeSession(id: string): ExportedSession {
 	return {
 		conv: { currNode: `${id}-msg`, id, lastModified: 0, name: `Chat ${id}` },
 		messages: [
@@ -18,13 +18,13 @@ function makeSession(id: string): ExportedConversation {
 				type: MessageType.TEXT
 			}
 		]
-	} as unknown as ExportedConversation;
+	} as unknown as ExportedSession;
 }
 
 afterEach(async () => {
-	const conversations = await DatabaseService.getAllConversations();
+	const conversations = await DatabaseService.getAllSessions();
 
-	await DatabaseService.bulkDeleteConversations(conversations.map((conv) => conv.id));
+	await DatabaseService.bulkDeleteSessions(conversations.map((conv) => conv.id));
 });
 
 /**
@@ -32,33 +32,33 @@ afterEach(async () => {
  * caller needs to know what was written to report it instead of echoing the
  * selection back at the user.
  */
-describe('DatabaseService.importConversations', () => {
+describe('DatabaseService.importSessions', () => {
 	it('reports the conversations it wrote', async () => {
-		const { imported, skipped } = await DatabaseService.importConversations([
+		const { imported, skipped } = await DatabaseService.importSessions([
 			makeSession('a'),
 			makeSession('b')
 		]);
 
 		expect(imported.map((conv) => conv.id)).toEqual(['a', 'b']);
 		expect(skipped).toEqual([]);
-		expect(await DatabaseService.getConversationMessages('a')).toHaveLength(1);
+		expect(await DatabaseService.getSessionMessages('a')).toHaveLength(1);
 	});
 
 	it('reports an existing conversation as skipped and leaves it untouched', async () => {
-		await DatabaseService.importConversations([makeSession('a')]);
-		await DatabaseService.updateConversation('a', { name: 'Renamed locally' });
+		await DatabaseService.importSessions([makeSession('a')]);
+		await DatabaseService.updateSession('a', { title: 'Renamed locally' });
 
-		const { imported, skipped } = await DatabaseService.importConversations([makeSession('a')]);
+		const { imported, skipped } = await DatabaseService.importSessions([makeSession('a')]);
 
 		expect(imported).toEqual([]);
 		expect(skipped.map((conv) => conv.id)).toEqual(['a']);
-		expect((await DatabaseService.getConversation('a'))?.name).toBe('Renamed locally');
+		expect((await DatabaseService.getSession('a'))?.title).toBe('Renamed locally');
 	});
 
 	it('imports the new conversations of a partially known selection', async () => {
-		await DatabaseService.importConversations([makeSession('a')]);
+		await DatabaseService.importSessions([makeSession('a')]);
 
-		const { imported, skipped } = await DatabaseService.importConversations([
+		const { imported, skipped } = await DatabaseService.importSessions([
 			makeSession('a'),
 			makeSession('b')
 		]);

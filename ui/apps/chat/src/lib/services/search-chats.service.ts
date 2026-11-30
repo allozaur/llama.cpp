@@ -5,7 +5,7 @@
  */
 
 import { DatabaseService } from './database.service';
-import type { DatabaseConversation, DatabaseMessage } from '#lib/types/database.js';
+import type { DatabaseSession, DatabaseMessage } from '#lib/types/database.js';
 import type { ToolExecutionResult } from '#lib/types/index.ts';
 import {
 	parseSearchChatsParams,
@@ -14,13 +14,13 @@ import {
 	type SearchChatsTimeRange
 } from '#lib/utils/search-chats.ts';
 
-function loadConversations(ids?: string[]): Promise<DatabaseConversation[]> {
-	return DatabaseService.readOnly(async ({ conversations }) => {
-		if (!ids) return conversations.toArray();
+function loadConversations(ids?: string[]): Promise<DatabaseSession[]> {
+	return DatabaseService.readOnly(async ({ sessions }) => {
+		if (!ids) return sessions.toArray();
 
-		const found = await conversations.bulkGet(ids);
+		const found = await sessions.bulkGet(ids);
 
-		return found.filter((c): c is DatabaseConversation => !!c);
+		return found.filter((c): c is DatabaseSession => !!c);
 	});
 }
 

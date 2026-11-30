@@ -12,10 +12,9 @@ import {
 	CONFIG_LOCALSTORAGE_KEY,
 	DB_APP_NAME_DEPRECATED,
 	DISABLED_TOOL_KEYS_LOCALSTORAGE_KEY,
-	IDXDB_STORES,
 	IDXDB_STORES_V1,
+	IDXDB_TABLE_LEGACY_CONVERSATIONS,
 	IDXDB_TABLES,
-	IDXDB_VERSION,
 	LEGACY_AGENTIC_REGEX,
 	LEGACY_REASONING_TAGS,
 	NEW_TO_DEPRECATED_MAP,
@@ -25,6 +24,7 @@ import {
 	STORAGE_APP_NAME_DEPRECATED
 } from '#lib/constants/index.ts';
 import { BooleanString, MessageRole } from '#lib/enums/index.ts';
+import { LlamaUiDatabase, sessionFromLegacyConversation } from '#lib/services/database.service.ts';
 import type { McpServerOverride } from '#lib/types/database.js';
 import { withSearchChatsDisabled } from '#lib/utils/search-chats.ts';
 import Dexie from 'dexie';
@@ -167,13 +167,15 @@ const idxdbMigration: Migration = {
 			return;
 		}
 
-		// Check if new database already has data
-		const newDb = new Dexie(STORAGE_APP_NAME);
+		// Open the current database through the app's own version chain, so this
+		// copy cannot race the version 3 rename: whichever connection opens the
+		// database first runs the same upgrade, and a schema that omitted the
+		// legacy store would delete it outright.
+		const newDb = new LlamaUiDatabase();
 
-		newDb.version(IDXDB_VERSION).stores(IDXDB_STORES);
-		const existingConvs = await newDb.table(IDXDB_TABLES.conversations).count();
+		const existingSessions = await newDb[IDXDB_TABLES.sessions].count();
 
-		if (existingConvs > 0) {
+		if (existingSessions > 0) {
 			if (import.meta.env.DEV && import.meta.env.VITE_DEBUG)
 				console.log('[Migration] IndexedDB: new database already has data, skipping');
 
@@ -183,15 +185,19 @@ const idxdbMigration: Migration = {
 		if (import.meta.env.DEV && import.meta.env.VITE_DEBUG)
 			console.log('[Migration] IndexedDB: copying from', DB_APP_NAME_DEPRECATED);
 
+		// The deprecated database predates the rename, so its rows are read under
+		// the conversations store name and shaped into sessions before the write.
 		const oldDb = new Dexie(DB_APP_NAME_DEPRECATED);
 
 		oldDb.version(1).stores(IDXDB_STORES_V1);
 
-		const conversations = await oldDb.table(IDXDB_TABLES.conversations).toArray();
+		const conversations = await oldDb.table(IDXDB_TABLE_LEGACY_CONVERSATIONS).toArray();
 		const messages = await oldDb.table(IDXDB_TABLES.messages).toArray();
 
 		if (conversations.length > 0) {
-			await newDb.table(IDXDB_TABLES.conversations).bulkAdd(conversations);
+			await newDb[IDXDB_TABLES.sessions].bulkAdd(
+				conversations.map(sessionFromLegacyConversation)
+			);
 
 			if (import.meta.env.DEV && import.meta.env.VITE_DEBUG)
 				console.log(`[Migration] IndexedDB: copied ${conversations.length} conversations`);
@@ -311,12 +317,12 @@ const legacyMessageMigration: Migration = {
 
 	async run(): Promise<void> {
 		const db = await getDatabaseService();
-		const conversations = await db.getAllConversations();
+		const conversations = await db.getAllSessions();
 
 		let migratedCount = 0;
 
 		for (const conv of conversations) {
-			const allMessages = await db.getConversationMessages(conv.id);
+			const allMessages = await db.getSessionMessages(conv.id);
 
 			for (const message of allMessages) {
 				if (message.role !== MessageRole.ASSISTANT) {
@@ -803,7 +809,7 @@ const mcpServerOverridesToToolPolicyMigration: Migration = {
 		}
 
 		const db = await getDatabaseService();
-		const conversations = await db.getAllConversations();
+		const conversations = await db.getAllSessions();
 
 		let migratedCount = 0;
 
@@ -821,7 +827,7 @@ const mcpServerOverridesToToolPolicyMigration: Migration = {
 
 			if (disabledTools.length === 0) continue;
 
-			await db.updateConversation(conv.id, { disabledTools });
+			await db.updateSession(conv.id, { disabledTools });
 			migratedCount++;
 		}
 
@@ -856,12 +862,12 @@ const searchChatsDefaultDisabledMigration: Migration = {
 		);
 
 		const db = await getDatabaseService();
-		const conversations = await db.getAllConversations();
+		const conversations = await db.getAllSessions();
 
 		for (const conv of conversations) {
 			if (conv.disabledTools?.includes(SEARCH_CHATS_TOOL_KEY)) continue;
 
-			await db.updateConversation(conv.id, {
+			await db.updateSession(conv.id, {
 				disabledTools: withSearchChatsDisabled(conv.disabledTools)
 			});
 		}

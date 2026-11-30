@@ -183,7 +183,7 @@ export class ChatStreamManager {
 		let ids: string[];
 
 		try {
-			const all = await DatabaseService.getAllConversations();
+			const all = await DatabaseService.getAllSessions();
 
 			ids = all.map((c) => c.id).filter((id) => !!id);
 		} catch (e) {
@@ -270,7 +270,7 @@ export class ChatStreamManager {
 		let messages: DatabaseMessage[];
 
 		try {
-			messages = await DatabaseService.getConversationMessages(convId);
+			messages = await DatabaseService.getSessionMessages(convId);
 		} catch (e) {
 			console.error('attachServerStream load messages failed:', e);
 			unlock();
