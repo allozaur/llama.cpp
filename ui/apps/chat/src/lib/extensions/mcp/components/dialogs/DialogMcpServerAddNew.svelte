@@ -428,13 +428,13 @@
 		onOpenAutoFocus={(event) => deviceStore.isMobile && event.preventDefault()}
 	>
 		<Dialog.Header>
-			<Dialog.Title class="select-none">Add New MCP Server</Dialog.Title>
+			<Dialog.Title class="select-none">Add MCP server</Dialog.Title>
 		</Dialog.Header>
 
 		{#if recommendationsToShow.length > 0}
 			<div class="space-y-3 pt-2">
 				<div class="flex items-center justify-between gap-3">
-					<h3 class="text-label">Recommended Servers</h3>
+					<h3 class="text-label">Recommended</h3>
 
 					<Button class="text-muted-foreground" onclick={handleDismissAll} size="sm" variant="ghost"
 						>Dismiss</Button
@@ -490,8 +490,8 @@
 									<div class="grid w-full gap-3">
 										<div class="grid gap-1.5 text-caption text-muted-foreground">
 											<p>
-												{issuerHostNew ?? 'This server'} does not register apps by itself. Register an
-												OAuth app once, then enter its client ID here.
+												{issuerHostNew ?? 'This MCP server'} does not register apps by itself. Register
+												an OAuth app once, then enter its client ID here.
 											</p>
 
 											{#if isGitHubNew}
@@ -562,7 +562,7 @@
 												</p>
 											{:else}
 												<ol class="flex list-decimal flex-col gap-1 pl-5">
-													<li>Register a new OAuth app with the server's provider.</li>
+													<li>Register a new OAuth app with the MCP server's provider.</li>
 
 													<li>Set its callback (redirect) URL to the redirect URL below.</li>
 												</ol>
@@ -631,8 +631,8 @@
 										<ShieldCheck class="size-icon-md shrink-0" />
 
 										{usesHuggingFaceAccount
-											? 'Signed in with Hugging Face. This server uses your account.'
-											: 'Signed in. The server is saved with its sign-in.'}
+											? 'Signed in with Hugging Face. This MCP server uses your account.'
+											: 'Signed in. The MCP server is saved with its sign-in.'}
 									</p>
 								{:else}
 									<p class="text-caption text-muted-foreground">

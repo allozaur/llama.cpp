@@ -5,6 +5,7 @@
 	import DialogMcpResourcesBrowser from '../dialogs/DialogMcpResourcesBrowser.svelte';
 	import DialogMcpServerAddNew from '../dialogs/DialogMcpServerAddNew.svelte';
 	import McpLlamaServerCard from '../McpLlamaServerCard.svelte';
+	import McpLlamaServerDetails from '../McpLlamaServerDetails.svelte';
 	import McpLlamaServerHowTo from '../McpLlamaServerHowTo.svelte';
 	import McpServerCard from '../McpServerCard/McpServerCard.svelte';
 	import McpServerDetails from '../McpServerCard/McpServerDetails.svelte';
@@ -37,6 +38,18 @@
 	// the server whose details are open, a level below the list; gone with the server
 	let detailsServerId = $state<string | null>(null);
 	let detailsServer = $derived(servers.find((server) => server.id === detailsServerId));
+	// or the details of a server llama-server runs, found by its tool group
+	let detailsLlamaGroupId = $state<string | null>(null);
+	let detailsLlamaServer = $derived(
+		llamaServers.find((server) => server.groupId === detailsLlamaGroupId)
+	);
+	/** The details open on the server's form, when the card's Edit or token button asked. */
+	let isEditingDetails = $state(false);
+
+	function openDetails(id: string, editing = false) {
+		isEditingDetails = editing;
+		detailsServerId = id;
+	}
 
 	async function toggleServer(server: (typeof servers)[number]): Promise<void> {
 		const wasEnabled = server.enabled;
@@ -94,10 +107,21 @@
 				onBack={() => (detailsServerId = null)}
 				onBrowseResources={() => (isResourcesDialogOpen = true)}
 				onDelete={() => mcpStore.removeServer(shown.id)}
+				editing={isEditingDetails}
 				onToggle={() => toggleServer(shown)}
 				onUpdate={(updates) => mcpStore.updateServer(shown.id, updates)}
 				server={shown}
 			/>
+		</div>
+	{:else if detailsLlamaServer}
+		{@const shown = detailsLlamaServer}
+
+		<div
+			in:fade={{ delay: VIEW_FADE_MS, duration: VIEW_FADE_MS }}
+			out:fade={{ duration: VIEW_FADE_MS }}
+			class="col-start-1 row-start-1 min-w-0"
+		>
+			<McpLlamaServerDetails onBack={() => (detailsLlamaGroupId = null)} server={shown} />
 		</div>
 	{:else}
 		<div
@@ -123,14 +147,14 @@
 
 					<Empty.Title>Add your first MCP server</Empty.Title>
 
-					<Empty.Description>Connect a remote MCP server by URL.</Empty.Description>
+					<Empty.Description>Connect one by its URL.</Empty.Description>
 				</Empty.Header>
 
 				<Empty.Content>
 					<Button onclick={() => (isAddingServer = true)} size="sm">
 						<Plus />
 
-						Add New Server
+						Add MCP server
 					</Button>
 				</Empty.Content>
 			</Empty.Root>
@@ -149,16 +173,16 @@
 					<McpServerCard
 						enabled={server.enabled}
 						onDelete={() => mcpStore.removeServer(server.id)}
-						onDetails={() => (detailsServerId = server.id)}
+						onDetails={() => openDetails(server.id)}
+						onEdit={() => openDetails(server.id, true)}
 						onToggle={() => toggleServer(server)}
-						onUpdate={(updates) => mcpStore.updateServer(server.id, updates)}
 						{server}
 					/>
 				{/if}
 			{/each}
 
 			{#each llamaServers as server (server.groupId)}
-				<McpLlamaServerCard {server} />
+				<McpLlamaServerCard onDetails={() => (detailsLlamaGroupId = server.groupId)} {server} />
 			{/each}
 
 			{#if !isAddingServer}
@@ -170,14 +194,14 @@
 
 						<Empty.Title>Add another MCP server</Empty.Title>
 
-						<Empty.Description>Connect a remote MCP server by URL.</Empty.Description>
+						<Empty.Description>Connect one by its URL.</Empty.Description>
 					</Empty.Header>
 
 					<Empty.Content>
 						<Button onclick={() => (isAddingServer = true)} size="sm">
 							<Plus />
 
-							Add New Server
+							Add MCP server
 						</Button>
 					</Empty.Content>
 				</Empty.Root>

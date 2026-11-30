@@ -1,6 +1,10 @@
+import {
+	HUGGING_FACE_MCP_URL,
+	HUGGING_FACE_RECOMMENDED_MCP_ID
+} from './huggingface-account.constants.ts';
 import type { RecommendedMCPServer } from '#lib/types/index.ts';
 
-// Suggested MCP servers shown as opt-in cards in the "Add New Server" dialog.
+// Suggested MCP servers shown as opt-in cards in the "Add MCP server" dialog.
 // Rendering these cards never reaches the upstream domain - favicons come
 // from local bundles in static/recommended-mcp/ and the URL is only used
 // after the user clicks Add.
@@ -17,7 +21,7 @@ export const RECOMMENDED_MCP_SERVERS: RecommendedMCPServer[] = [
 		iconUrl: '/recommended-mcp/huggingface.ico',
 		id: 'huggingface',
 		name: 'Hugging Face',
-		url: 'https://huggingface.co/mcp'
+		url: HUGGING_FACE_MCP_URL
 	},
 	{
 		description: 'Search repositories, issues, pull requests and interact with code on GitHub.',

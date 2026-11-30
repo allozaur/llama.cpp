@@ -63,13 +63,13 @@ export const ATTACHMENT_FILE_ITEMS: AttachmentMenuItem[] = [
 export function attachmentTooltipText(tools: boolean, mcp = tools): string {
 	if (!tools) return 'Add files or prompts';
 
-	return mcp ? 'Add files, prompts, tools or MCP Servers' : 'Add files, prompts or tools';
+	return mcp ? 'Add files, prompts, tools or MCP servers' : 'Add files, prompts or tools';
 }
 
 /** Text shared by the add menu's two surfaces: the desktop dropdown and the mobile drawer. */
 export const ATTACHMENT_MENU_TEXT = {
 	ADD_FILES: 'Add files',
-	ADD_MCP_SERVERS: 'Add MCP servers',
+	ADD_MCP_SERVERS: 'Add MCP Servers',
 	ADD_TO_CHAT: 'Add to chat',
 	ALL_TOOLS: 'All tools',
 	BACK: 'Back',
@@ -79,9 +79,8 @@ export const ATTACHMENT_MENU_TEXT = {
 	DISABLE_GROUP: (group: string) => `Disable ${group}`,
 	ENABLE_GROUP: (group: string) => `Enable ${group}`,
 	LOADING_TOOLS: 'Loading tools...',
-	MANAGE_MCP_SERVERS: 'Manage MCP servers',
+	MANAGE_MCP_SERVERS: 'Manage MCP Servers',
 	MANAGE_TOOLS: 'Manage tools',
-	MCP_SERVERS: 'MCP servers',
 	MCP_SERVERS: 'MCP Servers',
 	NO_TOOLS: 'No tools available',
 	NONE: 'None',

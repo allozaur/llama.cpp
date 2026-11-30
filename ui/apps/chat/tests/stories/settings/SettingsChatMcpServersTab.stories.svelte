@@ -57,7 +57,7 @@
 	}}
 	name="Off"
 	play={async ({ canvas }) => {
-		await expect(await canvas.findByText(/MCP servers are off/)).toBeVisible();
+		await expect(await canvas.findByText(/MCP is off/)).toBeVisible();
 	}}
 	template={frame}
 />

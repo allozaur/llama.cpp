@@ -1,14 +1,18 @@
 <script lang="ts">
 	import type { LlamaServerMcpServer } from '../llama-server';
-	import McpServerCardToolsList from './McpServerCard/McpServerCardToolsList.svelte';
+	import { useLlamaServerView } from './llama-server-view.svelte';
+	import McpServerIdentity from './McpServerIdentity.svelte';
+	import McpServerTransportBadge from './McpServerTransportBadge.svelte';
 	import { Badge } from '@ggml-org/llama-ui/ui/badge';
 	import * as Card from '@ggml-org/llama-ui/ui/card';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
-	import { SquareTerminal } from '@lucide/svelte';
-	import { MCP_SERVER_CARD_SURFACE_CLASS } from '#lib/constants/index.ts';
-	import { ToolSource } from '#lib/enums/index.ts';
-	// direct import of the store, not via the barrel, to avoid circular deps
-	import { toolsStore } from '#lib/stores/tools.svelte.ts';
+	import { ChevronRight, SquareTerminal } from '@lucide/svelte';
+	import {
+		MCP_LLAMA_SERVER_TEXT as LLAMA_TEXT,
+		MCP_SERVER_CARD_SURFACE_CLASS,
+		MCP_SERVER_CARD_TEXT as TEXT,
+		MCP_STDIO_TRANSPORT_LABEL
+	} from '#lib/constants/index.ts';
 
 	interface Props {
 		server: LlamaServerMcpServer;
@@ -18,15 +22,7 @@
 
 	let { onDetails, server }: Props = $props();
 
-	// the same group key the tools settings switch the server's tools off with
-	let groupKey = $derived(toolsStore.getGroupKey(ToolSource.MCP, server.groupId));
-	let enabled = $derived(toolsStore.isToolEnabled(groupKey));
-	let tools = $derived(
-		server.tools.map(({ definition }) => ({
-			description: definition.function.description,
-			name: definition.function.name
-		}))
-	);
+	const view = useLlamaServerView(() => server);
 </script>
 
 <!-- an MCP server llama-server runs from its config file: read-only here, its tools can be
@@ -65,18 +61,19 @@
 		</button>
 
 		<Switch
-			aria-label="Use the tools of {server.name}"
-			checked={enabled}
-			onCheckedChange={(checked) => toolsStore.setToolEnabled(groupKey, checked)}
+			aria-label={LLAMA_TEXT.USE_TOOLS(server.name)}
+			checked={view.enabled}
+			class="shrink-0"
+			onCheckedChange={view.setEnabled}
 		/>
 	</div>
 
-	<p class="text-caption text-muted-foreground">
-		llama-server starts this server from its config file. To change or remove it, edit the file and
-		restart llama-server.
-	</p>
+	<!-- how it is reached, in the same row as an MCP server's by URL -->
+	<div class="flex min-w-0 items-center gap-1.5">
+		<McpServerTransportBadge icon={SquareTerminal} label={MCP_STDIO_TRANSPORT_LABEL} />
 
-	{#if tools.length > 0}
-		<McpServerCardToolsList {tools} />
-	{/if}
+		<Badge class="h-5 px-1.5 text-caption-sm" variant="secondary">{LLAMA_TEXT.RUN_BY}</Badge>
+	</div>
+
+	<p class="line-clamp-2 text-caption text-muted-foreground">{LLAMA_TEXT.CONFIG_NOTE}</p>
 </Card.Root>

@@ -210,11 +210,11 @@ const toolProvider: ToolProvider = {
 	emptyHint: () => ({
 		action:
 			mcpStore.getServers().length === 0
-				? 'Add MCP Server(s) to access'
+				? 'Add an MCP server to access'
 				: mcpStore.hasEnabledServers()
-					? 'Your MCP Server(s) are on but have no'
-					: 'Enable MCP Server(s) to access',
-		sentence: 'To see MCP Tools you need to add / enable MCP Server(s).',
+					? 'Your MCP servers are on but have no'
+					: 'Enable an MCP server to access',
+		sentence: 'To see MCP server tools, add or enable an MCP server.',
 		toolsLabel: 'MCP Tools'
 	}),
 	entries: listTools,

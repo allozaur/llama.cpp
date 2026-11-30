@@ -67,12 +67,25 @@ export const MCP_TRANSPORT_LABELS: Record<MCPTransportType, string> = {
 	[MCPTransportType.WEBSOCKET]: 'WebSocket'
 };
 
+/** What the badge of a server llama-server runs as a command says: it is reached over stdio. */
+export const MCP_STDIO_TRANSPORT_LABEL = 'stdio';
+
 /** Icon components for MCP transport types */
 export const MCP_TRANSPORT_ICONS: Record<MCPTransportType, Component> = {
 	[MCPTransportType.SSE]: Radio,
 	[MCPTransportType.STREAMABLE_HTTP]: Globe,
 	[MCPTransportType.WEBSOCKET]: Zap
 };
+
+/** The words for an MCP server llama-server runs from its config file, on its card and details. */
+export const MCP_LLAMA_SERVER_TEXT = {
+	CONFIG_NOTE:
+		'llama-server starts this server from its config file. To change or remove it, edit the file and restart llama-server.',
+	RUN_BY: 'Run by llama-server',
+	STARTED_BY: 'Started by',
+	STARTED_BY_VALUE: 'llama-server',
+	USE_TOOLS: (name: string) => `Use the tools of ${name}`
+} as const;
 
 /** Plain words for an MCP server's card and details view, for people who don't know MCP. */
 export const MCP_SERVER_CARD_TEXT = {
@@ -97,23 +110,28 @@ export const MCP_SERVER_CARD_TEXT = {
 	PROMPT_ARGUMENTS: 'Arguments',
 	PROMPT_NO_DETAILS: 'No description or arguments.',
 	PROMPT_REQUIRED: 'required',
+	PROMPT_COUNT: (count: number) => `${count} ${count === 1 ? 'prompt' : 'prompts'}`,
 	PROMPTS: 'Prompts',
 	PROMPTS_HINT: 'Ready-made prompts you can start a message with',
 	PROMPTS_MORE: (count: number) => `and ${count} more, in the chat's / menu`,
 	PROTOCOL_VERSION: 'Protocol version',
 	RECONNECT: 'Reconnect',
 	REMOVE: 'Remove',
+	RESOURCE_COUNT: (count: number) => `${count} ${count === 1 ? 'resource' : 'resources'}`,
 	RESOURCES: 'Files and data',
 	RESOURCES_HINT: 'Content you can attach to a message',
 	THROUGH_PROXY: 'Through llama-server',
 	TOOL_COUNT: (count: number) => `${count} ${count === 1 ? 'tool' : 'tools'}`,
 	TOOLS: 'Tools',
-	TOOLS_HINT: 'What the model can call on this server',
+	TOOLS_HINT: 'What the model can call through this server',
 	WHAT_IT_OFFERS: 'What it offers',
 	YES: 'Yes'
 } as const;
 
 /** The lamp beside an MCP server's status: off, waiting (connecting or sign-in), failed, connected. */
+/** Between a server's status and each count of what it offers, e.g. "Connected · 3 tools". */
+export const MCP_STATUS_SEPARATOR = ' · ';
+
 export const MCP_STATUS_LAMP_CLASS = {
 	CONNECTED: 'status-lamp orb-success',
 	FAILED: 'status-lamp orb-danger',

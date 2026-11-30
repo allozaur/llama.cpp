@@ -19,10 +19,10 @@ import Mic from '@lucide/svelte/icons/mic';
 import Monitor from '@lucide/svelte/icons/monitor';
 import Moon from '@lucide/svelte/icons/moon';
 import PencilRuler from '@lucide/svelte/icons/pencil-ruler';
-import Puzzle from '@lucide/svelte/icons/puzzle';
 import SlidersVertical from '@lucide/svelte/icons/sliders-vertical';
 import Sun from '@lucide/svelte/icons/sun';
 import TextCursorInput from '@lucide/svelte/icons/text-cursor-input';
+import McpLogo from '#lib/components/app/misc/McpLogo.svelte';
 import { SettingsPlatform, SyncableParameterType, VoiceInputMode } from '#lib/enums/index.ts';
 import { SettingsFieldType } from '#lib/enums/settings.enums.ts';
 import { ColorMode } from '#lib/enums/ui.enums.ts';
@@ -43,7 +43,7 @@ export const SETTINGS_SECTIONS = {
 	DEVELOPER: { slug: 'developer', title: 'Developer' },
 	DISPLAY: { slug: 'display', title: 'Display' },
 	// the slug stays: it is the routing identity, the title is what the user reads
-	EXTENSIONS: { slug: 'extensions', title: 'MCP servers' },
+	EXTENSIONS: { slug: 'extensions', title: 'MCP' },
 	GENERAL: { slug: 'general', title: 'General' },
 	IMPORT_EXPORT: { slug: 'import-export', title: 'Data' },
 	MESSAGES: { slug: 'messages', title: 'Messages' },
@@ -119,6 +119,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				// there while the MCP extension is in the build
 				extension: 'mcp',
 				help: 'Use your MCP servers in chats.',
+				isEssential: true,
 				key: SETTINGS_KEYS.ENABLE_MCP,
 				label: 'Enable MCP',
 				type: SettingsFieldType.CHECKBOX
@@ -622,7 +623,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 	},
 	// Extensions: the list comes from the extension registry, not from settings
 	{
-		icon: Puzzle,
+		icon: McpLogo,
 		settings: [],
 		slug: SETTINGS_SECTION_SLUGS.EXTENSIONS,
 		title: SETTINGS_SECTION_TITLES.EXTENSIONS
@@ -992,8 +993,8 @@ export const SETTINGS_ESSENTIAL_FIELDS: SettingsFieldConfig[] = FIRST_LEVEL_FIEL
 /**
  * The sections to show. Tools lists what the model can call, the tools that run in the browser
  * at least, so only a chat-only build is without it. Agentic sets up what llama-server offers
- * (MCP, the loop's limits), so it waits for a server that offers it. MCP servers is the
- * MCP servers' page, there while Enable MCP is on and the build has them.
+ * (MCP, the loop's limits), so it waits for a server that offers it. MCP is the MCP servers'
+ * page, there while Enable MCP is on and the build has them.
  */
 export function settingsChatSections(
 	serverOffersTools: boolean,
