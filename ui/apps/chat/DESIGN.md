@@ -519,9 +519,9 @@ components:
   switch-track-dark:
     backgroundColor: '{colors.surface-muted-dark}'
   switch-track-on:
-    backgroundColor: '{colors.action-primary}'
+    backgroundColor: '{colors.fill-info}'
   switch-track-on-dark:
-    backgroundColor: '{colors.action-primary-dark}'
+    backgroundColor: '{colors.fill-info-dark}'
   switch-thumb:
     backgroundColor: '{colors.surface-lifted}'
     rounded: '{rounded.full}'
@@ -529,9 +529,7 @@ components:
   switch-thumb-dark:
     backgroundColor: '{colors.surface-lifted-dark}'
   switch-thumb-on:
-    backgroundColor: '{colors.surface-lifted}'
-  switch-thumb-on-dark:
-    backgroundColor: '{colors.surface-raised-dark}'
+    backgroundColor: '{colors.fg-on-danger}'
   copy-feedback:
     backgroundColor: '{colors.surface-page}'
     textColor: '{colors.fg-success}'
@@ -1079,7 +1077,8 @@ screens. Status lamps, avatars and the round icon buttons in the chat form are f
   underlines the active tab instead. The chip or underline slides between tabs in 300ms on a
   plain ease-out, with a stretch of at most 5% along the move that is gone by the time it
   lands; with reduced motion it jumps instead. The switch is the same track with a raised
-  thumb; switched on, the track takes the primary colour. The message statistics view switcher
+  thumb; switched on, the track takes the info blue (`fill-info`) and the thumb turns white in both
+  themes: the one control that shows its state in colour, so on reads apart from off at a glance. The message statistics view switcher
   uses the tabs tokens.
 - **Toggle groups:** a row of keys, like an old stereo's, not a track. At rest the group is
   a secondary button, the same glass fill, border and shadow as a select trigger, with a
