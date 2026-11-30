@@ -1,11 +1,15 @@
 <script lang="ts">
-	import { huggingFaceAccountCanSignIn, isHuggingFaceMcpUrl } from '../../hf-account';
+	import { huggingFaceAccountCanSignIn } from '../../hf-account';
 	import { mcpOAuthFlow } from '../../oauth/flow.svelte';
 	import { McpAuthRequirement, probeMcpAuth } from '../../oauth/probe';
 	import { mcpOAuthRedirectUrl } from '../../oauth/provider';
 	import { mcpStore } from '../../stores/index.svelte';
+	import { enableAllToolsForServer } from '../../tools';
 	import McpServerCardCompact from '../McpServerCard/McpServerCardCompact.svelte';
 	import McpServerForm from '../McpServerForm.svelte';
+	import { isHuggingFaceMcpUrl } from '@ggml-org/llama-huggingface';
+	import { HfLogo } from '@ggml-org/llama-huggingface/svelte';
+	import { ModelOrgAvatar } from '@ggml-org/llama-ui/models';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import * as Dialog from '@ggml-org/llama-ui/ui/dialog';
 	import { Input } from '@ggml-org/llama-ui/ui/input';
@@ -53,8 +57,9 @@
 
 	let newServerWantsAuthorization = $state(false);
 
-	// one way to authenticate at a time: OAuth sign-in, or a bearer token pasted in the headers
+	// one way to authenticate at a time: OAuth sign-in, or a bearer token, which typing one picks
 	let authMode = $state<'oauth' | 'bearer'>('oauth');
+	let form = $state<McpServerForm | null>(null);
 
 	/** What the URL said when asked without credentials: signing in required, optional, or not known. */
 	let authProbe = $state<McpAuthRequirement>(McpAuthRequirement.UNKNOWN);
@@ -120,6 +125,11 @@
 		usesHuggingFaceAccount ? huggingFace.oauthError : mcpOAuthFlow.errorFor(newServerId)
 	);
 
+	// a sign-in that did not work out leaves the token as the way in: the caret goes to its field
+	$effect(() => {
+		if (signInError && !isSigningInNew) form?.focusToken();
+	});
+
 	// a server that registers no apps by itself (GitHub, for one) needs the client ID of an app the user registered
 	let clientIdNew = $state('');
 	let clientSecretNew = $state('');
@@ -155,6 +165,9 @@
 	function signInNewServer() {
 		// the popup opens in the click itself: a browser blocks one opened after an await
 		const popup = window.open('', SIGN_IN_POPUP_NAME, SIGN_IN_POPUP_FEATURES);
+
+		// a token typed before would be sent next to the sign-in
+		selectAuthMode('oauth');
 
 		if (usesHuggingFaceAccount) {
 			void huggingFace.signInWithHuggingFace(popup);
@@ -399,7 +412,7 @@
 	function saveNewServer() {
 		if (!canSave) return;
 
-		mcpStore.addServer({
+		const server = mcpStore.addServer({
 			// A name equal to the autofilled server-reported one is not a
 			// customization: keep following the automatic label.
 			displayName:
@@ -414,6 +427,9 @@
 		});
 
 		handleOpenChange(false);
+
+		// connect now, as switching an MCP server on does, so its tools are on offer right away
+		void mcpStore.runHealthCheck(server, true).then(() => enableAllToolsForServer(server.id));
 	}
 
 	function handleSubmit(event: SubmitEvent) {
@@ -457,6 +473,7 @@
 		<form class="contents" onsubmit={handleSubmit}>
 			<div class="space-y-4 py-4">
 				<McpServerForm
+					bind:this={form}
 					bind:wantsAuthorization={newServerWantsAuthorization}
 					authChecking={isCheckingAuth}
 					{authEnabled}
@@ -471,15 +488,14 @@
 					onUrlChange={(v) => (newServerUrl = v)}
 					onUseProxyChange={(v) => (newServerUseProxy = v)}
 					required={authRequired}
+					tokenHidden={!newServerUrlError && (isSignedInNew || isSigningInNew)}
 					url={newServerUrl}
 					urlError={newServerUrl ? newServerUrlError : null}
 					useProxy={newServerUseProxy}
 				>
 					{#snippet oauthSignIn()}
 						{#if !newServerUrlError}
-							<div
-								class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/50 px-3 py-2.5"
-							>
+							<div class="flex flex-col gap-2">
 								{#if isSigningInNew}
 									<p class="flex items-center gap-2 text-caption text-muted-foreground">
 										<Loader2 class="size-icon-md shrink-0 animate-spin" />
@@ -490,7 +506,7 @@
 									<div class="grid w-full gap-3">
 										<div class="grid gap-1.5 text-caption text-muted-foreground">
 											<p>
-												{issuerHostNew ?? 'This MCP server'} does not register apps by itself. Register
+												{issuerHostNew ?? 'This server'} does not register apps by itself. Register
 												an OAuth app once, then enter its client ID here.
 											</p>
 
@@ -562,16 +578,13 @@
 												</p>
 											{:else}
 												<ol class="flex list-decimal flex-col gap-1 pl-5">
-													<li>Register a new OAuth app with the MCP server's provider.</li>
+													<li>Register a new OAuth app with the server's provider.</li>
 
 													<li>Set its callback (redirect) URL to the redirect URL below.</li>
 												</ol>
 											{/if}
 
-											<p>
-												Want to skip OAuth? Paste a personal access token into Authorization above
-												instead.
-											</p>
+											<p>Want to skip OAuth? Paste a personal access token below instead.</p>
 										</div>
 
 										{#if !isGitHubNew}
@@ -626,30 +639,45 @@
 											Save and sign in
 										</Button>
 									</div>
+								{:else if isSignedInNew && usesHuggingFaceAccount && huggingFace.user}
+									<!-- whose account the server will use: its picture and name -->
+									<div class="flex items-center gap-2 text-body-sm">
+										<ModelOrgAvatar org={huggingFace.user.name} size="size-6" />
+
+										<span class="min-w-0 flex-1 truncate">
+											Signed in as <span class="font-medium">{huggingFace.user.name}</span>
+										</span>
+									</div>
+
+									<p class="text-caption text-muted-foreground">This server uses your account.</p>
 								{:else if isSignedInNew}
 									<p class="flex items-center gap-2 text-caption text-muted-foreground">
 										<ShieldCheck class="size-icon-md shrink-0" />
 
 										{usesHuggingFaceAccount
-											? 'Signed in with Hugging Face. This MCP server uses your account.'
-											: 'Signed in. The MCP server is saved with its sign-in.'}
+											? 'Signed in with Hugging Face. This server uses your account.'
+											: 'Signed in. The server is saved with its sign-in.'}
 									</p>
 								{:else}
-									<p class="text-caption text-muted-foreground">
-										Sign in before adding, so the server connects with your account.
-									</p>
-
-									<Button onclick={signInNewServer} size="sm" type="button" variant="outline">
-										<LogIn class="size-icon-md" />
+									<Button onclick={signInNewServer} type="button" variant="outline">
+										{#if usesHuggingFaceAccount}
+											<HfLogo />
+										{:else}
+											<LogIn class="size-icon-md" />
+										{/if}
 
 										{usesHuggingFaceAccount ? 'Sign in with Hugging Face' : 'Sign in'}
 									</Button>
+
+									{#if signInError}
+										<p class="text-caption text-destructive">{signInError}</p>
+									{:else}
+										<p class="text-caption text-muted-foreground">
+											Sign in before adding, so the server connects with your account.
+										</p>
+									{/if}
 								{/if}
 							</div>
-
-							{#if signInError && !isSigningInNew}
-								<p class="text-caption text-destructive">{signInError}</p>
-							{/if}
 						{/if}
 					{/snippet}
 				</McpServerForm>

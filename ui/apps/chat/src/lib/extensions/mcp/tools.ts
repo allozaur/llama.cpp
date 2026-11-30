@@ -120,9 +120,19 @@ function listTools(): ToolProviderEntry[] {
 
 	const out: ToolProviderEntry[] = [];
 	const connections = mcpStore.getConnections();
+	// a connection can outlive its MCP server for a moment (removed or switched off, closing):
+	// only the saved MCP servers that are on list tools, so every view follows at once
+	const enabledIds = new Set(
+		mcpStore
+			.getServers()
+			.filter((server) => server.enabled)
+			.map((server) => server.id)
+	);
 
 	if (connections.size > 0) {
 		for (const [serverId, connection] of connections) {
+			if (!enabledIds.has(serverId)) continue;
+
 			const groupLabel = mcpStore.getServerDisplayName(serverId);
 
 			for (const tool of connection.tools) {
@@ -214,7 +224,7 @@ const toolProvider: ToolProvider = {
 				: mcpStore.hasEnabledServers()
 					? 'Your MCP servers are on but have no'
 					: 'Enable an MCP server to access',
-		sentence: 'To see MCP server tools, add or enable an MCP server.',
+		sentence: 'To see MCP tools, add or enable an MCP server.',
 		toolsLabel: 'MCP Tools'
 	}),
 	async enableGroup(serverId) {

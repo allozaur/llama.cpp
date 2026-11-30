@@ -12,8 +12,8 @@
 import { bearerTokenOf } from '../bearer-token';
 import {
 	currentHuggingFaceAccountHeaders,
-	isHuggingFaceMcpUrl,
 	refreshHuggingFaceAccount,
+	signInHuggingFaceAccountWithToken,
 	signOutHuggingFaceAccount
 } from '../hf-account';
 import { mcpOAuthFlow } from '../oauth/flow.svelte';
@@ -22,6 +22,7 @@ import { MCPService } from '../services/mcp.service';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { MCPHealthCheckManager, type McpHealthHost } from './health.svelte';
 import { mcpResourceStore } from './resources.svelte';
+import { isHuggingFaceMcpUrl } from '@ggml-org/llama-huggingface';
 import type { ListChangedHandlers } from '@modelcontextprotocol/client';
 import { SETTINGS_KEYS } from '#lib/constants/index.ts';
 import {
@@ -33,6 +34,7 @@ import {
 import { ColorMode, HealthCheckStatus, MCPConnectionPhase, MCPRefType } from '#lib/enums/index.ts';
 import { serverStore } from '#lib/stores/llama-server.svelte.ts';
 import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
+import { toolsStore } from '#lib/stores/tools.svelte.ts';
 import type { DatabaseMessageExtraMcpResource } from '#lib/types/database.js';
 import type {
 	GetPromptResult,
@@ -106,7 +108,7 @@ class MCPStore implements McpHealthHost {
 
 	/** Whether the Enable MCP setting is on, as it is by default; while off, no MCP server is connected. */
 	get isFeatureEnabled(): boolean {
-		return settingsStore.config[SETTINGS_KEYS.ENABLE_MCP] !== false;
+		return toolsStore.areMcpServersEnabled;
 	}
 
 	get isInitialized(): boolean {
@@ -149,6 +151,7 @@ class MCPStore implements McpHealthHost {
 		};
 
 		settingsStore.updateConfig(SETTINGS_KEYS.MCP_SERVERS, JSON.stringify([...servers, newServer]));
+		signInHuggingFaceAccountWithToken(newServer);
 
 		return newServer;
 	}
@@ -1051,6 +1054,7 @@ class MCPStore implements McpHealthHost {
 			JSON.stringify(servers.filter((s) => s.id !== id))
 		);
 		this.clearHealthCheck(id);
+		void this.disconnectServer(id);
 	}
 
 	async runHealthCheck(server: HealthCheckParams, promoteToActive = false): Promise<void> {
@@ -1181,13 +1185,18 @@ class MCPStore implements McpHealthHost {
 				servers.map((server) => (server.id === id ? { ...server, ...updates } : server))
 			)
 		);
+
+		const updated = this.getServers().find((server) => server.id === id);
+
+		// a token put on the Hub's MCP server is the Hugging Face account's too
+		if (updated && updates.headers !== undefined) signInHuggingFaceAccountWithToken(updated);
 	}
 
 	/**
 	 * Builds MCP client configuration from settings.
 	 */
 	private buildMcpClientConfig(cfg: SettingsConfigType): MCPClientConfig | undefined {
-		if (cfg[SETTINGS_KEYS.ENABLE_MCP] === false) return undefined;
+		if (cfg[SETTINGS_KEYS.ENABLE_MCP] === false && !toolsStore.serverRunsMcp) return undefined;
 
 		const rawServers = parseMcpServerSettings(cfg.mcpServers);
 

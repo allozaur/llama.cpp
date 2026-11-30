@@ -13,12 +13,12 @@
 		ATTACHMENT_MODALITY_TEXT,
 		attachmentTooltipText,
 		ICON_CLASS_DEFAULT,
-		MODALITY_ICONS,
-		SETTINGS_KEYS
+		MODALITY_ICONS
 	} from '#lib/constants/index.ts';
 	import { getChatFormActionsContext } from '#lib/contexts/index.ts';
 	import { AttachmentAction, AttachmentItemEnabledWhen, ModelModality } from '#lib/enums/index.ts';
 	import { useAttachmentMenu } from '#lib/hooks/use-attachment-menu.svelte.ts';
+	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
 	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
 	import { settingsStore } from '#lib/stores/index.ts';
 	import type { Component } from 'svelte';
@@ -30,10 +30,11 @@
 	let { class: className = '' }: Props = $props();
 
 	const chatFormActions = getChatFormActionsContext();
+	const toolsPanel = useToolsPanel();
 
 	// MCP servers in the menu: the Enable MCP setting, on by default
 	const mcpServersEnabled = $derived(
-		agenticMode.enabled && settingsStore.config[SETTINGS_KEYS.ENABLE_MCP] !== false
+		agenticMode.enabled && toolsStore.areMcpServersEnabled
 	);
 
 	let dropdownOpen = $state(false);
@@ -81,7 +82,13 @@
 <div class="flex items-center gap-1 {className}">
 	<DropdownMenu.Root
 		bind:open={dropdownOpen}
-		onOpenChange={(open) => open && chatFormActions.onAddMenuOpen?.()}
+		onOpenChange={(open) => {
+			if (!open) return;
+
+			chatFormActions.onAddMenuOpen?.();
+			// look for the MCP servers' tools again: one added since may not be connected yet
+			toolsPanel.handleOpen();
+		}}
 	>
 		<!-- ignoreNonKeyboardFocus prevents the tooltip from flashing when the
 		     menu closes and focus returns to the trigger -->
