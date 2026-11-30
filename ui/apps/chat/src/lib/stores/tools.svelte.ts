@@ -80,7 +80,7 @@ class ToolsStore {
 		};
 		const connectorsEnabled = this.areConnectorsEnabled;
 
-		for (const def of connectorsEnabled ? this.serverTools : []) {
+		for (const def of this.serverTools) {
 			const name = def.function.name;
 
 			push({
@@ -128,8 +128,9 @@ class ToolsStore {
 	}
 
 	/**
-	 * The Enable connectors setting. Switched off, a chat has only the tools that run in the
-	 * browser: no Computer, no connector's tools and so no working directory.
+	 * The Enable MCP setting, always on while llama-server runs MCP servers: the server chose
+	 * them. Switched off, a chat has no connector's tools and no custom tools; the Computer and
+	 * the tools that run in the browser stay.
 	 */
 	get areConnectorsEnabled(): boolean {
 		return settingsStore.config[SETTINGS_KEYS.ENABLE_CONNECTORS] !== false;
@@ -414,7 +415,7 @@ class ToolsStore {
 		disabledTools: ReadonlySet<string> = this._disabledTools,
 		disabledCategories: ReadonlySet<ToolSource> = this._disabledToolCategories
 	): boolean {
-		if (!this.areConnectorsEnabled || disabledCategories.has(ToolSource.SERVER)) return false;
+		if (disabledCategories.has(ToolSource.SERVER)) return false;
 
 		return this.serverTools.some((def) => {
 			const name = def.function.name;

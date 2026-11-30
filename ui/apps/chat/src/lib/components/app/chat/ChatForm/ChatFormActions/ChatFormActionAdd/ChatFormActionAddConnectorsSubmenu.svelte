@@ -5,36 +5,20 @@
 	import {
 		ATTACHMENT_MENU_TEXT,
 		ICON_CLASS_DEFAULT,
-		SETTINGS_SECTION_SLUGS,
-		TOOL_ENVIRONMENT_UI
+		SETTINGS_SECTION_SLUGS
 	} from '#lib/constants/index.ts';
-	import { ToolEnvironment } from '#lib/enums/index.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
 	import { toolsStore, uiStore } from '#lib/stores/index.ts';
 
-	interface Props {
-		/** The Enable connectors setting: without it only the Computer is listed. */
-		connectorsEnabled: boolean;
-	}
-
-	let { connectorsEnabled }: Props = $props();
-
-	const ComputerIcon = TOOL_ENVIRONMENT_UI[ToolEnvironment.COMPUTER].icon;
-
 	const toolsPanel = useToolsPanel();
 
-	// the Computer is a connector too, the one llama-server brings: it leads the list
-	const computer = $derived(toolsPanel.computerGroup);
-	const connectors = $derived([
-		...(computer ? [computer] : []),
-		...(connectorsEnabled ? toolsPanel.otherGroups : [])
-	]);
+	const connectors = $derived(toolsPanel.otherGroups);
 	// connectors set up but switched off: listed too, their switch off
-	const offConnectors = $derived(connectorsEnabled ? toolsPanel.offGroups : []);
+	const offConnectors = $derived(toolsPanel.offGroups);
 </script>
 
 <!-- with no connector yet there is nothing to switch: the row goes to where one is added -->
-{#if connectors.length + offConnectors.length === 0 && connectorsEnabled}
+{#if connectors.length + offConnectors.length === 0}
 	<DropdownMenu.Item
 		class="flex cursor-pointer items-center gap-2"
 		onSelect={() => uiStore.openSettingsSection(SETTINGS_SECTION_SLUGS.EXTENSIONS)}
@@ -43,7 +27,7 @@
 
 		<span>{ATTACHMENT_MENU_TEXT.ADD_CONNECTORS}</span>
 	</DropdownMenu.Item>
-{:else if connectors.length + offConnectors.length > 0}
+{:else}
 	<DropdownMenu.Sub onOpenChange={(open) => open && toolsPanel.handleOpen()}>
 		<DropdownMenu.SubTrigger class="flex cursor-pointer items-center gap-2">
 			<Blocks class={ICON_CLASS_DEFAULT} />
@@ -65,11 +49,7 @@
 					{@const GroupIdentity = toolsStore.getGroupIdentity(group)}
 					{@const favicon = toolsStore.getGroupIcon(group)}
 
-					{#if group === computer}
-						<ComputerIcon class="{ICON_CLASS_DEFAULT} shrink-0" />
-
-						<span class="min-w-0 flex-1 truncate">{group.label}</span>
-					{:else if GroupIdentity && group.serverId}
+					{#if GroupIdentity && group.serverId}
 						<!-- the identity draws the logo and the name itself -->
 						<span class="flex min-w-0 flex-1">
 							<GroupIdentity groupId={group.serverId} label={group.label} />
@@ -112,16 +92,14 @@
 				</DropdownMenu.Item>
 			{/each}
 
-			{#if connectorsEnabled}
-				<DropdownMenu.Separator />
+			<DropdownMenu.Separator />
 
-				<DropdownMenu.Item
-					class="cursor-pointer"
-					onSelect={() => uiStore.openSettingsSection(SETTINGS_SECTION_SLUGS.EXTENSIONS)}
-				>
-					<span>{ATTACHMENT_MENU_TEXT.MANAGE_CONNECTORS}</span>
-				</DropdownMenu.Item>
-			{/if}
+			<DropdownMenu.Item
+				class="cursor-pointer"
+				onSelect={() => uiStore.openSettingsSection(SETTINGS_SECTION_SLUGS.EXTENSIONS)}
+			>
+				<span>{ATTACHMENT_MENU_TEXT.MANAGE_CONNECTORS}</span>
+			</DropdownMenu.Item>
 		</DropdownMenu.SubContent>
 	</DropdownMenu.Sub>
 {/if}

@@ -390,6 +390,8 @@ export interface ChatFormActionsContext {
 	onFilesSelect?: (files: File[]) => void;
 	onSystemPromptClick?: () => void;
 	/** Opens the tools panel under the chat form; set where the + menu offers it. */
+	/** Called as the + menu opens. */
+	onAddMenuOpen?: () => void;
 	onToolsClick?: () => void;
 	/** Opens the working directory picker; set where the + menu offers it. */
 	onWorkingDirectoryClick?: () => void;

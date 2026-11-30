@@ -199,7 +199,10 @@ export { default as ChatFormActionSubmit } from './ChatForm/ChatFormActions/Chat
  */
 export { default as ChatFormActionReasoning } from './ChatForm/ChatFormActions/ChatFormActionReasoning.svelte';
 
-/** The + menu's Connectors submenu: the Computer, then each connector, with their switches. */
+/** The + menu's Computer row, with its switch. */
+export { default as ChatFormActionAddComputerRow } from './ChatForm/ChatFormActions/ChatFormActionAdd/ChatFormActionAddComputerRow.svelte';
+
+/** The + menu's Connectors submenu: each connector with its switch, and Manage connectors. */
 export { default as ChatFormActionAddConnectorsSubmenu } from './ChatForm/ChatFormActions/ChatFormActionAdd/ChatFormActionAddConnectorsSubmenu.svelte';
 
 /** The + menu's Tools row: every tool counted, opening the tools panel under the chat form. */

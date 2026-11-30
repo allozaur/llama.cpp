@@ -68,8 +68,10 @@
 						{/if}
 					</span>
 
-					<span class="ml-auto shrink-0 text-caption text-muted-foreground">
-						{group.tools.length} tool{group.tools.length !== 1 ? 's' : ''}
+					<!-- the tools that will run, of all the group's tools -->
+					<span class="ml-auto shrink-0 text-caption text-muted-foreground tabular-nums">
+						{group.tools.filter((entry) => conversationsStore.preferences.isToolActive(entry))
+							.length}/{group.tools.length} tools
 					</span>
 				</Collapsible.Trigger>
 
@@ -96,7 +98,9 @@
 							{@const display = getToolDisplay(entry)}
 							{@const displayLabel = display.label}
 							{@const IconComponent = display.icon}
-							{@const isEnabled = conversationsStore.preferences.isToolEnabled(entry.key)}
+							<!-- a tool whose Computer or connector is off is off too, and waits for it -->
+							{@const isParentOff = conversationsStore.preferences.isToolParentDisabled(entry)}
+							{@const isEnabled = conversationsStore.preferences.isToolActive(entry)}
 							{@const permissionKey = entry.key}
 							{@const isAlwaysAllowed = permissionsStore.hasTool(permissionKey)}
 							{@const shownArg = toolSettings.shownArgPick(toolName)}
@@ -130,6 +134,7 @@
 									<Checkbox
 										checked={isEnabled}
 										class={ICON_CLASS_DEFAULT}
+										disabled={isParentOff}
 										onCheckedChange={() =>
 											void conversationsStore.preferences.toggleTool(entry.key)}
 									/>

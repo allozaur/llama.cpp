@@ -48,7 +48,7 @@ export interface UseToolsPanelReturn {
 /**
  * Shared reactive state and helpers for the tools panel UI.
  *
- * Used by both the desktop dropdown (`ChatFormActionAddConnectorsSubmenu`, `ChatFormActionAddToolsRow`)
+ * Used by both the desktop dropdown (`ChatFormActionAddConnectorsSubmenu`, `ChatFormActionAddComputerRow`, `ChatFormActionAddToolsRow`)
  * and the mobile drawer (`ChatFormActionAddDrawer`) to avoid
  * duplicating group filtering, checked-state derivation, and favicon logic.
  *

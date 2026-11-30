@@ -875,6 +875,7 @@
 						{isSendWaiting}
 						isVoiceRefining={voice.isRefining}
 						micWarning={micUnavailableReason ?? micError}
+						onAddMenuOpen={() => (isToolsPanelOpen = false)}
 						onFileUpload={handleFileUpload}
 						onFilesSelect={handleFileSelect}
 						onMicClick={handleMicClick}
