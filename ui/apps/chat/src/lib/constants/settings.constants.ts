@@ -36,7 +36,7 @@ import type {
 export const SETTINGS_SECTIONS = {
 	// the plain chat's way into every other setting; no registry section of its own
 	ADVANCED: { slug: 'advanced', title: 'Advanced' },
-	AGENTIC: { slug: 'agentic', title: 'Agentic' },
+	AGENTIC: { slug: 'agentic', title: 'Agent' },
 	COMPOSER: { slug: 'composer', title: 'Composer' },
 	DEVELOPER: { slug: 'developer', title: 'Developer' },
 	DISPLAY: { slug: 'display', title: 'Display' },
