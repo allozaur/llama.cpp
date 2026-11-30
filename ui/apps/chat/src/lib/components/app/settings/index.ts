@@ -62,6 +62,14 @@ export { default as SettingsResetButton } from './SettingsResetButton.svelte';
 export { default as SettingsChatImportExportTab } from './SettingsChat/SettingsChatImportExportTab.svelte';
 
 /**
+ * **SettingsChatMcpServersTab** - MCP section of the settings
+ *
+ * Lists the MCP servers, with an empty state until a server is added. While
+ * Enable MCP (General) is off it says so instead.
+ */
+export { default as SettingsChatMcpServersTab } from './SettingsChat/SettingsChatMcpServersTab.svelte';
+
+/**
  * **SettingsChatVoiceTab** - Voice section of the settings
  *
  * The registry's voice fields, with the transcription model picker between them:

@@ -6,10 +6,10 @@
 		SettingsChatEssentials,
 		SettingsChatFields,
 		SettingsChatImportExportTab,
+		SettingsChatMcpServersTab,
 		SettingsChatMobileHeader,
 		SettingsChatVoiceTab,
 		SettingsFooter,
-		SettingsHuggingFaceAccount,
 		SettingsResetButton
 	} from '#lib/components/app/settings/index.ts';
 	import SettingsGroup from '#lib/components/app/settings/SettingsGroup.svelte';
@@ -24,8 +24,8 @@
 		SETTINGS_KEYS,
 		SETTINGS_SECTION_SLUGS,
 		SETTINGS_SECTION_TITLES,
-		SETTINGS_VOICE_ESSENTIAL_FIELDS,
-		settingsAdvancedSections
+		settingsAdvancedSections,
+		settingsChatSections
 	} from '#lib/constants/index.ts';
 	import { SettingsFieldType } from '#lib/enums/settings.enums.ts';
 	import { ColorMode } from '#lib/enums/ui.enums.ts';
@@ -34,8 +34,7 @@
 		deviceStore,
 		modelsStore,
 		serverStore,
-		settingsStore,
-		toolsStore
+		settingsStore
 	} from '#lib/stores/index.ts';
 	import type { SettingsSection, SettingsSectionTitle } from '#lib/types/index.ts';
 	import { isSettingShownOn } from '#lib/utils/index.ts';
@@ -44,8 +43,6 @@
 	import { fade } from 'svelte/transition';
 
 	const TEXT = {
-		ADVANCED: 'Advanced settings',
-		ADVANCED_GROUPS: 'Advanced',
 		BACK: 'Back to settings',
 		FEATURES: 'Features',
 		SYSTEM_MESSAGE: 'System message'
@@ -106,41 +103,39 @@
 	// saved elsewhere meanwhile (an MCP server added, say) are not written back over
 	let baseline: SettingsConfigType = { ...settingsStore.config };
 
-	// a server that asks for an API key lets nobody in without one, so a saved key says it asks:
-	// its field then sits with the essential settings
-	const apiKeyRequired = $derived(Boolean(settingsStore.config[SETTINGS_KEYS.API_KEY]));
+	// the MCP servers show while Enable MCP is on, on a server that runs agents
+	const showMcpServers = $derived(
+		settingsChatSections(
+			agenticMode.enabled,
+			localConfig[SETTINGS_KEYS.ENABLE_MCP] !== false,
+			false
+		).some((section) => section.slug === SETTINGS_SECTION_SLUGS.EXTENSIONS)
+	);
+
+	// the API key's field shows only for a server started with --api-key
+	const apiKeyRequired = $derived(serverStore.asksForApiKey === true);
 
 	// every other setting, in sections by topic with a menu beside them
 	const advancedSections = $derived(
-		settingsAdvancedSections(agenticMode.enabled, apiKeyRequired).map((section) => ({
+		settingsAdvancedSections(agenticMode.enabled).map((section) => ({
 			...section,
 			groups: section.groups.map(shownOnThisDevice).filter(hasFields)
 		}))
 	);
 
-	// an agent has more to set up, so its menu lists every section: General, each topic, then
-	// the data. A plain chat's menu is short, with the topics one level in.
-	const showsAllSections = $derived(agenticMode.enabled);
-
-	const allSections = $derived<SettingsSection[]>([
-		...registrySections(SETTINGS_SECTION_SLUGS.GENERAL),
-		...advancedSections,
-		...registrySections(SETTINGS_SECTION_SLUGS.IMPORT_EXPORT)
-	]);
-
+	// one short menu for a plain chat and an agent alike: the basics, then Advanced, with the
+	// topics one level in
 	const simpleSections = $derived<SettingsSection[]>([
 		...registrySections(SETTINGS_SECTION_SLUGS.GENERAL),
-		...registrySections(SETTINGS_SECTION_SLUGS.VOICE),
+		...(showMcpServers ? registrySections(SETTINGS_SECTION_SLUGS.EXTENSIONS) : []),
 		...registrySections(SETTINGS_SECTION_SLUGS.IMPORT_EXPORT),
 		ADVANCED_ENTRY
 	]);
 
-	// the plain chat's short menu, while it is not inside the advanced settings
-	const isSimpleMenu = $derived(!showsAllSections && level === SettingsLevel.MAIN);
+	// the short menu, while it is not inside the advanced settings
+	const isSimpleMenu = $derived(level === SettingsLevel.MAIN);
 
-	const menuSections = $derived(
-		showsAllSections ? allSections : isSimpleMenu ? simpleSections : advancedSections
-	);
+	const isAdvancedLevel = $derived(level === SettingsLevel.ADVANCED);
 
 	const menuSections = $derived(isSimpleMenu ? simpleSections : advancedSections);
 
@@ -164,16 +159,6 @@
 	let activeGroups = $derived(
 		advancedSections.find((section) => section.slug === activeSection?.slug)?.groups ?? []
 	);
-
-	// with every section at hand, a section's rarely changed groups wait folded under Advanced;
-	// the plain chat's sections are the advanced settings already, so they list every group
-	let plainGroups = $derived(
-		showsAllSections ? activeGroups.filter((group) => !group.isAdvanced) : activeGroups
-	);
-	let foldedGroups = $derived(
-		showsAllSections ? activeGroups.filter((group) => group.isAdvanced) : []
-	);
-	let showFolded = $state(false);
 
 	function registrySections(slug: string): SettingsSection[] {
 		return SETTINGS_CHAT_SECTIONS.filter((section) => section.slug === slug);
@@ -222,10 +207,11 @@
 	let textFields = $derived(
 		sectionFields.filter((field) => field.type === SettingsFieldType.TEXTAREA)
 	);
+	// the feature switches turn on what a server that runs agents offers
 	let featureFields = $derived(
-		SETTINGS_FEATURE_FIELDS.filter((field) =>
-			isSettingShownOn(field, deviceStore.isMobile)
-		)
+		agenticMode.enabled
+			? SETTINGS_FEATURE_FIELDS.filter((field) => isSettingShownOn(field, deviceStore.isMobile))
+			: []
 	);
 
 	// inputs hand back strings for numeric fields, so compare stringified values
@@ -256,16 +242,6 @@
 
 	function handleConfigChange(key: string, value: string | boolean) {
 		localConfig[key] = value;
-
-		// discover needs the hub metadata reads: checking it turns the hub on,
-		// unchecking it turns the hub back off, so the checkbox never lies
-		if (key === SETTINGS_KEYS.ENABLE_DISCOVER_MODELS) {
-			localConfig[SETTINGS_KEYS.USE_HUGGING_FACE_HUB] = value === true;
-
-			// it opens from the Models page, so checking it shows Models too; unchecking it
-			// leaves Models as it is, since Models is useful without it
-			if (value === true) localConfig[SETTINGS_KEYS.SHOW_MODELS_MANAGER] = true;
-		}
 	}
 
 	/** The keys the form changed since it last read the config. */
@@ -344,26 +320,22 @@
 </script>
 
 <div in:fade={{ duration: FADE_MS }} class="mx-auto flex size-full flex-col">
-	<div class="flex flex-1 flex-col">
-		<div class="w-full flex-1 px-4 md:px-0">
-			<div bind:this={contentEl} class="space-y-6 pt-2.5 md:pt-0">
-				{#if isSimpleMenu || showsAllSections}
-					<h3 class="mb-8 text-title">{TEXT.HEADING}</h3>
-				{:else}
-					<div class="mb-8 flex items-center gap-2">
-						<Button
-							aria-label={TEXT.BACK}
-							class="-ml-2"
-							onclick={() => showLevel(SettingsLevel.MAIN)}
-							size="icon"
-							variant="ghost"
-						>
-							<ChevronLeft class="size-icon-md" />
-						</Button>
+	<div class="flex flex-1 flex-col md:flex-row md:gap-4">
+		<SettingsChatDesktopSidebar
+			isActive={(section) => section.slug === activeSection?.slug}
+			onSectionChange={showSection}
+			sections={menuSections}
+		>
+			{#if isAdvancedLevel}
+				{@render backToSettings()}
+			{/if}
+		</SettingsChatDesktopSidebar>
 
-						<h3 class="text-title">{TEXT.ADVANCED}</h3>
-					</div>
-				{/if}
+		{#if isAdvancedLevel}
+			<div class="px-4 md:hidden">
+				{@render backToSettings()}
+			</div>
+		{/if}
 
 		<SettingsChatMobileHeader
 			bind:this={mobileHeader}
@@ -436,52 +408,20 @@
 					</SettingsGroup>
 				{/if}
 
+				{#if featureFields.length > 0}
 					<SettingsGroup sub title={TEXT.FEATURES}>
 						{@render features()}
 					</SettingsGroup>
+				{/if}
+			{:else if activeSection.slug === SETTINGS_SECTION_SLUGS.EXTENSIONS}
+				<SettingsChatMcpServersTab />
 
-					{#if textFields.length > 0}
-						<SettingsGroup sub title={TEXT.SYSTEM_MESSAGE}>
-							{@render essentials(textFields)}
-						</SettingsGroup>
-					{/if}
-				{:else if isSimpleMenu && activeSection.slug === SETTINGS_SECTION_SLUGS.VOICE}
-					<!-- the plain chat's Voice is the one choice most people make; the rest is in Advanced -->
-					<SettingsChatVoiceTab
-						fields={SETTINGS_VOICE_ESSENTIAL_FIELDS}
-						{localConfig}
-						onConfigChange={handleConfigChange}
-					/>
-				{:else if activeSection.slug === SETTINGS_SECTION_SLUGS.IMPORT_EXPORT}
-					<SettingsChatImportExportTab />
-				{:else}
-					{@render groups(plainGroups, activeSection.slug)}
-
-					{#if foldedGroups.length > 0}
-						<Collapsible.Root bind:open={showFolded}>
-							<Collapsible.Trigger
-								class="flex items-center gap-1 text-label text-muted-foreground hover:text-foreground"
-							>
-								{#if showFolded}
-									<ChevronDown class="size-icon-sm" />
-								{:else}
-									<ChevronRight class="size-icon-sm" />
-								{/if}
-
-								{TEXT.ADVANCED_GROUPS}
-							</Collapsible.Trigger>
-
-							<Collapsible.Content>
-								<div class="space-y-12 pt-8">
-									{@render groups(foldedGroups, activeSection.slug)}
-								</div>
-							</Collapsible.Content>
-						</Collapsible.Root>
-					{/if}
+			{:else if activeSection.slug === SETTINGS_SECTION_SLUGS.IMPORT_EXPORT}
+				<SettingsChatImportExportTab />
+			{:else}
+				{@render groups(activeGroups, activeSection.slug)}
 
 				{#if activeSection.slug === SETTINGS_SECTION_SLUGS.DEVELOPER}
-					<SettingsHuggingFaceAccount />
-
 					<div class="flex justify-end gap-2">
 						<SettingsResetButton onReset={handleReset} />
 

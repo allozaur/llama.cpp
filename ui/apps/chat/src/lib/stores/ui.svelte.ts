@@ -127,9 +127,12 @@ class UiStore {
 
 	#isSidebarExpanded = $state(this.loadSidebarExpanded());
 
-	/** Whether Discover is turned on; every Discover entry point hides without it. */
+	/**
+	 * Whether Discover is available: the Hub's MCP server turns the Hub on, so the search finds
+	 * models on the Hub and opens their details. Every Discover entry point hides without it.
+	 */
 	get isDiscoverEnabled(): boolean {
-		return Boolean(settingsStore.getConfig(SETTINGS_KEYS.ENABLE_DISCOVER_MODELS));
+		return Boolean(settingsStore.getConfig(SETTINGS_KEYS.USE_HUGGING_FACE_HUB));
 	}
 
 	/** Whether the model details drawer is open. */

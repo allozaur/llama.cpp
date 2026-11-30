@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import { Input } from '@ggml-org/llama-ui/ui/input';
 	import { Label } from '@ggml-org/llama-ui/ui/label';
 	import * as RadioGroup from '@ggml-org/llama-ui/ui/radio-group';
@@ -7,7 +6,6 @@
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
 	import { Textarea } from '@ggml-org/llama-ui/ui/textarea';
 	import { FlaskConical, RotateCcw } from '@lucide/svelte';
-	import McpLogo from '#lib/components/app/mcp/McpLogo.svelte';
 	import {
 		SettingsChatParameterSourceIndicator,
 		SettingsInfoTooltip
@@ -15,13 +13,12 @@
 	import {
 		ICON_CLASS_DEFAULT,
 		ICON_CLASS_SM,
-		MANAGE_MCP_SERVERS_LABEL,
 		SETTING_CONFIG_INFO,
 		SETTINGS_KEYS
 	} from '#lib/constants/index.ts';
 	import { SettingsFieldType } from '#lib/enums/settings.enums.ts';
 	import { useSettingsFieldDefaults } from '#lib/hooks/use-settings-field-defaults.svelte.ts';
-	import { settingsStore, uiStore } from '#lib/stores/index.ts';
+	import { settingsStore } from '#lib/stores/index.ts';
 	import { normalizeFloatingPoint } from '#lib/utils/precision.ts';
 	import type { Component } from 'svelte';
 
@@ -301,24 +298,11 @@
 								{fieldDefaults.helpOf(field)}
 							</p>
 						{/if}
-
-						{#if field.key === SETTINGS_KEYS.ENABLE_MCP && Boolean(localConfig[field.key])}
-							<Button
-								class="mt-2"
-								onclick={() => uiStore.openMcpServers()}
-								size="sm"
-								variant="outline"
-							>
-								<McpLogo class="size-icon-md" />
-
-								{MANAGE_MCP_SERVERS_LABEL}
-							</Button>
-						{/if}
 					</div>
 
 					<Switch
 						checked={Boolean(localConfig[field.key])}
-						disabled={fieldDefaults.isLocked(field.key)}
+						disabled={fieldDefaults.isLocked(field)}
 						id={field.key}
 						onCheckedChange={(checked) => onConfigChange(field.key, checked)}
 						size="md"

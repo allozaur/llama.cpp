@@ -2,6 +2,7 @@
 	The settings fields as a phone's native inset list: switches, pickers and numbers as rows of
 	one group, prompts and choices of one as groups of their own, each help text under its label.
 	A change is handed on when it is made: a switch or a pick at once, typed text once it is left.
+	Rows given as children close the last group, a feature's own page beside its switch for one.
 -->
 <script lang="ts">
 	import { NativeSelect } from '@ggml-org/llama-ui/app/forms';
@@ -9,32 +10,25 @@
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
 	import { Textarea } from '@ggml-org/llama-ui/ui/textarea';
 	import { Check, FlaskConical, RotateCcw } from '@lucide/svelte';
-	import McpLogo from '#lib/components/app/mcp/McpLogo.svelte';
-	import {
-		MANAGE_MCP_SERVERS_LABEL,
-		NUMERIC_FIELDS,
-		SETTINGS_KEYS,
-		SETTINGS_SHEET_TEXT
-	} from '#lib/constants/index.ts';
+	import { NUMERIC_FIELDS, SETTINGS_KEYS, SETTINGS_SHEET_TEXT } from '#lib/constants/index.ts';
 	import { SettingsFieldBlock, SettingsFieldType } from '#lib/enums/settings.enums.ts';
 	import { useSettingsFieldDefaults } from '#lib/hooks/use-settings-field-defaults.svelte.ts';
-	import { settingsStore, uiStore } from '#lib/stores/index.ts';
+	import { settingsStore } from '#lib/stores/index.ts';
 	import { normalizeFloatingPoint } from '#lib/utils/precision.ts';
-	import { tick } from 'svelte';
+	import { tick, type Snippet } from 'svelte';
 
 	interface Props {
+		/** Rows of the caller's, at the end of the last group, or in one of their own after a prompt. */
+		children?: Snippet;
 		/** The subgroup's title, shown above its first group of rows. */
 		title?: string;
 		fields: SettingsFieldConfig[];
 		localConfig: SettingsConfigType;
 		onConfigChange: (key: string, value: string | boolean) => void;
-		/** Opens the MCP servers as a page of the sheet; without it, they open in their dialog */
-		onManageMcpServers?: () => void;
 		onThemeChange?: (theme: string) => void;
 	}
 
-	let { fields, localConfig, onConfigChange, onManageMcpServers, onThemeChange, title }: Props =
-		$props();
+	let { children, fields, localConfig, onConfigChange, onThemeChange, title }: Props = $props();
 
 	/** Rows share a group; a prompt or a choice of one gets a group of its own. */
 	type Block =
@@ -122,21 +116,11 @@
 							{:else}
 								{@render numberRow(field)}
 							{/if}
-
-							{#if field.key === SETTINGS_KEYS.ENABLE_MCP && Boolean(localConfig[field.key])}
-								<InsetListRow
-									chevron
-									onclick={() =>
-										onManageMcpServers ? onManageMcpServers() : uiStore.openMcpServers()}
-								>
-									{#snippet leading()}
-										<McpLogo class="size-icon-md shrink-0" />
-									{/snippet}
-
-									<span class="flex-1">{MANAGE_MCP_SERVERS_LABEL}</span>
-								</InsetListRow>
-							{/if}
 						{/each}
+
+						{#if index === blocks.length - 1}
+							{@render children?.()}
+						{/if}
 					</InsetList>
 				{:else}
 					{@const field = block.field}
@@ -234,6 +218,10 @@
 					</div>
 				{/if}
 			{/each}
+
+			{#if children && blocks[blocks.length - 1].kind !== SettingsFieldBlock.ROWS}
+				<InsetList>{@render children()}</InsetList>
+			{/if}
 		</div>
 	</div>
 {/if}

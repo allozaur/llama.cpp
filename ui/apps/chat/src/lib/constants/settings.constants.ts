@@ -1,4 +1,5 @@
 import { DEFAULT_AGENTIC_CONFIG } from './agentic.constants';
+import { AGENTIC_ENABLED } from './app.constants';
 import { CLI_FLAGS } from './cli-flags.constants';
 import { COMPACTION } from './compaction.constants';
 import { DEFAULT_MCP_CONFIG } from './mcp.constants';
@@ -21,6 +22,7 @@ import PencilRuler from '@lucide/svelte/icons/pencil-ruler';
 import SlidersVertical from '@lucide/svelte/icons/sliders-vertical';
 import Sun from '@lucide/svelte/icons/sun';
 import TextCursorInput from '@lucide/svelte/icons/text-cursor-input';
+import McpLogo from '#lib/components/app/mcp/McpLogo.svelte';
 import { SettingsPlatform, SyncableParameterType, VoiceInputMode } from '#lib/enums/index.ts';
 import { SettingsFieldType } from '#lib/enums/settings.enums.ts';
 import { ColorMode } from '#lib/enums/ui.enums.ts';
@@ -40,6 +42,8 @@ export const SETTINGS_SECTIONS = {
 	COMPOSER: { slug: 'composer', title: 'Composer' },
 	DEVELOPER: { slug: 'developer', title: 'Developer' },
 	DISPLAY: { slug: 'display', title: 'Display' },
+	// the slug stays: it is the routing identity, the title is what the user reads
+	EXTENSIONS: { slug: 'extensions', title: 'MCP' },
 	GENERAL: { slug: 'general', title: 'General' },
 	IMPORT_EXPORT: { slug: 'import-export', title: 'Import/Export' },
 	MESSAGES: { slug: 'messages', title: 'Messages' },
@@ -55,6 +59,7 @@ export const SETTINGS_SECTION_SLUGS = {
 	COMPOSER: SETTINGS_SECTIONS.COMPOSER.slug,
 	DEVELOPER: SETTINGS_SECTIONS.DEVELOPER.slug,
 	DISPLAY: SETTINGS_SECTIONS.DISPLAY.slug,
+	EXTENSIONS: SETTINGS_SECTIONS.EXTENSIONS.slug,
 	GENERAL: SETTINGS_SECTIONS.GENERAL.slug,
 	IMPORT_EXPORT: SETTINGS_SECTIONS.IMPORT_EXPORT.slug,
 	MESSAGES: SETTINGS_SECTIONS.MESSAGES.slug,
@@ -70,6 +75,7 @@ export const SETTINGS_SECTION_TITLES = {
 	COMPOSER: SETTINGS_SECTIONS.COMPOSER.title,
 	DEVELOPER: SETTINGS_SECTIONS.DEVELOPER.title,
 	DISPLAY: SETTINGS_SECTIONS.DISPLAY.title,
+	EXTENSIONS: SETTINGS_SECTIONS.EXTENSIONS.title,
 	GENERAL: SETTINGS_SECTIONS.GENERAL.title,
 	IMPORT_EXPORT: SETTINGS_SECTIONS.IMPORT_EXPORT.title,
 	MESSAGES: SETTINGS_SECTIONS.MESSAGES.title,
@@ -78,9 +84,6 @@ export const SETTINGS_SECTION_TITLES = {
 	TOOLS: SETTINGS_SECTIONS.TOOLS.title,
 	VOICE: SETTINGS_SECTIONS.VOICE.title
 } as const;
-
-/** The action that opens the MCP servers, under the Enable MCP setting. */
-export const MANAGE_MCP_SERVERS_LABEL = 'Manage MCP servers';
 
 export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 	// General
@@ -107,6 +110,20 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				key: SETTINGS_KEYS.API_KEY,
 				label: 'API Key',
 				type: SettingsFieldType.INPUT
+			},
+			{
+				defaultValue: false,
+				help: 'Adds Models to the sidebar and "Manage models" to the model selector, to see, load and configure the models on the server.',
+				key: SETTINGS_KEYS.SHOW_MODELS_MANAGER,
+				label: 'Enable models manager',
+				type: SettingsFieldType.CHECKBOX
+			},
+			{
+				defaultValue: false,
+				help: 'Fetch model details (avatars, context length, chat template) from the Hugging Face Hub API, and let the search find models on the Hub to view and download.',
+				key: SETTINGS_KEYS.USE_HUGGING_FACE_HUB,
+				label: 'Use the Hugging Face Hub API',
+				type: SettingsFieldType.CHECKBOX
 			},
 			{
 				defaultValue: '',
@@ -162,27 +179,6 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				isExperimental: true,
 				key: SETTINGS_KEYS.ENABLE_CONTINUE_GENERATION,
 				label: 'Enable "Continue" button',
-				type: SettingsFieldType.CHECKBOX
-			},
-			{
-				defaultValue: false,
-				help: 'Show Models in the sidebar and "Manage models" in the model selector, to see, load and configure the models on the server.',
-				key: SETTINGS_KEYS.SHOW_MODELS_MANAGER,
-				label: 'Show Models',
-				type: SettingsFieldType.CHECKBOX
-			},
-			{
-				defaultValue: false,
-				help: 'Show Discover Models on the Models page, to browse and download HuggingFace GGUF models. Turns Models and the Hugging Face Hub API on while it is enabled. Only available in router mode.',
-				key: SETTINGS_KEYS.ENABLE_DISCOVER_MODELS,
-				label: 'Enable Discover Models',
-				type: SettingsFieldType.CHECKBOX
-			},
-			{
-				defaultValue: false,
-				help: 'Fetch model display data (avatars, context length, chat template) and everything in the Discover Models view from the Hugging Face Hub API. Locked on while Discover Models is enabled; can be turned on alone for just the display data.',
-				key: SETTINGS_KEYS.USE_HUGGING_FACE_HUB,
-				label: 'Use the Hugging Face Hub API',
 				type: SettingsFieldType.CHECKBOX
 			},
 			{
@@ -550,7 +546,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 		settings: [
 			{
 				defaultValue: '[]',
-				help: `Configure MCP servers as a JSON list. Edit them with ${MANAGE_MCP_SERVERS_LABEL}.`,
+				help: `Configure MCP servers as a JSON list. Edit them in the ${SETTINGS_SECTION_TITLES.EXTENSIONS} section.`,
 				key: SETTINGS_KEYS.MCP_SERVERS,
 				label: 'MCP servers',
 				standaloneField: false,
@@ -573,8 +569,9 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 		icon: ListRestart,
 		settings: [
 			{
-				defaultValue: false,
-				help: 'Let chats use the tools, prompts and resources of MCP servers. While it is off, no MCP server is connected.',
+				defaultValue: true,
+				help: 'Let chats use the tools, prompts and resources of your MCP servers. While it is off, no server is connected.',
+				isEssential: true,
 				key: SETTINGS_KEYS.ENABLE_MCP,
 				label: 'Enable MCP',
 				type: SettingsFieldType.CHECKBOX
@@ -610,7 +607,15 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 		slug: SETTINGS_SECTION_SLUGS.AGENTIC,
 		title: SETTINGS_SECTION_TITLES.AGENTIC
 	},
-	// Import/Export
+	// MCP: the servers, listed while Enable MCP is on
+	{
+		icon: McpLogo,
+		settings: [],
+		slug: SETTINGS_SECTION_SLUGS.EXTENSIONS,
+		title: SETTINGS_SECTION_TITLES.EXTENSIONS
+	},
+
+	// Data: import and export
 	{
 		icon: Database,
 		settings: [],
@@ -971,21 +976,31 @@ export const SETTINGS_ESSENTIAL_FIELDS: SettingsFieldConfig[] = FIRST_LEVEL_FIEL
 	(field) => !FEATURE_KEYS.includes(field.key)
 ).sort((a, b) => ESSENTIAL_TYPE_ORDER.indexOf(a.type) - ESSENTIAL_TYPE_ORDER.indexOf(b.type));
 
-/** The sections to show: without the agentic features there are no tools, no loop and no MCP to set up, which are all in Tools and Agentic. */
-export function settingsChatSections(agentic: boolean, showAdvanced = true): SettingsSection[] {
-	if (!showAdvanced) {
-		return SETTINGS_CHAT_SECTIONS.filter((section) =>
-			ESSENTIAL_SECTION_SLUGS.includes(section.slug)
-		);
-	}
+/**
+ * The sections to show: without the agentic features there are no tools, no loop and no MCP to
+ * set up, which are all in Tools, Agent and MCP. MCP shows while Enable MCP is on.
+ */
+export function settingsChatSections(
+	agentic: boolean,
+	mcpServersEnabled = true,
+	showAdvanced = true
+): SettingsSection[] {
+	return SETTINGS_CHAT_SECTIONS.filter((section) => {
+		if (!showAdvanced && !ESSENTIAL_SECTION_SLUGS.includes(section.slug)) return false;
 
-	if (agentic) return SETTINGS_CHAT_SECTIONS;
+		if (section.slug === SETTINGS_SECTION_SLUGS.EXTENSIONS) {
+			return AGENTIC_ENABLED && agentic && mcpServersEnabled;
+		}
 
-	return SETTINGS_CHAT_SECTIONS.filter(
-		(section) =>
-			section.slug !== SETTINGS_SECTION_SLUGS.TOOLS &&
-			section.slug !== SETTINGS_SECTION_SLUGS.AGENTIC
-	);
+		if (
+			section.slug === SETTINGS_SECTION_SLUGS.TOOLS ||
+			section.slug === SETTINGS_SECTION_SLUGS.AGENTIC
+		) {
+			return agentic;
+		}
+
+		return true;
+	});
 }
 
 /** INPUT-type settings whose value is a number. */

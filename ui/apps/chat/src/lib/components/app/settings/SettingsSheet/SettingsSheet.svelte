@@ -1,9 +1,9 @@
 <!--
 	A phone's settings: a full-height sheet, laid out as the settings dialog is. Its first page has
-	the theme, the few settings most people change, the feature switches, and rows for the
-	MCP servers and the data. A plain chat keeps the other settings behind an Advanced settings row,
-	which pushes a page with a row per section; an agent has those rows on the first page. A change
-	applies as it is made, the native way, so there is nothing to save.
+	the theme, the few settings most people change, the feature switches with a row for the MCP
+	servers under Enable MCP, and a row for the data. The other settings sit behind an Advanced
+	settings row, which pushes a page with a row per topic. A change applies as it is made, the
+	native way, so there is nothing to save.
 -->
 <script lang="ts">
 	import {
@@ -20,9 +20,8 @@
 	import {
 		SettingsChatFieldsInset,
 		SettingsChatImportExportTab,
-		SettingsMcpServers,
-		SettingsChatVoiceTab,
-		SettingsHuggingFaceAccount
+		SettingsChatMcpServersTab,
+		SettingsChatVoiceTab
 	} from '#lib/components/app/settings/index.ts';
 	import {
 		NUMERIC_FIELDS,
@@ -36,6 +35,7 @@
 		SETTINGS_SHEET_TEXT,
 		SETTINGS_SHEET_THEMES,
 		settingsAdvancedSections,
+		settingsChatSections,
 		SHEET_FULL_HEIGHT_CLASS
 	} from '#lib/constants/index.ts';
 	import { SettingsSheetPage } from '#lib/enums/index.ts';
@@ -44,10 +44,10 @@
 	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
 	import {
 		deviceStore,
+		mcpStore,
 		modelsStore,
 		serverStore,
-		settingsStore,
-		toolsStore
+		settingsStore
 	} from '#lib/stores/index.ts';
 	import type { SettingsSection } from '#lib/types/index.ts';
 	import { isSettingShownOn } from '#lib/utils/index.ts';
@@ -64,7 +64,6 @@
 	type Page =
 		| { id: SettingsSheetPage.ROOT }
 		| { id: SettingsSheetPage.ADVANCED }
-		| { id: SettingsSheetPage.MCP_SERVERS }
 		| { id: SettingsSheetPage.SECTION; slug: string };
 
 	/** The smallest value a positive whole number setting takes when its field names none. */
@@ -76,9 +75,7 @@
 	// the first page's own settings: the essential ones, but for the theme, which has the tiles
 	const essentialFields = $derived(
 		SETTINGS_ESSENTIAL_FIELDS.filter(
-			(field) =>
-				field.key !== SETTINGS_KEYS.THEME &&
-				isSettingShownOn(field, deviceStore.isMobile)
+			(field) => field.key !== SETTINGS_KEYS.THEME && isSettingShownOn(field, deviceStore.isMobile)
 		)
 	);
 	// as in the settings dialog's General: the look first, the features, then the texts
@@ -89,10 +86,18 @@
 		essentialFields.filter((field) => field.type === SettingsFieldType.TEXTAREA)
 	);
 
-	// the first level's own pages, as in the settings dialog: the data
-	const mainSections = SETTINGS_CHAT_SECTIONS.filter(
+	// the sections with a page of their own on the first level, as in the settings dialog: the
+	// MCP servers, on a server that runs agents while Enable MCP is on, beside that switch, and
+	// the data in a group of its own
+	const mcpSections = $derived(
+		settingsChatSections(agenticMode.enabled, mcpStore.isFeatureEnabled, false).filter(
+			(entry) => entry.slug === SETTINGS_SECTION_SLUGS.EXTENSIONS
+		)
+	);
+	const dataSections = SETTINGS_CHAT_SECTIONS.filter(
 		(entry) => entry.slug === SETTINGS_SECTION_SLUGS.IMPORT_EXPORT
 	);
+	const mainSections = $derived([...mcpSections, ...dataSections]);
 
 	// the API key's field shows only for a server started with --api-key
 	const apiKeyRequired = $derived(serverStore.asksForApiKey === true);
@@ -105,9 +110,7 @@
 				groups: entry.groups
 					.map((group) => ({
 						...group,
-						fields: group.fields.filter((field) =>
-							isSettingShownOn(field, deviceStore.isMobile)
-						)
+						fields: group.fields.filter((field) => isSettingShownOn(field, deviceStore.isMobile))
 					}))
 					.filter((group) => group.fields.length > 0)
 			}))
@@ -127,8 +130,6 @@
 		switch (page.id) {
 			case SettingsSheetPage.ADVANCED:
 				return SETTINGS_SHEET_TEXT.ADVANCED;
-			case SettingsSheetPage.MCP_SERVERS:
-				return SETTINGS_SHEET_TEXT.MCP_SERVERS;
 			case SettingsSheetPage.SECTION:
 				return section?.title ?? SETTINGS_SHEET_TEXT.TITLE;
 			default:
@@ -213,13 +214,6 @@
 			}
 		}
 
-		// discover needs the hub metadata reads and opens from the Models page, as on the desktop
-		if (key === SETTINGS_KEYS.ENABLE_DISCOVER_MODELS) {
-			updates[SETTINGS_KEYS.USE_HUGGING_FACE_HUB] = value === true;
-
-			if (value === true) updates[SETTINGS_KEYS.SHOW_MODELS_MANAGER] = true;
-		}
-
 		settingsStore.updateMultipleConfig(updates);
 	}
 
@@ -255,8 +249,6 @@
 				{@render rootPage()}
 			{:else if page.id === SettingsSheetPage.ADVANCED}
 				{@render sectionRows(advancedSections)}
-			{:else if page.id === SettingsSheetPage.MCP_SERVERS}
-				<SettingsMcpServers />
 			{:else if section}
 				{@render sectionPage(section.slug)}
 			{/if}
@@ -340,7 +332,6 @@
 		fields={displayFields}
 		localConfig={config}
 		onConfigChange={commit}
-		onManageMcpServers={() => openPage({ id: SettingsSheetPage.MCP_SERVERS })}
 		onThemeChange={setTheme}
 	/>
 
@@ -349,7 +340,6 @@
 			fields={SETTINGS_API_KEY_FIELDS}
 			localConfig={config}
 			onConfigChange={commit}
-			onManageMcpServers={() => openPage({ id: SettingsSheetPage.MCP_SERVERS })}
 		/>
 	{/if}
 
@@ -358,22 +348,24 @@
 			fields={textFields}
 			localConfig={config}
 			onConfigChange={commit}
-			onManageMcpServers={() => openPage({ id: SettingsSheetPage.MCP_SERVERS })}
 			title={SETTINGS_SHEET_TEXT.SYSTEM_MESSAGE}
 		/>
 	{/if}
 
-	<SettingsChatFieldsInset
-		fields={SETTINGS_FEATURE_FIELDS}
-		localConfig={config}
-		onConfigChange={commit}
-		onManageMcpServers={() => openPage({ id: SettingsSheetPage.MCP_SERVERS })}
-		title={SETTINGS_SHEET_TEXT.FEATURES}
-	/>
+	{#if agenticMode.enabled}
+		<SettingsChatFieldsInset
+			fields={SETTINGS_FEATURE_FIELDS}
+			localConfig={config}
+			onConfigChange={commit}
+			title={SETTINGS_SHEET_TEXT.FEATURES}
+		>
+			{#each mcpSections as entry (entry.slug)}
+				{@render sectionRow(entry)}
+			{/each}
+		</SettingsChatFieldsInset>
+	{/if}
 
-	{@render sectionRows(mainSections)}
-
-	<SettingsHuggingFaceAccount inset />
+	{@render sectionRows(dataSections)}
 
 	<InsetList caption={SETTINGS_SHEET_TEXT.SAVED_NOTE}>
 		<InsetListRow
@@ -386,22 +378,31 @@
 	</InsetList>
 {/snippet}
 
+{#snippet sectionRow(entry: SettingsSection)}
+	<InsetListRow
+		chevron
+		icon={entry.icon}
+		onclick={() => openPage({ id: SettingsSheetPage.SECTION, slug: entry.slug })}
+	>
+		<span class="flex-1">{entry.title}</span>
+	</InsetListRow>
+{/snippet}
+
 {#snippet sectionRows(entries: SettingsSection[], caption?: string)}
 	<InsetList {caption}>
 		{#each entries as entry (entry.slug)}
-			<InsetListRow
-				chevron
-				icon={entry.icon}
-				onclick={() => openPage({ id: SettingsSheetPage.SECTION, slug: entry.slug })}
-			>
-				<span class="flex-1">{entry.title}</span>
-			</InsetListRow>
+			{@render sectionRow(entry)}
 		{/each}
 	</InsetList>
 {/snippet}
 
 {#snippet sectionPage(slug: string)}
-	{#if slug === SETTINGS_SECTION_SLUGS.IMPORT_EXPORT}
+	{#if slug === SETTINGS_SECTION_SLUGS.EXTENSIONS}
+		<!-- the list comes from the extension registry, not from settings fields -->
+		<InsetList class="px-4 py-4">
+			<SettingsChatMcpServersTab />
+		</InsetList>
+	{:else if slug === SETTINGS_SECTION_SLUGS.IMPORT_EXPORT}
 		<SettingsChatImportExportTab inset />
 	{:else if slug === SETTINGS_SECTION_SLUGS.VOICE}
 		<SettingsChatVoiceTab
@@ -416,7 +417,6 @@
 				fields={group.fields}
 				localConfig={config}
 				onConfigChange={commit}
-				onManageMcpServers={() => openPage({ id: SettingsSheetPage.MCP_SERVERS })}
 				title={group.title}
 			/>
 		{/each}
