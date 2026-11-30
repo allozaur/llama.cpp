@@ -13,6 +13,7 @@ import {
 	buildGetDatetimeToolDefinition,
 	buildReadMediaToolDefinition,
 	buildSearchChatsToolDefinition,
+	DEFAULT_DISABLED_TOOL_SOURCES,
 	DISABLED_TOOL_CATEGORIES_LOCALSTORAGE_KEY,
 	DISABLED_TOOL_KEYS_LOCALSTORAGE_KEY,
 	HOME_TILDE,
@@ -446,7 +447,11 @@ class ToolsStore {
 		try {
 			const stored = localStorage.getItem(DISABLED_TOOL_CATEGORIES_LOCALSTORAGE_KEY);
 
-			if (stored) {
+			// nothing chosen yet: the defaults, which keep the Computer off
+			if (stored === null) {
+				for (const source of DEFAULT_DISABLED_TOOL_SOURCES)
+					this._disabledToolCategories.add(source);
+			} else if (stored) {
 				const parsed = JSON.parse(stored);
 
 				if (Array.isArray(parsed)) {

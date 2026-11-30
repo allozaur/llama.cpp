@@ -7,8 +7,8 @@
 		ICON_CLASS_DEFAULT,
 		TOOL_ENVIRONMENT_UI
 	} from '#lib/constants/index.ts';
-	import { ToolEnvironment } from '#lib/enums/index.ts';
 	import { getChatFormActionsContext } from '#lib/contexts/index.ts';
+	import { ToolEnvironment } from '#lib/enums/index.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
 
 	const ComputerIcon = TOOL_ENVIRONMENT_UI[ToolEnvironment.COMPUTER].icon;
@@ -28,6 +28,7 @@
 	// the computer's section: its switch, and what it opens up while it is on
 	const computer = $derived(toolsPanel.computerGroup);
 	const computerOn = $derived(!!computer && toolsPanel.isGroupChecked(computer));
+	const enabledCount = $derived(computer ? toolsPanel.getEnabledToolCount(computer) : 0);
 </script>
 
 {#if computer}
@@ -50,10 +51,12 @@
 	</DropdownMenu.Item>
 
 	{#if computerOn}
-		<div class="rounded-md bg-muted/50">
+		<!-- what the computer opens up, set apart as one quiet block: the folder it works in, and
+		     its tools, which open in a panel under the chat form -->
+		<div class="mt-1.5 rounded-md float-group">
 			{#if chatFormActions.onWorkingDirectoryClick}
 				<DropdownMenu.Item
-					class="flex cursor-pointer items-center gap-2 pl-4"
+					class="flex cursor-pointer items-center gap-2"
 					onclick={() => onWorkingDirectory?.()}
 				>
 					<Folder class={ICON_CLASS_DEFAULT} />
@@ -62,20 +65,13 @@
 				</DropdownMenu.Item>
 			{/if}
 
-			<!-- its tools open in a panel under the chat form, as wide as it -->
-			<DropdownMenu.Item
-				class="flex cursor-pointer items-center gap-2 pl-4"
-				onclick={() => {
-					toolsPanel.handleOpen();
-					onTools?.();
-				}}
-			>
+			<DropdownMenu.Item class="flex cursor-pointer items-center gap-2" onclick={() => onTools?.()}>
 				<PencilRuler class={ICON_CLASS_DEFAULT} />
 
 				<span class="flex-1">{ATTACHMENT_MENU_TEXT.TOOLS}</span>
 
 				<span class="text-caption text-muted-foreground tabular-nums">
-					{toolsPanel.getEnabledToolCount(computer)}/{computer.tools.length}
+					{enabledCount}/{computer.tools.length}
 				</span>
 			</DropdownMenu.Item>
 		</div>

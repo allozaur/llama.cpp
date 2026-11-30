@@ -28,10 +28,12 @@
 
 	let { class: className = '' }: Props = $props();
 
-	// the core reads the Enable MCP setting itself: the MCP store belongs to the MCP extension
-	const isMcpOn = $derived(Boolean(settingsStore.config[SETTINGS_KEYS.ENABLE_MCP]));
-
 	const chatFormActions = getChatFormActionsContext();
+
+	// MCP servers in the menu: the Enable MCP setting, on by default
+	const mcpServersEnabled = $derived(
+		agenticMode.enabled && settingsStore.config[SETTINGS_KEYS.ENABLE_MCP] !== false
+	);
 
 	let dropdownOpen = $state(false);
 	// The system message action moves focus to the message editor, so the menu
@@ -91,7 +93,9 @@
 						)}
 						disabled={chatFormActions.disabled}
 					>
-						<span class="sr-only">{attachmentTooltipText(agenticMode.fromServer, isMcpOn)}</span>
+						<span class="sr-only"
+							>{attachmentTooltipText(agenticMode.fromServer, mcpServersEnabled)}</span
+						>
 
 						<Plus class={ICON_CLASS_DEFAULT} />
 					</DropdownMenu.Trigger>
@@ -99,7 +103,7 @@
 			</Tooltip.Trigger>
 
 			<Tooltip.Content>
-				<p>{attachmentTooltipText(agenticMode.fromServer, isMcpOn)}</p>
+				<p>{attachmentTooltipText(agenticMode.fromServer, mcpServersEnabled)}</p>
 			</Tooltip.Content>
 		</Tooltip.Root>
 
@@ -153,7 +157,7 @@
 			</DropdownMenu.Item>
 
 			<!-- the other tool groups: MCP servers, switched as a group -->
-			{#if agenticMode.fromServer}
+			{#if mcpServersEnabled}
 				<DropdownMenu.Separator />
 
 				<ChatFormActionAddMcpServersSubmenu />

@@ -205,21 +205,18 @@ export function enableAllToolsForServer(serverId: string): void {
 }
 
 const toolProvider: ToolProvider = {
-	// only while MCP is on: none added, none switched on, or the ones on still without tools
-	// (connecting, failed, or offering none)
-	emptyHint: () =>
-		mcpStore.isFeatureEnabled
-			? {
-					action:
-						mcpStore.getServers().length === 0
-							? 'Add MCP Server(s) to access'
-							: mcpStore.hasEnabledServers()
-								? 'Your MCP Server(s) are on but have no'
-								: 'Enable MCP Server(s) to access',
-					sentence: 'To see MCP Tools you need to add / enable MCP Server(s).',
-					toolsLabel: 'MCP Tools'
-				}
-			: undefined,
+	// none added, none switched on, or the ones on still without tools (connecting, failed, or
+	// offering none)
+	emptyHint: () => ({
+		action:
+			mcpStore.getServers().length === 0
+				? 'Add MCP Server(s) to access'
+				: mcpStore.hasEnabledServers()
+					? 'Your MCP Server(s) are on but have no'
+					: 'Enable MCP Server(s) to access',
+		sentence: 'To see MCP Tools you need to add / enable MCP Server(s).',
+		toolsLabel: 'MCP Tools'
+	}),
 	entries: listTools,
 	async execute(call, signal) {
 		if (isLlamaServerMcpTool(call.name)) {

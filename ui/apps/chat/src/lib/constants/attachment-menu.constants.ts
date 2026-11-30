@@ -69,6 +69,7 @@ export function attachmentTooltipText(tools: boolean, mcp = tools): string {
 /** Text shared by the add menu's two surfaces: the desktop dropdown and the mobile drawer. */
 export const ATTACHMENT_MENU_TEXT = {
 	ADD_FILES: 'Add files',
+	ADD_MCP_SERVERS: 'Add MCP servers',
 	ADD_TO_CHAT: 'Add to chat',
 	ALL_TOOLS: 'All tools',
 	BACK: 'Back',

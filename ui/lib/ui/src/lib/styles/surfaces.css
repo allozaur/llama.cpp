@@ -221,6 +221,14 @@
 		0 0 0 1px var(--edge-raised);
 }
 
+/* A group nested under one row of a floating panel, e.g. what the Computer row opens up in
+   the add menu: a flat fill a small step darker than the panel in both themes. It is part of
+   the panel, so it has no edge, shade or blur of its own. A muted fill does not do here: over
+   a floating panel it all but disappears. */
+@utility float-group {
+	background-color: var(--float-group-background);
+}
+
 /* Dialogs float over the page colour rather than the raised one. */
 @utility matte-float-modal {
 	@apply matte-float;

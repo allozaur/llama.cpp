@@ -52,24 +52,15 @@ describe('chat-only build', { timeout: 30_000 }, () => {
 		expect(chatOnly.BUILT_IN_EXTENSIONS).toEqual([]);
 	});
 
-	it('has MCP available only in agent mode, once the server has answered', async () => {
+	it('has MCP in a full build whatever the server offers', async () => {
 		vi.resetModules();
 
-		const { agenticMode } = await import('#lib/stores/agentic-mode.svelte.ts');
-		const { serverStore } = await import('#lib/stores/llama-server.svelte.ts');
 		const { BUILT_IN_EXTENSIONS } = await import('#lib/extensions/builtin.ts');
 		const mcp = BUILT_IN_EXTENSIONS.find((extension) => extension.id === 'mcp');
 
-		expect(mcp?.available?.()).toBeUndefined();
-
-		serverStore.props = {} as typeof serverStore.props;
-		agenticMode.serverToolsKnown = true;
-
-		expect(mcp?.available?.()).toBe(false);
-
-		agenticMode.serverHasTools = true;
-
-		expect(mcp?.available?.()).toBe(true);
+		expect(mcp).toBeDefined();
+		// MCP servers are reached from the browser, so nothing waits for the server's tools
+		expect(mcp?.available).toBeUndefined();
 	});
 
 	it('gives the tools store no tools', async () => {
@@ -120,26 +111,14 @@ describe('agentic mode', { timeout: 30_000 }, () => {
 		expect(agenticMode.fromServer).toBe(true);
 	});
 
-	it('keeps Tools in the settings for a plain server, and Agentic, Enable MCP in it, for one that offers tools', async () => {
+	it('keeps Tools in the settings for a plain server, and Agentic in it, for one that offers tools', async () => {
 		const c = await loadConstants();
 		const slugs = (offers: boolean) => c.settingsChatSections(offers).map((s) => s.slug);
-		const keys = (offers: boolean) =>
-			c.settingsChatSections(offers).flatMap((s) => (s.fields ?? []).map((field) => field.key));
 		const { AGENTIC, TOOLS } = c.SETTINGS_SECTION_SLUGS;
 
 		expect(slugs(true)).toEqual(expect.arrayContaining([TOOLS, AGENTIC]));
 		expect(slugs(false)).toContain(TOOLS);
 		expect(slugs(false)).not.toContain(AGENTIC);
-
-		// Advanced lists the same: Tools on any server, Agent only on one that offers tools
-		const advanced = (offers: boolean) =>
-			c.settingsAdvancedSections(offers, true).map((section) => section.slug);
-		expect(advanced(true)).toEqual(expect.arrayContaining([TOOLS, AGENTIC]));
-		expect(advanced(false)).toContain(TOOLS);
-		expect(advanced(false)).not.toContain(AGENTIC);
-
-		expect(keys(true)).toContain(c.SETTINGS_KEYS.ENABLE_MCP);
-		expect(keys(false)).not.toContain(c.SETTINGS_KEYS.ENABLE_MCP);
 
 		expect(c.attachmentTooltipText(false)).not.toMatch(/tools|MCP/i);
 		expect(c.attachmentTooltipText(true, false)).not.toMatch(/MCP/i);
@@ -149,12 +128,9 @@ describe('agentic mode', { timeout: 30_000 }, () => {
 		const c = await loadConstants('false');
 		const { AGENTIC, TOOLS } = c.SETTINGS_SECTION_SLUGS;
 		const slugs = c.settingsChatSections(true).map((s) => s.slug);
-		const advanced = c.settingsAdvancedSections(true, true).map((section) => section.slug);
 
 		expect(slugs).not.toContain(TOOLS);
 		expect(slugs).not.toContain(AGENTIC);
 		expect(slugs.length).toBeGreaterThan(0);
-		expect(advanced).not.toContain(TOOLS);
-		expect(advanced).not.toContain(AGENTIC);
 	});
 });

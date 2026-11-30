@@ -382,13 +382,6 @@ export { default as ChatMessageMcpPromptContent } from './chat/ChatMessageMcpPro
  */
 
 /**
- * **DialogMcpServers** - MCP servers dialog, opened from Settings by Manage MCP servers
- *
- * Lists the MCP servers, to add, edit, turn on and remove them.
- */
-export { default as DialogMcpServers } from './dialogs/DialogMcpServers.svelte';
-
-/**
  * **DialogMcpServerAddNew** - Add new MCP server dialog
  *
  * Modal dialog for adding a new MCP server with URL and optional headers.

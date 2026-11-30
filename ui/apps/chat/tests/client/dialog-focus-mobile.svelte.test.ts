@@ -10,7 +10,7 @@ import { render } from 'vitest-browser-svelte';
 const PHONE = { height: 844, width: 390 };
 const DESKTOP = { height: 900, width: 1280 };
 
-describe.each(['settings', 'mcp'] as const)('%s panel on a phone', (panel) => {
+describe('settings panel on a phone', () => {
 	beforeEach(async () => {
 		await page.viewport(PHONE.width, PHONE.height);
 	});
@@ -20,7 +20,7 @@ describe.each(['settings', 'mcp'] as const)('%s panel on a phone', (panel) => {
 	});
 
 	it('leaves the corner close unfocused', async () => {
-		const screen = render(DialogPanelWrapper, { panel });
+		const screen = render(DialogPanelWrapper);
 
 		await expect.element(screen.getByRole('dialog')).toBeVisible();
 

@@ -20,10 +20,7 @@
 		TOOL_SETTINGS_TEXT,
 		TOOL_SHOWN_ARG_PICK
 	} from '#lib/constants/index.ts';
-	import {
-		type ToolSettingsGroup,
-		useToolSettings
-	} from '#lib/hooks/use-tool-settings.svelte.ts';
+	import { type ToolSettingsGroup, useToolSettings } from '#lib/hooks/use-tool-settings.svelte.ts';
 	import { conversationsStore, permissionsStore, toolsStore } from '#lib/stores/index.ts';
 	import type { ToolEntry } from '#lib/types/index.ts';
 	import { getToolArgNames, getToolDisplay } from '#lib/utils/index.ts';

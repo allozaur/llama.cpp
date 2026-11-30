@@ -9,10 +9,8 @@
 		SettingsChatImportExportTab,
 		SettingsChatMcpServersTab,
 		SettingsChatMobileHeader,
-		SettingsChatToolsTab,
 		SettingsChatVoiceTab,
 		SettingsFooter,
-		SettingsHuggingFaceAccount,
 		SettingsResetButton
 	} from '#lib/components/app/settings/index.ts';
 	import SettingsGroup from '#lib/components/app/settings/SettingsGroup.svelte';
@@ -116,7 +114,7 @@
 	const showMcpServers = $derived(
 		settingsChatSections(
 			agenticMode.fromServer,
-			localConfig[SETTINGS_KEYS.ENABLE_MCP] !== false,
+			localConfig[SETTINGS_KEYS.ENABLE_MCP] !== false || toolsStore.serverRunsMcp,
 			false
 		).some((section) => section.slug === SETTINGS_SECTION_SLUGS.EXTENSIONS)
 	);
@@ -124,10 +122,9 @@
 	// the API key's field shows but for a server known to answer without one
 	const apiKeyRequired = $derived(serverStore.asksForApiKey !== false);
 
-	// every other setting, in sections by topic with a menu beside them; the agent's only on a
-	// server that runs agents, the tools' in a plain chat too
+	// every other setting, in sections by topic with a menu beside them
 	const advancedSections = $derived(
-		settingsAdvancedSections(agenticMode.fromServer, toolsStore.isAvailable).map((section) => ({
+		settingsAdvancedSections(agenticMode.fromServer).map((section) => ({
 			...section,
 			groups: section.groups.map(shownOnThisDevice).filter(hasFields)
 		}))
@@ -182,9 +179,8 @@
 		searchSettingsSections(
 			settingsSearchSections({
 				apiKeyRequired,
-				chatsGetTools: toolsStore.isAvailable,
 				mcpServersShown: showMcpServers,
-				serverRunsAgents: agenticMode.enabled
+				serverOffersTools: agenticMode.fromServer
 			}),
 			searchQuery,
 			deviceStore.isMobile
@@ -213,7 +209,9 @@
 	function shownOnThisDevice(group: SettingsFieldGroup): SettingsFieldGroup {
 		return {
 			...group,
-			fields: group.fields.filter((field) => isSettingShownOn(field, deviceStore.isMobile))
+			fields: group.fields.filter((field) =>
+				isSettingShownOn(field, deviceStore.isMobile, agenticMode.fromServer)
+			)
 		};
 	}
 
@@ -242,7 +240,9 @@
 
 	// a setting for another kind of device is left out
 	let sectionFields = $derived(
-		SETTINGS_ESSENTIAL_FIELDS.filter((field) => isSettingShownOn(field, deviceStore.isMobile))
+		SETTINGS_ESSENTIAL_FIELDS.filter((field) =>
+			isSettingShownOn(field, deviceStore.isMobile, agenticMode.fromServer)
+		)
 	);
 	// General shows the look first, then the texts, and the features last
 	let displayFields = $derived(
@@ -251,11 +251,8 @@
 	let textFields = $derived(
 		sectionFields.filter((field) => field.type === SettingsFieldType.TEXTAREA)
 	);
-	// the feature switches turn on what a server that runs agents offers
 	let featureFields = $derived(
-		agenticMode.fromServer
-			? SETTINGS_FEATURE_FIELDS.filter((field) => isSettingShownOn(field, deviceStore.isMobile))
-			: []
+		SETTINGS_FEATURE_FIELDS.filter((field) => isSettingShownOn(field, deviceStore.isMobile))
 	);
 
 	// inputs hand back strings for numeric fields, so compare stringified values
@@ -517,19 +514,13 @@
 					</SettingsGroup>
 				{/if}
 
-				{#if featureFields.length > 0}
-					<SettingsGroup sub title={TEXT.FEATURES}>
-						{@render features()}
-					</SettingsGroup>
-				{/if}
-
-				<SettingsHuggingFaceAccount />
+				<SettingsGroup sub title={TEXT.FEATURES}>
+					{@render features()}
+				</SettingsGroup>
 			{:else if activeSection.slug === SETTINGS_SECTION_SLUGS.EXTENSIONS}
 				<SettingsChatMcpServersTab enabled={localConfig[SETTINGS_KEYS.ENABLE_MCP] !== false} />
 			{:else if activeSection.slug === SETTINGS_SECTION_SLUGS.IMPORT_EXPORT}
 				<SettingsChatImportExportTab />
-			{:else if activeSection.slug === SETTINGS_SECTION_SLUGS.TOOLS}
-				<SettingsChatToolsTab />
 			{:else}
 				{@render groups(activeGroups, activeSection.slug)}
 
