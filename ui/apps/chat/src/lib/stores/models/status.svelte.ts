@@ -605,6 +605,22 @@ export class ModelStatusManager {
 	}
 
 	/**
+	 * A model the server lists as loading carries where its load stands. A page that opens or
+	 * reloads mid-load takes it from there: the feed only reports the next stage change, which
+	 * can be a long way off while a draft or projector loads.
+	 */
+	syncLoadProgress(): void {
+		for (const model of this.host.routerModels) {
+			const progress = model.status?.progress;
+
+			if (model.status?.value === ServerModelStatus.LOADING && progress) {
+				// the feed's own updates are newer than a listing, so a listing never overwrites one
+				if (!this.loadProgress.has(model.id)) this.loadProgress.set(model.id, progress);
+			}
+		}
+	}
+
+	/**
 	 * A model the server lists as incomplete is a download that never finished: it
 	 * runs in no tab and carries no progress. Offer it as paused with the sidecars
 	 * it pulls, and re-posting the model resumes it from the files already on disk.

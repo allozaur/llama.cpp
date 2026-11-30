@@ -310,6 +310,8 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 			const response = await ModelsService.list();
 
 			this.routerModels = response.data;
+			// a load already on its way when the page opened shows where it stands
+			this._status.syncLoadProgress();
 			// a download an earlier run left unfinished is listed as incomplete, and
 			// is offered as paused until it is resumed
 			this._status.syncPausedDownloads();
@@ -745,6 +747,7 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 				const response = await ModelsService.list();
 
 				this.routerModels = response.data;
+				this._status.syncLoadProgress();
 				this.models = this.buildModelOptions(response);
 
 				await this.props.fetchModalitiesForLoadedModels();
