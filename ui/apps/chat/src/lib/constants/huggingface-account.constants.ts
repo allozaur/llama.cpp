@@ -3,11 +3,20 @@
  * conversation as an agent trace.
  */
 
+/** The scope that lets the Hub's MCP server act for the account: the connector's sign-in. */
+export const HUGGING_FACE_MCP_SCOPE = 'read-mcp';
 /**
- * What the sign-in is asked for: read the account, and create datasets and commit traces to
- * the ones the app created. No scope reaches any other repository.
+ * What the sign-in is asked for: read the account, create datasets and commit traces to the
+ * ones the app created, and let the Hub's MCP server act for it. `write-repos` is left out:
+ * asked for, Hugging Face grants the sign-in no repository scope at all.
  */
-export const HUGGING_FACE_SCOPES = ['openid', 'profile', 'contribute-repos'] as const;
+export const HUGGING_FACE_SCOPES = [
+	'openid',
+	'profile',
+	'contribute-repos',
+	'write-repos',
+	HUGGING_FACE_MCP_SCOPE
+] as const;
 /** The scope a share cannot do without: creating a dataset and committing a trace. */
 export const HUGGING_FACE_REQUIRED_SCOPE = 'contribute-repos';
 /** The name the app registers under, shown on the Hugging Face authorization page. */

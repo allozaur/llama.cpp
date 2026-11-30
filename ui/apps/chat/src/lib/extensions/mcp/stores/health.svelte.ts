@@ -7,6 +7,7 @@
  * probes draw from and promote into.
  */
 
+import { currentHuggingFaceAccountHeaders, refreshHuggingFaceAccount } from '../hf-account';
 import { MCPService } from '../services/mcp.service';
 import { DEFAULT_MCP_CONFIG } from '#lib/constants/index.ts';
 import { HealthCheckStatus, MCPConnectionPhase, MCPLogLevel } from '#lib/enums/index.ts';
@@ -137,7 +138,13 @@ export class MCPHealthCheckManager {
 		});
 
 		const timeoutMs = this.host.getRequestTimeoutMs();
-		const headers = this.parseHeaders(server.headers);
+
+		// a server set to use the Hugging Face account is signed in with its token, renewed when due
+		await refreshHuggingFaceAccount(server);
+
+		const ownHeaders = this.parseHeaders(server.headers);
+		const accountHeaders = currentHuggingFaceAccountHeaders(server);
+		const headers = accountHeaders ? { ...ownHeaders, ...accountHeaders } : ownHeaders;
 
 		try {
 			const serverConfig: MCPServerConfig = {
