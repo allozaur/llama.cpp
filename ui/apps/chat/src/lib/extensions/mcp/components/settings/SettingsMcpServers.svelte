@@ -7,6 +7,7 @@
 	import McpLlamaServerCard from '../McpLlamaServerCard.svelte';
 	import McpLlamaServerHowTo from '../McpLlamaServerHowTo.svelte';
 	import McpServerCard from '../McpServerCard/McpServerCard.svelte';
+	import McpServerDetails from '../McpServerCard/McpServerDetails.svelte';
 	import McpServerCardSkeleton from '../McpServerCardSkeleton.svelte';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import * as Empty from '@ggml-org/llama-ui/ui/empty';
@@ -16,6 +17,9 @@
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import { fade } from 'svelte/transition';
+
+	/** How long the list or a server's details takes to fade, one after the other. */
+	const VIEW_FADE_MS = 150;
 
 	interface Props {
 		class?: string;
@@ -29,6 +33,23 @@
 
 	let isAddingServer = $state(false);
 	let isResourcesDialogOpen = $state(false);
+
+	// the server whose details are open, a level below the list; gone with the server
+	let detailsServerId = $state<string | null>(null);
+	let detailsServer = $derived(servers.find((server) => server.id === detailsServerId));
+
+	async function toggleServer(server: (typeof servers)[number]): Promise<void> {
+		const wasEnabled = server.enabled;
+
+		mcpStore.updateServer(server.id, { enabled: !wasEnabled });
+
+		if (!wasEnabled) {
+			// Promote the connection so tools/prompts/resources become
+			// available right away instead of waiting for the next chat-init.
+			await mcpStore.runHealthCheck(server, true);
+			enableAllToolsForServer(server.id);
+		}
+	}
 
 	onMount(() => {
 		if (page.url.searchParams.has('add')) {
@@ -57,10 +78,40 @@
 	}
 </script>
 
-<div in:fade={{ duration: 150 }} class="flex flex-col h-full">
-	<DialogMcpServerAddNew bind:open={isAddingServer} />
-
+<!-- the list and a server's details share one cell, so one fades out where the other fades in -->
+<div in:fade={{ duration: VIEW_FADE_MS }} class="grid h-full">
 	<DialogMcpResourcesBrowser bind:open={isResourcesDialogOpen} />
+
+	{#if detailsServer}
+		{@const shown = detailsServer}
+
+		<div
+			in:fade={{ delay: VIEW_FADE_MS, duration: VIEW_FADE_MS }}
+			out:fade={{ duration: VIEW_FADE_MS }}
+			class="col-start-1 row-start-1 min-w-0"
+		>
+			<McpServerDetails
+				onBack={() => (detailsServerId = null)}
+				onBrowseResources={() => (isResourcesDialogOpen = true)}
+				onDelete={() => mcpStore.removeServer(shown.id)}
+				onToggle={() => toggleServer(shown)}
+				onUpdate={(updates) => mcpStore.updateServer(shown.id, updates)}
+				server={shown}
+			/>
+		</div>
+	{:else}
+		<div
+			in:fade={{ delay: VIEW_FADE_MS, duration: VIEW_FADE_MS }}
+			out:fade={{ duration: VIEW_FADE_MS }}
+			class="col-start-1 row-start-1 flex min-w-0 flex-col"
+		>
+			{@render serverList()}
+		</div>
+	{/if}
+</div>
+
+{#snippet serverList()}
+	<DialogMcpServerAddNew bind:open={isAddingServer} />
 
 	{#if servers.length === 0 && llamaServers.length === 0}
 		<div class="flex flex-1 items-center justify-center pb-20 pt-10 my-auto">
@@ -97,20 +148,9 @@
 				{:else}
 					<McpServerCard
 						enabled={server.enabled}
-						onBrowseResources={() => (isResourcesDialogOpen = true)}
 						onDelete={() => mcpStore.removeServer(server.id)}
-						onToggle={async () => {
-							const wasEnabled = server.enabled;
-
-							mcpStore.updateServer(server.id, { enabled: !wasEnabled });
-
-							if (!wasEnabled) {
-								// Promote the connection so tools/prompts/resources become
-								// available right away instead of waiting for the next chat-init.
-								await mcpStore.runHealthCheck(server, true);
-								enableAllToolsForServer(server.id);
-							}
-						}}
+						onDetails={() => (detailsServerId = server.id)}
+						onToggle={() => toggleServer(server)}
 						onUpdate={(updates) => mcpStore.updateServer(server.id, updates)}
 						{server}
 					/>
@@ -146,4 +186,4 @@
 
 		<McpLlamaServerHowTo class="mt-4" />
 	{/if}
-</div>
+{/snippet}

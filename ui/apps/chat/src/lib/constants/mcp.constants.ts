@@ -74,6 +74,48 @@ export const MCP_TRANSPORT_ICONS: Record<MCPTransportType, Component> = {
 	[MCPTransportType.WEBSOCKET]: Zap
 };
 
+/** Plain words for an MCP server's card and details view, for people who don't know MCP. */
+export const MCP_SERVER_CARD_TEXT = {
+	ACTION_COUNT: (count: number) => `${count} ${count === 1 ? 'action' : 'actions'}`,
+	ADDRESS: 'Address',
+	BACK: 'MCP servers',
+	BROWSE_RESOURCES: 'Browse',
+	CONNECTED: 'Connected',
+	CONNECTED_IN: 'Connected in',
+	CONNECTING: 'Connecting…',
+	CONNECTION: 'Connection',
+	CONNECTION_TYPE: 'Connection type',
+	DETAILS: 'Details',
+	EDIT: 'Edit',
+	FAILED: "Couldn't connect",
+	INSTRUCTIONS: 'Instructions for the model',
+	INSTRUCTIONS_HINT: 'The server gives these to the model so it knows how to use it.',
+	MORE: 'More options',
+	NEEDS_SIGN_IN: 'Sign in to use it',
+	NO: 'No',
+	OFF: 'Off',
+	PROMPTS: 'Prompts',
+	PROMPTS_HINT: 'Ready-made prompts you can start a message with',
+	PROTOCOL_VERSION: 'Protocol version',
+	RECONNECT: 'Reconnect',
+	REMOVE: 'Remove',
+	RESOURCES: 'Files and data',
+	RESOURCES_HINT: 'Content you can attach to a message',
+	THROUGH_PROXY: 'Through llama-server',
+	TOOLS: 'Actions',
+	TOOLS_HINT: 'What the model can do with this server',
+	WHAT_IT_OFFERS: 'What it offers',
+	YES: 'Yes'
+} as const;
+
+/** The lamp beside an MCP server's status: off, waiting (connecting or sign-in), failed, connected. */
+export const MCP_STATUS_LAMP_CLASS = {
+	CONNECTED: 'status-lamp orb-success',
+	FAILED: 'status-lamp orb-danger',
+	OFF: 'bg-muted-foreground/50',
+	WAITING: 'status-lamp orb-warning'
+} as const;
+
 /** Why Enable MCP is on and read-only: llama-server runs MCP servers of its own. */
 export const ENABLE_MCP_SERVER_RUNS_NOTE =
 	'On while llama-server runs MCP servers from its --mcp-servers-config.';
