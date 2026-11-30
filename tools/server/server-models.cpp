@@ -2316,6 +2316,11 @@ void server_models_routes::init_routes() {
                 status["exit_code"] = meta.exit_code;
                 status["failed"]    = true;
             }
+            // where a load stands, so a client that connects mid-load (a reloaded page) can show
+            // it at once: the /models/sse feed only reports the next stage change
+            if (meta.status == SERVER_MODEL_STATUS_LOADING && !meta.progress.is_null()) {
+                status["progress"] = meta.progress;
+            }
 
             json model_info = json {
                 {"id",            meta.name},
