@@ -23,14 +23,5 @@ export const LOAD_DEFAULTS = {
 	ubatchSize: 512
 };
 
-/** Sampling parameters a model falls back to. */
-export const SAMPLING_DEFAULTS = {
-	minP: 0.05,
-	repeatPenalty: 1.1,
-	temperature: 1,
-	topK: 64,
-	topP: 0.95
-};
-
 /** Speculative decoding modes the load form offers. */
 export const SPECULATIVE_OPTIONS = ['off', 'draft-model'];

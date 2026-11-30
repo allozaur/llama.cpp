@@ -15,7 +15,6 @@ import { SETTINGS_KEYS } from './settings-keys.constants';
 import Bot from '@lucide/svelte/icons/bot';
 import Box from '@lucide/svelte/icons/box';
 import Code from '@lucide/svelte/icons/code';
-import Funnel from '@lucide/svelte/icons/funnel';
 import MessageSquare from '@lucide/svelte/icons/message-square';
 import Mic from '@lucide/svelte/icons/mic';
 import SquarePen from '@lucide/svelte/icons/square-pen';
@@ -137,10 +136,7 @@ const SETTINGS_ADVANCED_LAYOUT: SettingsLayoutSection[] = [
 	{
 		groups: [
 			{
-				keys: [
-					SETTINGS_KEYS.SHOW_MODELS_MANAGER,
-					SETTINGS_KEYS.USE_HUGGING_FACE_HUB
-				],
+				keys: [SETTINGS_KEYS.SHOW_MODELS_MANAGER],
 				title: 'Models manager'
 			},
 			{
@@ -160,13 +156,6 @@ const SETTINGS_ADVANCED_LAYOUT: SettingsLayoutSection[] = [
 		icon: Box,
 		slug: SETTINGS_SECTION_SLUGS.MODELS,
 		title: SETTINGS_SECTION_TITLES.MODELS
-	},
-	{
-		groups: [],
-		icon: Funnel,
-		registrySlug: SETTINGS_SECTION_SLUGS.SAMPLING_PENALTIES,
-		slug: SETTINGS_SECTION_SLUGS.SAMPLING_PENALTIES,
-		title: SETTINGS_SECTION_TITLES.SAMPLING_PENALTIES
 	},
 	{
 		groups: [
