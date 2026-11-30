@@ -33,8 +33,7 @@
 		KeyboardKey,
 		MessageRole,
 		MimeTypeText,
-		SpecialFileType,
-		ToolSource
+		SpecialFileType
 	} from '#lib/enums/index.ts';
 	import { type ComposerHandle, extensions } from '#lib/extensions/index.ts';
 	import { useChatFormExpansion } from '#lib/hooks/use-chat-form-expansion.svelte.ts';
@@ -186,10 +185,8 @@
 	// On a desktop the folder shows under the composer while the Computer is on, set or not. A phone has no chip: a chat shows the
 	// folder in its header (see ChatScreenMobileHeader), and a new chat, which has no header yet,
 	// in the + menu
-	// only tools beyond the browser's own ever wait for an approval
-	let showPermissionMode = $derived(
-		toolsStore.toolGroups.some((group) => group.source !== ToolSource.BROWSER)
-	);
+	// the mode is the Computer's: without it, connectors' calls ask as in Auto
+	let showPermissionMode = $derived(conversationsStore.preferences.isComputerOn());
 	let showWorkingDirectoryChip = $derived(showWorkingDirectory && !deviceStore.isMobile);
 	let isWorkingDirectoryInAddMenu = $derived(
 		showWorkingDirectory && (!deviceStore.isMobile || !conversationsStore.activeConversation)

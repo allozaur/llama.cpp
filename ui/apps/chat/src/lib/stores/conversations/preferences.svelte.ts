@@ -12,9 +12,10 @@
  */
 
 import { REASONING_EFFORT_DEFAULT_LOCALSTORAGE_KEY } from '#lib/constants/index.ts';
-import { ReasoningEffort, ToolSource } from '#lib/enums/index.ts';
+import { ReasoningEffort, ToolPermissionMode, ToolSource } from '#lib/enums/index.ts';
 import { DatabaseService } from '#lib/services/database.service.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
+import { permissionsStore } from '#lib/stores/permissions.svelte.ts';
 import { toolsStore } from '#lib/stores/tools.svelte.ts';
 import type { DatabaseConversation, ToolEntry, ToolGroup } from '#lib/types/index.ts';
 
@@ -155,6 +156,11 @@ export class ConversationPreferences {
 		return !this._disabledToolCategories.has(source);
 	}
 
+	/** The Computer, llama-server's own tools, is served and switched on. */
+	isComputerOn(): boolean {
+		return toolsStore.serverTools.length > 0 && this.isCategoryEnabled(ToolSource.SERVER);
+	}
+
 	/** Group checkbox state: the category flag, or the group key for a group with an id. */
 	isGroupChecked(group: ToolGroup): boolean {
 		return group.serverId
@@ -185,6 +191,14 @@ export class ConversationPreferences {
 		if (!this.isCategoryEnabled(entry.source)) return true;
 
 		return !!entry.serverId && !this.isServerToolsEnabled(entry.serverId, entry.source);
+	}
+
+	/**
+	 * The permission mode in force: the one picked while the Computer is on, Auto otherwise,
+	 * so the connectors alone always ask as before.
+	 */
+	permissionMode(): ToolPermissionMode {
+		return this.isComputerOn() ? permissionsStore.mode : ToolPermissionMode.AUTO;
 	}
 
 	/** Reload persisted defaults, e.g. when the active conversation is cleared. */
