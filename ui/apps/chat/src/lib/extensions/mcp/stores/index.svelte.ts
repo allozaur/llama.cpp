@@ -9,6 +9,12 @@
  * MCPService for the protocol layer.
  */
 
+import {
+	currentHuggingFaceAccountHeaders,
+	isHuggingFaceMcpUrl,
+	refreshHuggingFaceAccount,
+	signOutHuggingFaceAccount
+} from '../hf-account';
 import { mcpOAuthFlow } from '../oauth/flow.svelte';
 import { mcpOAuthStorage } from '../oauth/storage.svelte';
 import { MCPService } from '../services/mcp.service';
@@ -360,6 +366,13 @@ class MCPStore implements McpHealthHost {
 		if (!browser) {
 			return false;
 		}
+
+		// the Hugging Face account's token is renewed when due, before a config carries it
+		const hubServer = this.getServers().find(
+			(server) => server.enabled && isHuggingFaceMcpUrl(server.url)
+		);
+
+		if (hubServer) await refreshHuggingFaceAccount(hubServer);
 
 		const mcpConfig = this.buildMcpClientConfig(settingsStore.config);
 		const signature = mcpConfig ? JSON.stringify(mcpConfig) : null;
@@ -1007,6 +1020,13 @@ class MCPStore implements McpHealthHost {
 			void mcpOAuthFlow
 				.signOut({ id, url: removed.url, useProxy: removed.useProxy })
 				.finally(() => mcpOAuthStorage.remove(id));
+
+			// the last Hub MCP server takes the Hugging Face sign-in with it
+			const isLastHubServer =
+				isHuggingFaceMcpUrl(removed.url) &&
+				!servers.some((s) => s.id !== id && isHuggingFaceMcpUrl(s.url));
+
+			if (isLastHubServer) signOutHuggingFaceAccount();
 		}
 
 		settingsStore.updateConfig(
@@ -1203,6 +1223,11 @@ class MCPStore implements McpHealthHost {
 				console.warn('[MCP] Failed to parse custom headers JSON:', entry.headers);
 			}
 		}
+
+		// a server set to use the Hugging Face account is signed in with its token
+		const accountHeaders = currentHuggingFaceAccountHeaders(entry);
+
+		if (accountHeaders) headers = { ...headers, ...accountHeaders };
 
 		return {
 			handshakeTimeoutMs: connectionTimeoutMs,
