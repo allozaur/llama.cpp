@@ -1006,8 +1006,8 @@
 			<ChatFormCurrentWorkingDirectory
 				bind:query={pickers.workingDirectoryQuery}
 				bind:this={workingDirectoryRef}
+				anchor={cardEl}
 				class="self-start"
-				customAnchor={activePickerAnchor}
 				directory={cwd}
 				{disabled}
 				inline={pickers.isWorkingDirectoryInline}
