@@ -17,6 +17,7 @@ import {
 	DISABLED_TOOL_CATEGORIES_LOCALSTORAGE_KEY,
 	DISABLED_TOOL_KEYS_LOCALSTORAGE_KEY,
 	HOME_TILDE,
+	SETTINGS_KEYS,
 	TOOL_GROUP_LABELS,
 	TOOL_SERVER_LABELS
 } from '#lib/constants/index.ts';
@@ -77,8 +78,9 @@ class ToolsStore {
 			seen.add(entry.key);
 			entries.push(entry);
 		};
+		const mcpServersEnabled = this.areMcpServersEnabled;
 
-		for (const def of this.serverTools) {
+		for (const def of mcpServersEnabled ? this.serverTools : []) {
 			const name = def.function.name;
 
 			push({
@@ -98,7 +100,7 @@ class ToolsStore {
 			});
 		}
 
-		for (const provider of this.providers) {
+		for (const provider of mcpServersEnabled ? this.providers : []) {
 			for (const { definition, groupId, groupLabel } of provider.entries()) {
 				const name = definition.function.name;
 
@@ -112,7 +114,7 @@ class ToolsStore {
 			}
 		}
 
-		for (const def of this.customTools) {
+		for (const def of mcpServersEnabled ? this.customTools : []) {
 			const name = def.function.name;
 
 			push({
@@ -123,6 +125,14 @@ class ToolsStore {
 		}
 
 		return entries;
+	}
+
+	/**
+	 * The Enable MCP setting. Switched off, a chat has only the tools that run in the
+	 * browser: no Computer, no MCP server's tools and so no working directory.
+	 */
+	get areMcpServersEnabled(): boolean {
+		return settingsStore.config[SETTINGS_KEYS.ENABLE_MCP] !== false;
 	}
 
 	get browserTools(): OpenAIToolDefinition[] {
@@ -409,7 +419,7 @@ class ToolsStore {
 		disabledTools: ReadonlySet<string> = this._disabledTools,
 		disabledCategories: ReadonlySet<ToolSource> = this._disabledToolCategories
 	): boolean {
-		if (disabledCategories.has(ToolSource.SERVER)) return false;
+		if (!this.areMcpServersEnabled || disabledCategories.has(ToolSource.SERVER)) return false;
 
 		return this.serverTools.some((def) => {
 			const name = def.function.name;
@@ -418,6 +428,10 @@ class ToolsStore {
 				this.cwdAwareTools.has(name) && !disabledTools.has(this.getToolKey(ToolSource.SERVER, name))
 			);
 		});
+	}
+
+	hasServerTool(name: BuiltInTool): boolean {
+		return this.serverTools.some((def) => def.function.name === name);
 	}
 
 	/**
@@ -585,10 +599,6 @@ class ToolsStore {
 			default:
 				return TOOL_GROUP_LABELS[ToolSource.SERVER];
 		}
-	}
-
-	hasServerTool(name: BuiltInTool): boolean {
-		return this.serverTools.some((def) => def.function.name === name);
 	}
 
 	private persistDisabledToolCategories(): void {
