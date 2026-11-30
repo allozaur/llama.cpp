@@ -2,15 +2,13 @@
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import { RefreshCw } from '@lucide/svelte';
 	import {
+		SettingsChatConnectorsTab,
 		SettingsChatDesktopSidebar,
-		SettingsChatExtensionsTab,
 		SettingsChatFields,
 		SettingsChatImportExportTab,
 		SettingsChatMobileHeader,
-		SettingsChatToolsTab,
 		SettingsChatVoiceTab,
 		SettingsFooter,
-		SettingsHuggingFaceAccount,
 		SettingsResetButton
 	} from '#lib/components/app/settings/index.ts';
 	import {
@@ -38,8 +36,6 @@
 
 	let { initialSection, mobileHeaderClass, onClose, onSectionChange }: Props = $props();
 
-	const sections = $derived(settingsChatSections(agenticMode.fromServer));
-
 	let activeSlug = $derived(initialSection ?? SETTINGS_SECTION_SLUGS.GENERAL);
 
 	let contentEl = $state<HTMLDivElement>();
@@ -60,6 +56,17 @@
 		(el ?? document.scrollingElement)?.scrollTo({ top: 0 });
 	}
 
+	let localConfig: SettingsConfigType = $state({ ...settingsStore.config });
+
+	// the sections of the dialog: Connectors only while Enable connectors is on. Tools are not
+	// one of them here: on a desktop they open under the chat form, from the + menu
+	const sections = $derived(
+		settingsChatSections(
+			agenticMode.fromServer,
+			localConfig[SETTINGS_KEYS.ENABLE_CONNECTORS] !== false
+		).filter((section) => section.slug !== SETTINGS_SECTION_SLUGS.TOOLS)
+	);
+
 	function handleSectionChange(section: SettingsSectionTitle) {
 		const found = sections.find((s) => s.title === section);
 
@@ -74,8 +81,6 @@
 	let currentSection = $derived(
 		sections.find((section) => section.slug === activeSlug) || sections[0]
 	);
-
-	let localConfig: SettingsConfigType = $state({ ...settingsStore.config });
 
 	// a setting for another kind of device is left out
 	let sectionFields = $derived(
@@ -207,10 +212,8 @@
 		<div bind:this={contentEl} class="mx-auto max-w-2xl px-4 flex-1 md:mt-4">
 			<div class="space-y-6 pt-3">
 				<div class="grid">
-					{#if currentSection.slug === SETTINGS_SECTION_SLUGS.TOOLS}
-						<SettingsChatToolsTab />
-					{:else if currentSection.slug === SETTINGS_SECTION_SLUGS.EXTENSIONS}
-						<SettingsChatExtensionsTab />
+					{#if currentSection.slug === SETTINGS_SECTION_SLUGS.EXTENSIONS}
+						<SettingsChatConnectorsTab />
 					{:else if currentSection.slug === SETTINGS_SECTION_SLUGS.IMPORT_EXPORT}
 						<SettingsChatImportExportTab />
 					{:else if currentSection.slug === SETTINGS_SECTION_SLUGS.VOICE && currentSection.fields}
@@ -229,8 +232,6 @@
 							/>
 
 							{#if currentSection.slug === SETTINGS_SECTION_SLUGS.GENERAL}
-								<SettingsHuggingFaceAccount />
-
 								<div class="flex justify-end gap-2">
 									<SettingsResetButton onReset={handleReset} />
 

@@ -117,8 +117,6 @@ class UiStore {
 	modelsReturnRoute: ResolvedPathname = resolve(ROUTES.START);
 	/** Bumped to close every open models selector; a counter, so no selector has to reset it. */
 	modelsSelectorCloseSignal = $state(0);
-	/** The settings action of an extension whose dialog is open, by id; `null` while none is. */
-	settingsActionOpenId = $state<string | null>(null);
 	settingsSectionRequest = $state<string | null>(null);
 	/** Section ids in the order the user dragged them into, kept across reloads. */
 	sidebarSectionOrder = $state<string[]>(loadSidebarSectionOrder());
@@ -180,11 +178,6 @@ class UiStore {
 	/** Close any open models selector. */
 	closeModelsSelector(): void {
 		this.modelsSelectorCloseSignal++;
-	}
-
-	/** Close the dialog of a settings action, unless another one took its place. */
-	closeSettingsAction(id: string): void {
-		if (this.settingsActionOpenId === id) this.settingsActionOpenId = null;
 	}
 
 	/** Drop a removed section, e.g. a deleted group's, from the remembered order and folds. */
@@ -261,11 +254,6 @@ class UiStore {
 	/** Asks for the settings dialog open on a section; the sidebar, which owns the dialog, takes it. */
 	openSettingsSection(slug: string): void {
 		this.settingsSectionRequest = slug;
-	}
-
-	/** Open the dialog of a settings action an extension contributed. */
-	openSettingsAction(id: string): void {
-		this.settingsActionOpenId = id;
 	}
 
 	/**

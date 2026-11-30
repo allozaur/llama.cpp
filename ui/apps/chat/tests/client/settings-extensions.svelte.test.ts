@@ -1,14 +1,11 @@
-// The Extensions section of the settings switches an extension on and off, at
-// once: with MCP off its Manage MCP servers action, the `/prompt` command and
-// its tools are gone and its connections close; switched on again they are
-// back. The choice is stored, so a reload keeps it.
+// An extension switches on and off at once: with MCP off its servers page in
+// Connectors, the `/prompt` command and its tools are gone and its connections
+// close; switched on again they are back. The choice is stored, so a reload
+// keeps it. Connectors holds the servers page; Enable MCP, in General,
+// switches the use of connectors.
 
-import SettingsChatExtensionsTab from '#lib/components/app/settings/SettingsChat/SettingsChatExtensionsTab.svelte';
-import {
-	EXTENSIONS_LOCALSTORAGE_KEY,
-	MANAGE_MCP_SERVERS_LABEL,
-	SETTINGS_KEYS
-} from '#lib/constants/index.ts';
+import SettingsChatConnectorsTab from '#lib/components/app/settings/SettingsChat/SettingsChatConnectorsTab.svelte';
+import { EXTENSIONS_LOCALSTORAGE_KEY, SETTINGS_KEYS } from '#lib/constants/index.ts';
 import { ToolSource } from '#lib/enums/index.ts';
 import { BUILT_IN_EXTENSIONS } from '#lib/extensions/builtin.ts';
 import { ExtensionRegistry, extensions } from '#lib/extensions/index.ts';
@@ -21,15 +18,16 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { render } from 'vitest-browser-svelte';
 
 const MCP_ID = 'mcp';
+const MCP_SERVERS_ACTION_ID = 'mcp-servers';
 const RESOURCE: MCPResourceInfo = {
 	name: 'README.md',
 	serverName: 'docs',
 	uri: 'repo://ggml-org/llama.cpp/README.md'
 };
 
-/** Labels of the actions extensions add under their settings. */
-function settingsActionLabels(): string[] {
-	return extensions.contributions('settingsActions').map((action) => action.label);
+/** Ids of the settings pages extensions add. */
+function settingsActionIds(): string[] {
+	return extensions.contributions('settingsActions').map((action) => action.id);
 }
 
 /** The slash commands as the chat form lists them. */
@@ -66,7 +64,7 @@ async function reloadedRegistry(): Promise<ExtensionRegistry> {
 	return registry;
 }
 
-describe('Extensions settings', () => {
+describe('Connectors settings', () => {
 	beforeAll(() => {
 		localStorage.removeItem(EXTENSIONS_LOCALSTORAGE_KEY);
 
@@ -74,8 +72,6 @@ describe('Extensions settings', () => {
 	});
 
 	beforeEach(async () => {
-		// MCP is off until enabled: switch it on, as someone who uses it has
-		settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_MCP, true);
 		settingsStore.updateConfig(SETTINGS_KEYS.MCP_SERVERS, '[]');
 
 		const serverId = mcpStore.addServer({
@@ -107,32 +103,34 @@ describe('Extensions settings', () => {
 		localStorage.removeItem(EXTENSIONS_LOCALSTORAGE_KEY);
 	});
 
-	it('lists MCP with its description, switched on', async () => {
-		const screen = render(SettingsChatExtensionsTab);
+	it('shows the MCP servers page in Connectors', async () => {
+		const screen = render(SettingsChatConnectorsTab);
 
-		await expect.element(screen.getByRole('switch', { name: 'MCP' })).toBeChecked();
-		await expect
-			.element(
-				screen.getByText('Connect MCP servers and use their tools, prompts and resources in chats.')
-			)
-			.toBeVisible();
-		expect(screen.container.querySelector('[role="alert"]')).toBeNull();
+		await expect.element(screen.getByText('Add another MCP server')).toBeVisible();
+	});
+
+	it('points to General while Enable MCP is off', async () => {
+		settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_CONNECTORS, false);
+
+		try {
+			const screen = render(SettingsChatConnectorsTab);
+
+			await expect.element(screen.getByText(/MCP is off/)).toBeVisible();
+		} finally {
+			settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_CONNECTORS, true);
+		}
 	});
 
 	it('takes MCP out of the settings, the commands and the tools, and puts it back', async () => {
-		const settings = render(SettingsChatExtensionsTab);
-		const mcpSwitch = settings.getByRole('switch', { name: 'MCP' });
-
-		await vi.waitFor(() => expect(settingsActionLabels()).toEqual([MANAGE_MCP_SERVERS_LABEL]));
+		await vi.waitFor(() => expect(settingsActionIds()).toEqual([MCP_SERVERS_ACTION_ID]));
 		expect(commandNames()).toEqual(['prompt', 'cwd', 'model', 'compact', 'system-message']);
 		expect(mcpToolNames()).toEqual(['search']);
 
 		mcpStore.resources.addAttachment(RESOURCE);
 
-		await mcpSwitch.click();
+		await extensions.setEnabled(MCP_ID, false);
 
-		await expect.element(mcpSwitch).not.toBeChecked();
-		await vi.waitFor(() => expect(settingsActionLabels()).toEqual([]));
+		expect(settingsActionIds()).toEqual([]);
 		expect(commandNames()).toEqual(['cwd', 'model', 'compact', 'system-message']);
 		expect(mcpToolNames()).toEqual([]);
 		// the live connections close and the resources waiting in the chat form are dropped
@@ -143,20 +141,15 @@ describe('Extensions settings', () => {
 			state: 'inactive'
 		});
 
-		await mcpSwitch.click();
+		await extensions.setEnabled(MCP_ID, true);
 
-		await expect.element(mcpSwitch).toBeChecked();
-		await vi.waitFor(() => expect(settingsActionLabels()).toEqual([MANAGE_MCP_SERVERS_LABEL]));
+		await vi.waitFor(() => expect(settingsActionIds()).toEqual([MCP_SERVERS_ACTION_ID]));
 		expect(commandNames()).toEqual(['prompt', 'cwd', 'model', 'compact', 'system-message']);
 		expect(mcpToolNames()).toEqual(['search']);
 	});
 
 	it('keeps the choice over a reload', async () => {
-		const settings = render(SettingsChatExtensionsTab);
-		const mcpSwitch = settings.getByRole('switch', { name: 'MCP' });
-
-		await mcpSwitch.click();
-		await expect.element(mcpSwitch).not.toBeChecked();
+		await extensions.setEnabled(MCP_ID, false);
 
 		expect(storedChoices()).toEqual({ [MCP_ID]: false });
 
@@ -166,12 +159,7 @@ describe('Extensions settings', () => {
 		expect(off.contributions('settingsActions')).toEqual([]);
 		expect(off.contributions('tools')).toEqual([]);
 
-		const reloadedSettings = render(SettingsChatExtensionsTab, { registry: off });
-
-		await expect.element(reloadedSettings.getByRole('switch', { name: 'MCP' })).not.toBeChecked();
-
-		await mcpSwitch.click();
-		await expect.element(mcpSwitch).toBeChecked();
+		await extensions.setEnabled(MCP_ID, true);
 
 		expect(storedChoices()).toEqual({ [MCP_ID]: true });
 
@@ -183,46 +171,5 @@ describe('Extensions settings', () => {
 		} finally {
 			await on.setEnabled(MCP_ID, false);
 		}
-	});
-
-	it('says why an extension did not start, and tries again when switched off and on', async () => {
-		const registry = new ExtensionRegistry();
-
-		let attempts = 0;
-
-		registry.register({
-			description: 'Fails the first time it loads.',
-			id: 'settings-extensions-flaky',
-			load: async () => {
-				attempts++;
-
-				if (attempts === 1) throw new Error('chunk did not load');
-
-				return { default: { activate: () => {} } };
-			},
-			name: 'Flaky'
-		});
-
-		vi.spyOn(console, 'error').mockImplementation(() => {});
-		await registry.activateEnabled();
-
-		const screen = render(SettingsChatExtensionsTab, { registry });
-		const flaky = screen.getByRole('switch', { name: 'Flaky' });
-
-		await expect.element(flaky).toBeChecked();
-		await expect
-			.element(screen.getByRole('alert'))
-			.toHaveTextContent(
-				'Flaky did not start: chunk did not load. Switch it off and on to try again.'
-			);
-
-		await flaky.click();
-		await expect.element(flaky).not.toBeChecked();
-		expect(screen.container.querySelector('[role="alert"]')).toBeNull();
-
-		await flaky.click();
-		await expect.element(flaky).toBeChecked();
-		await vi.waitFor(() => expect(registry.extensions[0].state).toBe('active'));
-		expect(screen.container.querySelector('[role="alert"]')).toBeNull();
 	});
 });

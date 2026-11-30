@@ -17,11 +17,10 @@
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import { RefreshCw, RotateCcw } from '@lucide/svelte';
 	import {
-		SettingsChatExtensionsTab,
+		SettingsChatConnectorsTab,
 		SettingsChatFieldsInset,
 		SettingsChatImportExportTab,
-		SettingsChatVoiceTab,
-		SettingsHuggingFaceAccount
+		SettingsChatVoiceTab
 	} from '#lib/components/app/settings/index.ts';
 	import {
 		BUILT_IN_TOOLS_GROUP_KEY,
@@ -38,7 +37,6 @@
 	} from '#lib/constants/index.ts';
 	import { SettingsSheetPage } from '#lib/enums/index.ts';
 	import { ColorMode } from '#lib/enums/ui.enums.ts';
-	import { extensions } from '#lib/extensions/index.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
 	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
 	import {
@@ -62,7 +60,6 @@
 	type Page =
 		| { id: SettingsSheetPage.ROOT }
 		| { id: SettingsSheetPage.SECTION; slug: string }
-		| { actionId: string; id: SettingsSheetPage.SETTINGS_ACTION }
 		| SettingsToolsView;
 
 	/** The smallest value a positive whole number setting takes when its field names none. */
@@ -74,7 +71,12 @@
 	const toolsPanel = useToolsPanel();
 
 	// a plain chat has no Agent section, as in the settings dialog
-	const sections = $derived(settingsChatSections(agenticMode.fromServer));
+	const sections = $derived(
+		settingsChatSections(
+			agenticMode.fromServer,
+			settingsStore.config[SETTINGS_KEYS.ENABLE_CONNECTORS] !== false
+		)
+	);
 	const allFields = SETTINGS_CHAT_SECTIONS.flatMap((entry) => entry.fields ?? []);
 
 	let config = $derived(settingsStore.config);
@@ -93,19 +95,10 @@
 		)
 	);
 
-	// the page an extension's settings action opens, e.g. the MCP servers
-	let settingsAction = $derived(
-		page.id === SettingsSheetPage.SETTINGS_ACTION
-			? extensions.contributions('settingsActions').find((action) => action.id === page.actionId)
-			: undefined
-	);
-
 	const title = $derived.by(() => {
 		switch (page.id) {
 			case SettingsSheetPage.SECTION:
 				return section?.title ?? SETTINGS_SHEET_TEXT.TITLE;
-			case SettingsSheetPage.SETTINGS_ACTION:
-				return settingsAction?.title ?? SETTINGS_SHEET_TEXT.TITLE;
 			case SettingsSheetPage.TOOLS:
 				return SETTINGS_SHEET_TEXT.TOOLS;
 			case SettingsSheetPage.TOOL_GROUP:
@@ -250,10 +243,6 @@
 				{#if section}
 					{@render sectionPage(section.slug)}
 				{/if}
-			{:else if page.id === SettingsSheetPage.SETTINGS_ACTION}
-				{#if settingsAction}
-					<settingsAction.page />
-				{/if}
 			{:else}
 				<SettingsSheetTools onOpen={openPage} view={page} />
 			{/if}
@@ -355,7 +344,7 @@
 	{#if slug === SETTINGS_SECTION_SLUGS.EXTENSIONS}
 		<!-- the list comes from the extension registry, not from settings fields -->
 		<InsetList class="px-4 py-4">
-			<SettingsChatExtensionsTab />
+			<SettingsChatConnectorsTab />
 		</InsetList>
 
 	{:else if slug === SETTINGS_SECTION_SLUGS.IMPORT_EXPORT}
@@ -372,14 +361,10 @@
 			fields={sectionFields}
 			localConfig={config}
 			onConfigChange={commit}
-			onSettingsAction={(action) =>
-				openPage({ actionId: action.id, id: SettingsSheetPage.SETTINGS_ACTION })}
 			onThemeChange={setTheme}
 		/>
 
 		{#if slug === SETTINGS_SECTION_SLUGS.GENERAL}
-			<SettingsHuggingFaceAccount inset />
-
 			<InsetList title={SETTINGS_SHEET_TEXT.APP}>
 				<InsetListRow icon={RefreshCw} onclick={() => window.location.reload()}>
 					{SETTINGS_SHEET_TEXT.RELOAD_APP}

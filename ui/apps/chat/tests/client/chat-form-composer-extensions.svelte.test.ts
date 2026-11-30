@@ -113,16 +113,12 @@ describe('ChatForm without extensions', () => {
 
 describe('ChatForm with the MCP extension', () => {
 	beforeAll(async () => {
-		// MCP is off until enabled: switch it on, as someone who uses it has
-		settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_MCP, true);
-
 		for (const manifest of BUILT_IN_EXTENSIONS) extensions.register(manifest);
 
 		await extensions.activateEnabled();
 	});
 
 	afterAll(() => {
-		settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_MCP, false);
 		localStorage.removeItem(EXTENSIONS_LOCALSTORAGE_KEY);
 	});
 

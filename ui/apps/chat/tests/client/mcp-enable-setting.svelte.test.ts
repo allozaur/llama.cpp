@@ -4,12 +4,17 @@ import { SETTINGS_KEYS } from '#lib/constants/index.ts';
 import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
 import { policyEnabledServerIds } from '#lib/extensions/mcp/tools.ts';
 import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 describe('Enable MCP setting', () => {
+	afterEach(() => {
+		settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_CONNECTORS, true);
+		settingsStore.updateConfig(SETTINGS_KEYS.MCP_SERVERS, '[]');
+	});
+
 	beforeEach(() => {
 		settingsStore.updateConfig(SETTINGS_KEYS.MCP_SERVERS, '[]');
-		settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_MCP, false);
+		settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_CONNECTORS, false);
 		mcpStore.addServer({ enabled: true, url: 'https://mcp.example.com/a' });
 	});
 
@@ -21,7 +26,7 @@ describe('Enable MCP setting', () => {
 	});
 
 	it('makes the server usable once it is on', () => {
-		settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_MCP, true);
+		settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_CONNECTORS, true);
 
 		expect(mcpStore.hasEnabledServers()).toBe(true);
 		expect(mcpStore.hasAvailableServers()).toBe(true);

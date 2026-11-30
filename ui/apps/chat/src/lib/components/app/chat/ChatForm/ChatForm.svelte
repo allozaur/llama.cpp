@@ -14,7 +14,8 @@
 		ChatFormInputFileInputInvisible,
 		ChatFormPickers,
 		ChatFormSystemMessageAttachment,
-		ChatFormSystemMessageChip
+		ChatFormSystemMessageChip,
+		ChatFormToolsPopover
 	} from '#lib/components/app/index.ts';
 	import {
 		CHAT_FORM_SINGLE_ROW_MAX_TEXT_LINES,
@@ -91,6 +92,8 @@
 		onStop?: () => void;
 		onSubmit?: () => void;
 		onSystemPromptClick?: (draft: { message: string; files: ChatUploadedFile[] }) => void;
+		/** Leaves system message mode from the mouse: the close button in the corner. */
+		onSystemModeExit?: () => void;
 		onUploadedFileRemove?: (fileId: string) => void;
 		onUploadedFilesChange?: (files: ChatUploadedFile[]) => void;
 		onValueChange?: (value: string) => void;
@@ -109,6 +112,7 @@
 		onFilesAdd,
 		onStop,
 		onSubmit,
+		onSystemModeExit,
 		onSystemPromptClick,
 		onUploadedFileRemove,
 		onUploadedFilesChange,
@@ -145,6 +149,9 @@
 	let pickerAnchor: HTMLDivElement | null = $state(null);
 	let pickerAnchorBox = $state({ height: 1, top: 0 });
 
+	// the tools panel the + menu's Tools row opens under the form
+	let isToolsPanelOpen = $state(false);
+
 	let cwd = $derived(
 		conversationsStore.activeConversation?.cwd ?? conversationsStore.preferences.pendingCwd
 	);
@@ -173,7 +180,7 @@
 	// switch that shows it in the + menu's Computer section. A phone has no chip: a chat shows the
 	// folder in its header (see ChatScreenMobileHeader), and a new chat, which has no header yet,
 	// in the + menu
-	let showWorkingDirectoryChip = $derived(showWorkingDirectory && !deviceStore.isMobile);
+	let showWorkingDirectoryChip = $derived(showWorkingDirectory && !!cwd && !deviceStore.isMobile);
 	let isWorkingDirectoryInAddMenu = $derived(
 		showWorkingDirectory && (!deviceStore.isMobile || !conversationsStore.activeConversation)
 	);
@@ -873,8 +880,11 @@
 						onFilesSelect={handleFileSelect}
 						onMicClick={handleMicClick}
 						{onStop}
+						onSystemModeExit={systemMode ? onSystemModeExit : undefined}
 						onSystemPromptClick={() =>
 							onSystemPromptClick?.({ files: uploadedFiles, message: value })}
+						onToolsClick={() => (isToolsPanelOpen = true)}
+						onWorkingDirectoryChange={handleWorkingDirectoryChange}
 						onWorkingDirectoryClick={isWorkingDirectoryInAddMenu
 							? pickers.handleWorkingDirectoryOpen
 							: undefined}
@@ -910,6 +920,8 @@
 			]}
 		></div>
 	{/if}
+
+	<ChatFormToolsPopover bind:open={isToolsPanelOpen} anchor={cardEl} />
 
 	<!-- The chips sit under the card. On a new chat, where the page centres the form, they
 	     hang below it and take no room: the card stays where it is as they come and go -->

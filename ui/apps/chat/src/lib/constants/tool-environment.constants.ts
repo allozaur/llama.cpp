@@ -16,6 +16,12 @@ export const TOOL_SOURCE_ENVIRONMENT: Partial<Record<ToolSource, ToolEnvironment
 	[ToolSource.SERVER]: ToolEnvironment.COMPUTER
 };
 
+/**
+ * Tool sources that start switched off until someone turns them on. The Computer reads and
+ * changes files and runs commands, so it is opt-in even when llama-server runs with --agent.
+ */
+export const DEFAULT_DISABLED_TOOL_SOURCES: readonly ToolSource[] = [ToolSource.SERVER];
+
 /** How an environment is shown, in the order the built-in tools are listed. */
 export const TOOL_ENVIRONMENT_UI: Record<
 	ToolEnvironment,

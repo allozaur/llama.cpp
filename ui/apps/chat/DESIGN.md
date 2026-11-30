@@ -722,8 +722,8 @@ here; if something really is missing, add it here first.
 - **Sharing:** anything that shares out of the app (an action, a button, a dialog title) uses
   one icon, Lucide's `Share`: a box with an arrow leaving it (`SHARE_ICON`). Never `Share2`,
   the three joined dots.
-- **Surfaces:** one surface utility per element (`card-surface`, `matte-float`, `matte-key`,
-  `matte-well`), never raw `shadow-*`, `border-*` and `backdrop-blur-*` combinations.
+- **Surfaces:** one surface utility per element (`card-surface`, `matte-float`, `float-group`,
+  `matte-key`, `matte-well`), never raw `shadow-*`, `border-*` and `backdrop-blur-*` combinations.
 - **Tokens:** read a semantic token directly. A component token is only for a value the
   component decides itself. A value that follows from another token is mixed from it, not
   picked again.
@@ -977,6 +977,12 @@ matches the role of the surface instead of combining raw shadows.
   (`highlight-inner`) right inside the ring; an inset shadow for the rim would sit inside
   the border instead, and the 1px between the two would draw a double edge. In light mode
   dialogs are solid white instead: over the dimmed page a translucent white turns grey.
+- **`float-group`:** a group nested under one row of a floating panel, like the working
+  directory and tools rows the Computer row opens up in the add menu. A flat fill a small step
+  darker than the panel in both themes (`--float-group-background`: a 4% tint of the text
+  colour on the light panel, the overlay's black on the dark one), with no edge, shade or blur
+  of its own: it marks a sub-group, it is not a field. Never a muted fill (`bg-muted/50`)
+  there: over a floating panel it all but disappears.
 - **`matte-key`:** buttons, selects, toggles and tabs. The matte finish: on top of the
   button's own fill it adds a light blur, a fill barely lighter at the top (`--key-sheen`, 12% white in light mode, 2% in dark)
   and a small drop shadow. It never changes the button colour and draws no rim of its own: every

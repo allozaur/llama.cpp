@@ -38,7 +38,6 @@ export { default as SettingsGroup } from './SettingsGroup.svelte';
  * The Hugging Face account the app is signed in with, and its Sign out. Shows nothing until
  * a share has signed the app in.
  */
-export { default as SettingsHuggingFaceAccount } from './SettingsHuggingFaceAccount.svelte';
 
 /**
  * Sticky footer with the save button for settings panel, shown only when
@@ -53,19 +52,19 @@ export { default as SettingsFooter } from './SettingsFooter.svelte';
 export { default as SettingsResetButton } from './SettingsResetButton.svelte';
 
 /**
- * Settings Import/Export panel.
+ * Settings Data panel.
  * Provides UI for importing and exporting chat conversations.
  */
 export { default as SettingsChatImportExportTab } from './SettingsChat/SettingsChatImportExportTab.svelte';
 
 /**
- * **SettingsChatExtensionsTab** - Extensions section of the settings
+ * **SettingsChatConnectorsTab** - Connectors section of the settings
  *
- * Lists the extensions the app knows (name, description) with a switch for
- * each. A switch takes effect at once and the choice is remembered. An
- * extension that failed to load or activate shows why.
+ * Shows the pages extensions add to Settings, such as the MCP servers: an empty
+ * state until a server is added. While Enable MCP (General) is off it
+ * says so instead.
  */
-export { default as SettingsChatExtensionsTab } from './SettingsChat/SettingsChatExtensionsTab.svelte';
+export { default as SettingsChatConnectorsTab } from './SettingsChat/SettingsChatConnectorsTab.svelte';
 
 /**
  * **SettingsChatVoiceTab** - Voice section of the settings

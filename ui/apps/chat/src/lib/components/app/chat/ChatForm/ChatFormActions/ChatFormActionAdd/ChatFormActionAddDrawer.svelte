@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ChatFormCurrentWorkingDirectory from '../../ChatFormCurrentWorkingDirectory/ChatFormCurrentWorkingDirectory.svelte';
 	import {
 		InsetList,
 		InsetListRow,
@@ -10,24 +11,35 @@
 	import { SHEET_CONTENT_CLASS } from '@ggml-org/llama-ui/constants';
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
+	import { Blocks, Camera, Folder, MessageSquare, Paperclip, PencilRuler } from '@lucide/svelte';
+	import SettingsSheetTools, {
+		type SettingsToolsView
+	} from '#lib/components/app/settings/SettingsSheet/SettingsSheetTools.svelte';
 	import {
 		ATTACHMENT_FILE_ITEMS,
 		ATTACHMENT_MENU_TEXT,
 		ATTACHMENT_MODALITY_TEXT,
+		BUILT_IN_TOOLS_GROUP_KEY,
+		BUILT_IN_TOOLS_LABEL,
+		ICON_CLASS_DEFAULT,
 		MODALITY_ICONS,
-		SHEET_SHORT_HEIGHT_CLASS
+		SHEET_SHORT_HEIGHT_CLASS,
+		TOOL_ENVIRONMENT_UI
 	} from '#lib/constants/index.ts';
-	import { Paperclip } from '@lucide/svelte';
 	import { getChatFormActionsContext } from '#lib/contexts/index.ts';
 	import {
 		AddSheetPage,
+		AttachmentAction,
 		AttachmentItemEnabledWhen,
-		ModelModality
+		ModelModality,
+		SettingsSheetPage,
+		ToolEnvironment
 	} from '#lib/enums/index.ts';
 	import { useAttachmentMenu } from '#lib/hooks/use-attachment-menu.svelte.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
-	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
+	import { toolsStore } from '#lib/stores/index.ts';
 	import type { ToolGroup } from '#lib/types/index.ts';
+	import { getToolDisplay } from '#lib/utils/index.ts';
 	import type { Component, Snippet } from 'svelte';
 
 	interface Props {
@@ -59,8 +71,20 @@
 
 	const chatFormActions = getChatFormActionsContext();
 
-	/** The sheet's pages: the root menu, and one tool group's tools. */
-	type Page = { id: AddSheetPage.ROOT } | { groupKey: string; id: AddSheetPage.TOOL_GROUP };
+	const ComputerIcon = TOOL_ENVIRONMENT_UI[ToolEnvironment.COMPUTER].icon;
+
+	/**
+	 * The sheet's pages: the root menu, one connector group's tools, the tools settings (their
+	 * own pages, a level down each) and the working directory picker.
+	 */
+	type Page =
+		| { id: AddSheetPage.ROOT }
+		| { groupKey: string; id: AddSheetPage.TOOL_GROUP }
+		| { id: AddSheetPage.TOOLS; view: SettingsToolsView }
+		| { id: AddSheetPage.WORKING_DIRECTORY };
+
+	// what is typed into the working directory page's search, cleared with each visit
+	let workingDirectoryQuery = $state('');
 
 	let drawerOpen = $state(false);
 	const pages = useSheetPages<Page>({ id: AddSheetPage.ROOT });
@@ -95,7 +119,13 @@
 	const toolsPanel = useToolsPanel();
 	const computerGroup = $derived(toolsPanel.computerGroup);
 	const computerOn = $derived(!!computerGroup && toolsPanel.isGroupChecked(computerGroup));
-	const allGroups = $derived([...(computerGroup ? [computerGroup] : []), ...toolsPanel.otherGroups]);
+	const computerEnabledCount = $derived(
+		computerGroup ? toolsPanel.getEnabledToolCount(computerGroup) : 0
+	);
+	const allGroups = $derived([
+		...(computerGroup ? [computerGroup] : []),
+		...toolsPanel.otherGroups
+	]);
 	const currentGroup = $derived(
 		page.id === AddSheetPage.TOOL_GROUP
 			? allGroups.find((group) => group.key === page.groupKey)
@@ -105,6 +135,10 @@
 	const title = $derived.by(() => {
 		if (page.id === AddSheetPage.TOOL_GROUP)
 			return currentGroup?.label ?? ATTACHMENT_MENU_TEXT.TOOLS;
+
+		if (page.id === AddSheetPage.WORKING_DIRECTORY) return ATTACHMENT_MENU_TEXT.WORKING_DIRECTORY;
+
+		if (page.id === AddSheetPage.TOOLS) return toolsTitle(page.view);
 
 		return ATTACHMENT_MENU_TEXT.ADD_TO_CHAT;
 	});
@@ -117,6 +151,31 @@
 	function push(next: Page) {
 		toolsPanel.handleOpen();
 		pages.push(next);
+	}
+
+	/** The title of a tools settings page: the tool's or the group's name, or Tools. */
+	function toolsTitle(view: SettingsToolsView): string {
+		const groups = toolsStore.toolGroups;
+
+		if (view.id === SettingsSheetPage.TOOL) {
+			const entry = groups.flatMap((group) => group.tools).find((t) => t.key === view.toolKey);
+
+			return entry ? getToolDisplay(entry).label : ATTACHMENT_MENU_TEXT.TOOLS;
+		}
+
+		if (view.id === SettingsSheetPage.TOOL_GROUP) {
+			return view.groupKey === BUILT_IN_TOOLS_GROUP_KEY
+				? BUILT_IN_TOOLS_LABEL
+				: (groups.find((group) => group.key === view.groupKey)?.label ??
+						ATTACHMENT_MENU_TEXT.TOOLS);
+		}
+
+		return ATTACHMENT_MENU_TEXT.TOOLS;
+	}
+
+	function openWorkingDirectory() {
+		workingDirectoryQuery = '';
+		push({ id: AddSheetPage.WORKING_DIRECTORY });
 	}
 
 	function handleAddFiles() {
@@ -170,6 +229,23 @@
 			>
 				{#if page.id === AddSheetPage.ROOT}
 					{@render rootPage()}
+				{:else if page.id === AddSheetPage.TOOLS}
+					<!-- the tools settings, as the settings sheet draws them: each page a level down -->
+					<SettingsSheetTools
+						onOpen={(view) => pages.push({ id: AddSheetPage.TOOLS, view })}
+						view={page.view}
+					/>
+				{:else if page.id === AddSheetPage.WORKING_DIRECTORY}
+					<!-- a pick, a clear or the search's close goes back to the first page -->
+					<ChatFormCurrentWorkingDirectory
+						bind:query={workingDirectoryQuery}
+						directory={chatFormActions.workingDirectoryPath}
+						embedded
+						isOpen
+						onChange={(directory) => chatFormActions.onWorkingDirectoryChange?.(directory)}
+						onClose={pages.pop}
+						showChip={false}
+					/>
 				{:else if currentGroup}
 					{@render groupPage(currentGroup)}
 				{/if}
@@ -181,7 +257,7 @@
 {#snippet rootPage()}
 	<InsetList>
 		{#if canUseCamera}
-			<InsetListRow onclick={() => cameraInput?.click()}>
+			<InsetListRow icon={Camera} onclick={() => cameraInput?.click()}>
 				{ATTACHMENT_MENU_TEXT.CAMERA}
 			</InsetListRow>
 		{/if}
@@ -201,6 +277,7 @@
 
 	<InsetList>
 		<InsetListRow
+			icon={MessageSquare}
 			onclick={() => attachmentMenu.callbacks[AttachmentAction.SYSTEM_PROMPT_CLICK]()}
 		>
 			{ATTACHMENT_MENU_TEXT.SYSTEM_MESSAGE}
@@ -208,9 +285,9 @@
 	</InsetList>
 
 	<!-- what llama-server's tools add: the computer's section, then the other groups -->
-	{#if agenticMode.fromServer && computerGroup}
+	{#if computerGroup}
 		<InsetList>
-			<InsetListRow as="label">
+			<InsetListRow as="label" icon={ComputerIcon}>
 				<span class="flex-1">{computerGroup.label}</span>
 
 				{@render groupSwitch(computerGroup)}
@@ -218,13 +295,7 @@
 
 			{#if computerOn}
 				{#if chatFormActions.onWorkingDirectoryClick}
-					<InsetListRow
-						chevron
-						onclick={() => {
-							drawerOpen = false;
-							chatFormActions.onWorkingDirectoryClick?.();
-						}}
-					>
+					<InsetListRow chevron icon={Folder} onclick={openWorkingDirectory}>
 						<span class="shrink-0">{ATTACHMENT_MENU_TEXT.WORKING_DIRECTORY}</span>
 
 						<span class="min-w-0 flex-1 truncate text-right text-body-sm text-muted-foreground">
@@ -233,21 +304,23 @@
 					</InsetListRow>
 				{/if}
 
+				<!-- the tools settings open a level down, in this sheet -->
 				<InsetListRow
 					chevron
-					onclick={() => push({ groupKey: computerGroup.key, id: AddSheetPage.TOOL_GROUP })}
+					icon={PencilRuler}
+					onclick={() => push({ id: AddSheetPage.TOOLS, view: { id: SettingsSheetPage.TOOLS } })}
 				>
 					<span class="flex-1">{ATTACHMENT_MENU_TEXT.TOOLS}</span>
 
 					<span class="text-body-sm text-muted-foreground tabular-nums">
-						{toolsPanel.getEnabledToolCount(computerGroup)}/{computerGroup.tools.length}
+						{computerEnabledCount}/{computerGroup.tools.length}
 					</span>
 				</InsetListRow>
 			{/if}
 		</InsetList>
 	{/if}
 
-	{#if agenticMode.fromServer && toolsPanel.otherGroups.length > 0}
+	{#if toolsPanel.otherGroups.length > 0}
 		<InsetList>
 			{#each toolsPanel.otherGroups as group (group.key)}
 				{@render groupRow(group)}
@@ -267,14 +340,20 @@
 {/snippet}
 
 {#snippet groupRow(group: ToolGroup)}
-	{@const favicon = toolsPanel.getFavicon(group)}
 	{@const isChecked = toolsPanel.getGroupCheckState(group).checked}
+	{@const favicon = toolsStore.getGroupIcon(group)}
+
+	<!-- a connector's own logo, where it has one; the connectors icon otherwise -->
+	{#snippet groupLogo()}
+		<img alt="" class="{ICON_CLASS_DEFAULT} shrink-0 rounded-sm" src={favicon} />
+	{/snippet}
 
 	<InsetListSplitRow
 		dimmed={toolsPanel.isGroupDisabled(group)}
+		icon={Blocks}
+		leading={favicon ? groupLogo : undefined}
 		onclick={() => push({ groupKey: group.key, id: AddSheetPage.TOOL_GROUP })}
 	>
-
 		<span class="min-w-0 flex-1 truncate">{group.label}</span>
 
 		<span class="text-body-sm text-muted-foreground tabular-nums">

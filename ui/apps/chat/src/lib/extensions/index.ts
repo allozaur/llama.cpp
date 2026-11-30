@@ -14,7 +14,7 @@ export type {
 	MessageRenderer,
 	MessageRendererProps
 } from './points/renderers';
-export type { SettingsAction, SettingsActionDialog } from './points/settings';
+export type { SettingsAction } from './points/settings';
 export type {
 	FlowHook,
 	FlowInfo,

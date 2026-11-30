@@ -1,9 +1,8 @@
-// What the MCP extension gives Settings and startup: Manage MCP servers under
-// the Enable MCP setting, and the background health checks, which stop when
-// the extension goes off, when the live connections close too, and while
-// Enable MCP is off.
+// What the MCP extension gives Settings and startup: the MCP servers page in
+// Connectors, and the background health checks, which stop when the extension
+// goes off, when the live connections close too, and while Enable connectors is off.
 
-import { MANAGE_MCP_SERVERS_LABEL, SETTINGS_KEYS } from '#lib/constants/index.ts';
+import { SETTINGS_KEYS } from '#lib/constants/index.ts';
 import type { ExtensionContext, SettingsAction } from '#lib/extensions/index.ts';
 import { contributeSettings } from '#lib/extensions/mcp/settings.ts';
 import { contributeStartup } from '#lib/extensions/mcp/startup.svelte.ts';
@@ -29,7 +28,7 @@ function setServers(servers: { enabled: boolean; id: string; url: string }[]) {
 }
 
 describe('MCP settings glue', () => {
-	it('contributes Manage MCP servers under the Enable MCP setting', () => {
+	it('contributes the MCP servers page to Connectors', () => {
 		const { contributions, ctx } = makeContext();
 
 		contributeSettings(ctx);
@@ -39,19 +38,13 @@ describe('MCP settings glue', () => {
 
 		const action = contributions[0].value as SettingsAction;
 
-		expect(action).toMatchObject({
-			label: MANAGE_MCP_SERVERS_LABEL,
-			settingKey: SETTINGS_KEYS.ENABLE_MCP,
-			title: 'MCP servers'
-		});
-		expect(action.dialog).toBeDefined();
+		expect(action).toMatchObject({ id: 'mcp-servers', title: 'MCP servers' });
 		expect(action.icon).toBeDefined();
 		expect(action.page).toBeDefined();
 	});
 
 	it('health-checks every server with a URL, again when the list changes, until deactivated', async () => {
 		const original = settingsStore.config[SETTINGS_KEYS.MCP_SERVERS];
-		const wasEnabled = settingsStore.config[SETTINGS_KEYS.ENABLE_MCP];
 		const runHealthChecks = vi
 			.spyOn(mcpStore, 'runHealthChecksForServers')
 			.mockResolvedValue(undefined);
@@ -59,7 +52,6 @@ describe('MCP settings glue', () => {
 		const { cleanups, ctx } = makeContext();
 
 		try {
-			settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_MCP, true);
 			setServers([
 				{ enabled: true, id: 'on', url: 'http://localhost:9001/mcp' },
 				{ enabled: false, id: 'off', url: 'http://localhost:9002/mcp' },
@@ -100,13 +92,11 @@ describe('MCP settings glue', () => {
 			runHealthChecks.mockRestore();
 			shutdown.mockRestore();
 			settingsStore.updateConfig(SETTINGS_KEYS.MCP_SERVERS, original);
-			settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_MCP, wasEnabled);
 		}
 	});
 
-	it('checks no server and closes the connections while Enable MCP is off', async () => {
+	it('checks no server and closes the connections while Enable connectors is off', async () => {
 		const original = settingsStore.config[SETTINGS_KEYS.MCP_SERVERS];
-		const wasEnabled = settingsStore.config[SETTINGS_KEYS.ENABLE_MCP];
 		const runHealthChecks = vi
 			.spyOn(mcpStore, 'runHealthChecksForServers')
 			.mockResolvedValue(undefined);
@@ -114,7 +104,7 @@ describe('MCP settings glue', () => {
 		const { cleanups, ctx } = makeContext();
 
 		try {
-			settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_MCP, false);
+			settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_CONNECTORS, false);
 			setServers([{ enabled: true, id: 'on', url: 'http://localhost:9001/mcp' }]);
 			runHealthChecks.mockClear();
 			shutdown.mockClear();
@@ -125,7 +115,7 @@ describe('MCP settings glue', () => {
 			expect(runHealthChecks).not.toHaveBeenCalled();
 			expect(shutdown).toHaveBeenCalled();
 
-			settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_MCP, true);
+			settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_CONNECTORS, true);
 			flushSync();
 
 			expect(runHealthChecks).toHaveBeenCalledTimes(1);
@@ -135,7 +125,7 @@ describe('MCP settings glue', () => {
 			runHealthChecks.mockRestore();
 			shutdown.mockRestore();
 			settingsStore.updateConfig(SETTINGS_KEYS.MCP_SERVERS, original);
-			settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_MCP, wasEnabled);
+			settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_CONNECTORS, true);
 		}
 	});
 });

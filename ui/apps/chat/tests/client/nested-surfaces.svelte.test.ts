@@ -37,9 +37,8 @@ describe('nested surfaces', () => {
 	beforeEach(async () => {
 		await page.viewport(1280, 900);
 
-		// Models and MCP wait behind their settings: show them, so every footer row is measured
+		// Models wait behind their setting: show them, so every footer row is measured
 		settingsStore.updateConfig(SETTINGS_KEYS.SHOW_MODELS_MANAGER, true);
-		settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_MCP, true);
 	});
 
 	it('round the footer group from its tokens', async () => {

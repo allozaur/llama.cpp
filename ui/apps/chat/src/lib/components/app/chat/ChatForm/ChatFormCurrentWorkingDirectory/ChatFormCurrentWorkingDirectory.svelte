@@ -54,6 +54,8 @@
 		onOpen?: () => void;
 		/** Renders the chip trigger; off when the host anchors its own trigger. */
 		showChip?: boolean;
+		/** Draws the picker in place, as a page of the host's own sheet: no drawer or popover. */
+		embedded?: boolean;
 	}
 
 	let {
@@ -61,6 +63,7 @@
 		customAnchor = null,
 		directory = null,
 		disabled = false,
+		embedded = false,
 		inline = false,
 		isOpen,
 		onChange,
@@ -409,7 +412,7 @@
 	<!-- inline there is no search field to keep room for, only the rows below the line -->
 	<div
 		class={inDrawer
-			? 'flex flex-col gap-1 px-4'
+			? ['flex flex-col gap-1', !embedded && 'px-4']
 			: ['flex flex-col justify-between p-2', !inline && 'min-h-22']}
 	>
 		{#if inline}
@@ -496,8 +499,14 @@
 	</div>
 {/snippet}
 
-<!-- a phone picks in a drawer from the screen's bottom; elsewhere a popover above the form -->
-{#if deviceStore.isMobile}
+<!-- a phone picks in a drawer from the screen's bottom, or on a page of the sheet that asked;
+     elsewhere a popover above the form -->
+{#if embedded}
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
+	<div onkeydown={handlePickerKeydown}>
+		{@render picker(true)}
+	</div>
+{:else if deviceStore.isMobile}
 	<Drawer.Root onOpenChange={handleOpenChange} open={isOpen}>
 		<Drawer.Content class="gap-0" onkeydown={handlePickerKeydown}>
 			<Drawer.Header>

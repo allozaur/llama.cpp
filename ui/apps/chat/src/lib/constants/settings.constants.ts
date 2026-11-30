@@ -39,10 +39,10 @@ export const SETTINGS_SECTIONS = {
 	AGENTIC: { slug: 'agentic', title: 'Agentic' },
 	DEVELOPER: { slug: 'developer', title: 'Developer' },
 	DISPLAY: { slug: 'display', title: 'Display' },
-	EXTENSIONS: { slug: 'extensions', title: 'Extensions' },
+	// the slug stays: it is the routing identity, the title is what the user reads
+	EXTENSIONS: { slug: 'extensions', title: 'Connectors' },
 	GENERAL: { slug: 'general', title: 'General' },
-	IMPORT_EXPORT: { slug: 'import-export', title: 'Import/Export' },
-	SAMPLING_PENALTIES: { slug: 'sampling-penalties', title: 'Sampling & Penalties' },
+	IMPORT_EXPORT: { slug: 'import-export', title: 'Data' },
 	TOOLS: { slug: 'tools', title: 'Tools' },
 	VOICE: { slug: 'voice', title: 'Voice' }
 } as const;
@@ -224,6 +224,15 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				key: SETTINGS_KEYS.COMPACTION_PRESERVED_STEPS,
 				label: 'Compaction preserved steps',
 				type: SettingsFieldType.INPUT
+			},
+			{
+				defaultValue: true,
+				// there while the MCP extension is in the build
+				extension: 'mcp',
+				help: 'Let chats use the tools, prompts and resources of connectors such as MCP servers. While it is off, no connector is connected.',
+				key: SETTINGS_KEYS.ENABLE_CONNECTORS,
+				label: 'Enable connectors',
+				type: SettingsFieldType.CHECKBOX
 			},
 			{
 				defaultValue: false,
@@ -529,7 +538,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 		settings: [
 			{
 				defaultValue: '[]',
-				help: `Configure MCP servers as a JSON list. Edit them with ${MANAGE_MCP_SERVERS_LABEL}.`,
+				help: `Configure MCP servers as a JSON list. Edit them in the ${SETTINGS_SECTION_TITLES.EXTENSIONS} section.`,
 				key: SETTINGS_KEYS.MCP_SERVERS,
 				label: 'MCP servers',
 				standaloneField: false,
@@ -551,13 +560,6 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 	{
 		icon: ListRestart,
 		settings: [
-			{
-				defaultValue: false,
-				help: 'Let chats use the tools, prompts and resources of MCP servers. While it is off, no MCP server is connected.',
-				key: SETTINGS_KEYS.ENABLE_MCP,
-				label: 'Enable MCP',
-				type: SettingsFieldType.CHECKBOX
-			},
 			{
 				defaultValue: DEFAULT_AGENTIC_CONFIG.maxTurns,
 				help: 'Maximum number of tool execution cycles before stopping (prevents infinite loops).',
@@ -923,13 +925,22 @@ export const SETTINGS_CHAT_SECTIONS: SettingsSection[] = SETTINGS_REGISTRY.map(t
 /**
  * The sections to show. Tools lists what the model can call, the tools that run in the browser
  * at least, so only a chat-only build is without it. Agentic sets up what llama-server offers
- * (MCP, the loop's limits), so it waits for a server that offers it.
+ * (MCP, the loop's limits), so it waits for a server that offers it. Connectors is the
+ * connectors' page, there while Enable connectors is on and the build has them.
  */
-export function settingsChatSections(serverOffersTools: boolean): SettingsSection[] {
+export function settingsChatSections(
+	serverOffersTools: boolean,
+	connectorsEnabled = true
+): SettingsSection[] {
 	return SETTINGS_CHAT_SECTIONS.filter((section) => {
 		if (section.slug === SETTINGS_SECTION_SLUGS.TOOLS) return AGENTIC_ENABLED;
 
-		if (section.slug === SETTINGS_SECTION_SLUGS.AGENTIC) return serverOffersTools;
+		if (section.slug === SETTINGS_SECTION_SLUGS.EXTENSIONS) {
+			return AGENTIC_ENABLED && connectorsEnabled;
+		}
+
+		if (section.slug === SETTINGS_SECTION_SLUGS.AGENTIC)
+			return AGENTIC_ENABLED && serverOffersTools;
 
 		return true;
 	});

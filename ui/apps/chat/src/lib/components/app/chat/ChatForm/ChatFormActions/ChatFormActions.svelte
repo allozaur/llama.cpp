@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Button } from '@ggml-org/llama-ui/ui/button';
-	import { LoaderCircle, SkipForward, Square } from '@lucide/svelte';
+	import { LoaderCircle, SkipForward, Square, X } from '@lucide/svelte';
 	import {
 		ChatFormActionRecord,
 		ChatFormActionsAdd,
@@ -10,6 +10,7 @@
 	} from '#lib/components/app/index.ts';
 	import {
 		ICON_CLASS_DEFAULT,
+		ICON_STRIP_TRANSITION_DURATION,
 		SET_WORKING_DIRECTORY_LABEL,
 		VOICE_MODE_MESSAGE
 	} from '#lib/constants/index.ts';
@@ -19,6 +20,7 @@
 	import { ChatService } from '#lib/services/index.ts';
 	import { conversationsStore, deviceStore, settingsStore, toolsStore } from '#lib/stores/index.ts';
 	import { abbreviateWorkingDir } from '#lib/utils/index.ts';
+	import { slide } from 'svelte/transition';
 
 	interface Props {
 		canSend?: boolean;
@@ -53,7 +55,11 @@
 		onFilesSelect?: (files: File[]) => void;
 		onMicClick?: () => void;
 		onStop?: () => void;
+		/** Leaves system message mode: the button sits at the very left of the row. */
+		onSystemModeExit?: () => void;
 		onSystemPromptClick?: () => void;
+		onToolsClick?: () => void;
+		onWorkingDirectoryChange?: (directory: string | null) => void;
 		onWorkingDirectoryClick?: () => void;
 	}
 
@@ -71,7 +77,10 @@
 		onFileUpload,
 		onMicClick,
 		onStop,
+		onSystemModeExit,
 		onSystemPromptClick,
+		onToolsClick,
+		onWorkingDirectoryChange,
 		onWorkingDirectoryClick,
 		showAddButton = true,
 		showModelSelector = true,
@@ -143,6 +152,12 @@
 		get onSystemPromptClick() {
 			return onSystemPromptClick;
 		},
+		get onToolsClick() {
+			return onToolsClick;
+		},
+		get onWorkingDirectoryChange() {
+			return onWorkingDirectoryChange;
+		},
 		get onWorkingDirectoryClick() {
 			return onWorkingDirectoryClick;
 		},
@@ -153,6 +168,9 @@
 		},
 		get workingDirectoryLabel() {
 			return this.workingDirectory ?? SET_WORKING_DIRECTORY_LABEL;
+		},
+		get workingDirectoryPath() {
+			return workingDirectory;
 		}
 	});
 </script>
@@ -165,6 +183,26 @@
 		!showAddButton && 'justify-end'
 	]}
 >
+	{#if onSystemModeExit}
+		<!-- slides in beside the + button, which glides over as the room opens up -->
+		<div
+			transition:slide={{ axis: 'x', duration: ICON_STRIP_TRANSITION_DURATION }}
+			class={['flex items-center', inline && 'order-first']}
+		>
+			<Button
+				class="group size-8 rounded-full p-0 max-md:size-9"
+				onclick={onSystemModeExit}
+				title="Leave system message"
+				type="button"
+				variant="secondary"
+			>
+				<span class="sr-only">Leave system message</span>
+
+				<X class={ICON_CLASS_DEFAULT} />
+			</Button>
+		</div>
+	{/if}
+
 	{#if showAddButton}
 		<div class={['flex items-center gap-2', inline ? 'order-first' : 'mr-auto']}>
 			<ChatFormActionsAdd />

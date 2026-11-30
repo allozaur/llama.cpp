@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import { Checkbox } from '@ggml-org/llama-ui/ui/checkbox';
 	import { Input } from '@ggml-org/llama-ui/ui/input';
 	import { Label } from '@ggml-org/llama-ui/ui/label';
@@ -17,7 +16,7 @@
 	import { SettingsFieldType } from '#lib/enums/settings.enums.ts';
 	import { extensions } from '#lib/extensions/index.ts';
 	import { useSettingsFieldDefaults } from '#lib/hooks/use-settings-field-defaults.svelte.ts';
-	import { settingsStore, uiStore } from '#lib/stores/index.ts';
+	import { settingsStore } from '#lib/stores/index.ts';
 	import { normalizeFloatingPoint } from '#lib/utils/precision.ts';
 	import type { Component } from 'svelte';
 
@@ -32,9 +31,6 @@
 
 	const fieldDefaults = useSettingsFieldDefaults(() => localConfig);
 	let currentModelParams = $derived(fieldDefaults.serverDefaults);
-
-	// what extensions manage from Settings, each under the setting that switches it on
-	let settingsActions = $derived(extensions.contributions('settingsActions'));
 
 	// a field that belongs to an extension shows only while that extension is on
 	let visibleFields = $derived(
@@ -303,21 +299,6 @@
 							<p class="text-caption text-muted-foreground">
 								{field.help || SETTING_CONFIG_INFO[field.key]}
 							</p>
-						{/if}
-
-						{#if Boolean(localConfig[field.key])}
-							{#each settingsActions.filter((action) => action.settingKey === field.key) as action (action.id)}
-								<Button
-									class="mt-2"
-									onclick={() => uiStore.openSettingsAction(action.id)}
-									size="sm"
-									variant="outline"
-								>
-									<action.icon class="size-icon-md" />
-
-									{action.label}
-								</Button>
-							{/each}
 						{/if}
 					</div>
 				</div>

@@ -202,15 +202,11 @@ export function enableAllToolsForServer(serverId: string): void {
 }
 
 const toolProvider: ToolProvider = {
-	// only while MCP is on
-	emptyHint: () =>
-		mcpStore.isFeatureEnabled
-			? {
-					action: `${mcpStore.getServers().length > 0 ? 'Enable' : 'Add'} MCP Server(s) to access`,
-					sentence: 'To see MCP Tools you need to add / enable MCP Server(s).',
-					toolsLabel: 'MCP Tools'
-				}
-			: undefined,
+	emptyHint: () => ({
+		action: `${mcpStore.getServers().length > 0 ? 'Enable' : 'Add'} MCP Server(s) to access`,
+		sentence: 'To see MCP Tools you need to add / enable MCP Server(s).',
+		toolsLabel: 'MCP Tools'
+	}),
 	entries: listTools,
 	async execute(call, signal) {
 		if (isLlamaServerMcpTool(call.name)) {

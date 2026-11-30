@@ -5,8 +5,7 @@
 import SettingsChatToolsTab from '#lib/components/app/settings/SettingsChat/SettingsChatToolsTab.svelte';
 import {
 	DISABLED_TOOL_CATEGORIES_LOCALSTORAGE_KEY,
-	EXTENSIONS_LOCALSTORAGE_KEY,
-	SETTINGS_KEYS
+	EXTENSIONS_LOCALSTORAGE_KEY
 } from '#lib/constants/index.ts';
 import { ToolSource } from '#lib/enums/index.ts';
 import { BUILT_IN_EXTENSIONS } from '#lib/extensions/builtin.ts';
@@ -45,8 +44,6 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
-	// MCP is off until enabled: switch it on, so the panel can point at its servers
-	settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_MCP, true);
 	settingsStore.updateConfig('mcpServers', '[]');
 	serverId = mcpStore.addServer({
 		displayName: 'Docs',
@@ -76,7 +73,7 @@ describe('tools settings', () => {
 		await tick();
 
 		expect(document.body.textContent).toContain('Docs');
-		expect(document.body.textContent).toContain('Browser');
+		expect(document.body.textContent).toContain('Built-in');
 		expect(document.querySelector(`img[src="${FAVICON}"]`)).not.toBeNull();
 	});
 
@@ -86,7 +83,7 @@ describe('tools settings', () => {
 		await tick();
 
 		expect(document.body.textContent).not.toContain('Docs');
-		expect(document.body.textContent).toContain('Browser');
+		expect(document.body.textContent).toContain('Built-in');
 		expect(document.querySelector(`img[src="${FAVICON}"]`)).toBeNull();
 	});
 });
@@ -98,9 +95,9 @@ describe('tools panel', () => {
 
 			expect(panel.providerGroups).toHaveLength(1);
 			expect(group).toMatchObject({ key: `mcp:${serverId}`, label: 'Docs' });
-			expect(panel.categoryGroups.map((g) => g.source)).toEqual([ToolSource.BROWSER]);
+			// the browser's own tools are always on and not listed
+			expect(panel.categoryGroups).toEqual([]);
 			expect(panel.getFavicon(group)).toBe(FAVICON);
-			expect(panel.getFavicon(panel.categoryGroups[0])).toBeNull();
 			expect(panel.isGroupDisabled(group)).toBe(false);
 		});
 	});
@@ -110,7 +107,6 @@ describe('tools panel', () => {
 
 		withPanel((panel) => {
 			expect(panel.isGroupDisabled(panel.providerGroups[0])).toBe(true);
-			expect(panel.isGroupDisabled(panel.categoryGroups[0])).toBe(false);
 		});
 
 		await conversationsStore.preferences.toggleCategory(ToolSource.MCP);
@@ -150,7 +146,7 @@ describe('tools panel', () => {
 		withPanel((panel) => {
 			expect(panel.providerGroups).toEqual([]);
 			expect(panel.providerHints).toEqual([]);
-			expect(panel.categoryGroups.map((g) => g.source)).toEqual([ToolSource.BROWSER]);
+			expect(panel.categoryGroups).toEqual([]);
 			expect(() => panel.handleOpen()).not.toThrow();
 		});
 

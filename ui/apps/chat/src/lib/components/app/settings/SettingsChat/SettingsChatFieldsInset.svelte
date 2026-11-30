@@ -16,9 +16,9 @@
 		SETTINGS_SHEET_TEXT
 	} from '#lib/constants/index.ts';
 	import { SettingsFieldBlock, SettingsFieldType } from '#lib/enums/settings.enums.ts';
-	import { extensions, type SettingsAction } from '#lib/extensions/index.ts';
+	import { extensions } from '#lib/extensions/index.ts';
 	import { useSettingsFieldDefaults } from '#lib/hooks/use-settings-field-defaults.svelte.ts';
-	import { settingsStore, uiStore } from '#lib/stores/index.ts';
+	import { settingsStore } from '#lib/stores/index.ts';
 	import { normalizeFloatingPoint } from '#lib/utils/precision.ts';
 	import { tick } from 'svelte';
 
@@ -28,16 +28,10 @@
 		fields: SettingsFieldConfig[];
 		localConfig: SettingsConfigType;
 		onConfigChange: (key: string, value: string | boolean) => void;
-		/** Opens an extension's settings action as a page of the sheet; without it, in its dialog */
-		onSettingsAction?: (action: SettingsAction) => void;
 		onThemeChange?: (theme: string) => void;
 	}
 
-	let { fields, localConfig, onConfigChange, onSettingsAction, onThemeChange, title }: Props =
-		$props();
-
-	// what extensions manage from Settings, each under the setting that switches it on
-	let settingsActions = $derived(extensions.contributions('settingsActions'));
+	let { fields, localConfig, onConfigChange, onThemeChange, title }: Props = $props();
 
 	/** Rows share a group; a prompt or a choice of one gets a group of its own. */
 	type Block =
@@ -131,24 +125,6 @@
 								{@render selectRow(field)}
 							{:else}
 								{@render numberRow(field)}
-							{/if}
-
-							{#if Boolean(localConfig[field.key])}
-								{#each settingsActions.filter((action) => action.settingKey === field.key) as action (action.id)}
-									<InsetListRow
-										chevron
-										onclick={() =>
-											onSettingsAction
-												? onSettingsAction(action)
-												: uiStore.openSettingsAction(action.id)}
-									>
-										{#snippet leading()}
-											<action.icon class="size-icon-md shrink-0" />
-										{/snippet}
-
-										<span class="flex-1">{action.label}</span>
-									</InsetListRow>
-								{/each}
 							{/if}
 						{/each}
 					</InsetList>

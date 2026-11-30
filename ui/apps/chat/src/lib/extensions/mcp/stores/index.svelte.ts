@@ -30,7 +30,6 @@ import {
 	MCP_SERVER_ID_PREFIX
 } from '#lib/constants/index.ts';
 import { ColorMode, HealthCheckStatus, MCPConnectionPhase, MCPRefType } from '#lib/enums/index.ts';
-import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
 import { serverStore } from '#lib/stores/llama-server.svelte.ts';
 import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
 import type { DatabaseMessageExtraMcpResource } from '#lib/types/database.js';
@@ -105,9 +104,9 @@ class MCPStore implements McpHealthHost {
 		);
 	}
 
-	/** Whether the Enable MCP setting is on. Off by default; while off, no MCP server is connected. */
+	/** Whether the Enable connectors setting is on, as it is by default; while off, no MCP server is connected. */
 	get isFeatureEnabled(): boolean {
-		return Boolean(settingsStore.config[SETTINGS_KEYS.ENABLE_MCP]);
+		return settingsStore.config[SETTINGS_KEYS.ENABLE_CONNECTORS] !== false;
 	}
 
 	get isInitialized(): boolean {
@@ -789,9 +788,6 @@ class MCPStore implements McpHealthHost {
 	}
 
 	getServers(): MCPServerSettingsEntry[] {
-		// a plain chat keeps the saved servers and connects to none
-		if (!agenticMode.fromServer) return [];
-
 		const raw = settingsStore.config.mcpServers;
 
 		// cache the parse: the config string rarely changes and getServers is
@@ -1170,7 +1166,7 @@ class MCPStore implements McpHealthHost {
 	 * Builds MCP client configuration from settings.
 	 */
 	private buildMcpClientConfig(cfg: SettingsConfigType): MCPClientConfig | undefined {
-		if (!cfg[SETTINGS_KEYS.ENABLE_MCP]) return undefined;
+		if (cfg[SETTINGS_KEYS.ENABLE_CONNECTORS] === false) return undefined;
 
 		const rawServers = parseMcpServerSettings(cfg.mcpServers);
 

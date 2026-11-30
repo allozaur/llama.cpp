@@ -6,6 +6,10 @@
  * Pattern [component]-[variant]-[property]-[state]. Components read them as bg-(--token) and friends.
  */
 :root {
+	/* float group: a group nested in a floating panel. A tint of the text colour darkens the
+	   near-white panel; see .dark for the dark panel */
+	--float-group-background: color-mix(in oklch, var(--fg-default) 4%, transparent);
+
 	/* sidebar: a large ambient glass panel whose edge stays put on focus */
 	--sidebar-background: color-mix(in oklch, var(--surface-muted) 60%, transparent);
 
@@ -78,6 +82,8 @@
 .dark {
 	/* in dark the keys stay frosted glass and quiet fills, lighter than the page */
 	--button-secondary-background: var(--surface-glass);
+	/* a tint of the light text would lighten the group: the overlay's black darkens it instead */
+	--float-group-background: color-mix(in oklch, var(--surface-overlay) 45%, transparent);
 	/* a raised fill would be darker than the dark glass: a faint tint of the text colour instead */
 	--inset-group-background: color-mix(in oklch, var(--fg-default) 3%, transparent);
 	--button-secondary-background-hover: var(--surface-muted);

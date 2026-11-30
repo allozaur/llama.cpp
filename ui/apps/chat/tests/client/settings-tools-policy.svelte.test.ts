@@ -50,9 +50,16 @@ describe('SettingsChatToolsTab', () => {
 		await trigger.click();
 		await tick();
 
-		const checkboxes = screen.container.querySelectorAll<HTMLElement>('[role="checkbox"]');
+		// the tool's own row, among the browser's tools in the same Built-in group: its first
+		// checkbox is the Enabled one
+		const row = [...screen.container.querySelectorAll<HTMLElement>('div.px-2.py-1\\.5')].find(
+			(element) => /test[_ ]tool/i.test(element.textContent ?? '')
+		);
+		const enabled = row?.querySelector<HTMLElement>('[role="checkbox"]');
 
-		await checkboxes[1].click();
+		if (!enabled) throw new Error('the test tool row was not found');
+
+		await enabled.click();
 		await tick();
 
 		expect(conversationsStore.activeConversation?.disabledTools).toEqual([TOOL_KEY]);

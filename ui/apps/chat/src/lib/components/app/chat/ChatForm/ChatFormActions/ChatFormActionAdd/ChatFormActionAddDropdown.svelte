@@ -1,23 +1,25 @@
 <script lang="ts">
+	import ChatFormActionAddConnectorsSubmenu from './ChatFormActionAddConnectorsSubmenu.svelte';
+	import ChatFormActionAddToolsSubmenu from './ChatFormActionAddToolsSubmenu.svelte';
 	import { buttonVariants } from '@ggml-org/llama-ui/ui/button';
 	import * as DropdownMenu from '@ggml-org/llama-ui/ui/dropdown-menu';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
 	import { cn } from '@ggml-org/llama-ui/utils';
 	import { MessageSquare, Paperclip, Plus } from '@lucide/svelte';
-	import ChatFormActionAddConnectorsSubmenu from './ChatFormActionAddConnectorsSubmenu.svelte';
-	import ChatFormActionAddToolsSubmenu from './ChatFormActionAddToolsSubmenu.svelte';
 	import {
 		ATTACHMENT_FILE_ITEMS,
 		ATTACHMENT_MENU_TEXT,
 		ATTACHMENT_MODALITY_TEXT,
 		attachmentTooltipText,
 		ICON_CLASS_DEFAULT,
-		MODALITY_ICONS
+		MODALITY_ICONS,
+		SETTINGS_KEYS
 	} from '#lib/constants/index.ts';
 	import { getChatFormActionsContext } from '#lib/contexts/index.ts';
 	import { AttachmentAction, AttachmentItemEnabledWhen, ModelModality } from '#lib/enums/index.ts';
 	import { useAttachmentMenu } from '#lib/hooks/use-attachment-menu.svelte.ts';
 	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
+	import { settingsStore } from '#lib/stores/index.ts';
 	import type { Component } from 'svelte';
 
 	interface Props {
@@ -27,6 +29,11 @@
 	let { class: className = '' }: Props = $props();
 
 	const chatFormActions = getChatFormActionsContext();
+
+	// connectors in the menu: the Enable connectors setting, on by default
+	const connectorsEnabled = $derived(
+		agenticMode.enabled && settingsStore.config[SETTINGS_KEYS.ENABLE_CONNECTORS] !== false
+	);
 
 	let dropdownOpen = $state(false);
 	// The system message action moves focus to the message editor, so the menu
@@ -148,13 +155,18 @@
 			</DropdownMenu.Item>
 
 			<!-- the other tool groups: connectors such as MCP servers, switched as a group -->
-			{#if agenticMode.fromServer}
+			{#if connectorsEnabled}
 				<DropdownMenu.Separator />
 
 				<ChatFormActionAddConnectorsSubmenu />
 
 				<!-- the computer: its switch, and what it opens up while it is on -->
 				<ChatFormActionAddToolsSubmenu
+					onTools={() => {
+						// the panel takes the focus, not the menu's trigger
+						suppressCloseAutoFocus = true;
+						chatFormActions.onToolsClick?.();
+					}}
 					onWorkingDirectory={() => {
 						// the picker takes the focus, not the menu's trigger
 						suppressCloseAutoFocus = true;
