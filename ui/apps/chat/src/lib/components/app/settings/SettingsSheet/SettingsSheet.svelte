@@ -199,13 +199,6 @@
 			}
 		}
 
-		// discover needs the hub metadata reads and opens from the Models page, as on the desktop
-		if (key === SETTINGS_KEYS.ENABLE_DISCOVER_MODELS) {
-			updates[SETTINGS_KEYS.USE_HUGGING_FACE_HUB] = value === true;
-
-			if (value === true) updates[SETTINGS_KEYS.SHOW_MODELS_MANAGER] = true;
-		}
-
 		settingsStore.updateMultipleConfig(updates);
 	}
 

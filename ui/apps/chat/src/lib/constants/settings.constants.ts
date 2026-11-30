@@ -100,6 +100,29 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				type: SettingsFieldType.INPUT
 			},
 			{
+				defaultValue: true,
+				// there while the MCP extension is in the build
+				extension: 'mcp',
+				help: 'Let chats use the tools, prompts and resources of connectors such as MCP servers. While it is off, no connector is connected.',
+				key: SETTINGS_KEYS.ENABLE_CONNECTORS,
+				label: 'Enable connectors',
+				type: SettingsFieldType.CHECKBOX
+			},
+			{
+				defaultValue: false,
+				help: 'Adds Models to the sidebar and "Manage models" to the model selector, to see, load and configure the models on the server.',
+				key: SETTINGS_KEYS.SHOW_MODELS_MANAGER,
+				label: 'Enable models manager',
+				type: SettingsFieldType.CHECKBOX
+			},
+			{
+				defaultValue: false,
+				help: 'Fetch model details (avatars, context length, chat template) from the Hugging Face Hub API, and let the search find models on the Hub to view and download.',
+				key: SETTINGS_KEYS.USE_HUGGING_FACE_HUB,
+				label: 'Use the Hugging Face Hub API',
+				type: SettingsFieldType.CHECKBOX
+			},
+			{
 				defaultValue: '',
 				help: 'The starting message that defines how model should behave.',
 				key: SETTINGS_KEYS.SYSTEM_MESSAGE,
@@ -154,27 +177,6 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				type: SettingsFieldType.CHECKBOX
 			},
 			{
-				defaultValue: false,
-				help: 'Show Models in the sidebar and "Manage models" in the model selector, to see, load and configure the models on the server.',
-				key: SETTINGS_KEYS.SHOW_MODELS_MANAGER,
-				label: 'Show Models',
-				type: SettingsFieldType.CHECKBOX
-			},
-			{
-				defaultValue: false,
-				help: 'Show Discover Models on the Models page, to browse and download HuggingFace GGUF models. Turns Models and the Hugging Face Hub API on while it is enabled. Only available in router mode.',
-				key: SETTINGS_KEYS.ENABLE_DISCOVER_MODELS,
-				label: 'Enable Discover Models',
-				type: SettingsFieldType.CHECKBOX
-			},
-			{
-				defaultValue: false,
-				help: 'Fetch model display data (avatars, context length, chat template) and everything in the Discover Models view from the Hugging Face Hub API. Locked on while Discover Models is enabled; can be turned on alone for just the display data.',
-				key: SETTINGS_KEYS.USE_HUGGING_FACE_HUB,
-				label: 'Use the Hugging Face Hub API',
-				type: SettingsFieldType.CHECKBOX
-			},
-			{
 				defaultValue: true,
 				help: 'Choose how conversation titles are generated. The first non-empty line uses a fast deterministic rule; the LLM option uses a model-generated title from the first message exchange.',
 				key: SETTINGS_KEYS.TITLE_GENERATION_USE_FIRST_LINE,
@@ -224,15 +226,6 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				key: SETTINGS_KEYS.COMPACTION_PRESERVED_STEPS,
 				label: 'Compaction preserved steps',
 				type: SettingsFieldType.INPUT
-			},
-			{
-				defaultValue: true,
-				// there while the MCP extension is in the build
-				extension: 'mcp',
-				help: 'Let chats use the tools, prompts and resources of connectors such as MCP servers. While it is off, no connector is connected.',
-				key: SETTINGS_KEYS.ENABLE_CONNECTORS,
-				label: 'Enable connectors',
-				type: SettingsFieldType.CHECKBOX
 			},
 			{
 				defaultValue: false,

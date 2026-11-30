@@ -1,4 +1,3 @@
-import { SETTINGS_KEYS } from '#lib/constants/index.ts';
 import { SettingsFieldType } from '#lib/enums/settings.enums.ts';
 import { modelsStore, serverStore } from '#lib/stores/index.ts';
 import { normalizeFloatingPoint } from '#lib/utils/precision.ts';
@@ -23,8 +22,6 @@ export function useSettingsFieldDefaults(getConfig: () => SettingsConfigType) {
 
 		return (serverStore.defaultParams ?? {}) as Record<string, unknown>;
 	});
-	// discover needs the hub metadata reads, and opens from the Models page, so both are read-only while it is on
-	const discoverOn = $derived(Boolean(getConfig()[SETTINGS_KEYS.ENABLE_DISCOVER_MODELS]));
 
 	return {
 		/** A value set apart from the server's default for the loaded model. */
@@ -43,11 +40,9 @@ export function useSettingsFieldDefaults(getConfig: () => SettingsConfigType) {
 				normalizeFloatingPoint(serverDefault)
 			);
 		},
-		isLocked(key: string): boolean {
-			return (
-				discoverOn &&
-				(key === SETTINGS_KEYS.USE_HUGGING_FACE_HUB || key === SETTINGS_KEYS.SHOW_MODELS_MANAGER)
-			);
+		/** No field is locked by another any more; kept for the callers that ask. */
+		isLocked(_key: string): boolean {
+			return false;
 		},
 		get serverDefaults() {
 			return serverDefaults;
