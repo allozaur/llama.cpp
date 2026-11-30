@@ -8,6 +8,7 @@
 
 import { API_MODELS, MODEL_ID, type ModelSidecar } from '#lib/constants/index.ts';
 import { ServerModelStatus } from '#lib/enums/index.ts';
+import type { ModelLoadOptions } from '#lib/stores/models/overrides.ts';
 import type { ModelSidecarBadge, ParsedModelId } from '#lib/types/models.js';
 import { getAuthHeaders } from '#lib/utils/api-headers.ts';
 import {
@@ -150,14 +151,14 @@ export class ModelsService {
 	 * before loading completes — use polling to await actual load status.
 	 *
 	 * @param modelId - Model identifier to load
-	 * @param extraArgs - Optional additional arguments to pass to the model instance
+	 * @param options - Load options for this load only, by the names llama-server's presets use
 	 * @returns Load response from the server
 	 */
-	static async load(modelId: string, extraArgs?: string[]): Promise<ApiModelsLoadResponse> {
-		const payload: { model: string; extra_args?: string[] } = { model: modelId };
+	static async load(modelId: string, options?: ModelLoadOptions): Promise<ApiModelsLoadResponse> {
+		const payload: { model: string; options?: ModelLoadOptions } = { model: modelId };
 
-		if (extraArgs && extraArgs.length > 0) {
-			payload.extra_args = extraArgs;
+		if (options && Object.keys(options).length > 0) {
+			payload.options = options;
 		}
 
 		return apiPost<ApiModelsLoadResponse>(API_MODELS.LOAD, payload);
