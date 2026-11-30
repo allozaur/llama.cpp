@@ -8,6 +8,7 @@
 	import McpServerCardHuggingFace from './McpServerCardHuggingFace.svelte';
 	import McpServerCardSignIn from './McpServerCardSignIn.svelte';
 	import McpServerCardToken from './McpServerCardToken.svelte';
+	import McpServerDetailsSection from './McpServerDetailsSection.svelte';
 	import { MetadataChip, MetadataChips } from '@ggml-org/llama-ui/app/metadata';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import * as Collapsible from '@ggml-org/llama-ui/ui/collapsible';
@@ -23,8 +24,10 @@
 		Wrench
 	} from '@lucide/svelte';
 	import { MCP_SERVER_CARD_TEXT as TEXT, MCP_TRANSPORT_LABELS } from '#lib/constants/index.ts';
+	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
+	import { toolsStore } from '#lib/stores/index.ts';
 	import type { MCPPromptInfo, MCPServerSettingsEntry } from '#lib/types/index.ts';
-	import { type Snippet, tick } from 'svelte';
+	import { onMount, type Snippet, tick } from 'svelte';
 
 	/** How many of a server's prompts the details list; the rest are in the chat's / menu. */
 	const PROMPTS_SHOWN = 5;
@@ -37,11 +40,28 @@
 		onUpdate: (updates: Partial<MCPServerSettingsEntry>) => void;
 		onDelete: () => void;
 		onBrowseResources?: () => void;
+		/** Opens on the server's form, as the card's Edit and token buttons ask. */
+		editing?: boolean;
 	}
 
-	let { onBack, onBrowseResources, onDelete, onToggle, onUpdate, server }: Props = $props();
+	let {
+		editing = false,
+		onBack,
+		onBrowseResources,
+		onDelete,
+		onToggle,
+		onUpdate,
+		server
+	}: Props = $props();
 
 	const view = useMcpServerView(() => server);
+
+	// the server's tools as the tool policy knows them, so its switches are the + menu's
+	const toolsPanel = useToolsPanel();
+	let toolGroup = $derived(toolsStore.toolGroups.find((group) => group.serverId === server.id));
+	let toolEntries = $derived(
+		new Map((toolGroup?.tools ?? []).map((entry) => [entry.definition.function.name, entry]))
+	);
 
 	let isEditing = $state(false);
 	let showDeleteDialog = $state(false);
@@ -103,10 +123,13 @@
 		view.saveEdit(onUpdate, url, headers, useProxy, name);
 		isEditing = false;
 	}
+
+	onMount(() => {
+		if (editing) startEditing();
+	});
 </script>
 
-<!-- a section of the details, on the surface the Discover model details use: a title row,
-     then its rows split by hairlines -->
+<!-- a section of the details, in the frame every server's details share -->
 {#snippet section(
 	Icon: typeof Wrench,
 	title: string,
@@ -114,21 +137,9 @@
 	body: Snippet,
 	trailing?: Snippet
 )}
-	<section class="rounded-3xl bg-muted/60 elevated-control dark:bg-muted/75">
-		<header class="flex items-center gap-3 px-4 pt-3.5 pb-3">
-			<Icon class="size-icon-md shrink-0 text-muted-foreground" />
-
-			<div class="flex min-w-0 flex-1 flex-col">
-				<h3 class="text-label">{title}</h3>
-
-				<p class="text-caption text-muted-foreground">{hint}</p>
-			</div>
-
-			{@render trailing?.()}
-		</header>
-
+	<McpServerDetailsSection icon={Icon} {hint} {title} {trailing}>
 		{@render body()}
-	</section>
+	</McpServerDetailsSection>
 {/snippet}
 
 <!-- one server, a level below the list: everything its card leaves out -->
@@ -216,20 +227,54 @@
 					class="flex max-h-80 flex-col divide-y divide-border/50 overflow-y-auto px-4 pb-1 dark:divide-border/35"
 				>
 					{#each view.tools as tool (tool.name)}
-						<li class="flex flex-col gap-0.5 py-2.5">
-							<span class="font-mono text-caption">{tool.name}</span>
+						{@const entry = toolEntries.get(tool.name)}
 
-							{#if tool.description}
-								<span class="line-clamp-3 text-caption text-muted-foreground">
-									{tool.description}
-								</span>
+						<li class="flex items-start gap-3 py-2.5">
+							<span class="flex min-w-0 flex-1 flex-col gap-0.5">
+								<span class="font-mono text-caption">{tool.name}</span>
+
+								{#if tool.description}
+									<span class="line-clamp-3 text-caption text-muted-foreground">
+										{tool.description}
+									</span>
+								{/if}
+							</span>
+
+							<!-- the same switch the + menu and the Tools panel use for this tool -->
+							{#if entry}
+								<Switch
+									aria-label="Use {tool.name}"
+									checked={toolsPanel.isToolEnabled(entry)}
+									class="mt-0.5 shrink-0"
+									disabled={toolsPanel.isToolParentDisabled(entry)}
+									onCheckedChange={() => toolsPanel.toggleTool(entry)}
+								/>
 							{/if}
 						</li>
 					{/each}
 				</ul>
 			{/snippet}
 
-			{@render section(Wrench, `${TEXT.TOOLS} · ${view.tools.length}`, TEXT.TOOLS_HINT, toolsBody)}
+			{#snippet toolsAll()}
+				{#if toolGroup}
+					<Switch
+						aria-label="{TEXT.TOOLS}: {view.displayName}"
+						checked={toolsPanel.isGroupChecked(toolGroup)}
+						disabled={toolsPanel.isGroupDisabled(toolGroup)}
+						onCheckedChange={() => toolsPanel.toggleGroupByKey(toolGroup.key)}
+					/>
+				{/if}
+			{/snippet}
+
+			{@render section(
+				Wrench,
+				toolGroup
+					? `${TEXT.TOOLS} · ${toolsPanel.getEnabledToolCount(toolGroup)}/${view.tools.length}`
+					: `${TEXT.TOOLS} · ${view.tools.length}`,
+				TEXT.TOOLS_HINT,
+				toolsBody,
+				toolsAll
+			)}
 		{/if}
 
 		{#if view.capabilities?.server.prompts}
@@ -330,7 +375,7 @@
 				</div>
 
 				<p
-					class="max-h-48 overflow-y-auto rounded-3xl bg-muted/60 px-4 py-3 text-caption whitespace-pre-wrap text-muted-foreground elevated-control dark:bg-muted/75"
+					class="max-h-48 overflow-y-auto rounded-2xl bg-muted/60 px-4 py-3 text-caption whitespace-pre-wrap text-muted-foreground elevated-control dark:bg-muted/75"
 				>
 					{view.instructions}
 				</p>
