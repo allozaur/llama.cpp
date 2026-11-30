@@ -7,8 +7,7 @@
 	import { ChatMessageActionCard } from '#lib/components/app/index.ts';
 	import { TOOL_SERVER_LABELS } from '#lib/constants/index.ts';
 	import { ToolPermissionDecision, ToolPermissionMode, ToolSource } from '#lib/enums/index.ts';
-	import { toolsStore } from '#lib/stores/index.ts';
-	import { permissionsStore } from '#lib/stores/permissions.svelte.ts';
+	import { conversationsStore, toolsStore } from '#lib/stores/index.ts';
 
 	interface Props {
 		toolName: string;
@@ -39,7 +38,7 @@
 
 	{#snippet actions()}
 		<!-- Always ask keeps no approvals: there is only this call to allow -->
-		{#if permissionsStore.mode === ToolPermissionMode.ASK}
+		{#if conversationsStore.preferences.permissionMode() === ToolPermissionMode.ASK}
 			<Button onclick={() => onDecision(ToolPermissionDecision.ONCE)} size="sm" variant="outline">
 				Allow once
 			</Button>
