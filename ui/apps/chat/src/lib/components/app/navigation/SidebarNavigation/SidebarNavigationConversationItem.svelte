@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { SIDEBAR_ROW_SUMMARY_CLASS, sidebarRowCwd } from './sidebar-row.ts';
 	import { Checkbox } from '@ggml-org/llama-ui/ui/checkbox';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
 	import { GitBranch, Loader2, MoreHorizontal, Square } from '@lucide/svelte';
@@ -17,6 +18,7 @@
 	import { useLongPress } from '#lib/hooks/use-long-press.svelte.ts';
 	import { RouterService } from '#lib/services/router.service.ts';
 	import {
+		agenticStore,
 		chatStore,
 		deviceStore,
 		settingsStore,
@@ -25,7 +27,7 @@
 		uiStore
 	} from '#lib/stores/index.ts';
 	import type { MenuAction } from '#lib/types/index.ts';
-	import { hapticTap } from '#lib/utils/index.ts';
+	import { formatCompactAge, hapticTap } from '#lib/utils/index.ts';
 	import { onMount, tick } from 'svelte';
 
 	interface Props {
@@ -76,6 +78,23 @@
 
 	let isLoading = $derived(chatStore.getAllLoadingChats().includes(conversation.id));
 	let isLanding = $derived(sidebarDragStore.landingConvId === conversation.id);
+	// the run is parked on the user rather than streaming: outranks every other mark
+	let needsPermission = $derived(
+		Boolean(agenticStore.getPendingPermissionRequest(conversation.id))
+	);
+	let isUnread = $derived(Boolean(conversation.unread));
+	// one mark in the corner at a time: waiting on the user, then working, then unseen
+	let showsStop = $derived(isLoading && !needsPermission);
+	let showsUnread = $derived(isUnread && !needsPermission && !isLoading);
+	let age = $derived(formatCompactAge(conversation.lastModified));
+	let cwd = $derived(sidebarRowCwd(conversation.cwd));
+	let hasMetaRow = $derived(Boolean(conversation.summary || cwd));
+	let activityLabel = $derived(
+		new Date(conversation.lastModified).toLocaleString(undefined, {
+			dateStyle: 'medium',
+			timeStyle: 'short'
+		})
+	);
 
 	// the row's own controls (the fork link, stop, its menu) keep their press
 	function handlePointerDown(event: PointerEvent) {
@@ -206,7 +225,7 @@
 			bind:this={rowElement}
 			style:--row-hold-ms="{ROW_LONG_PRESS_MS}ms"
 			class={[
-				'group flex min-h-9 w-full cursor-pointer items-center justify-between space-x-3 rounded-lg px-2 py-1.5 text-left select-none [-webkit-touch-callout:none] transition-[background-color,color,scale] hover:bg-foreground/10 hover:text-foreground max-md:min-h-12 max-md:rounded-2xl max-md:px-3.5 max-md:py-3 md:min-h-8 md:py-1',
+				'group flex min-h-9 w-full cursor-pointer items-start justify-between space-x-3 rounded-lg px-2 py-1.5 text-left select-none [-webkit-touch-callout:none] transition-[background-color,color,scale] hover:bg-foreground/10 hover:text-foreground max-md:min-h-12 max-md:rounded-2xl max-md:px-3.5 max-md:py-3 md:min-h-8 md:py-1',
 				isLanding && 'invisible',
 				isActive ? 'selected-row-surface text-accent-foreground' : 'text-foreground/75',
 				contextMenuOpen && 'bg-foreground/10',
@@ -217,6 +236,7 @@
 				deviceStore.isMobile && dropdownOpen && 'bg-foreground/10'
 			]}
 			{...{ [UI_DATA_ATTRS.CONVERSATION_ROW]: conversation.id }}
+			aria-current={isActive ? 'true' : undefined}
 			onauxclick={handleAuxClick}
 			onclick={(e) => handleSelect(e)}
 			onclickcapture={longPress.handleClickCapture}
@@ -242,51 +262,106 @@
 		>
 			<div
 				style:padding-left="{depth * FORK_TREE_DEPTH_PADDING}px"
-				class="flex min-w-0 flex-1 items-center gap-2"
+				class="flex min-w-0 flex-1 flex-col gap-0.5"
 			>
-				{#if isSelectionMode}
-					<div
-						aria-checked={isSelected}
-						aria-label={isSelected
-							? `Deselect ${conversation.title}`
-							: `Select ${conversation.title}`}
-						class="shrink-0"
-						onclick={(e) => handleCheckboxClick(e)}
-						onkeydown={handleCheckboxKeydown}
-						role="checkbox"
-						tabindex="-1"
-					>
-						<Checkbox
+				<div class="flex min-w-0 items-center gap-2">
+					{#if isSelectionMode}
+						<div
+							aria-checked={isSelected}
 							aria-label={isSelected
 								? `Deselect ${conversation.title}`
 								: `Select ${conversation.title}`}
-							checked={isSelected}
-						/>
+							class="shrink-0"
+							onclick={(e) => handleCheckboxClick(e)}
+							onkeydown={handleCheckboxKeydown}
+							role="checkbox"
+							tabindex="-1"
+						>
+							<Checkbox
+								aria-label={isSelected
+									? `Deselect ${conversation.title}`
+									: `Select ${conversation.title}`}
+								checked={isSelected}
+							/>
+						</div>
+					{/if}
+
+					{#if depth > 0}
+						<Tooltip.Root>
+							<Tooltip.Trigger>
+								<!-- prevent another nested button element -->
+								{#snippet child({ props })}
+									<a
+										{...props}
+										class="flex shrink-0 items-center text-muted-foreground transition-colors hover:text-foreground"
+										href={RouterService.chat(conversation.forkedFromConversationId)}
+									>
+										<GitBranch class="h-3.5 w-3.5" />
+									</a>
+								{/snippet}
+							</Tooltip.Trigger>
+
+							<Tooltip.Content>
+								<p>See parent conversation</p>
+							</Tooltip.Content>
+						</Tooltip.Root>
+					{/if}
+
+					<TruncatedText
+						class="min-w-0 flex-1 text-body-sm max-md:text-body"
+						showTooltip={false}
+						text={conversation.title}
+					/>
+
+					<span
+						class="shrink-0 text-caption leading-4 text-muted-foreground/70"
+						title={activityLabel}>{age}</span
+					>
+				</div>
+
+				{#if hasMetaRow}
+					<div class="flex min-w-0 items-center gap-2">
+						{#if conversation.summary}
+							<span class={SIDEBAR_ROW_SUMMARY_CLASS}>
+								{conversation.summary}
+							</span>
+						{:else}
+							<span class="min-w-0 flex-1"></span>
+						{/if}
+
+						{#if cwd}
+							<span
+								class="shrink-0 text-caption leading-4 text-muted-foreground/70"
+								title={conversation.cwd}
+							>
+								{cwd}
+							</span>
+						{/if}
 					</div>
 				{/if}
+			</div>
 
-				{#if depth > 0}
+			<!-- the row's status, kept in the top-right corner: what it is waiting
+			     for, what it is doing, or that its last reply is unread -->
+			<div class="flex shrink-0 items-center gap-1 self-start pt-0.5">
+				{#if needsPermission}
 					<Tooltip.Root>
 						<Tooltip.Trigger>
-							<!-- prevent another nested button element -->
 							{#snippet child({ props })}
-								<a
+								<span
 									{...props}
-									class="flex shrink-0 items-center text-muted-foreground transition-colors hover:text-foreground"
-									href={RouterService.chat(conversation.forkedFromConversationId)}
-								>
-									<GitBranch class="h-3.5 w-3.5" />
-								</a>
+									aria-label="{conversation.title} is waiting for permission"
+									class="row-dot orb-warning status-lamp h-2 w-2"
+									role="status"
+								></span>
 							{/snippet}
 						</Tooltip.Trigger>
 
 						<Tooltip.Content>
-							<p>See parent conversation</p>
+							<p>Waiting for permission</p>
 						</Tooltip.Content>
 					</Tooltip.Root>
-				{/if}
-
-				{#if isLoading}
+				{:else if showsStop}
 					<Tooltip.Root>
 						<Tooltip.Trigger>
 							<div
@@ -307,18 +382,29 @@
 							<p>Stop generation</p>
 						</Tooltip.Content>
 					</Tooltip.Root>
-				{/if}
+				{:else if showsUnread}
+					<Tooltip.Root>
+						<Tooltip.Trigger>
+							{#snippet child({ props })}
+								<span
+									{...props}
+									aria-label="{conversation.title} has a reply you have not read"
+									class="row-dot orb-info status-lamp h-2 w-2"
+									role="status"
+								></span>
+							{/snippet}
+						</Tooltip.Trigger>
 
-				<TruncatedText
-					class="text-body-sm max-md:text-body"
-					showTooltip={false}
-					text={conversation.title}
-				/>
+						<Tooltip.Content>
+							<p>Unread reply</p>
+						</Tooltip.Content>
+					</Tooltip.Root>
+				{/if}
 			</div>
 
 			{#if !isSelectionMode && renderActionsDropdown}
 				<!-- a phone opens the menu by holding the row, so it shows no trigger -->
-				<div class="actions flex items-center" hidden={deviceStore.isMobile}>
+				<div class="actions flex items-center self-start pt-0.5" hidden={deviceStore.isMobile}>
 					<DropdownMenuActions
 						bind:open={dropdownOpen}
 						{actions}
@@ -346,6 +432,11 @@
 			:global(.loading-icon) {
 				display: block;
 			}
+		}
+
+		/* the corner mark is a lamp: round, and its colour comes from the orb-* utility */
+		.row-dot {
+			border-radius: 9999px;
 		}
 	}
 

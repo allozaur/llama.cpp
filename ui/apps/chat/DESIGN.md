@@ -993,8 +993,8 @@ matches the role of the surface instead of combining raw shadows.
   fields read as recessed.
 - **`matte-sheen`** and **`matte-sheen-solid`:** the user message bubble and badges. An
   almost invisible top-to-bottom sheen, fainter on solid fills.
-- **`status-lamp`** and **`matte-orb`** with `orb-danger`, `orb-warning` or `orb-success`:
-  small status dots and the recording button. A near-flat fill barely lighter at the top and
+- **`status-lamp`** and **`matte-orb`** with `orb-danger`, `orb-warning`, `orb-info` or
+  `orb-success`: small status dots and the recording button. A near-flat fill barely lighter at the top and
   an even hairline, with no glow.
 
 The elevation tokens are `elevation-surface`, `elevation-control`, `elevation-raised`,

@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('#lib/services/database.service.ts', () => ({
-	DatabaseService: { getAllGroups: vi.fn(async () => []), getConversationsWithMessages: vi.fn() }
+	DatabaseService: { getAllGroups: vi.fn(async () => []), getSessionsWithMessages: vi.fn() }
 }));
 
 import { MessageRole, MessageType } from '#lib/enums/index.ts';
 import { ConversationTransferService } from '#lib/services/conversation-transfer.service.ts';
 import { DatabaseService } from '#lib/services/database.service.ts';
 import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
-import type { DatabaseSession, DatabaseMessage } from '#lib/types/database.js';
+import type { DatabaseMessage, DatabaseSession } from '#lib/types/database.js';
 import { filterByLeafNodeId } from '#lib/utils/branching.ts';
 
 /**

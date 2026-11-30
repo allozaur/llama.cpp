@@ -34,8 +34,6 @@ import type {
 	ChatMessageType,
 	ChatRole,
 	ChatUploadedFile,
-	// Database types
-	DatabaseSession,
 	DatabaseMessage,
 	DatabaseMessageExtra,
 	DatabaseMessageExtraAudioFile,
@@ -44,6 +42,8 @@ import type {
 	DatabaseMessageExtraPdfFile,
 	DatabaseMessageExtraTextFile,
 	DatabaseMessageExtraVideoFile,
+	// Database types
+	DatabaseSession,
 	ExportedSession,
 	ExportedSessions,
 	ModelLoadProgress,

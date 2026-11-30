@@ -92,7 +92,6 @@ export class LlamaUiDatabase extends Dexie {
 
 const db = new LlamaUiDatabase();
 
-
 export class DatabaseService {
 	/**
 	 * Deletes multiple conversations in a single transaction. Each deleted
@@ -109,45 +108,41 @@ export class DatabaseService {
 
 		const idSet = new Set(cleanIds);
 
-		await db.transaction(
-			'rw',
-			[db[IDXDB_TABLES.sessions], db[IDXDB_TABLES.messages]],
-			async () => {
-				// Pre-load each to-delete conversation so the per-id reparent
-				// walk-up doesn't ping-pong the same ancestry chain.
-				const prefetched = new Map<string, DatabaseSession>();
+		await db.transaction('rw', [db[IDXDB_TABLES.sessions], db[IDXDB_TABLES.messages]], async () => {
+			// Pre-load each to-delete conversation so the per-id reparent
+			// walk-up doesn't ping-pong the same ancestry chain.
+			const prefetched = new Map<string, DatabaseSession>();
 
-				let frontier = [...cleanIds];
+			let frontier = [...cleanIds];
 
-				const requested = new Set<string>(frontier);
+			const requested = new Set<string>(frontier);
 
-				while (frontier.length > 0) {
-					const fetched = await db[IDXDB_TABLES.sessions].bulkGet(frontier);
+			while (frontier.length > 0) {
+				const fetched = await db[IDXDB_TABLES.sessions].bulkGet(frontier);
 
-					frontier = [];
-					for (let i = 0; i < fetched.length; i++) {
-						const conv = fetched[i];
+				frontier = [];
+				for (let i = 0; i < fetched.length; i++) {
+					const conv = fetched[i];
 
-						if (!conv || !conv.id) continue;
+					if (!conv || !conv.id) continue;
 
-						prefetched.set(conv.id, conv);
-						const ancestor = conv.forkedFromConversationId;
+					prefetched.set(conv.id, conv);
+					const ancestor = conv.forkedFromConversationId;
 
-						if (ancestor && !prefetched.has(ancestor) && !requested.has(ancestor)) {
-							frontier.push(ancestor);
-							requested.add(ancestor);
-						}
+					if (ancestor && !prefetched.has(ancestor) && !requested.has(ancestor)) {
+						frontier.push(ancestor);
+						requested.add(ancestor);
 					}
 				}
-
-				for (const id of cleanIds) {
-					await this.reparentDirectChildren(id, idSet, prefetched);
-				}
-
-				await db[IDXDB_TABLES.sessions].bulkDelete(cleanIds);
-				await db[IDXDB_TABLES.messages].where('convId').anyOf(cleanIds).delete();
 			}
-		);
+
+			for (const id of cleanIds) {
+				await this.reparentDirectChildren(id, idSet, prefetched);
+			}
+
+			await db[IDXDB_TABLES.sessions].bulkDelete(cleanIds);
+			await db[IDXDB_TABLES.messages].where('convId').anyOf(cleanIds).delete();
+		});
 	}
 
 	/**
@@ -187,30 +182,6 @@ export class DatabaseService {
 		});
 
 		return result;
-	}
-
-	/**
-	 * Creates a new session.
-	 *
-	 * @param title - Title of the session
-	 * @param fields - Optional extra fields (e.g. reasoningEffort)
-	 * @returns The created session
-	 */
-	static async createSession(
-		title: string,
-		fields?: Partial<Omit<DatabaseSession, 'id' | 'title' | 'lastModified'>>
-	): Promise<DatabaseSession> {
-		const conversation: DatabaseSession = {
-			currNode: '',
-			id: uuid(),
-			lastModified: Date.now(),
-			title,
-			...fields
-		};
-
-		await db[IDXDB_TABLES.sessions].add(conversation);
-
-		return conversation;
 	}
 
 	/**
@@ -299,6 +270,30 @@ export class DatabaseService {
 	}
 
 	/**
+	 * Creates a new session.
+	 *
+	 * @param title - Title of the session
+	 * @param fields - Optional extra fields (e.g. reasoningEffort)
+	 * @returns The created session
+	 */
+	static async createSession(
+		title: string,
+		fields?: Partial<Omit<DatabaseSession, 'id' | 'title' | 'lastModified'>>
+	): Promise<DatabaseSession> {
+		const conversation: DatabaseSession = {
+			currNode: '',
+			id: uuid(),
+			lastModified: Date.now(),
+			title,
+			...fields
+		};
+
+		await db[IDXDB_TABLES.sessions].add(conversation);
+
+		return conversation;
+	}
+
+	/**
 	 * Creates a system prompt message for a conversation.
 	 *
 	 * @param convId - Conversation ID
@@ -344,67 +339,19 @@ export class DatabaseService {
 	}
 
 	/**
-	 * Deletes a conversation and all its messages.
-	 *
-	 * @param id - Conversation ID
-	 */
-	static async deleteSession(
-		id: string,
-		options?: { deleteWithForks?: boolean }
-	): Promise<void> {
-		await db.transaction(
-			'rw',
-			[db[IDXDB_TABLES.sessions], db[IDXDB_TABLES.messages]],
-			async () => {
-				if (options?.deleteWithForks) {
-					// Recursively collect all descendant IDs
-					const idsToDelete: string[] = [];
-					const queue = [id];
-
-					while (queue.length > 0) {
-						const parentId = queue.pop()!;
-						const children = await db[IDXDB_TABLES.sessions]
-							.filter((c) => c.forkedFromConversationId === parentId)
-							.toArray();
-
-						for (const child of children) {
-							idsToDelete.push(child.id);
-							queue.push(child.id);
-						}
-					}
-
-					for (const forkId of idsToDelete) {
-						await db[IDXDB_TABLES.sessions].delete(forkId);
-						await db[IDXDB_TABLES.messages].where('convId').equals(forkId).delete();
-					}
-				} else {
-					await this.reparentDirectChildren(id);
-				}
-
-				await db[IDXDB_TABLES.sessions].delete(id);
-				await db[IDXDB_TABLES.messages].where('convId').equals(id).delete();
-			}
-		);
-	}
-
-	/**
 	 * Deletes a group. Its conversations stay, out of any group.
 	 *
 	 * @param id - Group ID
 	 */
 	static async deleteGroup(id: string): Promise<void> {
-		await db.transaction(
-			'rw',
-			[db[IDXDB_TABLES.groups], db[IDXDB_TABLES.sessions]],
-			async () => {
-				await db[IDXDB_TABLES.groups].delete(id);
-				await db[IDXDB_TABLES.sessions]
-					.filter((conversation) => conversation.groupId === id)
-					.modify((conversation) => {
-						delete conversation.groupId;
-					});
-			}
-		);
+		await db.transaction('rw', [db[IDXDB_TABLES.groups], db[IDXDB_TABLES.sessions]], async () => {
+			await db[IDXDB_TABLES.groups].delete(id);
+			await db[IDXDB_TABLES.sessions]
+				.filter((conversation) => conversation.groupId === id)
+				.modify((conversation) => {
+					delete conversation.groupId;
+				});
+		});
 	}
 
 	/**
@@ -451,6 +398,43 @@ export class DatabaseService {
 			await db[IDXDB_TABLES.messages].bulkDelete(allToDelete);
 
 			return allToDelete;
+		});
+	}
+
+	/**
+	 * Deletes a conversation and all its messages.
+	 *
+	 * @param id - Conversation ID
+	 */
+	static async deleteSession(id: string, options?: { deleteWithForks?: boolean }): Promise<void> {
+		await db.transaction('rw', [db[IDXDB_TABLES.sessions], db[IDXDB_TABLES.messages]], async () => {
+			if (options?.deleteWithForks) {
+				// Recursively collect all descendant IDs
+				const idsToDelete: string[] = [];
+				const queue = [id];
+
+				while (queue.length > 0) {
+					const parentId = queue.pop()!;
+					const children = await db[IDXDB_TABLES.sessions]
+						.filter((c) => c.forkedFromConversationId === parentId)
+						.toArray();
+
+					for (const child of children) {
+						idsToDelete.push(child.id);
+						queue.push(child.id);
+					}
+				}
+
+				for (const forkId of idsToDelete) {
+					await db[IDXDB_TABLES.sessions].delete(forkId);
+					await db[IDXDB_TABLES.messages].where('convId').equals(forkId).delete();
+				}
+			} else {
+				await this.reparentDirectChildren(id);
+			}
+
+			await db[IDXDB_TABLES.sessions].delete(id);
+			await db[IDXDB_TABLES.messages].where('convId').equals(id).delete();
 		});
 	}
 
@@ -547,15 +531,6 @@ export class DatabaseService {
 	}
 
 	/**
-	 * Gets all conversations, sorted by last modified time (newest first).
-	 *
-	 * @returns Array of conversations
-	 */
-	static async getAllSessions(): Promise<DatabaseSession[]> {
-		return await db[IDXDB_TABLES.sessions].orderBy('lastModified').reverse().toArray();
-	}
-
-	/**
 	 * Gets all groups, newest first by creation, the order new ones join the
 	 * loaded list in, so a rename does not move a group on the next load.
 	 *
@@ -565,6 +540,25 @@ export class DatabaseService {
 		const groups = await db[IDXDB_TABLES.groups].toArray();
 
 		return groups.sort((a, b) => b.createdAt - a.createdAt);
+	}
+
+	/**
+	 * Gets all conversations, sorted by last modified time (newest first).
+	 *
+	 * @returns Array of conversations
+	 */
+	static async getAllSessions(): Promise<DatabaseSession[]> {
+		return await db[IDXDB_TABLES.sessions].orderBy('lastModified').reverse().toArray();
+	}
+
+	/**
+	 * Gets the messages written at or after `timestamp`, in any conversation.
+	 *
+	 * @param timestamp - Epoch ms
+	 * @returns Messages, oldest first
+	 */
+	static async getMessagesSince(timestamp: number): Promise<DatabaseMessage[]> {
+		return await db[IDXDB_TABLES.messages].where('timestamp').aboveOrEqual(timestamp).toArray();
 	}
 
 	/**
@@ -594,9 +588,7 @@ export class DatabaseService {
 	 * @param convIds - Conversation IDs to load
 	 * @returns Map of id -> { conv, messages }. Messages are sorted ascending by timestamp.
 	 */
-	static async getSessionsWithMessages(
-		convIds: string[]
-	): Promise<Map<string, ExportedSession>> {
+	static async getSessionsWithMessages(convIds: string[]): Promise<Map<string, ExportedSession>> {
 		const result = new Map<string, ExportedSession>();
 		const cleanIds = convIds.filter((id): id is string => typeof id === 'string' && id.length > 0);
 
@@ -628,16 +620,6 @@ export class DatabaseService {
 		}
 
 		return result;
-	}
-
-	/**
-	 * Gets the messages written at or after `timestamp`, in any conversation.
-	 *
-	 * @param timestamp - Epoch ms
-	 * @returns Messages, oldest first
-	 */
-	static async getMessagesSince(timestamp: number): Promise<DatabaseMessage[]> {
-		return await db[IDXDB_TABLES.messages].where('timestamp').aboveOrEqual(timestamp).toArray();
 	}
 
 	/**
@@ -738,21 +720,6 @@ export class DatabaseService {
 	}
 
 	/**
-	 * Updates a conversation. `lastModified` is never stamped implicitly;
-	 * pass it in `updates` to bump the conversation in recency ordering.
-	 *
-	 * @param id - Conversation ID
-	 * @param updates - Partial updates to apply
-	 * @returns Promise that resolves when the conversation is updated
-	 */
-	static async updateSession(
-		id: string,
-		updates: Partial<Omit<DatabaseSession, 'id'>>
-	): Promise<void> {
-		await db[IDXDB_TABLES.sessions].update(id, updates);
-	}
-
-	/**
 	 * Updates the conversation's current node (active branch).
 	 * This determines which conversation path is currently being viewed.
 	 *
@@ -788,6 +755,21 @@ export class DatabaseService {
 		updates: Partial<Omit<DatabaseMessage, 'id'>>
 	): Promise<void> {
 		await db[IDXDB_TABLES.messages].update(id, updates);
+	}
+
+	/**
+	 * Updates a conversation. `lastModified` is never stamped implicitly;
+	 * pass it in `updates` to bump the conversation in recency ordering.
+	 *
+	 * @param id - Conversation ID
+	 * @param updates - Partial updates to apply
+	 * @returns Promise that resolves when the conversation is updated
+	 */
+	static async updateSession(
+		id: string,
+		updates: Partial<Omit<DatabaseSession, 'id'>>
+	): Promise<void> {
+		await db[IDXDB_TABLES.sessions].update(id, updates);
 	}
 
 	/**
@@ -882,8 +864,7 @@ export class DatabaseService {
 			}
 
 			visited.add(newParent);
-			const next =
-				prefetched?.get(newParent) ?? (await db[IDXDB_TABLES.sessions].get(newParent));
+			const next = prefetched?.get(newParent) ?? (await db[IDXDB_TABLES.sessions].get(newParent));
 
 			if (!next) {
 				newParent = undefined;

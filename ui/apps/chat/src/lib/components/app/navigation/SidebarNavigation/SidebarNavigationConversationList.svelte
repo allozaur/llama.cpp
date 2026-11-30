@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { sidebarRowNeedsAttention } from './sidebar-row.ts';
 	import SidebarNavigationConversationItem from './SidebarNavigationConversationItem.svelte';
 	import SidebarNavigationDropZone from './SidebarNavigationDropZone.svelte';
 	import SidebarNavigationGroupSection from './SidebarNavigationGroupSection.svelte';
@@ -147,9 +148,30 @@
 		// a dragged chat leaves its section until it is dropped somewhere
 		const shown = items.filter(({ conversation }) => conversation.id !== sidebarDragStore.convId);
 
-		return uiStore.isSidebarSectionExpanded(sectionId)
-			? shown
-			: shown.slice(0, SIDEBAR_SECTION_PREVIEW_COUNT);
+		if (uiStore.isSidebarSectionExpanded(sectionId)) return shown;
+
+		// folded, the section keeps its preview plus any chat the user can only
+		// reach from here: the open one, one generating or waiting on them, one unread
+		const preview = shown.slice(0, SIDEBAR_SECTION_PREVIEW_COUNT);
+		const kept = shown
+			.slice(SIDEBAR_SECTION_PREVIEW_COUNT)
+			.filter(({ conversation }) =>
+				sidebarRowNeedsAttention(conversation, conversation.id === currentChatId)
+			);
+
+		return [...preview, ...kept];
+	}
+
+	/** How many of a section's chats its fold hides, and so whether "Show more" has anything to do. */
+	function hiddenCount<T extends { conversation: DatabaseSession }>(
+		sectionId: string,
+		items: T[]
+	): number {
+		const droppable = items.filter(
+			({ conversation }) => conversation.id !== sidebarDragStore.convId
+		);
+
+		return Math.max(0, droppable.length - previewOf(sectionId, items).length);
 	}
 
 	function findConversation(convId: string) {
@@ -243,8 +265,8 @@
 	</div>
 </ContextMenuActions>
 
-{#snippet showMore(sectionId: string, total: number)}
-	{#if total > SIDEBAR_SECTION_PREVIEW_COUNT}
+{#snippet showMore(sectionId: string, hidden: number)}
+	{#if hidden > 0}
 		<!-- only an opened section is long enough for its row to need to stick -->
 		<li class={uiStore.isSidebarSectionExpanded(sectionId) ? SIDEBAR_SHOW_MORE_ROW_CLASS : 'p-0'}>
 			<SidebarNavigationShowMore
@@ -258,13 +280,15 @@
 {#snippet conversationItem(conversation: DatabaseSession, depth = 0)}
 	<SidebarNavigationConversationItem
 		conversation={{
-			currNode: conversation.currNode,
+			cwd: conversation.cwd,
 			forkedFromConversationId: conversation.forkedFromConversationId,
 			groupId: conversation.groupId,
 			id: conversation.id,
 			lastModified: conversation.lastModified,
-			name: conversation.title,
-			pinned: conversation.pinned
+			pinned: conversation.pinned,
+			summary: conversation.summary,
+			title: conversation.title,
+			unread: conversation.unread
 		}}
 		{depth}
 		isActive={currentChatId === conversation.id}
@@ -310,7 +334,10 @@
 						</li>
 					{/each}
 
-					{@render showMore(SIDEBAR_SECTION_IDS.PINNED, pinnedConversations.length)}
+					{@render showMore(
+						SIDEBAR_SECTION_IDS.PINNED,
+						hiddenCount(SIDEBAR_SECTION_IDS.PINNED, pinnedConversations)
+					)}
 				</ul>
 			</Collapsible.Content></Collapsible.Root
 		>
@@ -372,7 +399,10 @@
 						</li>
 					{/if}
 
-					{@render showMore(SIDEBAR_SECTION_IDS.RECENT, unpinnedConversations.length)}
+					{@render showMore(
+						SIDEBAR_SECTION_IDS.RECENT,
+						hiddenCount(SIDEBAR_SECTION_IDS.RECENT, unpinnedConversations)
+					)}
 				</ul>
 			</Collapsible.Content></Collapsible.Root
 		>

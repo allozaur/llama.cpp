@@ -24,8 +24,8 @@ import {
 } from '#lib/stores/index.ts';
 import type {
 	ChatFormCommand,
-	DatabaseSession,
 	DatabaseMessage,
+	DatabaseSession,
 	FileMentionEntry,
 	GlobEntry,
 	MCPPromptInfo,

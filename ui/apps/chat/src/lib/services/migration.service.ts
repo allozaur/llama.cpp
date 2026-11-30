@@ -172,7 +172,6 @@ const idxdbMigration: Migration = {
 		// database first runs the same upgrade, and a schema that omitted the
 		// legacy store would delete it outright.
 		const newDb = new LlamaUiDatabase();
-
 		const existingSessions = await newDb[IDXDB_TABLES.sessions].count();
 
 		if (existingSessions > 0) {
@@ -195,9 +194,7 @@ const idxdbMigration: Migration = {
 		const messages = await oldDb.table(IDXDB_TABLES.messages).toArray();
 
 		if (conversations.length > 0) {
-			await newDb[IDXDB_TABLES.sessions].bulkAdd(
-				conversations.map(sessionFromLegacyConversation)
-			);
+			await newDb[IDXDB_TABLES.sessions].bulkAdd(conversations.map(sessionFromLegacyConversation));
 
 			if (import.meta.env.DEV && import.meta.env.VITE_DEBUG)
 				console.log(`[Migration] IndexedDB: copied ${conversations.length} conversations`);

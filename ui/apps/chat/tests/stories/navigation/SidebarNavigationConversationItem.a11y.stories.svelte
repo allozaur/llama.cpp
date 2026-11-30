@@ -8,7 +8,7 @@
 		forkedFromConversationId: 'conv-1',
 		id: 'conv-2',
 		lastModified: Date.now(),
-		name: 'Forked Conversation'
+		title: 'Forked Conversation'
 	};
 
 	const { Story } = defineMeta({

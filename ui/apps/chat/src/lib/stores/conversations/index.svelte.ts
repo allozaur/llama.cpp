@@ -593,6 +593,8 @@ class ConversationsStore implements ConversationsPreferencesHost {
 			this.activeMessages = conversation.currNode
 				? (filterByLeafNodeId(allMessages, conversation.currNode, false) as DatabaseMessage[])
 				: allMessages;
+			// opening a session is reading it
+			void this.markConversationRead(convId);
 
 			return true;
 		} catch (error) {
@@ -609,6 +611,48 @@ class ConversationsStore implements ConversationsPreferencesHost {
 		const conversations = await DatabaseService.getAllSessions();
 
 		this.conversations = conversations;
+	}
+
+	/**
+	 * Clears the unread mark on a session the user has now looked at. Writes only
+	 * when the row carries the mark, so opening an already-read chat is free.
+	 *
+	 * @param convId - Session that came on screen
+	 */
+	async markConversationRead(convId: string): Promise<void> {
+		const row =
+			this.conversations.find((c) => c.id === convId) ??
+			(this.activeConversation?.id === convId ? this.activeConversation : undefined);
+
+		if (!row?.unread) return;
+
+		this.applyConversationUpdate(convId, { unread: false });
+
+		try {
+			await DatabaseService.updateSession(convId, { unread: false });
+		} catch (error) {
+			console.error('Failed to mark conversation read:', error);
+		}
+	}
+
+	/**
+	 * Flags a session whose reply ended while nobody was looking at it, so the
+	 * sidebar keeps a mark on it until it is opened.
+	 *
+	 * @param convId - Session that finished generating unseen
+	 */
+	async markConversationUnread(convId: string): Promise<void> {
+		const row = this.conversations.find((c) => c.id === convId);
+
+		if (row?.unread === true) return;
+
+		this.applyConversationUpdate(convId, { unread: true });
+
+		try {
+			await DatabaseService.updateSession(convId, { unread: true });
+		} catch (error) {
+			console.error('Failed to mark conversation unread:', error);
+		}
 	}
 
 	/**

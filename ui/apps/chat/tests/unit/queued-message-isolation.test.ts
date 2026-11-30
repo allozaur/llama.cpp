@@ -6,10 +6,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('#lib/services/database.service.ts', () => ({
 	DatabaseService: {
-		getConversation: vi.fn(),
-		getConversationMessages: vi.fn(),
-		updateConversation: vi.fn(),
-		updateCurrentNode: vi.fn()
+		getSession: vi.fn(),
+		getSessionMessages: vi.fn(),
+		updateCurrentNode: vi.fn(),
+		updateSession: vi.fn()
 	}
 }));
 

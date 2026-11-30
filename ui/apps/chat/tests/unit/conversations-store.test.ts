@@ -7,16 +7,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('#lib/services/database.service.ts', () => ({
 	DatabaseService: {
-		getConversation: vi.fn(),
-		getConversationMessages: vi.fn(),
-		updateConversation: vi.fn(),
-		updateCurrentNode: vi.fn()
+		getSession: vi.fn(),
+		getSessionMessages: vi.fn(),
+		updateCurrentNode: vi.fn(),
+		updateSession: vi.fn()
 	}
 }));
 
 import { DatabaseService } from '#lib/services/database.service.ts';
 import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
-import type { DatabaseSession, DatabaseMessage } from '#lib/types/database.js';
+import type { DatabaseMessage, DatabaseSession } from '#lib/types/database.js';
 
 const getConversationMock = vi.mocked(DatabaseService.getSession);
 const getMessagesMock = vi.mocked(DatabaseService.getSessionMessages);
@@ -96,7 +96,7 @@ describe('active conversation identity', () => {
 		await loadActive(makeConversation(), []);
 		const before = conversationsStore.activeConversation;
 
-		conversationsStore.applyConversationUpdate('conv-1', { name: 'renamed', pinned: true });
+		conversationsStore.applyConversationUpdate('conv-1', { pinned: true, title: 'renamed' });
 
 		expect(conversationsStore.activeConversation).toBe(before);
 		expect(conversationsStore.activeConversation?.title).toBe('renamed');

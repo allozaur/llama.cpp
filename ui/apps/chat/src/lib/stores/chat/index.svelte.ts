@@ -911,10 +911,18 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 	setChatLoading(convId: string, loading: boolean): void {
 		if (loading) {
 			this.activity.markLocal(convId);
-		} else {
-			this.activity.localEnded(convId);
-			this.setChatReasoning(convId, false);
+
+			return;
 		}
+
+		this.activity.localEnded(convId);
+		this.setChatReasoning(convId, false);
+
+		// A reply that ended off screen - another chat open here, or this tab in
+		// the background - waits behind an unread mark until it is opened.
+		const onScreen = conversationsStore.activeConversation?.id === convId && !document.hidden;
+
+		if (!onScreen) void conversationsStore.markConversationUnread(convId);
 	}
 
 	setChatReasoning(convId: string, reasoning: boolean): void {

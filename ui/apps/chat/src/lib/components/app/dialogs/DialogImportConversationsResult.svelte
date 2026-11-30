@@ -85,7 +85,10 @@
 											onclick={() => onOpen(conv)}
 										>
 											<td class="p-3 text-body-sm">
-												<div class="max-w-68 truncate" title={conv.title || 'Untitled conversation'}>
+												<div
+													class="max-w-68 truncate"
+													title={conv.title || 'Untitled conversation'}
+												>
 													{conv.title || 'Untitled conversation'}
 												</div>
 											</td>

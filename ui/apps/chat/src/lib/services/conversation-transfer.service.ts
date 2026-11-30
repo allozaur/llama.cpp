@@ -205,42 +205,6 @@ export class ConversationTransferService {
 		);
 	}
 
-	/**
-	 * Applies {@link sessionFromImport} to the conversation of an exported payload
-	 * read from the legacy JSON format, leaving its messages alone.
-	 *
-	 * @param item - A parsed `{ conv, messages }` payload
-	 * @returns The payload with a normalized session row
-	 */
-	static withTitle(item: ExportedSession): ExportedSession {
-		return { ...item, conv: ConversationTransferService.sessionFromImport({ ...item.conv }) };
-	}
-
-	/**
-	 * Parses the JSONL session format produced by {@link serializeSessionToJsonl}.
-	 * A `SessionRecordType.SESSION` line starts a new session; following
-	 * `SessionRecordType.MESSAGE` lines are appended to it. Supports multiple
-	 * sessions in a single file.
-	 * @param text - The JSONL file contents
-	 * @returns The parsed conversations with their messages
-	 */
-	/**
-	 * Normalizes the session properties read from an imported file. Files written
-	 * before the conversations-to-sessions rename carry the label as `name`;
-	 * newer ones carry it as `title`. Reads accept both, writes emit only `title`.
-	 *
-	 * @param record - Session properties as they appear in the file
-	 * @returns The same properties with `title` filled in and `name` dropped
-	 */
-	static sessionFromImport(record: Record<string, unknown>): DatabaseSession {
-		const { name, ...rest } = record;
-
-		return {
-			...(rest as object),
-			title: String(record.title ?? name ?? '')
-		} as DatabaseSession;
-	}
-
 	static parseSessionsJsonl(text: string): ExportedSession[] {
 		const sessions: ExportedSession[] = [];
 
@@ -255,10 +219,12 @@ export class ConversationTransferService {
 
 			if (record.type === SessionRecordType.SESSION) {
 				// Drop the discriminator, harness marker and group; the rest is the session.
-				const { group, harness, type, ...rest } = record;
+				const { group, ...conv } = record;
 
+				delete conv.type;
+				delete conv.harness;
 				current = {
-					conv: ConversationTransferService.sessionFromImport(rest),
+					conv: ConversationTransferService.sessionFromImport(conv),
 					messages: [],
 					...(group ? { group } : {})
 				};
@@ -307,6 +273,42 @@ export class ConversationTransferService {
 		});
 
 		return [sessionLine, ...messageLines].join(NEWLINE);
+	}
+
+	/**
+	 * Parses the JSONL session format produced by {@link serializeSessionToJsonl}.
+	 * A `SessionRecordType.SESSION` line starts a new session; following
+	 * `SessionRecordType.MESSAGE` lines are appended to it. Supports multiple
+	 * sessions in a single file.
+	 * @param text - The JSONL file contents
+	 * @returns The parsed conversations with their messages
+	 */
+	/**
+	 * Normalizes the session properties read from an imported file. Files written
+	 * before the conversations-to-sessions rename carry the label as `name`;
+	 * newer ones carry it as `title`. Reads accept both, writes emit only `title`.
+	 *
+	 * @param record - Session properties as they appear in the file
+	 * @returns The same properties with `title` filled in and `name` dropped
+	 */
+	static sessionFromImport(record: Record<string, unknown>): DatabaseSession {
+		const { name, ...rest } = record;
+
+		return {
+			...(rest as object),
+			title: String(record.title ?? name ?? '')
+		} as DatabaseSession;
+	}
+
+	/**
+	 * Applies {@link sessionFromImport} to the conversation of an exported payload
+	 * read from the legacy JSON format, leaving its messages alone.
+	 *
+	 * @param item - A parsed `{ conv, messages }` payload
+	 * @returns The payload with a normalized session row
+	 */
+	static withTitle(item: ExportedSession): ExportedSession {
+		return { ...item, conv: ConversationTransferService.sessionFromImport({ ...item.conv }) };
 	}
 
 	/**

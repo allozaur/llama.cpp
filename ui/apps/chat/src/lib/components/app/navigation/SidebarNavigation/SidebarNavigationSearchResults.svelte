@@ -53,12 +53,14 @@
 				<li class="group/item relative mb-1 p-0">
 					<SidebarNavigationConversationItem
 						conversation={{
-							currNode: conversation.currNode,
+							cwd: conversation.cwd,
 							forkedFromConversationId: conversation.forkedFromConversationId,
 							id: conversation.id,
 							lastModified: conversation.lastModified,
-							name: conversation.title,
-							pinned: conversation.pinned
+							pinned: conversation.pinned,
+							summary: conversation.summary,
+							title: conversation.title,
+							unread: conversation.unread
 						}}
 						{depth}
 						isActive={currentChatId === conversation.id}

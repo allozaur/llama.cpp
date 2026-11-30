@@ -3,7 +3,7 @@ import {
 	SEARCH_CHATS_PATTERN_MAX_CHARS
 } from '#lib/constants/index.ts';
 import { MessageRole, MessageType } from '#lib/enums/index.ts';
-import type { DatabaseSession, DatabaseMessage } from '#lib/types/database.js';
+import type { DatabaseMessage, DatabaseSession } from '#lib/types/database.js';
 import { formatLocalIso } from '#lib/utils/formatters.ts';
 import { parseSearchChatsParams, searchChats, SearchChatsError } from '#lib/utils/search-chats.ts';
 import { describe, expect, it } from 'vitest';
