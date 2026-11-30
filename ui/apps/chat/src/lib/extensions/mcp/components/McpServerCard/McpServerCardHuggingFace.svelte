@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { huggingFaceAccountCanSignIn, isHuggingFaceMcpUrl } from '../../hf-account';
+	import { bearerTokenOf } from '../../bearer-token';
+	import { huggingFaceAccountCanSignIn } from '../../hf-account';
+	import { isHuggingFaceMcpUrl } from '@ggml-org/llama-huggingface';
 	import { mcpStore } from '../../stores/index.svelte';
 	import McpServerCardSignInRow from './McpServerCardSignInRow.svelte';
 	import { HfLogo } from '@ggml-org/llama-huggingface/svelte';
@@ -22,7 +24,10 @@
 	const POPUP_FEATURES = 'popup,width=520,height=720';
 
 	// the Hub's MCP server is signed in with the Hugging Face account, once that account is set up
-	let applies = $derived(HUGGING_FACE_ENABLED && isHuggingFaceMcpUrl(server.url));
+	// a server given its own bearer token uses that, not the account: the token row says so
+	let applies = $derived(
+		HUGGING_FACE_ENABLED && isHuggingFaceMcpUrl(server.url) && !bearerTokenOf(server.headers)
+	);
 	let account = $derived(huggingFace.user);
 	// the token's scopes are not reactive: read them again each time a sign-in ends
 	let canAct = $derived.by(() => {
