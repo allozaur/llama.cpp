@@ -131,6 +131,7 @@ export {
 	ToolEnvironment,
 	ToolSource,
 	ToolPermissionDecision,
+	ToolPermissionMode,
 	ToolResponseField
 } from './tools.enums';
 

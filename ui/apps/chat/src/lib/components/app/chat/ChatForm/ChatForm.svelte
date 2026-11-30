@@ -12,6 +12,7 @@
 		ChatFormCurrentWorkingDirectory,
 		ChatFormInput,
 		ChatFormInputFileInputInvisible,
+		ChatFormPermissionMode,
 		ChatFormPickers,
 		ChatFormSystemMessageAttachment,
 		ChatFormSystemMessageChip,
@@ -23,6 +24,7 @@
 		ICON_CLASS_DEFAULT,
 		OPEN_OVERLAY_SELECTOR,
 		SETTING_CONFIG_DEFAULT,
+		SETTINGS_KEYS,
 		SYSTEM_MESSAGE_PLACEHOLDER,
 		VOICE_EDITOR_SELECTOR
 	} from '#lib/constants/index.ts';
@@ -31,7 +33,8 @@
 		KeyboardKey,
 		MessageRole,
 		MimeTypeText,
-		SpecialFileType
+		SpecialFileType,
+		ToolSource
 	} from '#lib/enums/index.ts';
 	import { type ComposerHandle, extensions } from '#lib/extensions/index.ts';
 	import { useChatFormExpansion } from '#lib/hooks/use-chat-form-expansion.svelte.ts';
@@ -169,9 +172,13 @@
 
 		return content && content.trim() && content !== SYSTEM_MESSAGE_PLACEHOLDER ? content : null;
 	});
-	let systemMessageChip = $derived(
-		conversationsStore.activeConversation ? systemMessage?.content : undefined
-	);
+	// only one written for this chat: the global one from Settings needs no reminder
+	let systemMessageChip = $derived.by(() => {
+		const content = conversationsStore.activeConversation ? systemMessage?.content : undefined;
+		const globalContent = String(settingsStore.config[SETTINGS_KEYS.SYSTEM_MESSAGE] ?? '');
+
+		return content && content.trim() !== globalContent.trim() ? content : undefined;
+	});
 
 	// a system message is the same whichever model answers: its editor offers no selector
 	let isModelSelectorShown = $derived(showModelSelector && !systemMode);
@@ -179,6 +186,10 @@
 	// On a desktop the folder shows under the composer while the Computer is on, set or not. A phone has no chip: a chat shows the
 	// folder in its header (see ChatScreenMobileHeader), and a new chat, which has no header yet,
 	// in the + menu
+	// only tools beyond the browser's own ever wait for an approval
+	let showPermissionMode = $derived(
+		toolsStore.toolGroups.some((group) => group.source !== ToolSource.BROWSER)
+	);
 	let showWorkingDirectoryChip = $derived(showWorkingDirectory && !deviceStore.isMobile);
 	let isWorkingDirectoryInAddMenu = $derived(
 		showWorkingDirectory && (!deviceStore.isMobile || !conversationsStore.activeConversation)
@@ -926,7 +937,7 @@
 	<!-- The chips sit under the card. On a new chat, where the page centres the form, they
 	     hang below it and take no room: the card stays where it is as they come and go -->
 	<div
-		class="flex flex-wrap items-center gap-x-1 self-start md:group-data-[chat-form-lifted]/chat-form-host:absolute md:group-data-[chat-form-lifted]/chat-form-host:top-full"
+		class="flex w-full flex-wrap items-center gap-x-1 px-1.5 md:group-data-[chat-form-lifted]/chat-form-host:absolute md:group-data-[chat-form-lifted]/chat-form-host:top-full"
 	>
 		{#if showWorkingDirectory}
 			<!-- opened from the chip, the + menu, a phone chat's header or `/cwd` -->
@@ -952,6 +963,11 @@
 
 		{#if showBackgroundTasks}
 			<ChatFormBackgroundTasks />
+		{/if}
+
+		<!-- across from the folder: when a tool call waits for an approval -->
+		{#if showPermissionMode}
+			<ChatFormPermissionMode class="ml-auto" {disabled} />
 		{/if}
 	</div>
 </form>

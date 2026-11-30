@@ -2,6 +2,7 @@
 	import ChatFormCurrentWorkingDirectoryChip from './ChatFormCurrentWorkingDirectoryChip.svelte';
 	import ChatFormCurrentWorkingDirectoryResultsList from './ChatFormCurrentWorkingDirectoryResultsList.svelte';
 	import { SearchInput } from '@ggml-org/llama-ui/app/forms';
+	import { buttonVariants } from '@ggml-org/llama-ui/ui/button';
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import * as Popover from '@ggml-org/llama-ui/ui/popover';
 	import { FolderOpen, X } from '@lucide/svelte';
@@ -388,7 +389,8 @@
 	<div transition:chipTransition class="grid">
 		<button
 			class={[
-				'justify-self-start flex min-w-0 w-auto items-center gap-1 mt-1.5 py-1 px-2 backdrop-blur-2xl rounded-md',
+				buttonVariants({ size: 'xs', variant: 'ghost' }),
+				'mt-1.5 min-w-0 justify-self-start',
 				className
 			]}
 			{disabled}
