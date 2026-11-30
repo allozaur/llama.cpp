@@ -10,9 +10,9 @@
  */
 
 import { bearerTokenOf } from '../bearer-token';
+import { isHuggingFaceMcpUrl } from '@ggml-org/llama-huggingface';
 import {
 	currentHuggingFaceAccountHeaders,
-	isHuggingFaceMcpUrl,
 	refreshHuggingFaceAccount,
 	signOutHuggingFaceAccount
 } from '../hf-account';
@@ -104,7 +104,7 @@ class MCPStore implements McpHealthHost {
 		);
 	}
 
-	/** Whether the Enable connectors setting is on, as it is by default; while off, no MCP server is connected. */
+	/** Whether the Enable MCP setting is on, as it is by default; while off, no MCP server is connected. */
 	get isFeatureEnabled(): boolean {
 		return settingsStore.config[SETTINGS_KEYS.ENABLE_CONNECTORS] !== false;
 	}
@@ -1051,6 +1051,7 @@ class MCPStore implements McpHealthHost {
 			JSON.stringify(servers.filter((s) => s.id !== id))
 		);
 		this.clearHealthCheck(id);
+		void this.disconnectServer(id);
 	}
 
 	async runHealthCheck(server: HealthCheckParams, promoteToActive = false): Promise<void> {

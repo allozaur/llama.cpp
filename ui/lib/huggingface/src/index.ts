@@ -41,6 +41,7 @@ export {
 } from './enums.js';
 export { HfNotWritableError, HfTokenRejectedError } from './errors.js';
 export { ensureDataset, listDatasets, uploadTrace, whoAmI } from './hub.js';
+export { isHuggingFaceMcpUrl } from './mcp.js';
 export { HF_ACTION, HF_MESSAGE } from './messages.js';
 export { HfOAuthSignIn } from './sign-in.js';
 export { errorMessage, splitRepoId } from './util.js';

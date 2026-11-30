@@ -117,9 +117,19 @@ function getToolsFromHealthChecks(): {
 function listTools(): ToolProviderEntry[] {
 	const out: ToolProviderEntry[] = [];
 	const connections = mcpStore.getConnections();
+	// a connection can outlive its connector for a moment (removed or switched off, closing):
+	// only the saved connectors that are on list tools, so every view follows at once
+	const enabledIds = new Set(
+		mcpStore
+			.getServers()
+			.filter((server) => server.enabled)
+			.map((server) => server.id)
+	);
 
 	if (connections.size > 0) {
 		for (const [serverId, connection] of connections) {
+			if (!enabledIds.has(serverId)) continue;
+
 			const groupLabel = mcpStore.getServerDisplayName(serverId);
 
 			for (const tool of connection.tools) {

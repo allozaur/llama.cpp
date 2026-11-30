@@ -4,6 +4,7 @@
 	import { McpAuthRequirement, probeMcpAuth } from '../../oauth/probe';
 	import { mcpOAuthRedirectUrl } from '../../oauth/provider';
 	import { mcpStore } from '../../stores/index.svelte';
+	import { enableAllToolsForServer } from '../../tools';
 	import McpServerCardCompact from '../McpServerCard/McpServerCardCompact.svelte';
 	import McpServerForm from '../McpServerForm.svelte';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
@@ -53,7 +54,7 @@
 
 	let newServerWantsAuthorization = $state(false);
 
-	// one way to authenticate at a time: OAuth sign-in, or a bearer token pasted in the headers
+	// one way to authenticate at a time: OAuth sign-in, or a bearer token, which typing one picks
 	let authMode = $state<'oauth' | 'bearer'>('oauth');
 
 	/** What the URL said when asked without credentials: signing in required, optional, or not known. */
@@ -155,6 +156,9 @@
 	function signInNewServer() {
 		// the popup opens in the click itself: a browser blocks one opened after an await
 		const popup = window.open('', SIGN_IN_POPUP_NAME, SIGN_IN_POPUP_FEATURES);
+
+		// a token typed before would be sent next to the sign-in
+		selectAuthMode('oauth');
 
 		if (usesHuggingFaceAccount) {
 			void huggingFace.signInWithHuggingFace(popup);
@@ -399,7 +403,7 @@
 	function saveNewServer() {
 		if (!canSave) return;
 
-		mcpStore.addServer({
+		const server = mcpStore.addServer({
 			// A name equal to the autofilled server-reported one is not a
 			// customization: keep following the automatic label.
 			displayName:
@@ -414,6 +418,9 @@
 		});
 
 		handleOpenChange(false);
+
+		// connect now, as switching a connector on does, so its tools are on offer right away
+		void mcpStore.runHealthCheck(server, true).then(() => enableAllToolsForServer(server.id));
 	}
 
 	function handleSubmit(event: SubmitEvent) {
@@ -477,9 +484,7 @@
 				>
 					{#snippet oauthSignIn()}
 						{#if !newServerUrlError}
-							<div
-								class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/50 px-3 py-2.5"
-							>
+							<div class="flex flex-col gap-2">
 								{#if isSigningInNew}
 									<p class="flex items-center gap-2 text-caption text-muted-foreground">
 										<Loader2 class="size-icon-md shrink-0 animate-spin" />
