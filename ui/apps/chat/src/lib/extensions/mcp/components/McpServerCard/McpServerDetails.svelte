@@ -7,6 +7,7 @@
 	import McpServerCardEditForm from './McpServerCardEditForm.svelte';
 	import McpServerCardHuggingFace from './McpServerCardHuggingFace.svelte';
 	import McpServerCardSignIn from './McpServerCardSignIn.svelte';
+	import McpServerCardToken from './McpServerCardToken.svelte';
 	import { MetadataChip, MetadataChips } from '@ggml-org/llama-ui/app/metadata';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import * as Collapsible from '@ggml-org/llama-ui/ui/collapsible';
@@ -186,6 +187,13 @@
 		{/if}
 
 		<McpServerCardSignIn connected={view.isConnected} {server} />
+
+		<McpServerCardToken
+			connected={view.isConnected}
+			errorMessage={view.errorMessage}
+			onEdit={startEditing}
+			{server}
+		/>
 
 		<McpServerCardHuggingFace {server} />
 	</div>

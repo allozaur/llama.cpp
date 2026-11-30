@@ -6,8 +6,10 @@
 	import McpServerCardHeader from './McpServerCardHeader.svelte';
 	import McpServerCardHuggingFace from './McpServerCardHuggingFace.svelte';
 	import McpServerCardSignIn from './McpServerCardSignIn.svelte';
+	import McpServerCardToken from './McpServerCardToken.svelte';
 	import * as Card from '@ggml-org/llama-ui/ui/card';
 	import { Skeleton } from '@ggml-org/llama-ui/ui/skeleton';
+	import { MCP_AUTH_REJECTED_PATTERN } from '#lib/constants/index.ts';
 	import type { MCPServerSettingsEntry } from '#lib/types/index.ts';
 	import { tick } from 'svelte';
 
@@ -29,6 +31,10 @@
 	);
 
 	let isEditing = $derived(!server.url.trim());
+	// a refused or missing token has its own row, which says what to do instead of the raw error
+	let isTokenRefusal = $derived(
+		!!view.errorMessage && MCP_AUTH_REJECTED_PATTERN.test(view.errorMessage)
+	);
 	let showDeleteDialog = $state(false);
 	let editFormRef: McpServerCardEditForm | null = $state(null);
 
@@ -98,7 +104,7 @@
 
 				<Skeleton class="h-3 w-2/3" />
 			</div>
-		{:else if view.errorMessage}
+		{:else if view.errorMessage && !isTokenRefusal}
 			<p class="line-clamp-2 text-caption text-fg-danger">{view.errorMessage}</p>
 		{:else if view.serverInfo?.description}
 			<p class="line-clamp-2 text-caption text-muted-foreground">
@@ -107,6 +113,13 @@
 		{/if}
 
 		<McpServerCardSignIn connected={view.isConnected} {server} />
+
+		<McpServerCardToken
+			connected={view.isConnected}
+			errorMessage={view.errorMessage}
+			onEdit={startEditing}
+			{server}
+		/>
 
 		<McpServerCardHuggingFace {server} />
 	{/if}

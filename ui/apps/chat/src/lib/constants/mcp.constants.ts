@@ -76,7 +76,6 @@ export const MCP_TRANSPORT_ICONS: Record<MCPTransportType, Component> = {
 
 /** Plain words for an MCP server's card and details view, for people who don't know MCP. */
 export const MCP_SERVER_CARD_TEXT = {
-	TOOL_COUNT: (count: number) => `${count} ${count === 1 ? 'tool' : 'tools'}`,
 	ADDRESS: 'Address',
 	BACK: 'MCP servers',
 	BROWSE_RESOURCES: 'Browse',
@@ -84,6 +83,7 @@ export const MCP_SERVER_CARD_TEXT = {
 	CONNECTED_IN: 'Connected in',
 	CONNECTING: 'Connecting…',
 	CONNECTION: 'Connection',
+	CONNECTION_LOG: 'Connection log',
 	CONNECTION_TYPE: 'Connection type',
 	DETAILS: 'Details',
 	EDIT: 'Edit',
@@ -94,19 +94,19 @@ export const MCP_SERVER_CARD_TEXT = {
 	NEEDS_SIGN_IN: 'Sign in to use it',
 	NO: 'No',
 	OFF: 'Off',
-	PROMPTS: 'Prompts',
-	PROMPTS_HINT: 'Ready-made prompts you can start a message with',
-	PROMPTS_MORE: (count: number) => `and ${count} more, in the chat's / menu`,
 	PROMPT_ARGUMENTS: 'Arguments',
 	PROMPT_NO_DETAILS: 'No description or arguments.',
 	PROMPT_REQUIRED: 'required',
-	CONNECTION_LOG: 'Connection log',
+	PROMPTS: 'Prompts',
+	PROMPTS_HINT: 'Ready-made prompts you can start a message with',
+	PROMPTS_MORE: (count: number) => `and ${count} more, in the chat's / menu`,
 	PROTOCOL_VERSION: 'Protocol version',
 	RECONNECT: 'Reconnect',
 	REMOVE: 'Remove',
 	RESOURCES: 'Files and data',
 	RESOURCES_HINT: 'Content you can attach to a message',
 	THROUGH_PROXY: 'Through llama-server',
+	TOOL_COUNT: (count: number) => `${count} ${count === 1 ? 'tool' : 'tools'}`,
 	TOOLS: 'Tools',
 	TOOLS_HINT: 'What the model can call on this server',
 	WHAT_IT_OFFERS: 'What it offers',
@@ -139,3 +139,23 @@ export const MCP_SIGN_IN_TEXT = {
 	signedInAs: (name: string) => `Signed in as ${name}`,
 	withHost: (host: string) => `With ${host}.`
 } as const;
+
+/** What a server card's token row says, for a server signed in with a bearer token. */
+export const MCP_TOKEN_TEXT = {
+	ADD: 'Add token',
+	CHANGE: 'Change',
+	endingIn: (tail: string) => `Bearer token ending in ${tail}.`,
+	NOT_ACCEPTED: 'Token not accepted',
+	NOT_ACCEPTED_DETAIL: 'The server turned this token down. Update it to connect again.',
+	REQUIRED: 'Token required',
+	REQUIRED_DETAIL: 'This server needs a token and offers no sign-in.',
+	SIGNED_IN: 'Signed in with a token',
+	UPDATE: 'Update token'
+} as const;
+
+/** How many of a token's last characters the token row shows, enough to tell tokens apart. */
+export const MCP_TOKEN_VISIBLE_CHARS = 4;
+
+/** A connection error that means the credentials were refused, whatever the server's wording. */
+export const MCP_AUTH_REJECTED_PATTERN =
+	/\b401\b|unauthori[sz]ed|invalid[_ ]token|needs credentials/i;

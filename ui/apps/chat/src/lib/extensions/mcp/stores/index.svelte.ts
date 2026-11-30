@@ -9,6 +9,7 @@
  * MCPService for the protocol layer.
  */
 
+import { bearerTokenOf } from '../bearer-token';
 import {
 	currentHuggingFaceAccountHeaders,
 	isHuggingFaceMcpUrl,
@@ -1240,8 +1241,11 @@ class MCPStore implements McpHealthHost {
 			}
 		}
 
-		// a server set to use the Hugging Face account is signed in with its token
-		const accountHeaders = currentHuggingFaceAccountHeaders(entry);
+		// a server set to use the Hugging Face account is signed in with its token, unless it was
+		// given a token of its own, which wins
+		const accountHeaders = bearerTokenOf(entry.headers)
+			? null
+			: currentHuggingFaceAccountHeaders(entry);
 
 		if (accountHeaders) headers = { ...headers, ...accountHeaders };
 
