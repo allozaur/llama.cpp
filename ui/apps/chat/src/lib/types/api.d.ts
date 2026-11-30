@@ -73,6 +73,13 @@ export interface ApiModelStatus {
 	value: ServerModelStatus;
 	/** Command line arguments used when loading (only for loaded models) */
 	args?: string[];
+	/** Where a load stands, while the model is loading: the same snapshot the /models/sse feed sends */
+	progress?: ApiModelsSseProgress;
+	/**
+	 * The options the model is launched with, as INI text: what the --models-preset file and
+	 * llama-server's own command line set for it.
+	 */
+	preset?: string;
 }
 
 /**
