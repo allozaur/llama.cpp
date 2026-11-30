@@ -103,7 +103,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				defaultValue: true,
 				// there while the MCP extension is in the build
 				extension: 'mcp',
-				help: 'Let chats use the tools, prompts and resources of connectors such as MCP servers. While it is off, no connector is connected.',
+				help: 'Let chats use the tools, prompts and resources of your connectors. While it is off, no connector is connected.',
 				key: SETTINGS_KEYS.ENABLE_CONNECTORS,
 				label: 'Enable connectors',
 				type: SettingsFieldType.CHECKBOX
@@ -531,9 +531,9 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 		settings: [
 			{
 				defaultValue: '[]',
-				help: `Configure MCP servers as a JSON list. Edit them in the ${SETTINGS_SECTION_TITLES.EXTENSIONS} section.`,
+				help: `Configure connectors as a JSON list. Edit them in the ${SETTINGS_SECTION_TITLES.EXTENSIONS} section.`,
 				key: SETTINGS_KEYS.MCP_SERVERS,
-				label: 'MCP servers',
+				label: 'Connectors',
 				standaloneField: false,
 				type: SettingsFieldType.INPUT
 			},
@@ -918,8 +918,8 @@ export const SETTINGS_CHAT_SECTIONS: SettingsSection[] = SETTINGS_REGISTRY.map(t
 /**
  * The sections to show. Tools lists what the model can call, the tools that run in the browser
  * at least, so only a chat-only build is without it. Agentic sets up what llama-server offers
- * (MCP, the loop's limits), so it waits for a server that offers it. Connectors is the
- * connectors' page, there while Enable connectors is on and the build has them.
+ * (MCP, the loop's limits), so it waits for a server that offers it. MCP is the MCP servers'
+ * page, there while Enable MCP is on and the build has them.
  */
 export function settingsChatSections(
 	serverOffersTools: boolean,

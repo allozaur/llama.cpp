@@ -16,7 +16,7 @@ export const SETTINGS_FLOW: Flow = {
 	pages: [
 		{ note: 'Theme tiles, then a row per section', title: 'Settings' },
 		{ note: 'Switches, pickers and numbers in groups', title: 'A section' },
-		{ note: 'Under the MCP switch, in Connectors', title: 'MCP servers' }
+		{ note: 'Under the MCP switch, in MCP', title: 'MCP' }
 	],
 	trigger: 'Settings key, bottom left of the sidebar'
 };

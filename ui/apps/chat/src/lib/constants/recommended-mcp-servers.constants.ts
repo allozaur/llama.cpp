@@ -1,6 +1,6 @@
 import type { RecommendedMCPServer } from '#lib/types/index.ts';
 
-// Suggested MCP servers shown as opt-in cards in the "Add New Server" dialog.
+// Suggested MCP servers shown as opt-in cards in the "Add connector" dialog.
 // Rendering these cards never reaches the upstream domain - favicons come
 // from local bundles in static/recommended-mcp/ and the URL is only used
 // after the user clicks Add.

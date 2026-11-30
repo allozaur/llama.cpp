@@ -77,7 +77,7 @@ export const MCP_TRANSPORT_ICONS: Record<MCPTransportType, Component> = {
 /** Plain words for an MCP server's card and details view, for people who don't know MCP. */
 export const MCP_SERVER_CARD_TEXT = {
 	ADDRESS: 'Address',
-	BACK: 'MCP servers',
+	BACK: 'Connectors',
 	BROWSE_RESOURCES: 'Browse',
 	CONNECTED: 'Connected',
 	CONNECTED_IN: 'Connected in',
@@ -89,7 +89,7 @@ export const MCP_SERVER_CARD_TEXT = {
 	EDIT: 'Edit',
 	FAILED: "Couldn't connect",
 	INSTRUCTIONS: 'Instructions for the model',
-	INSTRUCTIONS_HINT: 'The server gives these to the model so it knows how to use it.',
+	INSTRUCTIONS_HINT: 'The connector gives these to the model so it knows how to use it.',
 	MORE: 'More options',
 	NEEDS_SIGN_IN: 'Sign in to use it',
 	NO: 'No',
@@ -108,7 +108,7 @@ export const MCP_SERVER_CARD_TEXT = {
 	THROUGH_PROXY: 'Through llama-server',
 	TOOL_COUNT: (count: number) => `${count} ${count === 1 ? 'tool' : 'tools'}`,
 	TOOLS: 'Tools',
-	TOOLS_HINT: 'What the model can call on this server',
+	TOOLS_HINT: 'What the model can call through this connector',
 	WHAT_IT_OFFERS: 'What it offers',
 	YES: 'Yes'
 } as const;
@@ -126,14 +126,14 @@ export const MCP_SIGN_IN_TEXT = {
 	CANCEL: 'Cancel',
 	FINISH: 'Finish signing in',
 	FINISH_DETAIL: 'In the window that opened.',
-	HF_DETAIL: 'Lets this server act as you on the Hugging Face Hub.',
-	HF_SIGNED_IN_DETAIL: 'This server uses your Hugging Face account.',
+	HF_DETAIL: 'Lets this connector act as you on the Hugging Face Hub.',
+	HF_SIGNED_IN_DETAIL: 'This connector uses your Hugging Face account.',
 	HF_TITLE: 'Use your Hugging Face account',
 	REQUIRED: 'Sign in required',
-	REQUIRED_DETAIL: 'This server works only once you sign in.',
+	REQUIRED_DETAIL: 'This connector works only once you sign in.',
 	SIGN_IN: 'Sign in',
 	SIGN_IN_AGAIN: 'Sign in again',
-	SIGN_IN_AGAIN_DETAIL: 'To let this server use your Hugging Face account.',
+	SIGN_IN_AGAIN_DETAIL: 'To let this connector use your Hugging Face account.',
 	SIGN_OUT: 'Sign out',
 	SIGNED_IN: 'Signed in',
 	signedInAs: (name: string) => `Signed in as ${name}`,
@@ -146,9 +146,9 @@ export const MCP_TOKEN_TEXT = {
 	CHANGE: 'Change',
 	endingIn: (tail: string) => `Bearer token ending in ${tail}.`,
 	NOT_ACCEPTED: 'Token not accepted',
-	NOT_ACCEPTED_DETAIL: 'The server turned this token down. Update it to connect again.',
+	NOT_ACCEPTED_DETAIL: 'The connector turned this token down. Update it to connect again.',
 	REQUIRED: 'Token required',
-	REQUIRED_DETAIL: 'This server needs a token and offers no sign-in.',
+	REQUIRED_DETAIL: 'This connector needs a token and offers no sign-in.',
 	SIGNED_IN: 'Signed in with a token',
 	UPDATE: 'Update token'
 } as const;

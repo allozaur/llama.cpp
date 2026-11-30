@@ -28,7 +28,7 @@
 		 * "Wants Authorization" is the user's *intent* to add a Bearer token
 		 * (separate from `hasAuthorization` which reflects what's already in
 		 * the headers). Bindable so a parent - e.g. the recommendation cards
-		 * on the "Add New Server" dialog - can flip the switch on when the
+		 * on the "Add connector" dialog - can flip the switch on when the
 		 * picked server ships a `needsAuthorization: true` flag.
 		 */
 		wantsAuthorization?: boolean;
@@ -36,22 +36,23 @@
 		 * Marks the "Authorization" field as required. Locks the toggle so the
 		 * user can't dismiss it, and visually marks the field with a red
 		 * asterisk. The parent is expected to gate its submit affordance on
-		 * the bearer token actually being filled. Used by the "Add New Server"
+		 * the bearer token actually being filled. Used by the "Add connector"
 		 * dialog for recommendations whose `needsAuthorization` flag is true.
 		 */
 		required?: boolean;
-		/** The authentication in use: OAuth or a bearer token. Shows the choice when set. */
+		/** The authentication in use: OAuth, or a bearer token once one is typed. */
 		authMode?: 'oauth' | 'bearer';
+		/** Set where both ways to sign in are offered in one box: told which one a typed token makes it. */
 		onAuthModeChange?: (mode: 'oauth' | 'bearer') => void;
 		/**
-		 * Whether the server is signed in to at all, with the choice of how. Only read with
-		 * `onAuthModeChange`: off hides the choice, on shows it.
+		 * Whether the server is signed in to at all. Only read with `onAuthModeChange`: off hides
+		 * the sign-in box, on shows it.
 		 */
 		authEnabled?: boolean;
 		onAuthEnabledChange?: (enabled: boolean) => void;
 		/** Set while the URL is checked for whether it needs signing in. */
 		authChecking?: boolean;
-		/** The OAuth sign-in, shown under the choice while OAuth is picked, where the token field goes. */
+		/** The OAuth sign-in, at the top of the sign-in box, above the token field. */
 		oauthSignIn?: Snippet;
 	}
 
@@ -62,7 +63,7 @@
 		headers,
 		id = 'server',
 		name = '',
-		namePlaceholder = 'Name reported by the server',
+		namePlaceholder = 'Name the connector reports',
 		oauthSignIn,
 		onAuthEnabledChange,
 		onAuthModeChange,
@@ -163,7 +164,7 @@
 <div class="grid gap-2">
 	<div class="mb-4">
 		<label class="mb-2 block text-label-sm select-none" for="server-url-{id}">
-			Server URL <span class="text-destructive">*</span>
+			URL <span class="text-destructive">*</span>
 		</label>
 
 		<Input
@@ -214,7 +215,8 @@
 				{#if authChecking}
 					<Loader2 class="size-icon-xs animate-spin text-muted-foreground" />
 				{:else if required}
-					<span class="text-caption text-muted-foreground">This server requires signing in.</span>
+					<span class="text-caption text-muted-foreground">This connector requires signing in.</span
+					>
 				{/if}
 			</label>
 
@@ -273,7 +275,7 @@
 				/>
 
 				<span class="text-caption text-muted-foreground">
-					Authorization{#if required}
+					Authentication{#if required}
 						<span class="text-destructive">*</span>{/if}
 				</span>
 			</label>

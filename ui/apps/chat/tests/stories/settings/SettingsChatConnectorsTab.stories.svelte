@@ -46,7 +46,7 @@
 	template={frame}
 />
 
-<!-- with Enable connectors off, the page points to General -->
+<!-- with Enable MCP off, the page points to General -->
 <Story
 	args={{ registry: withServers }}
 	beforeEach={async () => {
@@ -57,7 +57,7 @@
 	}}
 	name="Off"
 	play={async ({ canvas }) => {
-		await expect(await canvas.findByText(/Connectors are off/)).toBeVisible();
+		await expect(await canvas.findByText(/MCP is off/)).toBeVisible();
 	}}
 	template={frame}
 />

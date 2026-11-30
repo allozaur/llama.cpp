@@ -1340,7 +1340,7 @@ class MCPStore implements McpHealthHost {
 		if (successCount === 0 && serverEntries.length > 0) {
 			this.updateState({
 				connectedServers: [],
-				error: 'All MCP server connections failed',
+				error: 'All connector connections failed',
 				isInitializing: false,
 				toolCount: 0
 			});

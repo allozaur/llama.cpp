@@ -203,8 +203,8 @@ export function enableAllToolsForServer(serverId: string): void {
 
 const toolProvider: ToolProvider = {
 	emptyHint: () => ({
-		action: `${mcpStore.getServers().length > 0 ? 'Enable' : 'Add'} MCP Server(s) to access`,
-		sentence: 'To see MCP Tools you need to add / enable MCP Server(s).',
+		action: `${mcpStore.getServers().length > 0 ? 'Enable' : 'Add'} a connector to access`,
+		sentence: 'To see connector tools, add or enable a connector.',
 		toolsLabel: 'MCP Tools'
 	}),
 	entries: listTools,

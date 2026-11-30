@@ -13,7 +13,7 @@ import { AGENTIC_ENABLED } from '#lib/constants/app.constants.ts';
 export const BUILT_IN_EXTENSIONS: ExtensionManifest[] = AGENTIC_ENABLED
 	? [
 			{
-				description: 'Connect MCP servers and use their tools, prompts and resources in chats.',
+				description: 'Add MCP servers and use their tools, prompts and resources in chats.',
 				id: 'mcp',
 				load: () => import('./mcp'),
 				name: 'MCP'

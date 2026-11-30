@@ -1,6 +1,6 @@
 // What the MCP extension gives Settings and startup: the MCP servers page in
 // Connectors, and the background health checks, which stop when the extension
-// goes off, when the live connections close too, and while Enable connectors is off.
+// goes off, when the live connections close too, and while Enable MCP is off.
 
 import { SETTINGS_KEYS } from '#lib/constants/index.ts';
 import type { ExtensionContext, SettingsAction } from '#lib/extensions/index.ts';
@@ -38,7 +38,7 @@ describe('MCP settings glue', () => {
 
 		const action = contributions[0].value as SettingsAction;
 
-		expect(action).toMatchObject({ id: 'mcp-servers', title: 'MCP servers' });
+		expect(action).toMatchObject({ id: 'mcp-servers', title: 'Connectors' });
 		expect(action.icon).toBeDefined();
 		expect(action.page).toBeDefined();
 	});
