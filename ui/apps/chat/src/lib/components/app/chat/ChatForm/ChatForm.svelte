@@ -948,7 +948,7 @@
 						class={isSingleRow ? undefined : 'px-3'}
 						{disabled}
 						inline={isSingleRow}
-						{isLoading}
+						isLoading={isLoading && !systemMode}
 						isReasoning={chatStore.isReasoning}
 						{isSendWaiting}
 						isVoiceRefining={voice.isRefining}
