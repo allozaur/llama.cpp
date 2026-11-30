@@ -17,6 +17,8 @@ export const HF_OAUTH_CALLBACK_PARAM = 'hf_oauth';
 export const HF_OAUTH_CALLBACK_VALUE = '1';
 
 export const HF_OAUTH_SCOPE_SEPARATOR = ' ';
+/** The scope that reaches all of the account's own repositories, not only the app's. */
+export const HF_OAUTH_SCOPE_WRITE_REPOS = 'write-repos';
 export const HF_OAUTH_RESPONSE_TYPE = 'code';
 export const HF_OAUTH_CODE_CHALLENGE_METHOD = 'S256';
 export const HF_OAUTH_CODE_CHALLENGE_HASH = 'SHA-256';

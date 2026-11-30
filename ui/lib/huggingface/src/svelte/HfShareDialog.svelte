@@ -31,7 +31,7 @@
 		Share,
 		TriangleAlert
 	} from '@lucide/svelte';
-	import { tick, untrack } from 'svelte';
+	import { type Snippet, tick, untrack } from 'svelte';
 
 	interface Props {
 		account: HfAccount;
@@ -46,6 +46,8 @@
 		buildTrace: (scope: string, includeAttachments: boolean) => Promise<HfTraceFile>;
 		onShared?: (url: string) => void;
 		onCopyLink: (url: string) => void;
+		/** The app's own view of a shared scope's messages, shown once it is shared. */
+		sharedMessages?: Snippet<[string]>;
 	}
 
 	let {
@@ -56,6 +58,7 @@
 		onShared,
 		open = $bindable(),
 		scopes,
+		sharedMessages,
 		subject
 	}: Props = $props();
 
@@ -73,7 +76,11 @@
 	let shareError = $state<string | null>(null);
 	let sharedUrl = $state<string | null>(null);
 	/** The file a finished share added, and the messages its preview shows. */
-	let sharedFile = $state<{ path: string; preview?: HfTracePreviewLine[] } | null>(null);
+	let sharedFile = $state<{
+		path: string;
+		preview?: HfTracePreviewLine[];
+		scope: string;
+	} | null>(null);
 
 	// a fresh form every time the dialog opens
 	$effect.pre(() => {
@@ -171,7 +178,7 @@
 				repoId: dataset
 			});
 
-			sharedFile = { path: file.path, preview };
+			sharedFile = { path: file.path, preview, scope: scope.id };
 			sharedUrl = url;
 			onShared?.(url);
 		} catch (error) {
@@ -183,7 +190,8 @@
 </script>
 
 <AlertDialog.Root onOpenChange={handleOpenChange} {open}>
-	<AlertDialog.Content class="sm:max-w-lg">
+	<!-- the shared conversation shows as in the chat, which needs the room the import preview has -->
+	<AlertDialog.Content class={sharedUrl && sharedMessages ? 'sm:max-w-3xl' : 'sm:max-w-xl'}>
 		<AlertDialog.Header>
 			{#if sharedUrl}
 				<AlertDialog.Title class="flex items-center gap-2">
@@ -215,7 +223,15 @@
 		{#if sharedUrl}
 			{@const url = sharedUrl}
 
-			{#if sharedFile}
+			{#if sharedFile && sharedMessages}
+				{@const sharedScope = sharedFile.scope}
+
+				{#snippet messages()}
+					{@render sharedMessages(sharedScope)}
+				{/snippet}
+
+				<HfTracePreview {messages} path={sharedFile.path} />
+			{:else if sharedFile}
 				<HfTracePreview lines={sharedFile.preview} path={sharedFile.path} />
 			{/if}
 

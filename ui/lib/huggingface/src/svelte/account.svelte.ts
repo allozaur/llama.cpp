@@ -7,6 +7,7 @@
  */
 
 import {
+	HF_OAUTH_SCOPE_WRITE_REPOS,
 	HF_REPO_ID_SEPARATOR,
 	HF_SHARED_DATASETS_MAX,
 	HF_STORAGE_KEY_DATASET,
@@ -98,6 +99,22 @@ export class HfAccount {
 		});
 	}
 
+	/**
+	 * The token held right now, not renewed: the pasted one, else the sign-in's. For where a
+	 * request is built without waiting; call freshToken() first to have it current.
+	 */
+	get accessToken(): string | null {
+		return this.#pastedToken ?? this.#oauth.accessToken;
+	}
+
+	/**
+	 * Whether the token carries a scope. A pasted token does not say which it carries: it is let
+	 * through, and the Hub refuses what it cannot do.
+	 */
+	grants(scope: string): boolean {
+		return this.#pastedToken ? true : this.#oauth.grants(scope);
+	}
+
 	/** A read-only access token signs in, but cannot share. */
 	get isReadOnly(): boolean {
 		return this.user?.tokenRole === HfTokenRole.READ;
@@ -124,9 +141,9 @@ export class HfAccount {
 	}
 
 	/**
-	 * The datasets a share can go to, the one the last share went to first. An access token that
-	 * was pasted reaches all of the account's datasets. A sign-in with Hugging Face reaches only
-	 * the ones the app created, which this browser knows as the ones it shared to.
+	 * The datasets a share is offered: the account's own, the ones it shared to first (the last
+	 * one leading), without the ones the Hub turned down. A sign-in that reaches only the datasets
+	 * the app created cannot tell which those are, so the rest are offered to be tried.
 	 */
 	get writableDatasets(): HfDataset[] {
 		const user = this.user;
@@ -134,7 +151,7 @@ export class HfAccount {
 		if (!user || this.isReadOnly) return [];
 
 		const shared = this.#shared[user.name] ?? [];
-		const writable = this.#pastedToken
+		const writable = this.grants(HF_OAUTH_SCOPE_WRITE_REPOS)
 			? this.datasets
 			: this.datasets.filter(
 					(dataset) => dataset.id === this.lastDataset || shared.includes(dataset.id)
