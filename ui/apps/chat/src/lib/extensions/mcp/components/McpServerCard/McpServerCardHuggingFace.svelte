@@ -1,10 +1,13 @@
 <script lang="ts">
 	import { huggingFaceAccountCanSignIn, isHuggingFaceMcpUrl } from '../../hf-account';
 	import { mcpStore } from '../../stores/index.svelte';
+	import McpServerCardSignInRow from './McpServerCardSignInRow.svelte';
+	import { HfLogo } from '@ggml-org/llama-huggingface/svelte';
 	import { ModelOrgAvatar } from '@ggml-org/llama-ui/models';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
-	import { Loader2, LogIn, LogOut, ShieldCheck } from '@lucide/svelte';
+	import { Loader2, LogIn, ShieldCheck } from '@lucide/svelte';
 	import { HUGGING_FACE_ENABLED } from '#lib/constants/app.constants.ts';
+	import { MCP_SIGN_IN_TEXT as TEXT } from '#lib/constants/index.ts';
 	import { huggingFace } from '#lib/stores/huggingface.svelte.ts';
 	import type { MCPServerSettingsEntry } from '#lib/types/index.ts';
 
@@ -74,57 +77,57 @@
 </script>
 
 {#if applies}
-	<div class="rounded-xl bg-muted/50 px-3 py-2.5">
+	<div class="flex flex-col gap-2">
 		{#if isSigningIn}
-			<div class="flex items-center justify-between gap-3">
-				<p class="flex items-center gap-2 text-caption text-muted-foreground">
-					<Loader2 class="size-icon-md shrink-0 animate-spin" />
+			<McpServerCardSignInRow detail={TEXT.FINISH_DETAIL} title={TEXT.FINISH}>
+				{#snippet leading()}
+					<Loader2 class="size-icon-md animate-spin" />
+				{/snippet}
 
-					Finish signing in to Hugging Face in the window that opened.
-				</p>
-
-				<Button onclick={cancelSignIn} size="sm" variant="ghost">Cancel</Button>
-			</div>
+				{#snippet action()}
+					<Button onclick={cancelSignIn} size="sm" variant="ghost">{TEXT.CANCEL}</Button>
+				{/snippet}
+			</McpServerCardSignInRow>
 		{:else if canAct}
-			<div class="flex items-center justify-between gap-3">
-				<div class="flex min-w-0 items-center gap-2 text-body-sm">
+			<McpServerCardSignInRow
+				detail={TEXT.HF_SIGNED_IN_DETAIL}
+				title={account ? TEXT.signedInAs(account.name) : TEXT.SIGNED_IN}
+			>
+				{#snippet leading()}
 					{#if account}
-						<ModelOrgAvatar org={account.name} size="size-6" />
+						<ModelOrgAvatar org={account.name} size="size-8" />
 					{:else}
-						<ShieldCheck class="size-icon-md shrink-0" />
+						<ShieldCheck class="size-icon-md" />
 					{/if}
+				{/snippet}
 
-					<span class="min-w-0 truncate text-muted-foreground">
-						Signed in as <span class="font-medium text-foreground"
-							>{account?.name ?? 'Hugging Face'}</span
-						>. This server uses your account.
-					</span>
-				</div>
-
-				<Button disabled={signingOut} onclick={signOut} size="sm" variant="ghost">
-					<LogOut class="size-icon-md" />
-
-					Sign out
-				</Button>
-			</div>
+				{#snippet action()}
+					<Button disabled={signingOut} onclick={signOut} size="sm" variant="ghost">
+						{TEXT.SIGN_OUT}
+					</Button>
+				{/snippet}
+			</McpServerCardSignInRow>
 		{:else}
-			<div class="flex flex-wrap items-center justify-between gap-3">
-				<p class="text-caption text-muted-foreground">
-					{isSignedInNeedsAccess
-						? 'Sign in again to let this server use your Hugging Face account.'
-						: 'Sign in with Hugging Face to use your account with this server.'}
-				</p>
+			<McpServerCardSignInRow
+				detail={isSignedInNeedsAccess ? TEXT.SIGN_IN_AGAIN_DETAIL : TEXT.HF_DETAIL}
+				title={isSignedInNeedsAccess ? TEXT.SIGN_IN_AGAIN : TEXT.HF_TITLE}
+			>
+				{#snippet leading()}
+					<HfLogo class="size-icon-lg" />
+				{/snippet}
 
-				<Button onclick={signIn} size="sm">
-					<LogIn class="size-icon-md" />
+				{#snippet action()}
+					<Button onclick={signIn} size="sm" variant="outline">
+						<LogIn class="size-icon-md" />
 
-					{isSignedInNeedsAccess ? 'Sign in again' : 'Sign in with Hugging Face'}
-				</Button>
-			</div>
+						{TEXT.SIGN_IN}
+					</Button>
+				{/snippet}
+			</McpServerCardSignInRow>
 		{/if}
 
 		{#if huggingFace.oauthError && !isSigningIn}
-			<p class="mt-2 text-caption text-destructive">{huggingFace.oauthError}</p>
+			<p class="text-caption text-destructive">{huggingFace.oauthError}</p>
 		{/if}
 	</div>
 {/if}

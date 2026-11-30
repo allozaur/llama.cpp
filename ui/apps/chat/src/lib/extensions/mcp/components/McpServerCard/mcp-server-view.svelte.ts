@@ -7,12 +7,16 @@ import { mcpOAuthFlow } from '../../oauth/flow.svelte';
 import { mcpStore } from '../../stores/index.svelte';
 import {
 	MCP_SERVER_CARD_TEXT as TEXT,
-	MCP_STATUS_LAMP_CLASS as LAMP} from '#lib/constants/index.ts';
-import { HealthCheckStatus } from '#lib/enums/index.ts';
+	MCP_STATUS_SEPARATOR,
+	MCP_STATUS_LAMP_CLASS as LAMP
+} from '#lib/constants/index.ts';
+import { HealthCheckStatus, type MCPTransportType } from '#lib/enums/index.ts';
 import type { HealthCheckState, MCPServerSettingsEntry } from '#lib/types/index.ts';
+import { detectMcpTransportFromUrl } from '#lib/utils/index.ts';
 
 /** Lets the connection settle on the saved address before it is checked again. */
 const RECONNECT_AFTER_SAVE_MS = 100;
+const TRAILING_SLASH_REGEX = /\/$/;
 
 export function useMcpServerView(
 	getServer: () => MCPServerSettingsEntry,
@@ -36,15 +40,38 @@ export function useMcpServerView(
 		if (isError) return { label: TEXT.FAILED, lamp: LAMP.FAILED };
 
 		if (isConnected) {
+			// what it offers, each kind it has any of: tools, prompts, resources
+			const offers = [
+				tools.length ? TEXT.TOOL_COUNT(tools.length) : null,
+				success?.promptCount ? TEXT.PROMPT_COUNT(success.promptCount) : null,
+				success?.resourceCount ? TEXT.RESOURCE_COUNT(success.resourceCount) : null
+			].filter((offer) => offer !== null);
+
 			return {
-				label: tools.length
-					? `${TEXT.CONNECTED} · ${TEXT.ACTION_COUNT(tools.length)}`
-					: TEXT.CONNECTED,
+				label: [TEXT.CONNECTED, ...offers].join(MCP_STATUS_SEPARATOR),
 				lamp: LAMP.CONNECTED
 			};
 		}
 
 		return { label: TEXT.CONNECTING, lamp: LAMP.WAITING };
+	});
+
+	// what the last connection used, or what the address points to before there is one
+	const transportType = $derived<MCPTransportType>(
+		success?.transportType ?? detectMcpTransportFromUrl(server.url.trim())
+	);
+
+	// the address without its scheme, as a badge shows it: the host and the path, if any
+	const shortAddress = $derived.by(() => {
+		const url = server.url.trim();
+
+		try {
+			const { host, pathname } = new URL(url);
+
+			return pathname === '/' ? host : `${host}${pathname.replace(TRAILING_SLASH_REGEX, '')}`;
+		} catch {
+			return url;
+		}
 	});
 
 	return {
@@ -121,6 +148,9 @@ export function useMcpServerView(
 		get serverInfo() {
 			return success?.serverInfo;
 		},
+		get shortAddress() {
+			return shortAddress;
+		},
 		get status() {
 			return status;
 		},
@@ -128,7 +158,7 @@ export function useMcpServerView(
 			return tools;
 		},
 		get transportType() {
-			return success?.transportType;
+			return transportType;
 		}
 	};
 }

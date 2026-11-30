@@ -59,7 +59,7 @@
 
 <!-- the essentials: who the server is, whether it works, and what it needs from you. The
      rest is in its details -->
-<Card.Root class={['!gap-3 bg-muted/30 p-4', MCP_SERVER_CARD_SURFACE_CLASS]}>
+<Card.Root class={['!gap-4 bg-muted/30 p-4', MCP_SERVER_CARD_SURFACE_CLASS]}>
 	{#if isEditing}
 		<McpServerCardEditForm
 			bind:this={editFormRef}
@@ -76,15 +76,21 @@
 			displayName={view.displayName}
 			enabled={view.isOn}
 			faviconUrl={view.faviconUrl}
+			{onDetails}
 			{onToggle}
 			serverInfo={view.serverInfo}
 			statusLabel={view.status.label}
 			statusLampClass={view.status.lamp}
-		/>
-
-		<McpServerCardSignIn connected={view.isConnected} {server} />
-
-		<McpServerCardHuggingFace {server} />
+		>
+			{#snippet actions()}
+				<McpServerCardActions
+					isHealthChecking={view.isConnecting}
+					onDelete={() => (showDeleteDialog = true)}
+					onEdit={startEditing}
+					onRefresh={view.reconnect}
+				/>
+			{/snippet}
+		</McpServerCardHeader>
 
 		{#if view.isPending}
 			<div class="space-y-1.5">
@@ -100,15 +106,9 @@
 			</p>
 		{/if}
 
-		<div class="mt-auto">
-			<McpServerCardActions
-				isHealthChecking={view.isConnecting}
-				onDelete={() => (showDeleteDialog = true)}
-				{onDetails}
-				onEdit={startEditing}
-				onRefresh={view.reconnect}
-			/>
-		</div>
+		<McpServerCardSignIn connected={view.isConnected} {server} />
+
+		<McpServerCardHuggingFace {server} />
 	{/if}
 </Card.Root>
 

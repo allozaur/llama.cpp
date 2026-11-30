@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { mcpStore } from '../../stores/index.svelte';
 	import McpConnectionLogs from '../McpConnectionLogs.svelte';
 	import McpServerIdentity from '../McpServerIdentity.svelte';
 	import { useMcpServerView } from './mcp-server-view.svelte';
@@ -6,9 +7,12 @@
 	import McpServerCardEditForm from './McpServerCardEditForm.svelte';
 	import McpServerCardHuggingFace from './McpServerCardHuggingFace.svelte';
 	import McpServerCardSignIn from './McpServerCardSignIn.svelte';
+	import { MetadataChip, MetadataChips } from '@ggml-org/llama-ui/app/metadata';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
+	import * as Collapsible from '@ggml-org/llama-ui/ui/collapsible';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
 	import {
+		ChevronDown,
 		ChevronLeft,
 		Database,
 		MessageSquare,
@@ -18,8 +22,11 @@
 		Wrench
 	} from '@lucide/svelte';
 	import { MCP_SERVER_CARD_TEXT as TEXT, MCP_TRANSPORT_LABELS } from '#lib/constants/index.ts';
-	import type { MCPServerSettingsEntry } from '#lib/types/index.ts';
-	import { tick } from 'svelte';
+	import type { MCPPromptInfo, MCPServerSettingsEntry } from '#lib/types/index.ts';
+	import { type Snippet, tick } from 'svelte';
+
+	/** How many of a server's prompts the details list; the rest are in the chat's / menu. */
+	const PROMPTS_SHOWN = 5;
 
 	interface Props {
 		server: MCPServerSettingsEntry;
@@ -39,9 +46,34 @@
 	let showDeleteDialog = $state(false);
 	let editFormRef: McpServerCardEditForm | null = $state(null);
 
-	let connectionRows = $derived(
+	// the server's prompts, asked for once it is connected and says it has some
+	let prompts = $state<MCPPromptInfo[]>([]);
+	let shownPrompts = $derived(prompts.slice(0, PROMPTS_SHOWN));
+
+	$effect(() => {
+		const id = server.id;
+		const offersPrompts = view.isConnected && !!view.capabilities?.server.prompts;
+
+		prompts = [];
+
+		if (!offersPrompts) return;
+
+		let cancelled = false;
+
+		void mcpStore
+			.getServerPrompts(id)
+			.then((list) => {
+				if (!cancelled) prompts = list;
+			})
+			.catch(() => {});
+
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	let facts = $derived(
 		[
-			{ label: TEXT.ADDRESS, mono: true, value: server.url },
 			{
 				label: TEXT.CONNECTION_TYPE,
 				value: view.transportType ? MCP_TRANSPORT_LABELS[view.transportType] : undefined
@@ -52,7 +84,7 @@
 				label: TEXT.CONNECTED_IN,
 				value: view.connectionTimeMs === undefined ? undefined : `${view.connectionTimeMs} ms`
 			}
-		].filter((row) => row.value)
+		].filter((fact): fact is { label: string; value: string } => !!fact.value)
 	);
 
 	async function startEditing() {
@@ -72,43 +104,48 @@
 	}
 </script>
 
-{#snippet sectionTitle(title: string, hint?: string)}
-	<div class="flex flex-col">
-		<h3 class="text-label">{title}</h3>
+<!-- a section of the details, on the surface the Discover model details use: a title row,
+     then its rows split by hairlines -->
+{#snippet section(
+	Icon: typeof Wrench,
+	title: string,
+	hint: string,
+	body: Snippet,
+	trailing?: Snippet
+)}
+	<section class="rounded-3xl bg-muted/60 elevated-control dark:bg-muted/75">
+		<header class="flex items-center gap-3 px-4 pt-3.5 pb-3">
+			<Icon class="size-icon-md shrink-0 text-muted-foreground" />
 
-		{#if hint}
-			<p class="text-caption text-muted-foreground">{hint}</p>
-		{/if}
-	</div>
+			<div class="flex min-w-0 flex-1 flex-col">
+				<h3 class="text-label">{title}</h3>
+
+				<p class="text-caption text-muted-foreground">{hint}</p>
+			</div>
+
+			{@render trailing?.()}
+		</header>
+
+		{@render body()}
+	</section>
 {/snippet}
 
-{#snippet offer(Icon: typeof Database, title: string, hint: string)}
-	<Icon class="mt-0.5 size-icon-md shrink-0 text-muted-foreground" />
-
-	<div class="flex min-w-0 flex-1 flex-col">
-		<span class="text-body-sm">{title}</span>
-
-		<span class="text-caption text-muted-foreground">{hint}</span>
-	</div>
-{/snippet}
-
-<!-- one server, a level below the list: everything its card leaves out. What it offers, how
-     it is reached and how the last connection went -->
+<!-- one server, a level below the list: everything its card leaves out -->
 <div class="flex flex-col gap-6">
-	<div class="flex flex-col gap-3">
+	<div class="flex flex-col gap-4">
 		<Button class="-ml-2 self-start" onclick={onBack} size="sm" variant="ghost">
 			<ChevronLeft />
 
 			{TEXT.BACK}
 		</Button>
 
-		<div class="flex items-start justify-between gap-3">
-			<div class="flex min-w-0 flex-col gap-1">
+		<header class="flex items-start justify-between gap-3">
+			<div class="flex min-w-0 flex-col gap-1.5">
 				<McpServerIdentity
 					displayName={view.displayName}
 					faviconUrl={view.faviconUrl}
-					iconClass="size-icon-lg"
-					iconRounded="rounded"
+					iconClass="size-7"
+					iconRounded="rounded-md"
 					nameClass="text-title"
 					serverInfo={view.serverInfo}
 				/>
@@ -123,20 +160,29 @@
 			<Switch
 				aria-label="Use {view.displayName}"
 				checked={view.isOn}
-				class="mt-1 shrink-0"
+				class="mt-1.5 shrink-0"
 				disabled={view.isError}
 				onCheckedChange={onToggle}
 			/>
-		</div>
-
-		{#if view.errorMessage}
-			<p class="rounded-md bg-surface-danger px-3 py-2 text-caption text-fg-danger">
-				{view.errorMessage}
-			</p>
-		{/if}
+		</header>
 
 		{#if view.serverInfo?.description}
 			<p class="text-body-sm text-muted-foreground">{view.serverInfo.description}</p>
+		{/if}
+
+		<!-- the connection at a glance, as Discover lists a model's metadata -->
+		<MetadataChips>
+			<MetadataChip label={TEXT.ADDRESS} mono value={server.url} />
+
+			{#each facts as fact (fact.label)}
+				<MetadataChip label={fact.label} value={fact.value} />
+			{/each}
+		</MetadataChips>
+
+		{#if view.errorMessage}
+			<p class="rounded-lg bg-surface-danger px-3 py-2 text-caption text-fg-danger">
+				{view.errorMessage}
+			</p>
 		{/if}
 
 		<McpServerCardSignIn connected={view.isConnected} {server} />
@@ -155,91 +201,147 @@
 			serverUseProxy={server.useProxy}
 		/>
 	{:else}
-		{#if view.tools.length > 0 || view.capabilities?.server.resources || view.capabilities?.server.prompts}
-			<section class="flex flex-col gap-3">
-				{@render sectionTitle(TEXT.WHAT_IT_OFFERS)}
+		{#if view.tools.length > 0}
+			{#snippet toolsBody()}
+				<!-- a long list scrolls inside its section, not the page -->
+				<ul
+					class="flex max-h-80 flex-col divide-y divide-border/50 overflow-y-auto px-4 pb-1 dark:divide-border/35"
+				>
+					{#each view.tools as tool (tool.name)}
+						<li class="flex flex-col gap-0.5 py-2.5">
+							<span class="font-mono text-caption">{tool.name}</span>
 
-				<div class="flex flex-col divide-y divide-border/50 rounded-xl border border-border/50">
-					{#if view.capabilities?.server.resources}
-						<div class="flex items-center gap-3 px-3 py-2.5">
-							{@render offer(Database, TEXT.RESOURCES, TEXT.RESOURCES_HINT)}
-
-							{#if onBrowseResources}
-								<Button onclick={onBrowseResources} size="sm" variant="outline">
-									{TEXT.BROWSE_RESOURCES}
-								</Button>
+							{#if tool.description}
+								<span class="line-clamp-3 text-caption text-muted-foreground">
+									{tool.description}
+								</span>
 							{/if}
-						</div>
-					{/if}
+						</li>
+					{/each}
+				</ul>
+			{/snippet}
 
-					{#if view.capabilities?.server.prompts}
-						<div class="flex items-start gap-3 px-3 py-2.5">
-							{@render offer(MessageSquare, TEXT.PROMPTS, TEXT.PROMPTS_HINT)}
-						</div>
-					{/if}
+			{@render section(Wrench, `${TEXT.TOOLS} · ${view.tools.length}`, TEXT.TOOLS_HINT, toolsBody)}
+		{/if}
 
-					{#if view.tools.length > 0}
-						<div class="flex flex-col gap-2 px-3 py-2.5">
-							<div class="flex items-start gap-3">
-								{@render offer(Wrench, `${TEXT.TOOLS} · ${view.tools.length}`, TEXT.TOOLS_HINT)}
-							</div>
+		{#if view.capabilities?.server.prompts}
+			{#snippet promptsBody()}
+				<div class="flex flex-col divide-y divide-border/50 px-4 pb-1 dark:divide-border/35">
+					{#each shownPrompts as prompt (prompt.name)}
+						<Collapsible.Root>
+							<Collapsible.Trigger
+								class="group/prompt flex w-full cursor-pointer items-center gap-2 py-2.5 text-left"
+							>
+								<span class="flex min-w-0 flex-1 flex-col gap-0.5">
+									<span class="truncate font-mono text-caption">{prompt.name}</span>
 
-							<ul class="flex flex-col gap-2 pl-7">
-								{#each view.tools as tool (tool.name)}
-									<li class="flex flex-col">
-										<span class="font-mono text-caption">{tool.name}</span>
+									{#if prompt.title && prompt.title !== prompt.name}
+										<span class="truncate text-caption text-muted-foreground">
+											{prompt.title}
+										</span>
+									{/if}
+								</span>
 
-										{#if tool.description}
-											<span class="line-clamp-3 text-caption text-muted-foreground">
-												{tool.description}
-											</span>
-										{/if}
-									</li>
-								{/each}
-							</ul>
-						</div>
+								<ChevronDown
+									class="size-icon-sm shrink-0 text-muted-foreground transition-transform duration-200 ease-out-quint group-data-[state=open]/prompt:rotate-180"
+								/>
+							</Collapsible.Trigger>
+
+							<Collapsible.Content>
+								<div class="flex flex-col gap-2 pb-3 text-caption">
+									{#if prompt.description}
+										<p class="text-muted-foreground">{prompt.description}</p>
+									{/if}
+
+									{#if prompt.arguments?.length}
+										<div class="flex flex-col gap-1">
+											<span class="text-label-sm">{TEXT.PROMPT_ARGUMENTS}</span>
+
+											<ul class="flex flex-col gap-1">
+												{#each prompt.arguments as argument (argument.name)}
+													<li class="flex flex-wrap items-baseline gap-x-1.5">
+														<span class="font-mono">{argument.name}</span>
+
+														{#if argument.required}
+															<span class="text-fg-warning">{TEXT.PROMPT_REQUIRED}</span>
+														{/if}
+
+														{#if argument.description}
+															<span class="text-muted-foreground">{argument.description}</span>
+														{/if}
+													</li>
+												{/each}
+											</ul>
+										</div>
+									{/if}
+
+									{#if !prompt.description && !prompt.arguments?.length}
+										<p class="text-muted-foreground">{TEXT.PROMPT_NO_DETAILS}</p>
+									{/if}
+								</div>
+							</Collapsible.Content>
+						</Collapsible.Root>
+					{/each}
+
+					{#if prompts.length > PROMPTS_SHOWN}
+						<p class="py-2.5 text-caption text-muted-foreground">
+							{TEXT.PROMPTS_MORE(prompts.length - PROMPTS_SHOWN)}
+						</p>
 					{/if}
 				</div>
-			</section>
+			{/snippet}
+
+			{@render section(
+				MessageSquare,
+				prompts.length ? `${TEXT.PROMPTS} · ${prompts.length}` : TEXT.PROMPTS,
+				TEXT.PROMPTS_HINT,
+				promptsBody
+			)}
+		{/if}
+
+		{#if view.capabilities?.server.resources}
+			{#snippet resourcesBrowse()}
+				{#if onBrowseResources}
+					<Button onclick={onBrowseResources} size="sm" variant="outline">
+						{TEXT.BROWSE_RESOURCES}
+					</Button>
+				{/if}
+			{/snippet}
+
+			{#snippet noBody()}{/snippet}
+
+			{@render section(Database, TEXT.RESOURCES, TEXT.RESOURCES_HINT, noBody, resourcesBrowse)}
 		{/if}
 
 		{#if view.instructions}
-			<section class="flex flex-col gap-3">
-				{@render sectionTitle(TEXT.INSTRUCTIONS, TEXT.INSTRUCTIONS_HINT)}
+			<section class="flex flex-col gap-2">
+				<div class="flex flex-col px-1">
+					<h3 class="text-label">{TEXT.INSTRUCTIONS}</h3>
+
+					<p class="text-caption text-muted-foreground">{TEXT.INSTRUCTIONS_HINT}</p>
+				</div>
 
 				<p
-					class="max-h-48 overflow-y-auto rounded-lg bg-muted/50 p-3 text-caption whitespace-pre-wrap text-muted-foreground"
+					class="max-h-48 overflow-y-auto rounded-3xl bg-muted/60 px-4 py-3 text-caption whitespace-pre-wrap text-muted-foreground elevated-control dark:bg-muted/75"
 				>
 					{view.instructions}
 				</p>
 			</section>
 		{/if}
 
-		<section class="flex flex-col gap-3">
-			{@render sectionTitle(TEXT.CONNECTION)}
-
-			<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-caption">
-				{#each connectionRows as row (row.label)}
-					<dt class="text-muted-foreground">{row.label}</dt>
-
-					<dd class={['min-w-0 break-all', row.mono && 'font-mono']}>{row.value}</dd>
-				{/each}
-			</dl>
-
-			{#if view.logs.length > 0}
-				<McpConnectionLogs connectionTimeMs={view.connectionTimeMs} logs={view.logs} />
-			{/if}
-		</section>
+		{#if view.logs.length > 0}
+			<McpConnectionLogs connectionTimeMs={view.connectionTimeMs} logs={view.logs} />
+		{/if}
 
 		<div class="flex flex-wrap items-center justify-between gap-2 border-t border-border/30 pt-4">
 			<div class="flex gap-2">
-				<Button onclick={startEditing} size="sm" variant="outline">
+				<Button onclick={startEditing} size="sm" variant="secondary">
 					<Pencil />
 
 					{TEXT.EDIT}
 				</Button>
 
-				<Button disabled={view.isConnecting} onclick={view.reconnect} size="sm" variant="outline">
+				<Button disabled={view.isConnecting} onclick={view.reconnect} size="sm" variant="secondary">
 					<RefreshCw class={view.isConnecting ? 'animate-spin' : ''} />
 
 					{TEXT.RECONNECT}

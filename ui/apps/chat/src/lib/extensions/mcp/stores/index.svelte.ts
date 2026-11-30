@@ -786,6 +786,27 @@ class MCPStore implements McpHealthHost {
 		return getMcpServerLabel(server, this.getServers(), this.health.checks);
 	}
 
+	/** The prompts one connected server offers; empty when it offers none or is not connected. */
+	async getServerPrompts(serverId: string): Promise<MCPPromptInfo[]> {
+		const connection = this.connections.get(serverId);
+
+		if (!connection?.serverCapabilities?.prompts) return [];
+
+		const prompts = await MCPService.listPrompts(connection);
+
+		return prompts.map((prompt) => ({
+			arguments: prompt.arguments?.map((arg) => ({
+				description: arg.description,
+				name: arg.name,
+				required: arg.required
+			})),
+			description: prompt.description,
+			name: prompt.name,
+			serverName: serverId,
+			title: prompt.title
+		}));
+	}
+
 	getServers(): MCPServerSettingsEntry[] {
 		const raw = settingsStore.config.mcpServers;
 
@@ -1491,7 +1512,6 @@ class MCPStore implements McpHealthHost {
 
 		console.log(`[MCPStore][${serverName}] Session recovered successfully`);
 	}
-
 
 	private updateState(state: {
 		isInitializing?: boolean;

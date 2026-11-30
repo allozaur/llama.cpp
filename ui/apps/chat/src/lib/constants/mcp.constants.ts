@@ -76,7 +76,7 @@ export const MCP_TRANSPORT_ICONS: Record<MCPTransportType, Component> = {
 
 /** Plain words for an MCP server's card and details view, for people who don't know MCP. */
 export const MCP_SERVER_CARD_TEXT = {
-	ACTION_COUNT: (count: number) => `${count} ${count === 1 ? 'action' : 'actions'}`,
+	TOOL_COUNT: (count: number) => `${count} ${count === 1 ? 'tool' : 'tools'}`,
 	ADDRESS: 'Address',
 	BACK: 'MCP servers',
 	BROWSE_RESOURCES: 'Browse',
@@ -96,14 +96,19 @@ export const MCP_SERVER_CARD_TEXT = {
 	OFF: 'Off',
 	PROMPTS: 'Prompts',
 	PROMPTS_HINT: 'Ready-made prompts you can start a message with',
+	PROMPTS_MORE: (count: number) => `and ${count} more, in the chat's / menu`,
+	PROMPT_ARGUMENTS: 'Arguments',
+	PROMPT_NO_DETAILS: 'No description or arguments.',
+	PROMPT_REQUIRED: 'required',
+	CONNECTION_LOG: 'Connection log',
 	PROTOCOL_VERSION: 'Protocol version',
 	RECONNECT: 'Reconnect',
 	REMOVE: 'Remove',
 	RESOURCES: 'Files and data',
 	RESOURCES_HINT: 'Content you can attach to a message',
 	THROUGH_PROXY: 'Through llama-server',
-	TOOLS: 'Actions',
-	TOOLS_HINT: 'What the model can do with this server',
+	TOOLS: 'Tools',
+	TOOLS_HINT: 'What the model can call on this server',
 	WHAT_IT_OFFERS: 'What it offers',
 	YES: 'Yes'
 } as const;
@@ -114,6 +119,25 @@ export const MCP_STATUS_LAMP_CLASS = {
 	FAILED: 'status-lamp orb-danger',
 	OFF: 'bg-muted-foreground/50',
 	WAITING: 'status-lamp orb-warning'
+} as const;
+
+/** What a server card's sign-in row says, for an OAuth server and for the Hugging Face account. */
+export const MCP_SIGN_IN_TEXT = {
+	CANCEL: 'Cancel',
+	FINISH: 'Finish signing in',
+	FINISH_DETAIL: 'In the window that opened.',
+	HF_DETAIL: 'Lets this server act as you on the Hugging Face Hub.',
+	HF_SIGNED_IN_DETAIL: 'This server uses your Hugging Face account.',
+	HF_TITLE: 'Use your Hugging Face account',
+	REQUIRED: 'Sign in required',
+	REQUIRED_DETAIL: 'This server works only once you sign in.',
+	SIGN_IN: 'Sign in',
+	SIGN_IN_AGAIN: 'Sign in again',
+	SIGN_IN_AGAIN_DETAIL: 'To let this server use your Hugging Face account.',
+	SIGN_OUT: 'Sign out',
+	SIGNED_IN: 'Signed in',
+	signedInAs: (name: string) => `Signed in as ${name}`,
+	withHost: (host: string) => `With ${host}.`
 } as const;
 
 /** Why Enable MCP is on and read-only: llama-server runs MCP servers of its own. */
