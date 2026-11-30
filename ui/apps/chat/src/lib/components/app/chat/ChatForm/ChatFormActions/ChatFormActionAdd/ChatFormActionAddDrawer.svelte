@@ -40,6 +40,7 @@
 	import { toolsStore } from '#lib/stores/index.ts';
 	import type { ToolGroup } from '#lib/types/index.ts';
 	import { getToolDisplay } from '#lib/utils/index.ts';
+	import { page as appPage } from '$app/state';
 	import type { Component, Snippet } from 'svelte';
 
 	interface Props {
@@ -283,24 +284,16 @@
 		</InsetListRow>
 	</InsetList>
 
-	<!-- the MCP servers: the Computer first, then each remote one -->
-	{#if computerGroup || toolsPanel.otherGroups.length > 0 || toolsPanel.offGroups.length > 0}
+	<!-- the MCP servers, each with its switch -->
+	{#if toolsPanel.otherGroups.length > 0 || toolsPanel.offGroups.length > 0}
 		<InsetList>
-			{#if computerGroup}
-				<InsetListRow as="label" icon={ComputerIcon}>
-					<span class="flex-1">{computerGroup.label}</span>
-
-					{@render groupSwitch(computerGroup)}
-				</InsetListRow>
-			{/if}
-
 			{#each toolsPanel.otherGroups as group (group.key)}
 				{@render groupRow(group)}
 			{/each}
 
 			<!-- MCP servers set up but switched off: their switch turns them on -->
 			{#each toolsPanel.offGroups as group (group.key)}
-				<InsetListRow as="label" icon={Blocks}>
+				<InsetListRow as="label" icon={McpLogo}>
 					<span class="min-w-0 flex-1 truncate">{group.label}</span>
 
 					<Switch checked={false} onCheckedChange={() => void group.enable()} size="lg" />
@@ -309,16 +302,25 @@
 		</InsetList>
 	{/if}
 
-	<!-- a phone has no folder chip under the composer, so the folder is picked here -->
-	{#if computerOn && chatFormActions.onWorkingDirectoryClick}
+	<!-- the machine llama-server runs on, and the folder it works in while it is on: a phone has
+	     no folder chip under the composer -->
+	{#if computerGroup}
 		<InsetList>
-			<InsetListRow chevron icon={Folder} onclick={openWorkingDirectory}>
-				<span class="shrink-0">{ATTACHMENT_MENU_TEXT.WORKING_DIRECTORY}</span>
+			<InsetListRow as="label" icon={ComputerIcon}>
+				<span class="flex-1">{computerGroup.label}</span>
 
-				<span class="min-w-0 flex-1 truncate text-right text-body-sm text-muted-foreground">
-					{chatFormActions.workingDirectory ?? ATTACHMENT_MENU_TEXT.NONE}
-				</span>
+				{@render groupSwitch(computerGroup)}
 			</InsetListRow>
+
+			{#if computerOn && chatFormActions.onWorkingDirectoryClick}
+				<InsetListRow chevron icon={Folder} onclick={openWorkingDirectory}>
+					<span class="shrink-0">{ATTACHMENT_MENU_TEXT.WORKING_DIRECTORY}</span>
+
+					<span class="min-w-0 flex-1 truncate text-right text-body-sm text-muted-foreground">
+						{chatFormActions.workingDirectory ?? ATTACHMENT_MENU_TEXT.NONE}
+					</span>
+				</InsetListRow>
+			{/if}
 		</InsetList>
 	{/if}
 
@@ -362,7 +364,7 @@
 
 	<InsetListSplitRow
 		dimmed={toolsPanel.isGroupDisabled(group)}
-		icon={Blocks}
+		icon={McpLogo}
 		leading={favicon ? groupLogo : undefined}
 		onclick={() => push({ groupKey: group.key, id: AddSheetPage.TOOL_GROUP })}
 	>

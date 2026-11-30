@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ChatFormActionAddComputerRow from './ChatFormActionAddComputerRow.svelte';
 	import ChatFormActionAddMcpServersSubmenu from './ChatFormActionAddMcpServersSubmenu.svelte';
 	import ChatFormActionAddToolsRow from './ChatFormActionAddToolsRow.svelte';
 	import { buttonVariants } from '@ggml-org/llama-ui/ui/button';
@@ -78,7 +79,10 @@
 </script>
 
 <div class="flex items-center gap-1 {className}">
-	<DropdownMenu.Root bind:open={dropdownOpen}>
+	<DropdownMenu.Root
+		bind:open={dropdownOpen}
+		onOpenChange={(open) => open && chatFormActions.onAddMenuOpen?.()}
+	>
 		<!-- ignoreNonKeyboardFocus prevents the tooltip from flashing when the
 		     menu closes and focus returns to the trigger -->
 		<Tooltip.Root ignoreNonKeyboardFocus>
@@ -156,10 +160,13 @@
 				<span>{ATTACHMENT_MENU_TEXT.SYSTEM_MESSAGE}</span>
 			</DropdownMenu.Item>
 
-			<!-- what the chat can call: the MCP servers, the Computer first, then every tool -->
+			<!-- what the chat can call: the MCP servers, the Computer, then every tool -->
+			{#if mcpServersEnabled}
+				<ChatFormActionAddMcpServersSubmenu />
+			{/if}
 
 			{#if agenticMode.enabled}
-				<ChatFormActionAddMcpServersSubmenu {mcpServersEnabled} />
+				<ChatFormActionAddComputerRow />
 			{/if}
 
 			{#if agenticMode.enabled}

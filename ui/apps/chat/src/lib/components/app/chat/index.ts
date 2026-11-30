@@ -202,7 +202,10 @@ export { default as ChatFormActionSubmit } from './ChatForm/ChatFormActions/Chat
  */
 export { default as ChatFormActionReasoning } from './ChatForm/ChatFormActions/ChatFormActionReasoning.svelte';
 
-/** The + menu's MCP servers submenu: the Computer, then each MCP server, with their switches. */
+/** The + menu's Computer row, with its switch. */
+export { default as ChatFormActionAddComputerRow } from './ChatForm/ChatFormActions/ChatFormActionAdd/ChatFormActionAddComputerRow.svelte';
+
+/** The + menu's MCP servers submenu: each MCP server with its switch, and Manage MCP servers. */
 export { default as ChatFormActionAddMcpServersSubmenu } from './ChatForm/ChatFormActions/ChatFormActionAdd/ChatFormActionAddMcpServersSubmenu.svelte';
 
 /** The + menu's Tools row: every tool counted, opening the tools panel under the chat form. */

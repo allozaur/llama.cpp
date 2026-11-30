@@ -48,7 +48,7 @@ export interface UseToolsPanelReturn {
 /**
  * Shared reactive state and helpers for the tools panel UI.
  *
- * Used by both the desktop dropdown (`ChatFormActionAddMcpServersSubmenu`, `ChatFormActionAddToolsRow`)
+ * Used by both the desktop dropdown (`ChatFormActionAddMcpServersSubmenu`, `ChatFormActionAddComputerRow`, `ChatFormActionAddToolsRow`)
  * and the mobile drawer (`ChatFormActionAddDrawer`) to avoid
  * duplicating group filtering, checked-state derivation, and favicon logic.
  *
@@ -56,20 +56,38 @@ export interface UseToolsPanelReturn {
  * active conversation it edits that conversation's tool policy, on the
  * new-chat screen it edits the global defaults seeded into new conversations.
  */
+/** The groups a tools list shows: the tools that run in the browser are always on and not listed. */
+function listedGroups(): ToolGroup[] {
+	return toolsStore.toolGroups.filter((g) => g.source !== ToolSource.BROWSER || !!g.serverId);
+}
+
+/** Whether a group is the computer's own tools, which the Environment card lists, not the MCP servers. */
+function isComputerGroup(group: ToolGroup): boolean {
+	return (
+		!group.serverId && TOOL_SOURCE_ENVIRONMENT[group.source] === ToolEnvironment.COMPUTER
+	);
+}
+
+/**
+ * Whether the MCP servers card has a row: a server or tool group, on, or set up and switched
+ * off. The same list `otherGroups` and `offGroups` make.
+ */
+export function hasToolsPanelServers(): boolean {
+	return (
+		listedGroups().some((group) => !isComputerGroup(group)) ||
+		toolsStore.providers.some(
+			(provider) => !!provider.enableGroup && (provider.offGroups?.() ?? []).length > 0
+		)
+	);
+}
+
 export function useToolsPanel(): UseToolsPanelReturn {
 	const expandedGroups = new SvelteSet<string>();
-	// the tools that run in the browser are always on and not listed
-	const groups = $derived(
-		toolsStore.toolGroups.filter((g) => g.source !== ToolSource.BROWSER || !!g.serverId)
-	);
+	const groups = $derived(listedGroups());
 	// groups without an id are 1:1 with tool categories; a provider's tools group by id
 	const categoryGroups = $derived(groups.filter((g) => !g.serverId));
 	const providerGroups = $derived(groups.filter((g) => !!g.serverId));
-	const computerGroup = $derived(
-		categoryGroups.find(
-			(group) => TOOL_SOURCE_ENVIRONMENT[group.source] === ToolEnvironment.COMPUTER
-		)
-	);
+	const computerGroup = $derived(categoryGroups.find(isComputerGroup));
 	const providerHints = $derived(
 		toolsStore.providers.flatMap((provider) => provider.emptyHint?.() ?? [])
 	);

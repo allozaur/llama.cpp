@@ -69,6 +69,8 @@
 		/** Leaves system message mode: the button sits at the very left of the row. */
 		onSystemModeExit?: () => void;
 		onSystemPromptClick?: () => void;
+		/** Called as the + menu opens. */
+		onAddMenuOpen?: () => void;
 		onToolsClick?: () => void;
 		onWorkingDirectoryChange?: (directory: string | null) => void;
 		onWorkingDirectoryClick?: () => void;
@@ -84,6 +86,7 @@
 		isSendWaiting = false,
 		isVoiceRefining = false,
 		micWarning = null,
+		onAddMenuOpen,
 		onFilesSelect,
 		onFileUpload,
 		onMicClick,
@@ -154,6 +157,9 @@
 		},
 		get hasVisionModality() {
 			return hasVisionModality;
+		},
+		get onAddMenuOpen() {
+			return onAddMenuOpen;
 		},
 		get onFilesSelect() {
 			return onFilesSelect;

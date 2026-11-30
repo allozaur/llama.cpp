@@ -49,7 +49,7 @@
 	);
 
 	function enabledCount(group: ToolSettingsGroup): number {
-		return group.tools.filter((entry) => preferences.isToolEnabled(entry.key)).length;
+		return group.tools.filter((entry) => preferences.isToolActive(entry)).length;
 	}
 </script>
 
@@ -65,7 +65,8 @@
 {#snippet toolSwitch(entry: ToolEntry, label?: string)}
 	<Switch
 		aria-label={label}
-		checked={preferences.isToolEnabled(entry.key)}
+		checked={preferences.isToolActive(entry)}
+		disabled={preferences.isToolParentDisabled(entry)}
 		onCheckedChange={() => void preferences.toggleTool(entry.key)}
 		size="lg"
 	/>
