@@ -36,7 +36,7 @@ import type {
 
 /** Settings sections — slug is the routing identity, title is the display label. */
 export const SETTINGS_SECTIONS = {
-	AGENTIC: { slug: 'agentic', title: 'Agentic' },
+	AGENTIC: { slug: 'agentic', title: 'Agent' },
 	DEVELOPER: { slug: 'developer', title: 'Developer' },
 	DISPLAY: { slug: 'display', title: 'Display' },
 	// the slug stays: it is the routing identity, the title is what the user reads

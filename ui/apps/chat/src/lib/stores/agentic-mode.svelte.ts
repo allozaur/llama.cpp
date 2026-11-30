@@ -3,7 +3,7 @@
  *
  * A build that has them (see AGENTIC_ENABLED) always runs the agentic loop,
  * with the tools that run in the browser: they are on, and only Settings >
- * Tools lists them. Tools in the + menu, MCP and the Agentic settings show only
+ * Tools lists them. Tools in the + menu, MCP and the Agent settings show only
  * when llama-server offers the agentic features: its built-in tools or its
  * proxy, which `--agent` turns on together.
  *
