@@ -39,7 +39,7 @@
 		modelsDiscoverStore,
 		uiStore
 	} from '#lib/stores/index.ts';
-	import type { DatabaseConversation } from '#lib/types/database.js';
+	import type { DatabaseSession } from '#lib/types/database.js';
 	import type { HfModelInfo } from '#lib/types/huggingface.js';
 	import type { ConversationSearchSnippet } from '#lib/utils/conversation-search.ts';
 	import { formatRelativeTime, isIMEComposing, orgOf } from '#lib/utils/index.ts';
@@ -91,13 +91,13 @@
 	}
 
 	function chatEntry(
-		conversation: DatabaseConversation,
+		conversation: DatabaseSession,
 		snippet?: ConversationSearchSnippet
 	): SearchEntry {
 		return {
 			icon: MessageSquare,
 			id: `chat-${conversation.id}`,
-			label: conversation.name,
+			label: conversation.title,
 			meta: formatRelativeTime(conversation.lastModified),
 			pinned: conversation.pinned,
 			run: () => close(() => goto(RouterService.chat(conversation.id))),
@@ -110,7 +110,7 @@
 	);
 
 	const titleMatches = $derived(
-		recentConversations.filter((conversation) => matches(conversation.name))
+		recentConversations.filter((conversation) => matches(conversation.title))
 	);
 
 	const chatEntries = $derived(

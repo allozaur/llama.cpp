@@ -43,6 +43,7 @@ import { ChatService } from '#lib/services/index.ts';
 import { ReadMediaService } from '#lib/services/read-media.service.ts';
 import { SandboxService } from '#lib/services/sandbox.service.ts';
 import { SearchChatsService } from '#lib/services/search-chats.service.ts';
+import { SessionMetadataService } from '#lib/services/session-metadata.service.ts';
 import { ToolsService } from '#lib/services/tools.service.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { AgenticGates } from '#lib/stores/agentic/gates.svelte.ts';
@@ -494,6 +495,10 @@ class AgenticStore {
 
 			if (toolName === BuiltInTool.BROWSER_SEARCH_CHATS) {
 				return SearchChatsService.executeTool(args, conversationId);
+			}
+
+			if (toolName === BuiltInTool.BROWSER_UPDATE_SESSION) {
+				return SessionMetadataService.executeTool(args, conversationId);
 			}
 
 			if (toolName === BuiltInTool.BROWSER_READ_MEDIA) {

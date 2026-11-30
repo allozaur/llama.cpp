@@ -24,8 +24,8 @@ import {
 } from '#lib/stores/index.ts';
 import type {
 	ChatFormCommand,
-	DatabaseConversation,
 	DatabaseMessage,
+	DatabaseSession,
 	FileMentionEntry,
 	GlobEntry,
 	MCPPromptInfo,
@@ -229,11 +229,11 @@ export const routerModels: ModelOption[] = [
 	{ capabilities: [], id: 'gemma-3-4b', model: 'google/gemma-3-4b-it-GGUF', name: 'gemma-3-4b-it' }
 ];
 
-export const conversation: DatabaseConversation = {
+export const conversation: DatabaseSession = {
 	currNode: 'a2',
 	id: CONVERSATION_ID,
 	lastModified: Date.now(),
-	name: 'Story conversation'
+	title: 'Story conversation'
 };
 
 /** A short user/assistant exchange whose last turn used `promptTokens` of context. */
@@ -277,7 +277,7 @@ export function conversationMessages(promptTokens: number, outputTokens = 512): 
 
 /** Store state a story needs; every field left out keeps the current value. */
 export interface StoreSeed {
-	activeConversation?: DatabaseConversation | null;
+	activeConversation?: DatabaseSession | null;
 	activeMessages?: DatabaseMessage[];
 	config?: Record<string, unknown>;
 	globSearch?: (params: Record<string, unknown>) => Promise<Record<string, unknown>>;

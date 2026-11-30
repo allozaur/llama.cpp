@@ -136,7 +136,7 @@
 </script>
 
 <svelte:head>
-	<title>{conversationsStore.activeConversation?.name || 'Chat'} - {APP_NAME}</title>
+	<title>{conversationsStore.activeConversation?.title || 'Chat'} - {APP_NAME}</title>
 </svelte:head>
 
 <DialogModelNotAvailable

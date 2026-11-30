@@ -105,6 +105,35 @@ export function formatRelativeTime(timestamp: number): string {
 	return new Date(timestamp).toLocaleDateString();
 }
 
+/**
+ * Compact age stamp for a row of a list, e.g. `12m`, `8h`, `3d`, then `Feb 3`
+ * and `Feb 3, 2025` once the day of the week stops being the useful fact.
+ *
+ * @param timestamp - Epoch milliseconds in the past
+ * @returns An age no wider than a few characters
+ */
+export function formatCompactAge(timestamp: number): string {
+	const elapsedSeconds = (Date.now() - timestamp) / MS_PER_SECOND;
+
+	if (elapsedSeconds < SECONDS_PER_MINUTE) return 'now';
+
+	if (elapsedSeconds < SECONDS_PER_HOUR)
+		return `${Math.floor(elapsedSeconds / SECONDS_PER_MINUTE)}m`;
+
+	if (elapsedSeconds < SECONDS_PER_DAY) return `${Math.floor(elapsedSeconds / SECONDS_PER_HOUR)}h`;
+
+	if (elapsedSeconds < RELATIVE_TIME_MAX_DAYS * SECONDS_PER_DAY) {
+		return `${Math.floor(elapsedSeconds / SECONDS_PER_DAY)}d`;
+	}
+
+	const date = new Date(timestamp);
+	const options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' };
+
+	if (date.getFullYear() !== new Date().getFullYear()) options.year = 'numeric';
+
+	return date.toLocaleDateString(undefined, options);
+}
+
 function pad2(value: number): string {
 	return String(value).padStart(2, '0');
 }

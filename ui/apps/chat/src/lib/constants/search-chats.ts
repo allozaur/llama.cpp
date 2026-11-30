@@ -54,7 +54,7 @@ export const SEARCH_CHATS_DATE_TIME_REGEX =
 
 const DESCRIPTION = `Find and read the user's other saved chats (read-only). The current chat is hidden, you already see it.
 Returns chats, each with messages from what the user saw: user and assistant text only (tool output is skipped), numbered #1..#N in chat order. Dates are in the user's local time.
-- List chats: limit_messages=0 gives one line per chat (title, conv_id, date); raise limit_chats and page with offset_chats.
+- List chats: limit_messages=0 gives one line per chat (title, conv_id, updated, and its summary and working directory when set); raise limit_chats and page with offset_chats.
 - Find chats: by_matches=["%paris%", "%eiffel%"] matches the title or any message (case-insensitive, % = any text, _ = one char, no % means "contains"). A chat matches if any pattern does. For AND within a message use "%a%b%" (order matters, add "%b%a%" for either order).
 - Read chats: by_conv_ids=["<conv_id>"] with message_selection "latest" (default) or "earliest".
 - Time range: from_timestamp (inclusive) and to_timestamp (exclusive), ISO 8601 like 2026-11-10 or 2026-11-10T14:30, local time. Only messages in the range are searched and shown, and only chats with messages in it are returned. With from_timestamp, message_selection defaults to "earliest".

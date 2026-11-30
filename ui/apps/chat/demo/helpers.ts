@@ -138,11 +138,11 @@ export async function importTraces(page: Page, file: string): Promise<void> {
 	});
 }
 
-/** The app's IndexedDB database and its conversations store, which a demo seeds. */
+/** The app's IndexedDB database and its sessions store, which a demo seeds. */
 const DEMO_DATABASE = 'LlamaUi';
-const DEMO_CONVERSATIONS_STORE = 'conversations';
+const DEMO_SESSIONS_STORE = 'sessions';
 const HOUR_MS = 3_600_000;
-/** Names of the seeded conversations, repeated when a demo asks for more. */
+/** Names of the seeded sessions, repeated when a demo asks for more. */
 const DEMO_CHAT_NAMES = [
 	'Plan a trip to Lisbon',
 	'Explain tail recursion',
@@ -154,7 +154,7 @@ const DEMO_CHAT_NAMES = [
 	'Meal plan for the week'
 ];
 
-/** Adds `count` empty conversations to the library, so a list has enough chats to fold. */
+/** Adds `count` empty sessions to the library, so a list has enough chats to fold. */
 async function seedChats(page: Page, count: number): Promise<void> {
 	await page.goto('/');
 	await page
@@ -174,7 +174,7 @@ async function seedChats(page: Page, count: number): Promise<void> {
 					currNode: null,
 					id: `demo-chat-${i}`,
 					lastModified: Date.now() - i * hourMs,
-					name: names[i % names.length]
+					title: names[i % names.length]
 				});
 			}
 
@@ -185,7 +185,7 @@ async function seedChats(page: Page, count: number): Promise<void> {
 			database: DEMO_DATABASE,
 			hourMs: HOUR_MS,
 			names: DEMO_CHAT_NAMES,
-			store: DEMO_CONVERSATIONS_STORE,
+			store: DEMO_SESSIONS_STORE,
 			total: count
 		}
 	);

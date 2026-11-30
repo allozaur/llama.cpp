@@ -17,7 +17,7 @@ import { DatabaseService } from '#lib/services/database.service.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { mcpStore } from '#lib/stores/mcp/index.svelte.ts';
 import { toolsStore } from '#lib/stores/tools.svelte.ts';
-import type { DatabaseConversation, ToolEntry, ToolGroup } from '#lib/types/index.ts';
+import type { DatabaseSession, ToolEntry, ToolGroup } from '#lib/types/index.ts';
 
 /** Load reasoning effort default from localStorage, DEFAULT defers to the server */
 function loadReasoningEffortDefault(): ReasoningEffort {
@@ -45,9 +45,9 @@ function saveReasoningEffortDefault(effort: ReasoningEffort): void {
  * conversationsStore implements this structurally.
  */
 export interface ConversationsPreferencesHost {
-	activeConversation: DatabaseConversation | null;
-	conversations: DatabaseConversation[];
-	applyConversationUpdate(id: string, updates: Partial<DatabaseConversation>): void;
+	activeConversation: DatabaseSession | null;
+	conversations: DatabaseSession[];
+	applyConversationUpdate(id: string, updates: Partial<DatabaseSession>): void;
 }
 
 /**
@@ -55,7 +55,7 @@ export interface ConversationsPreferencesHost {
  * defaults when there is no conversation. An existing row with an unset
  * field has an empty policy, not a fallback to defaults.
  */
-function buildDisabledTools(conv: DatabaseConversation | null): Set<string> {
+function buildDisabledTools(conv: DatabaseSession | null): Set<string> {
 	return new Set(conv ? (conv.disabledTools ?? []) : [...toolsStore.disabledTools]);
 }
 
@@ -64,7 +64,7 @@ function buildDisabledTools(conv: DatabaseConversation | null): Set<string> {
  * global defaults when there is no conversation. An existing row with an
  * unset field has an empty policy, not a fallback to defaults.
  */
-function buildDisabledToolCategories(conv: DatabaseConversation | null): Set<ToolSource> {
+function buildDisabledToolCategories(conv: DatabaseSession | null): Set<ToolSource> {
 	return new Set(
 		conv ? (conv.disabledToolCategories ?? []) : [...toolsStore.disabledToolCategories]
 	);
@@ -238,7 +238,7 @@ export class ConversationPreferences {
 			cwd: trimmed
 		});
 
-		await DatabaseService.updateConversation(id, {
+		await DatabaseService.updateSession(id, {
 			cwd: trimmed
 		});
 
@@ -264,13 +264,13 @@ export class ConversationPreferences {
 			reasoningEffort: effort
 		});
 
-		await DatabaseService.updateConversation(this.host.activeConversation.id, {
+		await DatabaseService.updateSession(this.host.activeConversation.id, {
 			reasoningEffort: effort
 		});
 	}
 
 	async toggleCategory(source: ToolSource): Promise<void> {
-		const conv: DatabaseConversation | null = this.host.activeConversation;
+		const conv: DatabaseSession | null = this.host.activeConversation;
 
 		if (!conv) {
 			toolsStore.toggleCategory(source);
@@ -299,7 +299,7 @@ export class ConversationPreferences {
 	}
 
 	async toggleTool(key: string): Promise<void> {
-		const conv: DatabaseConversation | null = this.host.activeConversation;
+		const conv: DatabaseSession | null = this.host.activeConversation;
 
 		if (!conv) {
 			toolsStore.toggleTool(key);
@@ -324,7 +324,7 @@ export class ConversationPreferences {
 
 		this.host.applyConversationUpdate(conv.id, { disabledToolCategories });
 
-		await DatabaseService.updateConversation(conv.id, { disabledToolCategories });
+		await DatabaseService.updateSession(conv.id, { disabledToolCategories });
 	}
 
 	private async persistDisabledTools(disabled: Set<string>): Promise<void> {
@@ -336,6 +336,6 @@ export class ConversationPreferences {
 
 		this.host.applyConversationUpdate(conv.id, { disabledTools });
 
-		await DatabaseService.updateConversation(conv.id, { disabledTools });
+		await DatabaseService.updateSession(conv.id, { disabledTools });
 	}
 }

@@ -66,7 +66,7 @@
 		});
 
 		return {
-			commitMessage: TEXT.commitMessage(trace.conv.name),
+			commitMessage: TEXT.commitMessage(trace.conv.title),
 			content: ConversationTransferService.serializeSessionToJsonl(trace),
 			path: ConversationTransferService.generateConversationFilename(trace.conv, trace.messages),
 			preview: buildTracePreview(trace)
@@ -82,6 +82,6 @@
 		onCopyLink={(url) => void copyToClipboard(url, TEXT.LINK_COPIED)}
 		onShared={() => toast.success(TEXT.SHARED)}
 		{scopes}
-		subject={conversation ? TEXT.subject(conversation.name) : TEXT.SUBJECT_FALLBACK}
+		subject={conversation ? TEXT.subject(conversation.title) : TEXT.SUBJECT_FALLBACK}
 	/>
 {/if}

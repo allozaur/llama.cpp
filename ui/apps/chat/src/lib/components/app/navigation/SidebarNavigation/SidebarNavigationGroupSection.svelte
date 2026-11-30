@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { sidebarRowNeedsAttention } from './sidebar-row.ts';
 	import SidebarNavigationDropZone from './SidebarNavigationDropZone.svelte';
 	import SidebarNavigationSectionHeading from './SidebarNavigationSectionHeading.svelte';
 	import SidebarNavigationShowMore from './SidebarNavigationShowMore.svelte';
@@ -23,7 +24,7 @@
 		sidebarDragStore,
 		uiStore
 	} from '#lib/stores/index.ts';
-	import type { DatabaseConversation, Group, MenuAction } from '#lib/types/index.ts';
+	import type { DatabaseSession, Group, MenuAction } from '#lib/types/index.ts';
 	import type { ConversationTreeItem } from '#lib/utils/index.ts';
 	import type { Snippet } from 'svelte';
 	import { slide } from 'svelte/transition';
@@ -34,7 +35,7 @@
 		/** The group's chats, forks nested under their parents. */
 		items: ConversationTreeItem[];
 		/** Row renderer from the list, which owns the per-chat actions. */
-		conversationRow: Snippet<[DatabaseConversation, number]>;
+		conversationRow: Snippet<[DatabaseSession, number]>;
 	}
 
 	let { class: className = '', conversationRow, group, items }: Props = $props();
@@ -46,11 +47,24 @@
 	let sectionId = $derived(`${SIDEBAR_SECTION_IDS.GROUP_PREFIX}${group.id}`);
 	let open = $derived(uiStore.isSidebarSectionOpen(sectionId));
 	let expanded = $derived(uiStore.isSidebarSectionExpanded(sectionId));
+	let activeConvId = $derived(conversationsStore.activeConversation?.id ?? '');
+	// a dragged chat leaves its section until it is dropped somewhere
+	let droppableItems = $derived(
+		items.filter(({ conversation }) => conversation.id !== sidebarDragStore.convId)
+	);
 	let shownItems = $derived.by(() => {
-		// a dragged chat leaves its section until it is dropped somewhere
-		const shown = items.filter(({ conversation }) => conversation.id !== sidebarDragStore.convId);
+		if (expanded) return droppableItems;
 
-		return expanded ? shown : shown.slice(0, SIDEBAR_SECTION_PREVIEW_COUNT);
+		// folded, the section keeps its preview plus any chat the user can only
+		// reach from here: the open one, one generating or waiting on them, one unread
+		const preview = droppableItems.slice(0, SIDEBAR_SECTION_PREVIEW_COUNT);
+		const kept = droppableItems
+			.slice(SIDEBAR_SECTION_PREVIEW_COUNT)
+			.filter(({ conversation }) =>
+				sidebarRowNeedsAttention(conversation, conversation.id === activeConvId)
+			);
+
+		return [...preview, ...kept];
 	});
 
 	async function startChat() {
@@ -153,7 +167,7 @@
 					</li>
 				{/each}
 
-				{#if items.length > SIDEBAR_SECTION_PREVIEW_COUNT}
+				{#if droppableItems.length > shownItems.length}
 					<!-- only an opened section is long enough for its row to need to stick -->
 					<li class={expanded ? SIDEBAR_SHOW_MORE_ROW_CLASS : 'p-0'}>
 						<SidebarNavigationShowMore

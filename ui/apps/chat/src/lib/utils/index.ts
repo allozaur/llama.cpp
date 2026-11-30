@@ -119,6 +119,7 @@ export {
 
 // Formatting utilities
 export {
+	formatCompactAge,
 	formatFileSize,
 	formatParameters,
 	formatNumber,
