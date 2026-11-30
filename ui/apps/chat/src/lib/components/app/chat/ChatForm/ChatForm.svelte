@@ -13,6 +13,7 @@
 		ChatFormCurrentWorkingDirectory,
 		ChatFormInput,
 		ChatFormInputFileInputInvisible,
+		ChatFormPermissionMode,
 		ChatFormPickers,
 		ChatFormSystemMessageAttachment,
 		ChatFormSystemMessageChip,
@@ -31,6 +32,7 @@
 		ICON_CLASS_DEFAULT,
 		OPEN_OVERLAY_SELECTOR,
 		SETTING_CONFIG_DEFAULT,
+		SETTINGS_KEYS,
 		SYSTEM_MESSAGE_PLACEHOLDER,
 		VOICE_EDITOR_SELECTOR
 	} from '#lib/constants/index.ts';
@@ -39,7 +41,8 @@
 		KeyboardKey,
 		MessageRole,
 		MimeTypeText,
-		SpecialFileType
+		SpecialFileType,
+		ToolSource
 	} from '#lib/enums/index.ts';
 	import { type ComposerHandle, extensions } from '#lib/extensions/index.ts';
 	import { useChatFormExpansion } from '#lib/hooks/use-chat-form-expansion.svelte.ts';
@@ -193,9 +196,13 @@
 
 		return content && content.trim() && content !== SYSTEM_MESSAGE_PLACEHOLDER ? content : null;
 	});
-	let systemMessageChip = $derived(
-		conversationsStore.activeConversation ? systemMessage?.content : undefined
-	);
+	// only one written for this chat: the global one from Settings needs no reminder
+	let systemMessageChip = $derived.by(() => {
+		const content = conversationsStore.activeConversation ? systemMessage?.content : undefined;
+		const globalContent = String(settingsStore.config[SETTINGS_KEYS.SYSTEM_MESSAGE] ?? '');
+
+		return content && content.trim() !== globalContent.trim() ? content : undefined;
+	});
 
 	// the card eases only while the agent controls swap places; a route change, a new chat or the
 	// first measurement put it where it belongs at once
@@ -251,6 +258,10 @@
 	// On a desktop the folder shows under the form while its tools are on, set or not, and the
 	// + menu repeats it. A phone has no chip: a chat shows the folder in its header (see
 	// ChatScreenMobileHeader), and a new chat, which has no header yet, in the + menu
+	// only tools beyond the browser's own ever wait for an approval
+	let showPermissionMode = $derived(
+		toolsStore.toolGroups.some((group) => group.source !== ToolSource.BROWSER)
+	);
 	let showWorkingDirectoryChip = $derived(showWorkingDirectory && !deviceStore.isMobile);
 	let isWorkingDirectoryInAddMenu = $derived(
 		showWorkingDirectory && (!deviceStore.isMobile || !conversationsStore.activeConversation)
@@ -1017,8 +1028,8 @@
 
 	<!-- The chips sit under the card. On a new chat, where the page centres the form, they
 	     hang below it and take no room: the card stays where it is as they come and go. Writing a
-	     system message is about that message alone, so the folder, the model and its context step
-	     out with it -->
+	     system message is about that message alone, so the folder, the approvals, the model and its
+	     context step out with it -->
 	{#if !systemMode}
 		<!-- the row under the card keeps its room whether its agent controls show or not, so the
 		     messages above never move: in plain chat the card slides down into that room instead
@@ -1068,8 +1079,13 @@
 					</div>
 				{/if}
 
-				<!-- across from the folder: the model and its context; both fade in and out together -->
+				<!-- across from the folder: the approvals while the Computer is on, the model and its
+				     context; all of them fade in and out together -->
 				<div {...agentItem} class="ml-auto flex items-center gap-0.5">
+					{#if showPermissionMode}
+						<ChatFormPermissionMode {disabled} />
+					{/if}
+
 					{#if isModelSelectorShown && !deviceStore.isMobile}
 						<!-- the reasoning effort sits in the model picker, under the models -->
 						<div class="flex">

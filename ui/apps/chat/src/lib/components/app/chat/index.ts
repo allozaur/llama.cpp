@@ -202,6 +202,9 @@ export { default as ChatFormActionSubmit } from './ChatForm/ChatFormActions/Chat
  */
 export { default as ChatFormActionReasoning } from './ChatForm/ChatFormActions/ChatFormActionReasoning.svelte';
 
+/** The tool permission mode under the composer: its name, opening a menu of the modes. */
+export { default as ChatFormPermissionMode } from './ChatForm/ChatFormPermissionMode/ChatFormPermissionMode.svelte';
+
 /** The + menu's Computer row, with its switch. */
 export { default as ChatFormActionAddComputerRow } from './ChatForm/ChatFormActions/ChatFormActionAdd/ChatFormActionAddComputerRow.svelte';
 
