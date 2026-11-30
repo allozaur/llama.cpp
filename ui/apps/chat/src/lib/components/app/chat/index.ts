@@ -202,16 +202,11 @@ export { default as ChatFormActionSubmit } from './ChatForm/ChatFormActions/Chat
  */
 export { default as ChatFormActionReasoning } from './ChatForm/ChatFormActions/ChatFormActionReasoning.svelte';
 
-/**
- * **ChatFormActionAddToolsSubmenu** - The + menu's Tools row
- *
- * Shows how many tools are on and opens the tools panel under the chat form.
- */
+/** The + menu's MCP servers submenu: the Computer, then each MCP server, with their switches. */
 export { default as ChatFormActionAddMcpServersSubmenu } from './ChatForm/ChatFormActions/ChatFormActionAdd/ChatFormActionAddMcpServersSubmenu.svelte';
-export { default as ChatFormActionAddToolsSubmenu } from './ChatForm/ChatFormActions/ChatFormActionAdd/ChatFormActionAddToolsSubmenu.svelte';
 
-/** The + menu's MCP Servers row: a switch per connected server, while Enable MCP is on. */
-export { default as ChatFormActionAddMcpServersSubmenu } from './ChatForm/ChatFormActions/ChatFormActionAdd/ChatFormActionAddMcpServersSubmenu.svelte';
+/** The + menu's Tools row: every tool counted, opening the tools panel under the chat form. */
+export { default as ChatFormActionAddToolsRow } from './ChatForm/ChatFormActions/ChatFormActionAdd/ChatFormActionAddToolsRow.svelte';
 
 /**
  * Compact context-usage gauge with per-turn and cumulative breakdown in the tooltip.

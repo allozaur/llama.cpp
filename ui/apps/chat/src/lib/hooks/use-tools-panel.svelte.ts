@@ -5,6 +5,13 @@ import { conversationsStore, toolsStore } from '#lib/stores/index.ts';
 import type { ToolEntry, ToolGroup } from '#lib/types/index.ts';
 import { SvelteSet } from 'svelte/reactivity';
 
+export interface ToolsPanelOffGroup {
+	enable: () => Promise<void>;
+	icon: string | null;
+	key: string;
+	label: string;
+}
+
 export interface UseToolsPanelReturn {
 	readonly expandedGroups: SvelteSet<string>;
 	readonly categoryGroups: ToolGroup[];
@@ -12,11 +19,18 @@ export interface UseToolsPanelReturn {
 	/** What each tool provider says while there is no tool to list. */
 	readonly providerHints: ToolProviderEmptyHint[];
 	readonly totalToolCount: number;
+	/**
+	 * Every tool a chat can have, the built-in ones and the MCP servers' included, and how many
+	 * of them are on: what the Tools panel lists, counted for the row that opens it.
+	 */
+	readonly allToolCounts: { enabled: number; total: number };
 	readonly noToolsInfoMessage: string | null;
 	/** The tools of the machine llama-server runs on: the Computer section of the + menu. */
 	readonly computerGroup: ToolGroup | undefined;
 	/** Every other group listed: MCP servers' and custom tools. */
 	readonly otherGroups: ToolGroup[];
+	/** MCP servers set up but switched off: listed with their switch off, turned on by `enable`. */
+	readonly offGroups: ToolsPanelOffGroup[];
 	isGroupChecked(group: ToolGroup): boolean;
 	getEnabledToolCount(group: ToolGroup): number;
 	getGroupCheckState(group: ToolGroup): { checked: boolean; indeterminate: boolean };
@@ -34,7 +48,7 @@ export interface UseToolsPanelReturn {
 /**
  * Shared reactive state and helpers for the tools panel UI.
  *
- * Used by both the desktop dropdown (`ChatFormActionAddToolsSubmenu`)
+ * Used by both the desktop dropdown (`ChatFormActionAddMcpServersSubmenu`, `ChatFormActionAddToolsRow`)
  * and the mobile drawer (`ChatFormActionAddDrawer`) to avoid
  * duplicating group filtering, checked-state derivation, and favicon logic.
  *
@@ -59,7 +73,28 @@ export function useToolsPanel(): UseToolsPanelReturn {
 	const providerHints = $derived(
 		toolsStore.providers.flatMap((provider) => provider.emptyHint?.() ?? [])
 	);
+	// groups a provider has set up but switched off, each with what turns it on
+	const offGroups = $derived(
+		toolsStore.providers.flatMap((provider) =>
+			provider.enableGroup
+				? (provider.offGroups?.() ?? []).map((group) => ({
+						enable: () => provider.enableGroup!(group.groupId),
+						icon: provider.groupIcon?.(group.groupId) ?? null,
+						key: `${provider.source}:${group.groupId}`,
+						label: group.label
+					}))
+				: []
+		)
+	);
 	const totalToolCount = $derived(groups.reduce((n, g) => n + g.tools.length, 0));
+	const allToolCounts = $derived.by(() => {
+		const all = toolsStore.toolGroups;
+
+		return {
+			enabled: all.reduce((n, group) => n + getEnabledToolCount(group), 0),
+			total: all.reduce((n, group) => n + group.tools.length, 0)
+		};
+	});
 	const noToolsInfoMessage = $derived.by(() => {
 		if (toolsStore.loading) return null;
 
@@ -150,6 +185,9 @@ export function useToolsPanel(): UseToolsPanelReturn {
 	}
 
 	return {
+		get allToolCounts() {
+			return allToolCounts;
+		},
 		get categoryGroups() {
 			return categoryGroups;
 		},
@@ -167,6 +205,9 @@ export function useToolsPanel(): UseToolsPanelReturn {
 		isToolParentDisabled,
 		get noToolsInfoMessage() {
 			return noToolsInfoMessage;
+		},
+		get offGroups() {
+			return offGroups;
 		},
 		get otherGroups() {
 			return [...categoryGroups, ...providerGroups].filter((group) => group !== computerGroup);

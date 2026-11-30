@@ -5,19 +5,36 @@
 	import {
 		ATTACHMENT_MENU_TEXT,
 		ICON_CLASS_DEFAULT,
-		SETTINGS_SECTION_SLUGS
+		SETTINGS_SECTION_SLUGS,
+		TOOL_ENVIRONMENT_UI
 	} from '#lib/constants/index.ts';
+	import { ToolEnvironment } from '#lib/enums/index.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
 	import { toolsStore, uiStore } from '#lib/stores/index.ts';
 
+	interface Props {
+		/** The Enable MCP setting: without it only the Computer is listed. */
+		mcpServersEnabled: boolean;
+	}
+
+	let { mcpServersEnabled }: Props = $props();
+
+	const ComputerIcon = TOOL_ENVIRONMENT_UI[ToolEnvironment.COMPUTER].icon;
+
 	const toolsPanel = useToolsPanel();
 
-	// every group that is not the computer's: MCP servers
-	const mcpServers = $derived(toolsPanel.otherGroups);
+	// the Computer is an MCP server too, the one llama-server brings: it leads the list
+	const computer = $derived(toolsPanel.computerGroup);
+	const mcpServers = $derived([
+		...(computer ? [computer] : []),
+		...(mcpServersEnabled ? toolsPanel.otherGroups : [])
+	]);
+	// MCP servers set up but switched off: listed too, their switch off
+	const offMcpServers = $derived(mcpServersEnabled ? toolsPanel.offGroups : []);
 </script>
 
 <!-- with no MCP server yet there is nothing to switch: the row goes to where one is added -->
-{#if mcpServers.length === 0}
+{#if mcpServers.length + offMcpServers.length === 0 && mcpServersEnabled}
 	<DropdownMenu.Item
 		class="flex cursor-pointer items-center gap-2"
 		onSelect={() => uiStore.openSettingsSection(SETTINGS_SECTION_SLUGS.EXTENSIONS)}
@@ -26,7 +43,7 @@
 
 		<span>{ATTACHMENT_MENU_TEXT.ADD_MCP_SERVERS}</span>
 	</DropdownMenu.Item>
-{:else}
+{:else if mcpServers.length + offMcpServers.length > 0}
 	<DropdownMenu.Sub onOpenChange={(open) => open && toolsPanel.handleOpen()}>
 		<DropdownMenu.SubTrigger class="flex cursor-pointer items-center gap-2">
 			<Blocks class={ICON_CLASS_DEFAULT} />
@@ -48,7 +65,11 @@
 					{@const GroupIdentity = toolsStore.getGroupIdentity(group)}
 					{@const favicon = toolsStore.getGroupIcon(group)}
 
-					{#if GroupIdentity && group.serverId}
+					{#if group === computer}
+						<ComputerIcon class="{ICON_CLASS_DEFAULT} shrink-0" />
+
+						<span class="min-w-0 flex-1 truncate">{group.label}</span>
+					{:else if GroupIdentity && group.serverId}
 						<!-- the identity draws the logo and the name itself -->
 						<span class="flex min-w-0 flex-1">
 							<GroupIdentity groupId={group.serverId} label={group.label} />
@@ -71,14 +92,36 @@
 				</DropdownMenu.Item>
 			{/each}
 
-			<DropdownMenu.Separator />
+			{#each offMcpServers as group (group.key)}
+				<DropdownMenu.Item
+					class="flex cursor-pointer items-center gap-2"
+					onSelect={(event) => {
+						event.preventDefault();
+						void group.enable();
+					}}
+				>
+					{#if group.icon}
+						<img alt="" class="{ICON_CLASS_DEFAULT} shrink-0 rounded-sm" src={group.icon} />
+					{:else}
+						<Blocks class="{ICON_CLASS_DEFAULT} shrink-0" />
+					{/if}
 
-			<DropdownMenu.Item
-				class="cursor-pointer"
-				onSelect={() => uiStore.openSettingsSection(SETTINGS_SECTION_SLUGS.EXTENSIONS)}
-			>
-				<span>{ATTACHMENT_MENU_TEXT.MANAGE_MCP_SERVERS}</span>
-			</DropdownMenu.Item>
+					<span class="min-w-0 flex-1 truncate">{group.label}</span>
+
+					<Switch checked={false} class="pointer-events-none" tabindex={-1} />
+				</DropdownMenu.Item>
+			{/each}
+
+			{#if mcpServersEnabled}
+				<DropdownMenu.Separator />
+
+				<DropdownMenu.Item
+					class="cursor-pointer"
+					onSelect={() => uiStore.openSettingsSection(SETTINGS_SECTION_SLUGS.EXTENSIONS)}
+				>
+					<span>{ATTACHMENT_MENU_TEXT.MANAGE_MCP_SERVERS}</span>
+				</DropdownMenu.Item>
+			{/if}
 		</DropdownMenu.SubContent>
 	</DropdownMenu.Sub>
 {/if}
