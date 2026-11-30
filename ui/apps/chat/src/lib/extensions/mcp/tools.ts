@@ -207,6 +207,16 @@ const toolProvider: ToolProvider = {
 		sentence: 'To see connector tools, add or enable a connector.',
 		toolsLabel: 'MCP Tools'
 	}),
+	async enableGroup(serverId) {
+		const server = mcpStore.getServerById(serverId);
+
+		if (!server) return;
+
+		mcpStore.updateServer(serverId, { enabled: true });
+		// connect now, so the tools are on offer right away
+		await mcpStore.runHealthCheck({ ...server, enabled: true }, true);
+		enableAllToolsForServer(serverId);
+	},
 	entries: listTools,
 	async execute(call, signal) {
 		if (isLlamaServerMcpTool(call.name)) {
@@ -224,6 +234,13 @@ const toolProvider: ToolProvider = {
 	groupIcon: (serverId) => mcpStore.getServerFavicon(serverId),
 	groupIdentity: McpToolGroupIdentity,
 	isConfigured: () => mcpStore.hasEnabledServers() || llamaServerMcpServers().length > 0,
+	offGroups: () =>
+		mcpStore.isFeatureEnabled
+			? mcpStore
+					.getServers()
+					.filter((server) => !server.enabled && server.url.trim())
+					.map((server) => ({ groupId: server.id, label: mcpStore.getServerLabel(server) }))
+			: [],
 	/**
 	 * Initialize every settings-enabled server. The tools store filters by the
 	 * policy afterwards, so switching policies never re-initializes connections.

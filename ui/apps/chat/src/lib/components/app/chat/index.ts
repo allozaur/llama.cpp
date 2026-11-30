@@ -199,28 +199,11 @@ export { default as ChatFormActionSubmit } from './ChatForm/ChatFormActions/Chat
  */
 export { default as ChatFormActionReasoning } from './ChatForm/ChatFormActions/ChatFormActionReasoning.svelte';
 
-/**
- * Dropdown submenu for managing tool permissions in the chat form.
- *
- * Displays a collapsible list of available tools organized by group (Built-in / JSON Schema).
- * Each group can be expanded to show individual tools with checkboxes for enabling/disabling.
- * Provides bulk enable/disable controls per group and shows enabled/total tool counts.
- * Opens the tools panel on the server when the menu opens.
- *
- * Features:
- * - Grouped tools with collapsible sections
- * - Group favicon display (MCP server icons)
- * - Per-group and per-tool toggle checkboxes
- * - Loading/error states for tool discovery
- * - Integration with toolsPanel for state management
- *
- * @example
- * ```svelte
- * <ChatFormActionAddToolsSubmenu />
- * ```
- */
+/** The + menu's Connectors submenu: the Computer, then each connector, with their switches. */
 export { default as ChatFormActionAddConnectorsSubmenu } from './ChatForm/ChatFormActions/ChatFormActionAdd/ChatFormActionAddConnectorsSubmenu.svelte';
-export { default as ChatFormActionAddToolsSubmenu } from './ChatForm/ChatFormActions/ChatFormActionAdd/ChatFormActionAddToolsSubmenu.svelte';
+
+/** The + menu's Tools row: every tool counted, opening the tools panel under the chat form. */
+export { default as ChatFormActionAddToolsRow } from './ChatForm/ChatFormActions/ChatFormActionAdd/ChatFormActionAddToolsRow.svelte';
 
 /**
  * Compact context-usage gauge with per-turn and cumulative breakdown in the tooltip.

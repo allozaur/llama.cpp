@@ -1,6 +1,6 @@
 <script lang="ts">
 	import ChatFormActionAddConnectorsSubmenu from './ChatFormActionAddConnectorsSubmenu.svelte';
-	import ChatFormActionAddToolsSubmenu from './ChatFormActionAddToolsSubmenu.svelte';
+	import ChatFormActionAddToolsRow from './ChatFormActionAddToolsRow.svelte';
 	import { buttonVariants } from '@ggml-org/llama-ui/ui/button';
 	import * as DropdownMenu from '@ggml-org/llama-ui/ui/dropdown-menu';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
@@ -154,23 +154,18 @@
 				<span>{ATTACHMENT_MENU_TEXT.SYSTEM_MESSAGE}</span>
 			</DropdownMenu.Item>
 
-			<!-- the other tool groups: connectors such as MCP servers, switched as a group -->
-			{#if connectorsEnabled}
-				<DropdownMenu.Separator />
+			<!-- what the chat can call: the connectors, the Computer first, then every tool -->
 
-				<ChatFormActionAddConnectorsSubmenu />
+			{#if agenticMode.enabled}
+				<ChatFormActionAddConnectorsSubmenu {connectorsEnabled} />
+			{/if}
 
-				<!-- the computer: its switch, and what it opens up while it is on -->
-				<ChatFormActionAddToolsSubmenu
+			{#if agenticMode.enabled}
+				<ChatFormActionAddToolsRow
 					onTools={() => {
 						// the panel takes the focus, not the menu's trigger
 						suppressCloseAutoFocus = true;
 						chatFormActions.onToolsClick?.();
-					}}
-					onWorkingDirectory={() => {
-						// the picker takes the focus, not the menu's trigger
-						suppressCloseAutoFocus = true;
-						chatFormActions.onWorkingDirectoryClick?.();
 					}}
 				/>
 			{/if}

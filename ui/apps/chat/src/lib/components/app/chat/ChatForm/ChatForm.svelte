@@ -176,11 +176,10 @@
 	// a system message is the same whichever model answers: its editor offers no selector
 	let isModelSelectorShown = $derived(showModelSelector && !systemMode);
 	let showWorkingDirectory = $derived(conversationsStore.preferences.hasEnabledCwdTools());
-	// On a desktop the folder shows under the composer only while the Computer is on, the same
-	// switch that shows it in the + menu's Computer section. A phone has no chip: a chat shows the
+	// On a desktop the folder shows under the composer while the Computer is on, set or not. A phone has no chip: a chat shows the
 	// folder in its header (see ChatScreenMobileHeader), and a new chat, which has no header yet,
 	// in the + menu
-	let showWorkingDirectoryChip = $derived(showWorkingDirectory && !!cwd && !deviceStore.isMobile);
+	let showWorkingDirectoryChip = $derived(showWorkingDirectory && !deviceStore.isMobile);
 	let isWorkingDirectoryInAddMenu = $derived(
 		showWorkingDirectory && (!deviceStore.isMobile || !conversationsStore.activeConversation)
 	);

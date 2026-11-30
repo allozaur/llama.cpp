@@ -119,9 +119,8 @@
 	const toolsPanel = useToolsPanel();
 	const computerGroup = $derived(toolsPanel.computerGroup);
 	const computerOn = $derived(!!computerGroup && toolsPanel.isGroupChecked(computerGroup));
-	const computerEnabledCount = $derived(
-		computerGroup ? toolsPanel.getEnabledToolCount(computerGroup) : 0
-	);
+	// every tool the Tools pages list, the built-in ones and the connectors' too
+	const toolCounts = $derived(toolsPanel.allToolCounts);
 	const allGroups = $derived([
 		...(computerGroup ? [computerGroup] : []),
 		...toolsPanel.otherGroups
@@ -284,47 +283,60 @@
 		</InsetListRow>
 	</InsetList>
 
-	<!-- what llama-server's tools add: the computer's section, then the other groups -->
-	{#if computerGroup}
+	<!-- the connectors: the Computer first, then each remote one -->
+	{#if computerGroup || toolsPanel.otherGroups.length > 0 || toolsPanel.offGroups.length > 0}
 		<InsetList>
-			<InsetListRow as="label" icon={ComputerIcon}>
-				<span class="flex-1">{computerGroup.label}</span>
+			{#if computerGroup}
+				<InsetListRow as="label" icon={ComputerIcon}>
+					<span class="flex-1">{computerGroup.label}</span>
 
-				{@render groupSwitch(computerGroup)}
-			</InsetListRow>
-
-			{#if computerOn}
-				{#if chatFormActions.onWorkingDirectoryClick}
-					<InsetListRow chevron icon={Folder} onclick={openWorkingDirectory}>
-						<span class="shrink-0">{ATTACHMENT_MENU_TEXT.WORKING_DIRECTORY}</span>
-
-						<span class="min-w-0 flex-1 truncate text-right text-body-sm text-muted-foreground">
-							{chatFormActions.workingDirectory ?? ATTACHMENT_MENU_TEXT.NONE}
-						</span>
-					</InsetListRow>
-				{/if}
-
-				<!-- the tools settings open a level down, in this sheet -->
-				<InsetListRow
-					chevron
-					icon={PencilRuler}
-					onclick={() => push({ id: AddSheetPage.TOOLS, view: { id: SettingsSheetPage.TOOLS } })}
-				>
-					<span class="flex-1">{ATTACHMENT_MENU_TEXT.TOOLS}</span>
-
-					<span class="text-body-sm text-muted-foreground tabular-nums">
-						{computerEnabledCount}/{computerGroup.tools.length}
-					</span>
+					{@render groupSwitch(computerGroup)}
 				</InsetListRow>
 			{/if}
-		</InsetList>
-	{/if}
 
-	{#if toolsPanel.otherGroups.length > 0}
-		<InsetList>
 			{#each toolsPanel.otherGroups as group (group.key)}
 				{@render groupRow(group)}
 			{/each}
+
+			<!-- connectors set up but switched off: their switch turns them on -->
+			{#each toolsPanel.offGroups as group (group.key)}
+				<InsetListRow as="label" icon={Blocks}>
+					<span class="min-w-0 flex-1 truncate">{group.label}</span>
+
+					<Switch checked={false} onCheckedChange={() => void group.enable()} size="lg" />
+				</InsetListRow>
+			{/each}
+		</InsetList>
+	{/if}
+
+	<!-- a phone has no folder chip under the composer, so the folder is picked here -->
+	{#if computerOn && chatFormActions.onWorkingDirectoryClick}
+		<InsetList>
+			<InsetListRow chevron icon={Folder} onclick={openWorkingDirectory}>
+				<span class="shrink-0">{ATTACHMENT_MENU_TEXT.WORKING_DIRECTORY}</span>
+
+				<span class="min-w-0 flex-1 truncate text-right text-body-sm text-muted-foreground">
+					{chatFormActions.workingDirectory ?? ATTACHMENT_MENU_TEXT.NONE}
+				</span>
+			</InsetListRow>
+		</InsetList>
+	{/if}
+
+	<!-- every tool a chat can have, the built-in ones and the connectors' too: their settings
+	     open a level down, in this sheet -->
+	{#if toolCounts.total > 0}
+		<InsetList>
+			<InsetListRow
+				chevron
+				icon={PencilRuler}
+				onclick={() => push({ id: AddSheetPage.TOOLS, view: { id: SettingsSheetPage.TOOLS } })}
+			>
+				<span class="flex-1">{ATTACHMENT_MENU_TEXT.TOOLS}</span>
+
+				<span class="text-body-sm text-muted-foreground tabular-nums">
+					{toolCounts.enabled}/{toolCounts.total}
+				</span>
+			</InsetListRow>
 		</InsetList>
 	{/if}
 {/snippet}
