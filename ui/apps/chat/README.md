@@ -161,7 +161,7 @@ An extension is a feature the app is composed with and that can be switched off.
 
 The core never imports an extension's own code; an extension may import the core. ESLint enforces this: a file outside `src/lib/extensions/<id>/` cannot import from that folder.
 
-Extensions are switched on and off in Settings, in the Extensions section. A switch takes effect at once: the extension's contributions go away and its cleanups run (MCP closes its connections). The choice is kept in localStorage and read at startup.
+Extensions are switched on and off in Settings, in the Connectors section. A switch takes effect at once: the extension's contributions go away and its cleanups run (MCP closes its connections). The choice is kept in localStorage and read at startup.
 
 MCP is the first extension. All of its code is in `src/lib/extensions/mcp/`:
 
@@ -184,7 +184,7 @@ llama-server embeds the app as a single bundle, so an extension's code ships whe
 
 ### Cross-origin isolation
 
-llama-server serves the UI with `Cross-Origin-Embedder-Policy: require-corp` and `Cross-Origin-Opener-Policy: same-origin`, so every cross-origin asset needs the other origin's consent. Hugging Face Hub avatars and metadata are requested in CORS mode, which the Hub allows. MCP server icons and search-result favicons go through llama-server's `/cors-proxy` when it runs with `--ui-mcp-proxy`, and fall back to a bundled icon otherwise.
+llama-server serves the UI with `Cross-Origin-Embedder-Policy: credentialless` and `Cross-Origin-Opener-Policy: same-origin`. Under `credentialless`, a cross-origin image loads without the other origin's consent, as long as it is requested without credentials, so MCP server icons and search-result favicons load straight from their host, and an icon that fails falls back to a bundled one. Hugging Face Hub avatars and metadata are requested in CORS mode, which the Hub allows.
 
 ## Build and embedding
 
