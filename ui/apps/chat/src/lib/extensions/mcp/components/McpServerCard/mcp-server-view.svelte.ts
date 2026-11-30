@@ -7,7 +7,8 @@ import { mcpOAuthFlow } from '../../oauth/flow.svelte';
 import { mcpStore } from '../../stores/index.svelte';
 import {
 	MCP_SERVER_CARD_TEXT as TEXT,
-	MCP_STATUS_LAMP_CLASS as LAMP} from '#lib/constants/index.ts';
+	MCP_STATUS_LAMP_CLASS as LAMP
+} from '#lib/constants/index.ts';
 import { HealthCheckStatus } from '#lib/enums/index.ts';
 import type { HealthCheckState, MCPServerSettingsEntry } from '#lib/types/index.ts';
 
@@ -38,7 +39,7 @@ export function useMcpServerView(
 		if (isConnected) {
 			return {
 				label: tools.length
-					? `${TEXT.CONNECTED} · ${TEXT.ACTION_COUNT(tools.length)}`
+					? `${TEXT.CONNECTED} · ${TEXT.TOOL_COUNT(tools.length)}`
 					: TEXT.CONNECTED,
 				lamp: LAMP.CONNECTED
 			};
