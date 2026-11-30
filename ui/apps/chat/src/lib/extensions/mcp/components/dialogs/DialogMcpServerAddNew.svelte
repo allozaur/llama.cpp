@@ -1,9 +1,18 @@
 <script lang="ts">
+	import { huggingFaceAccountCanSignIn, isHuggingFaceMcpUrl } from '../../hf-account';
+	import { mcpOAuthFlow } from '../../oauth/flow.svelte';
+	import { McpAuthRequirement, probeMcpAuth } from '../../oauth/probe';
+	import { mcpOAuthRedirectUrl } from '../../oauth/provider';
 	import { mcpStore } from '../../stores/index.svelte';
 	import McpServerCardCompact from '../McpServerCard/McpServerCardCompact.svelte';
 	import McpServerForm from '../McpServerForm.svelte';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import * as Dialog from '@ggml-org/llama-ui/ui/dialog';
+	import { Input } from '@ggml-org/llama-ui/ui/input';
+	import { Label } from '@ggml-org/llama-ui/ui/label';
+	import { Loader2, LogIn, ShieldCheck } from '@lucide/svelte';
+	import { ActionIconCopyToClipboard } from '#lib/components/app/index.ts';
+	import { HUGGING_FACE_ENABLED } from '#lib/constants/app.constants.ts';
 	import {
 		DISMISSED_RECOMMENDED_MCP_SERVERS_LOCALSTORAGE_KEY,
 		HEADERS,
@@ -11,8 +20,14 @@
 		RECOMMENDED_MCP_SERVERS
 	} from '#lib/constants/index.ts';
 	import { BooleanString, HealthCheckStatus } from '#lib/enums/index.ts';
+	import { huggingFace } from '#lib/stores/huggingface.svelte.ts';
 	import { deviceStore } from '#lib/stores/index.ts';
-	import { canonicalizeServerUrl, parseHeadersToArray, uuid } from '#lib/utils/index.ts';
+	import {
+		canonicalizeServerUrl,
+		parseHeadersToArray,
+		serializeHeaders,
+		uuid
+	} from '#lib/utils/index.ts';
 	import { browser } from '$app/env';
 
 	interface Props {
@@ -38,6 +53,121 @@
 
 	let newServerWantsAuthorization = $state(false);
 
+	// one way to authenticate at a time: OAuth sign-in, or a bearer token pasted in the headers
+	let authMode = $state<'oauth' | 'bearer'>('oauth');
+
+	/** What the URL said when asked without credentials: signing in required, optional, or not known. */
+	let authProbe = $state<McpAuthRequirement>(McpAuthRequirement.UNKNOWN);
+	let isCheckingAuth = $state(false);
+	// off until the server requires it; a switch the user flipped stays as they left it
+	let authEnabled = $state(false);
+	let authTouched = $state(false);
+
+	/** Drops the bearer token the form put in the headers. */
+	function stripBearerHeaders() {
+		newServerHeaders = serializeHeaders(
+			parseHeadersToArray(newServerHeaders).filter(
+				(pair) => !HEADERS.REDACTED.has(pair.key.trim().toLowerCase())
+			)
+		);
+	}
+
+	function setAuthEnabled(enabled: boolean) {
+		authTouched = true;
+		authEnabled = enabled;
+
+		if (!enabled) {
+			stripBearerHeaders();
+			newServerWantsAuthorization = false;
+		} else if (authMode === 'bearer') {
+			newServerWantsAuthorization = true;
+		}
+	}
+
+	function selectAuthMode(mode: 'oauth' | 'bearer') {
+		authMode = mode;
+
+		if (mode === 'oauth') {
+			// a bearer token left in the headers would be sent next to the OAuth sign-in
+			stripBearerHeaders();
+			newServerWantsAuthorization = false;
+		} else {
+			newServerWantsAuthorization = true;
+		}
+	}
+
+	// the id the server is saved under, made before the save so a sign-in done here is kept under it
+	let newServerId = $state(uuid() ?? `${MCP_SERVER_ID_PREFIX}-${Date.now()}`);
+
+	const SIGN_IN_POPUP_NAME = 'llama-mcp-sign-in';
+	/** How long the URL stays unchanged before it is asked whether it requires signing in. */
+	const AUTH_PROBE_DEBOUNCE_MS = 600;
+	const SIGN_IN_POPUP_FEATURES = 'popup,width=520,height=720';
+
+	// the Hub's MCP server signs in with the Hugging Face account; any other server with OAuth
+	let usesHuggingFaceAccount = $derived(
+		HUGGING_FACE_ENABLED && isHuggingFaceMcpUrl(newServerUrl.trim())
+	);
+	let isSignedInNew = $derived(
+		usesHuggingFaceAccount
+			? huggingFaceAccountCanSignIn()
+			: mcpOAuthFlow.isSignedIn({ id: newServerId, url: newServerUrl.trim() })
+	);
+	let isSigningInNew = $derived(
+		usesHuggingFaceAccount ? huggingFace.isSigningInWithHf : mcpOAuthFlow.isSigningIn(newServerId)
+	);
+	let signInError = $derived(
+		usesHuggingFaceAccount ? huggingFace.oauthError : mcpOAuthFlow.errorFor(newServerId)
+	);
+
+	// a server that registers no apps by itself (GitHub, for one) needs the client ID of an app the user registered
+	let clientIdNew = $state('');
+	let clientSecretNew = $state('');
+	let needsClientIdNew = $derived(mcpOAuthFlow.needsClientId(newServerId));
+	let redirectUrlNew = $derived(mcpOAuthRedirectUrl());
+	const appOrigin = browser ? window.location.origin : '';
+	let issuerHostNew = $derived(
+		mcpOAuthFlow.issuerHost({ id: newServerId, url: newServerUrl.trim() })
+	);
+	let isGitHubNew = $derived.by(() => {
+		try {
+			const host = new URL(newServerUrl.trim()).hostname.toLowerCase();
+
+			return (
+				host === 'github.com' || host.endsWith('.github.com') || host.endsWith('githubcopilot.com')
+			);
+		} catch {
+			return false;
+		}
+	});
+
+	function saveClientAndSignIn() {
+		if (!clientIdNew.trim()) return;
+
+		mcpOAuthFlow.useClient(
+			{ id: newServerId, url: newServerUrl.trim(), useProxy: newServerUseProxy },
+			{ clientId: clientIdNew, clientSecret: clientSecretNew }
+		);
+		clientSecretNew = '';
+		signInNewServer();
+	}
+
+	function signInNewServer() {
+		// the popup opens in the click itself: a browser blocks one opened after an await
+		const popup = window.open('', SIGN_IN_POPUP_NAME, SIGN_IN_POPUP_FEATURES);
+
+		if (usesHuggingFaceAccount) {
+			void huggingFace.signInWithHuggingFace(popup);
+
+			return;
+		}
+
+		void mcpOAuthFlow.signIn(
+			{ id: newServerId, url: newServerUrl.trim(), useProxy: newServerUseProxy },
+			popup
+		);
+	}
+
 	let selectedRecommendationId = $derived.by(() => {
 		const url = newServerUrl.trim();
 
@@ -55,7 +185,16 @@
 			? (RECOMMENDED_MCP_SERVERS.find((rec) => rec.id === selectedRecommendationId) ?? null)
 			: null
 	);
-	let authRequired = $derived(selectedRecommendation?.needsAuthorization ?? false);
+	let authRequired = $derived(
+		(selectedRecommendation?.needsAuthorization ?? false) ||
+			authProbe === McpAuthRequirement.REQUIRED
+	);
+
+	// a server that requires signing in turns the switch on and locks it; otherwise it follows the user
+	$effect(() => {
+		if (authRequired) authEnabled = true;
+		else if (!authTouched) authEnabled = false;
+	});
 
 	let bearerTokenFilled = $derived.by(() => {
 		const pairs = parseHeadersToArray(newServerHeaders);
@@ -82,11 +221,45 @@
 			return 'Invalid URL format';
 		}
 	});
+	// asks the URL, without credentials, whether it requires signing in
+	$effect(() => {
+		const url = newServerUrl.trim();
+		const useProxy = newServerUseProxy;
+
+		authProbe = McpAuthRequirement.UNKNOWN;
+		isCheckingAuth = false;
+
+		if (!open || newServerUrlError || !url) return;
+
+		const controller = new AbortController();
+		const timer = setTimeout(async () => {
+			isCheckingAuth = true;
+
+			const requirement = await probeMcpAuth(url, {
+				proxyAvailable: mcpStore.isProxyAvailable,
+				signal: controller.signal,
+				useProxy
+			});
+
+			if (controller.signal.aborted) return;
+
+			authProbe = requirement;
+			isCheckingAuth = false;
+		}, AUTH_PROBE_DEBOUNCE_MS);
+
+		return () => {
+			clearTimeout(timer);
+			controller.abort();
+		};
+	});
+
 	let newServerHeaderPairsValid = $derived(
 		parseHeadersToArray(newServerHeaders).every((p) => p.key.trim() && p.value.trim())
 	);
 	let canSave = $derived(
-		!newServerUrlError && newServerHeaderPairsValid && (!authRequired || bearerTokenFilled)
+		!newServerUrlError &&
+			newServerHeaderPairsValid &&
+			(!authRequired || authMode === 'oauth' || bearerTokenFilled)
 	);
 
 	// Backward-compatible read: older versions stored a JSON array of dismissed ids.
@@ -126,7 +299,7 @@
 	// Read-only once a recommendation is picked: switch is disabled, so we keep
 	// the Authorization field in sync with the requirement.
 	$effect(() => {
-		if (authRequired) {
+		if (authRequired && authMode === 'bearer') {
 			newServerWantsAuthorization = true;
 		}
 	});
@@ -211,6 +384,12 @@
 			newServerHeaders = '';
 			newServerUseProxy = false;
 			newServerWantsAuthorization = false;
+			authMode = 'oauth';
+			authEnabled = false;
+			authTouched = false;
+			newServerId = uuid() ?? `${MCP_SERVER_ID_PREFIX}-${Date.now()}`;
+			clientIdNew = '';
+			clientSecretNew = '';
 		}
 
 		open = value;
@@ -219,8 +398,6 @@
 
 	function saveNewServer() {
 		if (!canSave) return;
-
-		const newServerId = uuid() ?? `${MCP_SERVER_ID_PREFIX}-${Date.now()}`;
 
 		mcpStore.addServer({
 			// A name equal to the autofilled server-reported one is not a
@@ -281,9 +458,14 @@
 			<div class="space-y-4 py-4">
 				<McpServerForm
 					bind:wantsAuthorization={newServerWantsAuthorization}
+					authChecking={isCheckingAuth}
+					{authEnabled}
+					{authMode}
 					headers={newServerHeaders}
 					id="new-server"
 					name={newServerName}
+					onAuthEnabledChange={setAuthEnabled}
+					onAuthModeChange={selectAuthMode}
 					onHeadersChange={(v) => (newServerHeaders = v)}
 					onNameChange={handleNameChange}
 					onUrlChange={(v) => (newServerUrl = v)}
@@ -292,7 +474,185 @@
 					url={newServerUrl}
 					urlError={newServerUrl ? newServerUrlError : null}
 					useProxy={newServerUseProxy}
-				/>
+				>
+					{#snippet oauthSignIn()}
+						{#if !newServerUrlError}
+							<div
+								class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/50 px-3 py-2.5"
+							>
+								{#if isSigningInNew}
+									<p class="flex items-center gap-2 text-caption text-muted-foreground">
+										<Loader2 class="size-icon-md shrink-0 animate-spin" />
+
+										Finish signing in in the window that opened.
+									</p>
+								{:else if needsClientIdNew}
+									<div class="grid w-full gap-3">
+										<div class="grid gap-1.5 text-caption text-muted-foreground">
+											<p>
+												{issuerHostNew ?? 'This server'} does not register apps by itself. Register an
+												OAuth app once, then enter its client ID here.
+											</p>
+
+											{#if isGitHubNew}
+												<div
+													class="grid gap-3 rounded-xl border border-border/60 bg-background p-4 text-foreground"
+												>
+													<p class="text-label">Register a new OAuth app</p>
+
+													<a
+														class="w-fit text-caption text-primary underline underline-offset-2"
+														href="https://github.com/settings/developers"
+														rel="noopener noreferrer"
+														target="_blank"
+													>
+														Open GitHub developer settings, then OAuth Apps, New OAuth App
+													</a>
+
+													<div class="grid gap-1">
+														<span class="text-caption font-medium">Application name</span>
+
+														<div
+															class="rounded-md border border-border/60 bg-muted/40 px-3 py-1.5 text-body-sm"
+														>
+															Llama Chat
+														</div>
+													</div>
+
+													<div class="grid gap-1">
+														<span class="text-caption font-medium">Homepage URL</span>
+
+														<div
+															class="flex items-center gap-1 rounded-md border border-border/60 bg-muted/40 py-1 pr-1 pl-3"
+														>
+															<code class="min-w-0 flex-1 truncate text-caption">{appOrigin}</code>
+
+															<ActionIconCopyToClipboard
+																ariaLabel="Copy the homepage URL"
+																text={appOrigin}
+															/>
+														</div>
+													</div>
+
+													<div class="grid gap-1">
+														<span class="text-caption font-medium">Authorization callback URL</span>
+
+														<div
+															class="flex items-center gap-1 rounded-md border border-border/60 bg-muted/40 py-1 pr-1 pl-3"
+														>
+															<code class="min-w-0 flex-1 truncate text-caption"
+																>{redirectUrlNew}</code
+															>
+
+															<ActionIconCopyToClipboard
+																ariaLabel="Copy the callback URL"
+																text={redirectUrlNew}
+															/>
+														</div>
+													</div>
+
+													<p class="text-caption text-muted-foreground">
+														Keep Enable Device Flow off, then click Register application.
+													</p>
+												</div>
+
+												<p class="text-caption">
+													On the new app's page, copy its Client ID below, and its client secret if
+													you generate one.
+												</p>
+											{:else}
+												<ol class="flex list-decimal flex-col gap-1 pl-5">
+													<li>Register a new OAuth app with the server's provider.</li>
+
+													<li>Set its callback (redirect) URL to the redirect URL below.</li>
+												</ol>
+											{/if}
+
+											<p>
+												Want to skip OAuth? Paste a personal access token into Authorization above
+												instead.
+											</p>
+										</div>
+
+										{#if !isGitHubNew}
+											<div class="flex items-center gap-1 rounded bg-background px-2 py-1">
+												<code class="min-w-0 flex-1 truncate text-caption">{redirectUrlNew}</code>
+
+												<ActionIconCopyToClipboard
+													ariaLabel="Copy the redirect URL"
+													text={redirectUrlNew}
+												/>
+											</div>
+										{/if}
+
+										<div class="grid gap-1">
+											<Label class="text-caption" for="new-server-client-id">Client ID</Label>
+
+											<Input
+												bind:value={clientIdNew}
+												autocomplete="off"
+												id="new-server-client-id"
+												onkeydown={(event) => {
+													if (event.key !== 'Enter') return;
+
+													event.preventDefault();
+													saveClientAndSignIn();
+												}}
+												required
+											/>
+										</div>
+
+										<div class="grid gap-1">
+											<Label class="text-caption" for="new-server-client-secret">
+												Client secret (if it has one)
+											</Label>
+
+											<Input
+												bind:value={clientSecretNew}
+												autocomplete="off"
+												id="new-server-client-secret"
+												type="password"
+											/>
+										</div>
+
+										<Button
+											class="justify-self-start"
+											disabled={!clientIdNew.trim()}
+											size="sm"
+											type="submit"
+										>
+											<LogIn class="size-icon-md" />
+
+											Save and sign in
+										</Button>
+									</div>
+								{:else if isSignedInNew}
+									<p class="flex items-center gap-2 text-caption text-muted-foreground">
+										<ShieldCheck class="size-icon-md shrink-0" />
+
+										{usesHuggingFaceAccount
+											? 'Signed in with Hugging Face. This server uses your account.'
+											: 'Signed in. The server is saved with its sign-in.'}
+									</p>
+								{:else}
+									<p class="text-caption text-muted-foreground">
+										Sign in before adding, so the server connects with your account.
+									</p>
+
+									<Button onclick={signInNewServer} size="sm" type="button" variant="outline">
+										<LogIn class="size-icon-md" />
+
+										{usesHuggingFaceAccount ? 'Sign in with Hugging Face' : 'Sign in'}
+									</Button>
+								{/if}
+							</div>
+
+							{#if signInError && !isSigningInNew}
+								<p class="text-caption text-destructive">{signInError}</p>
+							{/if}
+						{/if}
+					{/snippet}
+				</McpServerForm>
 			</div>
 
 			<Dialog.Footer>

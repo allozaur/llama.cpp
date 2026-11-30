@@ -1,11 +1,7 @@
 <script lang="ts">
-	import McpCapabilitiesBadges from '../McpCapabilitiesBadges.svelte';
 	import McpServerIdentity from '../McpServerIdentity.svelte';
-	import { Badge } from '@ggml-org/llama-ui/ui/badge';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
-	import { MCP_TRANSPORT_ICONS, MCP_TRANSPORT_LABELS } from '#lib/constants/index.ts';
-	import { MCPTransportType } from '#lib/enums/index.ts';
-	import type { MCPCapabilitiesInfo, MCPServerInfo } from '#lib/types/index.ts';
+	import type { MCPServerInfo } from '#lib/types/index.ts';
 
 	interface Props {
 		displayName: string;
@@ -13,61 +9,50 @@
 		enabled: boolean;
 		disabled?: boolean;
 		onToggle: (enabled: boolean) => void;
-		onBrowseResources?: () => void;
 		serverInfo?: MCPServerInfo;
-		capabilities?: MCPCapabilitiesInfo;
-		transportType?: MCPTransportType;
+		/** How the server is doing, in plain words, with its lamp. */
+		statusLabel: string;
+		statusLampClass: string;
 	}
 
 	let {
-		capabilities,
 		disabled = false,
 		displayName,
 		enabled,
 		faviconUrl,
-		onBrowseResources,
 		onToggle,
 		serverInfo,
-		transportType
+		statusLabel,
+		statusLampClass
 	}: Props = $props();
 </script>
 
-<div class="space-y-3">
-	<div class="flex items-start justify-between gap-3">
-		<div class="flex min-w-0 flex-col gap-3">
-			<div class="inline-flex items-center gap-2">
-				<McpServerIdentity
-					{displayName}
-					{faviconUrl}
-					iconClass="size-icon-lg"
-					iconRounded="rounded"
-					nameClass="leading-6 font-medium"
-					{serverInfo}
-				/>
-			</div>
+<!-- who the server is and whether it works: the rest is in its details -->
+<div class="flex items-start justify-between gap-3">
+	<div class="flex min-w-0 flex-col gap-1">
+		<McpServerIdentity
+			{displayName}
+			{faviconUrl}
+			iconClass="size-icon-lg"
+			iconRounded="rounded"
+			nameClass="leading-6 font-medium"
+			{serverInfo}
+			showVersion={false}
+			showWebsite={false}
+		/>
 
-			{#if capabilities || transportType}
-				<div class="flex flex-wrap items-center gap-1.5">
-					{#if transportType}
-						{@const TransportIcon = MCP_TRANSPORT_ICONS[transportType]}
-						<Badge class="h-5 gap-1 px-1.5 text-caption-sm" variant="outline">
-							{#if TransportIcon}
-								<TransportIcon class="size-icon-xs" />
-							{/if}
+		<span class="flex items-center gap-1.5 text-caption text-muted-foreground">
+			<span class="size-2 shrink-0 rounded-full {statusLampClass}"></span>
 
-							{MCP_TRANSPORT_LABELS[transportType] || transportType}
-						</Badge>
-					{/if}
-
-					{#if capabilities}
-						<McpCapabilitiesBadges {capabilities} {onBrowseResources} />
-					{/if}
-				</div>
-			{/if}
-		</div>
-
-		<div class="flex shrink-0 items-center pl-2">
-			<Switch checked={enabled} {disabled} onCheckedChange={onToggle} />
-		</div>
+			{statusLabel}
+		</span>
 	</div>
+
+	<Switch
+		aria-label="Use {displayName}"
+		checked={enabled}
+		class="mt-0.5 shrink-0"
+		{disabled}
+		onCheckedChange={onToggle}
+	/>
 </div>

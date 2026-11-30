@@ -2,11 +2,14 @@
 	import { mcpStore } from '../stores/index.svelte';
 	import { Input } from '@ggml-org/llama-ui/ui/input';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
+	import * as ToggleGroup from '@ggml-org/llama-ui/ui/toggle-group';
+	import { Loader2 } from '@lucide/svelte';
 	import { KeyValuePairs } from '#lib/components/app/index.ts';
 	import { CLI_FLAGS, HEADERS, MCP_SERVER_URL_PLACEHOLDER } from '#lib/constants/index.ts';
 	import { UrlProtocol } from '#lib/enums/index.ts';
 	import type { KeyValuePair } from '#lib/types/index.ts';
 	import { parseHeadersToArray, serializeHeaders } from '#lib/utils/index.ts';
+	import type { Snippet } from 'svelte';
 
 	interface Props {
 		url: string;
@@ -37,13 +40,32 @@
 		 * dialog for recommendations whose `needsAuthorization` flag is true.
 		 */
 		required?: boolean;
+		/** The authentication in use: OAuth or a bearer token. Shows the choice when set. */
+		authMode?: 'oauth' | 'bearer';
+		onAuthModeChange?: (mode: 'oauth' | 'bearer') => void;
+		/**
+		 * Whether the server is signed in to at all, with the choice of how. Only read with
+		 * `onAuthModeChange`: off hides the choice, on shows it.
+		 */
+		authEnabled?: boolean;
+		onAuthEnabledChange?: (enabled: boolean) => void;
+		/** Set while the URL is checked for whether it needs signing in. */
+		authChecking?: boolean;
+		/** The OAuth sign-in, shown under the choice while OAuth is picked, where the token field goes. */
+		oauthSignIn?: Snippet;
 	}
 
 	let {
+		authChecking = false,
+		authEnabled = false,
+		authMode,
 		headers,
 		id = 'server',
 		name = '',
 		namePlaceholder = 'Name reported by the server',
+		oauthSignIn,
+		onAuthEnabledChange,
+		onAuthModeChange,
 		onHeadersChange,
 		onNameChange,
 		onUrlChange,
@@ -173,39 +195,110 @@
 		/>
 	</div>
 
-	<label class="flex items-center gap-2 cursor-pointer select-none">
-		<Switch
-			checked={showAuthorization}
-			disabled={required}
-			id="use-authorization-{id}"
-			onCheckedChange={setUseAuthorization}
-		/>
+	{#if onAuthModeChange}
+		<!-- signing in is off unless the server requires it, which locks it on -->
+		<div class="flex flex-col gap-3">
+			<label class="flex cursor-pointer items-center gap-2 select-none">
+				<Switch
+					checked={authEnabled}
+					disabled={required}
+					id="use-authentication-{id}"
+					onCheckedChange={(checked) => onAuthEnabledChange?.(checked)}
+				/>
 
-		<span class="text-caption text-muted-foreground">
-			Authorization{#if required}
-				<span class="text-destructive">*</span>{/if}
-		</span>
-	</label>
+				<span class="text-caption text-muted-foreground">
+					Authentication{#if required}
+						<span class="text-destructive">*</span>{/if}
+				</span>
 
-	{#if showAuthorization}
-		<div class="relative mt-2">
-			<Input
-				bind:ref={bearerInput}
-				autocomplete="off"
-				class="pl-16"
-				id="bearer-token-{id}"
-				oninput={(e) => updateBearerToken(e.currentTarget.value)}
-				placeholder="Paste token here"
-				type="password"
-				value={bearerToken}
-			/>
+				{#if authChecking}
+					<Loader2 class="size-icon-xs animate-spin text-muted-foreground" />
+				{:else if required}
+					<span class="text-caption text-muted-foreground">This server requires signing in.</span>
+				{/if}
+			</label>
 
-			<span
-				class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-label text-foreground"
-			>
-				Bearer
-			</span>
+			{#if authEnabled}
+				<ToggleGroup.Root
+					class="w-fit"
+					onValueChange={(value) => value && onAuthModeChange?.(value as 'oauth' | 'bearer')}
+					type="single"
+					value={authMode}
+				>
+					<ToggleGroup.Item aria-label="Sign in with OAuth" class="px-3 text-caption" value="oauth">
+						OAuth
+					</ToggleGroup.Item>
+
+					<ToggleGroup.Item
+						aria-label="Use a bearer token"
+						class="px-3 text-caption"
+						value="bearer"
+					>
+						Bearer token
+					</ToggleGroup.Item>
+				</ToggleGroup.Root>
+
+				{#if authMode === 'oauth'}
+					{@render oauthSignIn?.()}
+				{:else if authMode === 'bearer'}
+					<div class="relative">
+						<Input
+							bind:ref={bearerInput}
+							autocomplete="off"
+							class="pl-16"
+							id="bearer-token-{id}"
+							oninput={(e) => updateBearerToken(e.currentTarget.value)}
+							placeholder="Paste token here"
+							type="password"
+							value={bearerToken}
+						/>
+
+						<span
+							class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-label text-foreground"
+						>
+							Bearer
+						</span>
+					</div>
+				{/if}
+			{/if}
 		</div>
+	{:else}
+		{#if authMode !== 'oauth'}
+			<label class="flex items-center gap-2 cursor-pointer select-none">
+				<Switch
+					checked={showAuthorization}
+					disabled={required}
+					id="use-authorization-{id}"
+					onCheckedChange={setUseAuthorization}
+				/>
+
+				<span class="text-caption text-muted-foreground">
+					Authorization{#if required}
+						<span class="text-destructive">*</span>{/if}
+				</span>
+			</label>
+
+			{#if showAuthorization}
+				<div class="relative mt-2">
+					<Input
+						bind:ref={bearerInput}
+						autocomplete="off"
+						class="pl-16"
+						id="bearer-token-{id}"
+						oninput={(e) => updateBearerToken(e.currentTarget.value)}
+						placeholder="Paste token here"
+						type="password"
+						value={bearerToken}
+					/>
+
+					<span
+						class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-label text-foreground"
+					>
+						Bearer
+					</span>
+				</div>
+			{/if}
+		{/if}
 	{/if}
 
 	<KeyValuePairs
