@@ -77,6 +77,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 			{
 				defaultValue: ColorMode.SYSTEM,
 				help: 'Choose the color theme for the interface. You can choose between System (follows your device settings), Light, or Dark.',
+				isEssential: true,
 				key: SETTINGS_KEYS.THEME,
 				label: 'Theme',
 				options: [
@@ -85,6 +86,14 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 					{ icon: Moon, label: 'Dark', value: ColorMode.DARK }
 				],
 				type: SettingsFieldType.SELECT
+			},
+			{
+				defaultValue: false,
+				help: 'Show every section and setting, beyond the few most people change.',
+				key: SETTINGS_KEYS.SHOW_ADVANCED_SETTINGS,
+				label: 'Advanced settings',
+				standaloneField: false,
+				type: SettingsFieldType.CHECKBOX
 			},
 			{
 				defaultValue: '',
@@ -97,6 +106,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 			{
 				defaultValue: '',
 				help: 'The starting message that defines how model should behave.',
+				isEssential: true,
 				key: SETTINGS_KEYS.SYSTEM_MESSAGE,
 				label: 'System Message',
 				placeholder:
@@ -121,6 +131,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 			{
 				defaultValue: true,
 				help: 'Use Enter to send messages, and Shift + Enter or Ctrl/Cmd + Enter for new lines. When disabled, and always on a touch screen, Enter adds a line and Ctrl/Cmd + Enter sends.',
+				isEssential: true,
 				key: SETTINGS_KEYS.SEND_ON_ENTER,
 				label: 'Send message on Enter',
 				platform: SettingsPlatform.DESKTOP,
@@ -264,6 +275,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 			{
 				defaultValue: true,
 				help: 'Display generation statistics (tokens/second, token count, duration) below each assistant message.',
+				isEssential: true,
 				key: SETTINGS_KEYS.SHOW_MESSAGE_STATS,
 				label: 'Show message generation statistics',
 				type: SettingsFieldType.CHECKBOX
@@ -398,6 +410,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				help: 'Keep the quantization and draft badges (e.g. Q8_0, MTP) on the model shown in the selector button. Off keeps the button to the model name alone; the badges stay in the list.',
 				key: SETTINGS_KEYS.SHOW_MODEL_BADGES_IN_SELECTOR,
 				label: 'Show draft badges in the models selector button',
+				lockedBy: SETTINGS_KEYS.SHOW_RAW_MODEL_NAMES,
 				type: SettingsFieldType.CHECKBOX
 			},
 			{
@@ -891,6 +904,7 @@ function toSettingsSection(section: SettingsSectionEntry): SettingsSection {
 			.map((s) => ({
 				dependsOn: s.dependsOn,
 				help: s.help,
+				isEssential: s.isEssential,
 				isExperimental: s.isExperimental,
 				isPositiveInteger: s.isPositiveInteger,
 				isPrivate: s.isPrivate,
@@ -913,8 +927,35 @@ function toSettingsSection(section: SettingsSectionEntry): SettingsSection {
 /** Sidebar sections in custom display order (the registry array order). */
 export const SETTINGS_CHAT_SECTIONS: SettingsSection[] = SETTINGS_REGISTRY.map(toSettingsSection);
 
+/**
+ * Sections that show without Advanced settings: General, which then lists the essential
+ * settings of every section, and the data's own page.
+ */
+const ESSENTIAL_SECTION_SLUGS: readonly string[] = [
+	SETTINGS_SECTION_SLUGS.GENERAL,
+	SETTINGS_SECTION_SLUGS.IMPORT_EXPORT
+];
+/** The same, on a server that runs agents: its MCP servers are what the agent works with. */
+const ESSENTIAL_AGENT_SECTION_SLUGS: readonly string[] = [SETTINGS_SECTION_SLUGS.TOOLS];
+
+/** Whether a section shows without Advanced settings. */
+function isEssentialSection(section: SettingsSection, agentic: boolean): boolean {
+	if (ESSENTIAL_SECTION_SLUGS.includes(section.slug)) return true;
+
+	return agentic && ESSENTIAL_AGENT_SECTION_SLUGS.includes(section.slug);
+}
+
+/** The few settings most people change, from every section, as General lists them. */
+export const SETTINGS_ESSENTIAL_FIELDS: SettingsFieldConfig[] = SETTINGS_CHAT_SECTIONS.flatMap(
+	(section) => section.fields ?? []
+).filter((field) => field.isEssential);
+
 /** The sections to show: without the agentic features there are no tools, no loop and no MCP to set up, which are all in Tools and Agentic. */
-export function settingsChatSections(agentic: boolean): SettingsSection[] {
+export function settingsChatSections(agentic: boolean, showAdvanced = true): SettingsSection[] {
+	if (!showAdvanced) {
+		return SETTINGS_CHAT_SECTIONS.filter((section) => isEssentialSection(section, agentic));
+	}
+
 	if (agentic) return SETTINGS_CHAT_SECTIONS;
 
 	return SETTINGS_CHAT_SECTIONS.filter(
