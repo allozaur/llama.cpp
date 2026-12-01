@@ -30,7 +30,7 @@
 
 		<div class="sticky top-0 z-10 h-0">
 			<Dialog.Close
-				class="absolute top-2 right-2 rounded-md p-2 hover:bg-muted md:top-3.5 md:right-2 opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden max-md:top-1 max-md:right-1 {PANEL_CLOSE_MOBILE_CLASS}"
+				class="absolute top-2 right-2 rounded-md p-2 hover:bg-muted md:top-3.5 md:right-3.5 opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden max-md:top-1 max-md:right-1 {PANEL_CLOSE_MOBILE_CLASS}"
 			>
 				<X class="size-4" />
 
