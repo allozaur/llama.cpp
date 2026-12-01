@@ -5,6 +5,8 @@ import {
 	canCompactMessages,
 	compactionCut,
 	compactionTokensBefore,
+	contextPercentOf,
+	shouldAutoCompact,
 	sliceAtLastCompaction
 } from '#lib/utils/index.ts';
 import { describe, expect, it } from 'vitest';
@@ -283,5 +285,66 @@ describe('compactionTokensBefore', () => {
 		const node = makeCompactionNode('c1', 'summary');
 
 		expect(compactionTokensBefore([earlier, node], node)).toBe(2800);
+	});
+});
+
+describe('contextPercentOf', () => {
+	function withTimings(
+		message: DatabaseMessage,
+		timings: { cache_n?: number; predicted_n?: number; prompt_n?: number }
+	): DatabaseMessage {
+		return { ...message, timings } as DatabaseMessage;
+	}
+
+	it('measures the branch as the turn that last reported', () => {
+		const turn = withTimings(makeMessage('a1', MessageRole.ASSISTANT, 'hello'), {
+			cache_n: 200,
+			predicted_n: 118,
+			prompt_n: 42000
+		});
+
+		expect(contextPercentOf([turn], 53000)).toBe(80);
+	});
+
+	it('counts a stamped compaction node as the size the branch holds', () => {
+		const turn = withTimings(makeMessage('a1', MessageRole.ASSISTANT, 'hello'), {
+			prompt_n: 42000
+		});
+		const node = withTimings(makeCompactionNode('c1', 'summary'), { prompt_n: 3204 });
+
+		expect(contextPercentOf([turn, node], 4096)).toBe(78);
+	});
+
+	it('reports nothing while no turn has reported', () => {
+		const turn = makeMessage('a1', MessageRole.ASSISTANT, 'hello');
+
+		expect(contextPercentOf([turn], 4096)).toBeNull();
+	});
+
+	it('reports nothing when the model window is unknown', () => {
+		const turn = withTimings(makeMessage('a1', MessageRole.ASSISTANT, 'hello'), {
+			prompt_n: 3204
+		});
+
+		expect(contextPercentOf([turn], null)).toBeNull();
+		expect(contextPercentOf([turn], 0)).toBeNull();
+	});
+});
+
+describe('shouldAutoCompact', () => {
+	it('compacts a run that ended at its budget or past it', () => {
+		expect(shouldAutoCompact(80, 80)).toBe(true);
+		expect(shouldAutoCompact(94, 80)).toBe(true);
+	});
+
+	it('leaves a run below its budget as it is', () => {
+		expect(shouldAutoCompact(79, 80)).toBe(false);
+	});
+
+	it('decides nothing without a measurement or a budget', () => {
+		expect(shouldAutoCompact(null, 80)).toBe(false);
+		expect(shouldAutoCompact(95, Number.NaN)).toBe(false);
+		// an emptied number field reads as 0: that is no budget, not a standing order to compact
+		expect(shouldAutoCompact(95, Number(''))).toBe(false);
 	});
 });

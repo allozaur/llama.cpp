@@ -1,6 +1,6 @@
 import { COMPACTION } from '#lib/constants/index.ts';
 import { MessageRole, MessageType } from '#lib/enums/index.ts';
-import type { DatabaseMessage } from '#lib/types/index.ts';
+import type { ChatMessageTimings, DatabaseMessage } from '#lib/types/index.ts';
 
 /** Whether a message belongs to the prefix every request keeps first. */
 function isPrefix(message: DatabaseMessage): boolean {
@@ -118,9 +118,42 @@ export function compactionTokensBefore(
 
 	if (!timings) return null;
 
-	const tokens = (timings.prompt_n ?? 0) + (timings.cache_n ?? 0) + (timings.predicted_n ?? 0);
+	const tokens = timingsTokens(timings);
 
 	return tokens > 0 ? tokens : null;
+}
+
+/** What a stamped turn's timings say the context held: what the model read, from the
+ *  cache and afresh, and what it wrote. */
+export function timingsTokens(timings: ChatMessageTimings): number {
+	return (timings.prompt_n ?? 0) + (timings.cache_n ?? 0) + (timings.predicted_n ?? 0);
+}
+
+/**
+ * What share of the model's window a branch holds, as the turn that last reported timings
+ * measured it. A compaction node carries the reduced context, so it counts like a turn. Null
+ * when nothing has reported yet, or the model's window is unknown.
+ */
+export function contextPercentOf(
+	messages: DatabaseMessage[],
+	contextTotal: number | null
+): number | null {
+	if (contextTotal === null || contextTotal <= 0) return null;
+
+	const timings = lastContextBearingMessage(messages)?.timings;
+
+	if (!timings) return null;
+
+	return Math.round((timingsTokens(timings) / contextTotal) * 100);
+}
+
+/**
+ * Whether a run that ended with the conversation at `percent` of the model's window should be
+ * compacted on its own. The setting's budget is what the run is measured against; a run that
+ * reported no timings decides nothing, and so does a budget that is no number or none at all.
+ */
+export function shouldAutoCompact(percent: number | null, budget: number): boolean {
+	return percent !== null && Number.isFinite(budget) && budget >= 1 && percent >= budget;
 }
 
 /**
