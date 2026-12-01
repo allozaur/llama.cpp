@@ -1,10 +1,10 @@
 <!--
-	A phone's settings: a full-height sheet. Its first page has the theme and a row per section; a row
-	pushes the section's page, and the Tools row the tools. A change applies as it is made, the native
-	way, so there is nothing to save.
+	A phone's settings: a full-height sheet, laid out as the settings dialog is. Its first page has
+	the theme, the few settings most people change, and rows for the data and the advanced
+	settings; that last row pushes a page with a row per advanced section. A change applies
+	as it is made, the native way, so there is nothing to save.
 -->
 <script lang="ts">
-	import SettingsSheetTools, { type SettingsToolsView } from './SettingsSheetTools.svelte';
 	import {
 		InsetList,
 		InsetListRow,
@@ -15,37 +15,32 @@
 	import { SHEET_CONTENT_CLASS } from '@ggml-org/llama-ui/constants';
 	import * as AlertDialog from '@ggml-org/llama-ui/ui/alert-dialog';
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
-	import { RefreshCw, RotateCcw } from '@lucide/svelte';
+	import { RefreshCw, RotateCcw, SlidersHorizontal } from '@lucide/svelte';
 	import {
 		SettingsChatFieldsInset,
 		SettingsChatImportExportTab,
+		SettingsMcpServers,
 		SettingsChatVoiceTab,
-		SettingsHuggingFaceAccount,
-		SettingsMcpServers
+		SettingsHuggingFaceAccount
 	} from '#lib/components/app/settings/index.ts';
 	import {
 		NUMERIC_FIELDS,
 		POSITIVE_INTEGER_FIELDS,
 		SETTINGS_CHAT_SECTIONS,
+		SETTINGS_ESSENTIAL_FIELDS,
 		SETTINGS_KEYS,
 		SETTINGS_SECTION_SLUGS,
 		SETTINGS_SHEET_TEXT,
 		SETTINGS_SHEET_THEMES,
-		settingsChatSections,
+		settingsAdvancedSections,
 		SHEET_FULL_HEIGHT_CLASS
 	} from '#lib/constants/index.ts';
 	import { SettingsSheetPage } from '#lib/enums/index.ts';
 	import { ColorMode } from '#lib/enums/ui.enums.ts';
-	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
 	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
-	import {
-		deviceStore,
-		modelsStore,
-		serverStore,
-		settingsStore,
-		toolsStore
-	} from '#lib/stores/index.ts';
-	import { getToolDisplay, isSettingShownOn } from '#lib/utils/index.ts';
+	import { deviceStore, modelsStore, serverStore, settingsStore } from '#lib/stores/index.ts';
+	import type { SettingsSection } from '#lib/types/index.ts';
+	import { isSettingShownOn } from '#lib/utils/index.ts';
 	import { setMode } from 'mode-watcher';
 	import { tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -58,9 +53,9 @@
 
 	type Page =
 		| { id: SettingsSheetPage.ROOT }
-		| { id: SettingsSheetPage.SECTION; slug: string }
+		| { id: SettingsSheetPage.ADVANCED }
 		| { id: SettingsSheetPage.MCP_SERVERS }
-		| SettingsToolsView;
+		| { id: SettingsSheetPage.SECTION; slug: string };
 
 	/** The smallest value a positive whole number setting takes when its field names none. */
 	const POSITIVE_INTEGER_MIN = 1;
@@ -68,48 +63,54 @@
 	const pages = useSheetPages<Page>({ id: SettingsSheetPage.ROOT });
 	const page = $derived(pages.page);
 
-	const toolsPanel = useToolsPanel();
+	// the first page's own settings: the essential ones, but for the theme, which has the tiles
+	const essentialFields = $derived(
+		SETTINGS_ESSENTIAL_FIELDS.filter(
+			(field) =>
+				field.key !== SETTINGS_KEYS.THEME &&
+				isSettingShownOn(field, deviceStore.isMobile)
+		)
+	);
 
-	// a plain chat has no Agent section, as in the settings dialog
-	const sections = $derived(settingsChatSections(agenticMode.enabled));
+	// the first level's own pages, as in the settings dialog: the data
+	const mainSections = SETTINGS_CHAT_SECTIONS.filter(
+		(entry) => entry.slug === SETTINGS_SECTION_SLUGS.IMPORT_EXPORT
+	);
+
+	// every other setting, in sections by topic; a setting for another kind of device is left out
+	const advancedSections = $derived(
+		settingsAdvancedSections(agenticMode.enabled)
+			.map((entry) => ({
+				...entry,
+				groups: entry.groups
+					.map((group) => ({
+						...group,
+						fields: group.fields.filter((field) =>
+							isSettingShownOn(field, deviceStore.isMobile)
+						)
+					}))
+					.filter((group) => group.fields.length > 0)
+			}))
+			.filter((entry) => entry.groups.length > 0)
+	);
+
 	const allFields = SETTINGS_CHAT_SECTIONS.flatMap((entry) => entry.fields ?? []);
 
 	let config = $derived(settingsStore.config);
 	let showResetDialog = $state(false);
 
-	let section = $derived(
-		page.id === SettingsSheetPage.SECTION
-			? SETTINGS_CHAT_SECTIONS.find((entry) => entry.slug === page.slug)
-			: undefined
-	);
-
-	// the theme has the first page's tiles, so a section does not list it again
-	let sectionFields = $derived(
-		(section?.fields ?? []).filter(
-			(field) => field.key !== SETTINGS_KEYS.THEME && isSettingShownOn(field, deviceStore.isMobile)
-		)
-	);
+	let slug = $derived(page.id === SettingsSheetPage.SECTION ? page.slug : undefined);
+	let advancedSection = $derived(advancedSections.find((entry) => entry.slug === slug));
+	let section = $derived(advancedSection ?? mainSections.find((entry) => entry.slug === slug));
 
 	const title = $derived.by(() => {
 		switch (page.id) {
-			case SettingsSheetPage.SECTION:
-				return section?.title ?? SETTINGS_SHEET_TEXT.TITLE;
+			case SettingsSheetPage.ADVANCED:
+				return SETTINGS_SHEET_TEXT.ADVANCED;
 			case SettingsSheetPage.MCP_SERVERS:
 				return SETTINGS_SHEET_TEXT.MCP_SERVERS;
-			case SettingsSheetPage.TOOLS:
-				return SETTINGS_SHEET_TEXT.TOOLS;
-			case SettingsSheetPage.TOOL_GROUP:
-				return (
-					toolsStore.toolGroups.find((group) => group.key === page.groupKey)?.label ??
-					SETTINGS_SHEET_TEXT.TOOLS
-				);
-			case SettingsSheetPage.TOOL: {
-				const entry = toolsStore.toolGroups
-					.flatMap((group) => group.tools)
-					.find((tool) => tool.key === page.toolKey);
-
-				return entry ? getToolDisplay(entry).label : SETTINGS_SHEET_TEXT.TOOL;
-			}
+			case SettingsSheetPage.SECTION:
+				return section?.title ?? SETTINGS_SHEET_TEXT.TITLE;
 			default:
 				return SETTINGS_SHEET_TEXT.TITLE;
 		}
@@ -119,7 +120,7 @@
 	let fetchInitiated = false;
 
 	$effect(() => {
-		if (open && serverStore.isRouterMode && section?.fields?.length && !fetchInitiated) {
+		if (open && serverStore.isRouterMode && advancedSection && !fetchInitiated) {
 			fetchInitiated = true;
 
 			void modelsStore
@@ -148,8 +149,6 @@
 
 	// a pushed page starts at its top, and back returns to where the page below was left
 	function openPage(next: Page) {
-		if (next.id === SettingsSheetPage.TOOLS) toolsPanel.handleOpen();
-
 		scrollStack.push(scrollEl?.scrollTop ?? 0);
 		pages.push(next);
 		scrollTo(0);
@@ -234,14 +233,12 @@
 		>
 			{#if page.id === SettingsSheetPage.ROOT}
 				{@render rootPage()}
-			{:else if page.id === SettingsSheetPage.SECTION}
-				{#if section}
-					{@render sectionPage(section.slug)}
-				{/if}
+			{:else if page.id === SettingsSheetPage.ADVANCED}
+				{@render sectionRows(advancedSections)}
 			{:else if page.id === SettingsSheetPage.MCP_SERVERS}
 				<SettingsMcpServers />
-			{:else}
-				<SettingsSheetTools onOpen={openPage} view={page} />
+			{:else if section}
+				{@render sectionPage(section.slug)}
 			{/if}
 		</SheetPages>
 	</Drawer.Content>
@@ -319,17 +316,36 @@
 		{/each}
 	</InsetList>
 
+	<SettingsChatFieldsInset
+		fields={essentialFields}
+		localConfig={config}
+		onConfigChange={commit}
+		onManageMcpServers={() => openPage({ id: SettingsSheetPage.MCP_SERVERS })}
+		onThemeChange={setTheme}
+	/>
+
+	{@render sectionRows(mainSections)}
+
+	<SettingsHuggingFaceAccount inset />
+
 	<InsetList caption={SETTINGS_SHEET_TEXT.SAVED_NOTE}>
-		{#each sections as entry (entry.slug)}
+		<InsetListRow
+			chevron
+			icon={SlidersHorizontal}
+			onclick={() => openPage({ id: SettingsSheetPage.ADVANCED })}
+		>
+			<span class="flex-1">{SETTINGS_SHEET_TEXT.ADVANCED}</span>
+		</InsetListRow>
+	</InsetList>
+{/snippet}
+
+{#snippet sectionRows(entries: SettingsSection[])}
+	<InsetList>
+		{#each entries as entry (entry.slug)}
 			<InsetListRow
 				chevron
 				icon={entry.icon}
-				onclick={() =>
-					openPage(
-						entry.slug === SETTINGS_SECTION_SLUGS.TOOLS
-							? { id: SettingsSheetPage.TOOLS }
-							: { id: SettingsSheetPage.SECTION, slug: entry.slug }
-					)}
+				onclick={() => openPage({ id: SettingsSheetPage.SECTION, slug: entry.slug })}
 			>
 				<span class="flex-1">{entry.title}</span>
 			</InsetListRow>
@@ -342,23 +358,23 @@
 		<SettingsChatImportExportTab inset />
 	{:else if slug === SETTINGS_SECTION_SLUGS.VOICE}
 		<SettingsChatVoiceTab
-			fields={sectionFields}
+			fields={advancedSection?.fields ?? []}
 			inset
 			localConfig={config}
 			onConfigChange={commit}
 		/>
 	{:else}
-		<SettingsChatFieldsInset
-			fields={sectionFields}
-			localConfig={config}
-			onConfigChange={commit}
-			onManageMcpServers={() => openPage({ id: SettingsSheetPage.MCP_SERVERS })}
-			onThemeChange={setTheme}
-		/>
+		{#each advancedSection?.groups ?? [] as group (group.title)}
+			<SettingsChatFieldsInset
+				fields={group.fields}
+				localConfig={config}
+				onConfigChange={commit}
+				onManageMcpServers={() => openPage({ id: SettingsSheetPage.MCP_SERVERS })}
+				title={group.title}
+			/>
+		{/each}
 
-		{#if slug === SETTINGS_SECTION_SLUGS.GENERAL}
-			<SettingsHuggingFaceAccount inset />
-
+		{#if slug === SETTINGS_SECTION_SLUGS.DEVELOPER}
 			<InsetList title={SETTINGS_SHEET_TEXT.APP}>
 				<InsetListRow icon={RefreshCw} onclick={() => window.location.reload()}>
 					{SETTINGS_SHEET_TEXT.RELOAD_APP}
