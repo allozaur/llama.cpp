@@ -307,7 +307,7 @@
 			</Button>
 		</SettingsGroup>
 
-		<SettingsGroup sub title={TEXT.DELETE}>
+		<SettingsGroup destructive sub title={TEXT.DELETE}>
 			<SettingsChatImportExportSection
 				IconComponent={Trash2}
 				buttonClass="justify-start justify-self-start md:w-auto"
@@ -315,8 +315,6 @@
 				buttonVariant="destructive"
 				description={TEXT.DELETE_ALL_NOTE}
 				onclick={handleDeleteAllClick}
-				title={TEXT.DELETE_ALL_TITLE}
-				titleClass="text-destructive"
 			/>
 		</SettingsGroup>
 	</div>
