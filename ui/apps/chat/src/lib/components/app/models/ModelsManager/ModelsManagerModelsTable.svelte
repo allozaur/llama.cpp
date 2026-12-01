@@ -47,9 +47,13 @@
 		ModelsTableGroupKind,
 		ModelsTableSortKey
 	} from '#lib/enums/index.ts';
-	import { modelsStore, settingsStore } from '#lib/stores/index.ts';
-	import type { ModelOption } from '#lib/types/models.js';
-	import { groupModelFamilies, type ModelFamilyGroup } from '#lib/utils/model-families.ts';
+	import { deviceStore, modelsStore, settingsStore } from '#lib/stores/index.ts';
+	import type { ModelOption, ModelRowDress } from '#lib/types/models.js';
+	import {
+		groupModelFamilies,
+		type ModelFamilyGroup,
+		modelsUnderSharedFamilies
+	} from '#lib/utils/model-families.ts';
 	import type { Snippet } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 
@@ -83,6 +87,12 @@
 
 	let isEmpty = $derived(groups.every((group) => group.items.length === 0));
 	let hasFilters = $derived(hasActiveFilters(contextLimit, modalities, capabilities));
+	// organization names on every id, rather than only where they tell models apart
+	const showOrgName = $derived(
+		(settingsStore.config[SETTINGS_KEYS.SHOW_MODEL_ORG_NAME] ?? false) &&
+			(!deviceStore.isMobile ||
+				settingsStore.config[SETTINGS_KEYS.SHOW_MODEL_ORG_NAME_ON_MOBILE] === true)
+	);
 
 	/** Noun the show-more row counts in, per unit of the grouped list. */
 	const SHOW_MORE_NOUNS: Record<GroupedListUnit, string> = {
@@ -118,6 +128,34 @@
 			};
 		})
 	);
+
+	// the models sharing a family heading with another: the heading carries the base org and names the
+	// family for all of them, so their rows take the quantizer's avatar and leave the org name out,
+	// as the selector's rows do; a section listing its models straight has no heading to share
+	let sharedFamilyKeys = $derived.by(() => {
+		const keys = new SvelteSet<string>();
+
+		for (const section of sections) {
+			if (section.flat) continue;
+
+			for (const key of modelsUnderSharedFamilies(
+				section.items,
+				(entry) => entry.base.model,
+				(entry) => entry.key
+			)) {
+				keys.add(key);
+			}
+		}
+
+		return keys;
+	});
+
+	/** How one row is dressed: its avatar and org name, decided as the selector decides them. */
+	function dressOf(entry: ModelQuantGroup): ModelRowDress {
+		const grouped = sharedFamilyKeys.has(entry.key);
+
+		return { baseOrgAvatar: !grouped, hideOrgName: !showOrgName && !grouped };
+	}
 
 	function familyGroups(
 		group: (typeof sections)[number]
@@ -227,10 +265,14 @@
 {/snippet}
 
 {#snippet entryTree(entry: ModelQuantGroup, indent = 0)}
+	{@const dress = dressOf(entry)}
+
 	{#if entry.quants.length > 1}
 		<ModelsManagerRepoRow
+			baseOrgAvatar={dress.baseOrgAvatar}
 			{entry}
 			expanded={!collapsedQuants.has(entry.key)}
+			hideOrgName={dress.hideOrgName}
 			{indent}
 			onToggle={() => toggleQuants(entry.key)}
 		/>
@@ -251,6 +293,8 @@
 		>
 	{:else}
 		<ModelsManagerModelRow
+			baseOrgAvatar={dress.baseOrgAvatar}
+			hideOrgName={dress.hideOrgName}
 			{indent}
 			{isFavorite}
 			onDelete={requestDelete}
@@ -273,45 +317,50 @@
 })}
 	{@const countLabel = `${family.entries.length} model${family.entries.length === 1 ? '' : 's'}`}
 
-	<div
-		class="{MODEL_ROW_GRID_CLASS} relative group cursor-pointer rounded-md px-2 py-1.5 transition hover:bg-muted/40 max-md:px-3 max-md:py-2.5"
-		onclick={toggle}
-		onkeydown={(event) => handleFamilyKeydown(event, toggle)}
-		role="button"
-		tabindex="0"
-	>
-		<span class="flex min-w-0 items-center gap-3 max-md:pr-9">
-			<ModelAvatar
-				option={family.entries[0].base}
-				showBaseModelAvatar
-				showQuantBadge={false}
-				size="size-6"
-			/>
-
-			<span class="truncate text-label">{family.label}</span>
-
-			<span class="shrink-0 text-body-sm whitespace-nowrap text-muted-foreground">{countLabel}</span
-			>
-		</span>
-
-		<!-- the context and status columns stay empty here: the fold control is this
-		     row's last cell, which a phone floats at the row's end -->
-		<span class="max-md:hidden"></span>
-
-		<span class="max-md:hidden"></span>
-
-		<span
-			class="flex justify-center {MODEL_ROW_TRAILING_CELL_CLASS} {expanded
-				? 'opacity-0 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100'
-				: ''}"
+	<!-- a family of one needs no heading: the row under it says all the heading would, and the row
+	     dresses for the absence (its base org's avatar, its org name left out) -->
+	{#if family.entries.length > 1}
+		<div
+			class="{MODEL_ROW_GRID_CLASS} relative group cursor-pointer rounded-md px-2 py-1.5 transition hover:bg-muted/40 max-md:px-3 max-md:py-2.5"
+			onclick={toggle}
+			onkeydown={(event) => handleFamilyKeydown(event, toggle)}
+			role="button"
+			tabindex="0"
 		>
-			{#if expanded}
-				<ChevronUp class="size-icon-sm text-muted-foreground" />
-			{:else}
-				<ChevronDown class="size-icon-sm text-muted-foreground" />
-			{/if}
-		</span>
-	</div>
+			<span class="flex min-w-0 items-center gap-3 max-md:pr-9">
+				<ModelAvatar
+					option={family.entries[0].base}
+					showBaseModelAvatar
+					showQuantBadge={false}
+					size="size-6"
+				/>
+
+				<span class="truncate text-label">{family.label}</span>
+
+				<span class="shrink-0 text-body-sm whitespace-nowrap text-muted-foreground"
+					>{countLabel}</span
+				>
+			</span>
+
+			<!-- the context and status columns stay empty here: the fold control is this
+		     row's last cell, which a phone floats at the row's end -->
+			<span class="max-md:hidden"></span>
+
+			<span class="max-md:hidden"></span>
+
+			<span
+				class="flex justify-center {MODEL_ROW_TRAILING_CELL_CLASS} {expanded
+					? 'opacity-0 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100'
+					: ''}"
+			>
+				{#if expanded}
+					<ChevronUp class="size-icon-sm text-muted-foreground" />
+				{:else}
+					<ChevronDown class="size-icon-sm text-muted-foreground" />
+				{/if}
+			</span>
+		</div>
+	{/if}
 {/snippet}
 
 {#snippet listItem({ depth, entry }: { depth: number; entry: ModelQuantGroup })}

@@ -38,6 +38,16 @@ export enum ToolPermissionMode {
 	BYPASS = 'bypass'
 }
 
+/** When the model gets its tools' definitions. */
+export enum ToolLoadingMode {
+	/** On demand once the definitions would take a real share of the context, up front otherwise. */
+	AUTO = 'auto',
+	/** The model sees a short catalog and loads the tools it needs. */
+	ON_DEMAND = 'on-demand',
+	/** Every definition goes in every request. */
+	UP_FRONT = 'up-front'
+}
+
 export enum ToolResponseField {
 	ERROR = 'error',
 	PLAIN_TEXT = 'plain_text_response'

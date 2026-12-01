@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ChatScreen, ChatTabs } from '#lib/components/app/index.ts';
+	import { ChatScreen, ChatScreenSidePanel, ChatTabs } from '#lib/components/app/index.ts';
 	import { NEW_CHAT_TAB_ID } from '#lib/constants/index.ts';
 	import { settingsStore, tabsStore } from '#lib/stores/index.ts';
 	import { page } from '$app/state';
@@ -25,12 +25,23 @@
 
 <!-- the offset is the tab bar's full height (pt-3.25 + h-10), so the chat
      column still fits the viewport and only scrolls when the messages overflow -->
-<div class={showTabs ? 'md:[--chat-tabs-height:3.3125rem] md:[--chat-tabs-offset:3.3125rem]' : ''}>
-	{#if showTabs}
-		<ChatTabs />
-	{/if}
+<!-- the chat and, beside it once a panel is docked there, the side panel; min-w-0 lets the chat give
+     way to it -->
+<div class="flex">
+	<div
+		class={[
+			'min-w-0 flex-1',
+			showTabs && 'md:[--chat-tabs-height:3.3125rem] md:[--chat-tabs-offset:3.3125rem]'
+		]}
+	>
+		{#if showTabs}
+			<ChatTabs />
+		{/if}
 
-	<ChatScreen {showCenteredEmpty} />
+		<ChatScreen {showCenteredEmpty} />
+	</div>
+
+	<ChatScreenSidePanel />
 </div>
 
 {@render children?.()}

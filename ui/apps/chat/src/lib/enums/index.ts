@@ -104,6 +104,7 @@ export {
 } from './settings.enums';
 
 export {
+	ChatSidePanel,
 	ColorLevel,
 	ColorMode,
 	HtmlInputType,
@@ -131,6 +132,7 @@ export {
 	ToolEnvironment,
 	ToolSource,
 	ToolPermissionDecision,
+	ToolLoadingMode,
 	ToolPermissionMode,
 	ToolResponseField
 } from './tools.enums';

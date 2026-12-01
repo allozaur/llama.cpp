@@ -33,6 +33,7 @@
 	import { useKeyboardShortcuts } from '#lib/hooks/use-keyboard-shortcuts.svelte.ts';
 	import { createStickToBottom } from '#lib/hooks/use-stick-to-bottom.svelte.ts';
 	import {
+		chatSidePanelStore,
 		chatStore,
 		conversationsStore,
 		deviceStore,
@@ -272,6 +273,14 @@
 	// in view above it while the reader sits at the bottom
 	$effect(() => {
 		if (formWrapper) return stick.followSizeOf(formWrapper);
+	});
+
+	// the side panel's environment card opens the working directory picker, which lives in the form
+	$effect(() => {
+		chatSidePanelStore.openWorkingDirectoryPicker = () =>
+			chatScreenForm?.openWorkingDirectoryPicker();
+
+		return () => (chatSidePanelStore.openWorkingDirectoryPicker = null);
 	});
 </script>
 

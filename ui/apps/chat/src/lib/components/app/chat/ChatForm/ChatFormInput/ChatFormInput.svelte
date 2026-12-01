@@ -196,6 +196,14 @@
 		transition: height 400ms cubic-bezier(0.3, 1.12, 0.5, 1);
 	}
 
+	/* a phone has no expanded editor: the message grows to two thirds of the screen, then scrolls
+	   inside (the scroller below) */
+	@media (width < 48rem) {
+		.chat-form-input {
+			max-height: calc(100dvh * 2 / 3);
+		}
+	}
+
 	.chat-form-input.expanded {
 		max-height: none;
 	}

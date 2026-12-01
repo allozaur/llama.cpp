@@ -95,6 +95,9 @@ export const CHAT_FORM_CONTROLS_GROW_MS = 320;
 export const CHAT_FORM_CONTROLS_SWAP_MS =
 	CHAT_FORM_CONTROLS_FADE_MS * 2 + CHAT_FORM_CONTROLS_GROW_MS;
 
+/** How long the UI waits, once the server's new tools and models are in, before it changes. */
+export const CHAT_FORM_CONTROLS_SETTLE_MS = 400;
+
 /** A standard ease with no overshoot, so nothing bounces as the form moves. */
 export const CHAT_FORM_CONTROLS_EASE = 'cubic-bezier(0.4, 0, 0.2, 1)';
 
@@ -115,3 +118,10 @@ export const CHAT_FORM_CHIP_TRANSITION_MS = 250;
 
 /** Share of the chip's transition spent on the room; the fade takes the rest. */
 export const CHAT_FORM_CHIP_SPLIT = 0.5;
+
+/** The narrowest window that has room for the chat screen's side panel beside the chat. */
+export const CHAT_SIDE_PANEL_MIN_VIEWPORT_PX = 1024;
+/** How far the grip travels before a press on it becomes a drag. */
+export const CHAT_SIDE_PANEL_DRAG_THRESHOLD_PX = 6;
+/** The side panel sliding in and out, and a popover dropped short of it gliding back. */
+export const CHAT_SIDE_PANEL_SLIDE_MS = 200;

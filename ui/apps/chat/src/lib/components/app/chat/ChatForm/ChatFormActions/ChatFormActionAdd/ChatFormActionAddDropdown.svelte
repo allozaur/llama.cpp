@@ -1,5 +1,4 @@
 <script lang="ts">
-	import ChatFormActionAddComputerRow from './ChatFormActionAddComputerRow.svelte';
 	import ChatFormActionAddMcpServersSubmenu from './ChatFormActionAddMcpServersSubmenu.svelte';
 	import ChatFormActionAddToolsRow from './ChatFormActionAddToolsRow.svelte';
 	import { buttonVariants } from '@ggml-org/llama-ui/ui/button';
@@ -167,15 +166,9 @@
 				<span>{ATTACHMENT_MENU_TEXT.SYSTEM_MESSAGE}</span>
 			</DropdownMenu.Item>
 
-			<!-- what the chat can call: the MCP servers, the Computer, then every tool -->
-			{#if mcpServersEnabled}
-				<ChatFormActionAddMcpServersSubmenu />
-			{/if}
-
-			{#if agenticMode.enabled}
-				<ChatFormActionAddComputerRow />
-			{/if}
-
+			<!-- what the chat can call, and last among what the menu offers: every tool, then the
+			     MCP servers a tool reaches through. The Computer is on with `--agent`; a chat switches
+			     its tools off in Tools -->
 			{#if agenticMode.enabled}
 				<ChatFormActionAddToolsRow
 					onTools={() => {
@@ -184,6 +177,10 @@
 						chatFormActions.onToolsClick?.();
 					}}
 				/>
+			{/if}
+
+			{#if mcpServersEnabled}
+				<ChatFormActionAddMcpServersSubmenu />
 			{/if}
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>
