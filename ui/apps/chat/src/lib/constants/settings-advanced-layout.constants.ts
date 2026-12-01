@@ -1,6 +1,6 @@
 /**
- * How the advanced settings are laid out: sections by topic, each with titled groups, and
- * the settings few people change in a collapsed block at the section's end. The settings
+ * How the advanced settings are laid out: sections by topic, each with titled groups, the
+ * settings few people change last in their group. The settings
  * themselves are the registry's (settings.constants.ts); this only says where each one goes.
  * The settings of the first level (the essential ones) are left out here.
  */
@@ -26,7 +26,7 @@ interface SettingsLayoutGroup {
 	title: string;
 	/** Settings listed in the open. */
 	keys?: string[];
-	/** Settings few people change, listed in the section's collapsed block. */
+	/** Settings few people change, listed after the others. */
 	advancedKeys?: string[];
 }
 
@@ -49,7 +49,6 @@ export interface SettingsFieldGroup {
 /** A section of the advanced settings, with its fields resolved from the registry. */
 export interface SettingsAdvancedSection extends SettingsSection {
 	groups: SettingsFieldGroup[];
-	advancedGroups: SettingsFieldGroup[];
 }
 
 /** Where a registry setting that no group names ends up, so none is lost. */
@@ -223,14 +222,13 @@ export function settingsAdvancedSections(serverOffersTools: boolean): SettingsAd
 					.map((field) => field.key)
 			: [];
 		const groups = [
-			...section.groups.map((group) => resolve(group.title, group.keys)),
+			...section.groups.map((group) =>
+				resolve(group.title, [...(group.keys ?? []), ...(group.advancedKeys ?? [])])
+			),
 			resolve(section.title, own)
 		].filter(hasFields);
 
 		return {
-			advancedGroups: section.groups
-				.map((group) => resolve(group.title, group.advancedKeys))
-				.filter(hasFields),
 			fields: groups.flatMap((group) => group.fields),
 			groups,
 			icon: section.icon,
@@ -250,7 +248,5 @@ export function settingsAdvancedSections(serverOffersTools: boolean): SettingsAd
 		sections[0].groups.push({ fields: others, title: OTHER_GROUP_TITLE });
 	}
 
-	return sections.filter(
-		(section) => section.groups.length > 0 || section.advancedGroups.length > 0
-	);
+	return sections.filter((section) => section.groups.length > 0);
 }

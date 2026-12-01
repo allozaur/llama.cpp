@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import { ChevronLeft, ChevronRight, RefreshCw } from '@lucide/svelte';
-	import { CollapsibleSection } from '#lib/components/app/index.ts';
 	import {
 		SettingsChatDesktopSidebar,
 		SettingsChatEssentials,
@@ -41,9 +40,7 @@
 		ADVANCED_OPEN: 'Open',
 		BACK: 'Back to settings',
 		/** The first section's heading, which stands where the dialog's title would. */
-		HEADING: 'Settings',
-		/** The collapsed block at a section's end, with the settings few people change. */
-		MORE: 'Advanced'
+		HEADING: 'Settings'
 	} as const;
 
 	/** The settings' two levels: the page itself, and the advanced settings one step in. */
@@ -100,7 +97,6 @@
 	const advancedSections = $derived(
 		settingsAdvancedSections(agenticMode.enabled).map((section) => ({
 			...section,
-			advancedGroups: section.advancedGroups.map(shownOnThisDevice).filter(hasFields),
 			groups: section.groups.map(shownOnThisDevice).filter(hasFields)
 		}))
 	);
@@ -248,10 +244,6 @@
 	}
 </script>
 
-{#snippet moreTrigger()}
-	<span class="text-label">{TEXT.MORE}</span>
-{/snippet}
-
 <div in:fade={{ duration: FADE_MS }} class="mx-auto flex size-full flex-col">
 	<div class="flex flex-1 flex-col">
 		<div class="w-full flex-1 px-4 md:px-0">
@@ -353,29 +345,6 @@
 												{/if}
 											</SettingsGroup>
 										{/each}
-
-										{#if advancedSection.advancedGroups.length > 0}
-											<!-- the settings few people change, collapsed at the section's end -->
-											{#key advancedSection.slug}
-												<CollapsibleSection
-													defaultOpen={false}
-													trigger={moreTrigger}
-													triggerClass="flex w-full items-center border-t border-border/30 pt-8 text-left"
-												>
-													<div class="space-y-12 pt-8">
-														{#each advancedSection.advancedGroups as group (group.title)}
-															<SettingsGroup sub title={group.title}>
-																<SettingsChatFields
-																	fields={group.fields}
-																	{localConfig}
-																	onConfigChange={handleConfigChange}
-																/>
-															</SettingsGroup>
-														{/each}
-													</div>
-												</CollapsibleSection>
-											{/key}
-										{/if}
 
 										{#if advancedSection.slug === SETTINGS_SECTION_SLUGS.GENERAL}
 											<SettingsHuggingFaceAccount />
