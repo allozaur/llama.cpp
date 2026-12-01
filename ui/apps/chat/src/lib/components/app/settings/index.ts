@@ -34,6 +34,9 @@ export { default as SettingsChatParameterSourceIndicator } from './SettingsChat/
  */
 export { default as SettingsGroup } from './SettingsGroup.svelte';
 
+/** **SettingsInfoTooltip** - info icon beside a setting's title, with its longer explanation. */
+export { default as SettingsInfoTooltip } from './SettingsInfoTooltip.svelte';
+
 /**
  * The Hugging Face account the app is signed in with, and its Sign out. Shows nothing until
  * a share has signed the app in.
@@ -78,6 +81,11 @@ export { default as SettingsChatImportExportSection } from './SettingsChat/Setti
  * Provides UI for managing Model Context Protocol (MCP) server connections.
  */
 export { default as SettingsMcpServers } from './SettingsMcpServers.svelte';
+
+/**
+ * The few settings most people change, as rows with a toggle group, a switch or a text.
+ */
+export { default as SettingsChatEssentials } from './SettingsChat/SettingsChatEssentials.svelte';
 
 /**
  * Form fields renderer for individual settings. Generates appropriate input

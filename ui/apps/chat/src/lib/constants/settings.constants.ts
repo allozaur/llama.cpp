@@ -937,10 +937,19 @@ function isEssentialSection(section: SettingsSection, agentic: boolean): boolean
 	return agentic && ESSENTIAL_AGENT_SECTION_SLUGS.includes(section.slug);
 }
 
+/** General lists the essential settings by kind: the choices, the switches, then the texts. */
+const ESSENTIAL_TYPE_ORDER: readonly SettingsFieldType[] = [
+	SettingsFieldType.SELECT,
+	SettingsFieldType.CHECKBOX,
+	SettingsFieldType.TEXTAREA
+];
+
 /** The few settings most people change, from every section, as General lists them. */
 export const SETTINGS_ESSENTIAL_FIELDS: SettingsFieldConfig[] = SETTINGS_CHAT_SECTIONS.flatMap(
 	(section) => section.fields ?? []
-).filter((field) => field.isEssential);
+)
+	.filter((field) => field.isEssential)
+	.sort((a, b) => ESSENTIAL_TYPE_ORDER.indexOf(a.type) - ESSENTIAL_TYPE_ORDER.indexOf(b.type));
 
 /** The sections to show: without the agentic features there are no tools, no loop and no MCP to set up, which are all in Tools and Agentic. */
 export function settingsChatSections(agentic: boolean, showAdvanced = true): SettingsSection[] {

@@ -5,6 +5,7 @@
 	import { RefreshCw } from '@lucide/svelte';
 	import {
 		SettingsChatDesktopSidebar,
+		SettingsChatEssentials,
 		SettingsChatFields,
 		SettingsChatImportExportTab,
 		SettingsChatMobileHeader,
@@ -239,12 +240,21 @@
 						/>
 					{:else if currentSection.fields}
 						<div class="space-y-6">
-							<SettingsChatFields
-								fields={sectionFields}
-								{localConfig}
-								onConfigChange={handleConfigChange}
-								onThemeChange={handleThemeChange}
-							/>
+							{#if showAdvanced}
+								<SettingsChatFields
+									fields={sectionFields}
+									{localConfig}
+									onConfigChange={handleConfigChange}
+									onThemeChange={handleThemeChange}
+								/>
+							{:else}
+								<SettingsChatEssentials
+									fields={sectionFields}
+									{localConfig}
+									onConfigChange={handleConfigChange}
+									onThemeChange={handleThemeChange}
+								/>
+							{/if}
 
 							{#if showAdvanced && currentSection.slug === SETTINGS_SECTION_SLUGS.GENERAL}
 								<SettingsHuggingFaceAccount />
