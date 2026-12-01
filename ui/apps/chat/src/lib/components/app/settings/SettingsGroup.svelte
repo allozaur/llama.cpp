@@ -15,7 +15,7 @@
 	{#if sub}
 		<h4 class="mb-4 text-label text-muted-foreground">{title}</h4>
 	{:else}
-		<h3 class="mb-6 text-title">{title}</h3>
+		<h3 class="mb-8 text-title">{title}</h3>
 	{/if}
 
 	<div class="space-y-10">

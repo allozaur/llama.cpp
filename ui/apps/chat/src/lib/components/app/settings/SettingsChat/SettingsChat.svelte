@@ -193,7 +193,7 @@
 		<div class="w-full flex-1 px-4 md:px-0">
 			<div class="space-y-6 pt-2.5 md:pt-0">
 				<div class="grid">
-					<div class="space-y-10">
+					<div class="space-y-12">
 						<SettingsGroup title={GENERAL_HEADING}>
 							<SettingsChatEssentials
 								fields={sectionFields}
@@ -204,14 +204,14 @@
 						</SettingsGroup>
 
 						{#if showMcpServers}
-							<div class="border-t border-border/30 pt-10">
+							<div class="border-t border-border/30 pt-12">
 								<SettingsGroup title={SETTINGS_SECTION_TITLES.TOOLS}>
 									<SettingsChatToolsTab />
 								</SettingsGroup>
 							</div>
 						{/if}
 
-						<div class="border-t border-border/30 pt-10">
+						<div class="border-t border-border/30 pt-12">
 							<SettingsGroup title={SETTINGS_SECTION_TITLES.IMPORT_EXPORT}>
 								<SettingsChatImportExportTab />
 							</SettingsGroup>
@@ -220,7 +220,7 @@
 						<CollapsibleSection
 							defaultOpen={false}
 							trigger={advancedTrigger}
-							triggerClass="flex w-full items-center border-t border-border/30 pt-10 text-left"
+							triggerClass="flex w-full items-center border-t border-border/30 pt-12 text-left"
 						>
 							<div class="space-y-12 pt-6">
 								{#each advancedGroups as group (group.slug)}
