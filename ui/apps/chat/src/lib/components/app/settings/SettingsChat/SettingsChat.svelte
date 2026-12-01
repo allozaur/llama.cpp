@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { Button } from '@ggml-org/llama-ui/ui/button';
+	import { Label } from '@ggml-org/llama-ui/ui/label';
+	import { Switch } from '@ggml-org/llama-ui/ui/switch';
 	import { RefreshCw } from '@lucide/svelte';
 	import {
 		SettingsChatDesktopSidebar,
@@ -15,6 +17,8 @@
 	import {
 		NUMERIC_FIELDS,
 		POSITIVE_INTEGER_FIELDS,
+		SETTING_CONFIG_INFO,
+		SETTINGS_ESSENTIAL_FIELDS,
 		SETTINGS_KEYS,
 		SETTINGS_SECTION_SLUGS,
 		settingsChatSections
@@ -27,6 +31,11 @@
 	import { setMode } from 'mode-watcher';
 	import { tick } from 'svelte';
 	import { fade } from 'svelte/transition';
+	const ADVANCED_TEXT = {
+		HELP: SETTING_CONFIG_INFO[SETTINGS_KEYS.SHOW_ADVANCED_SETTINGS],
+		LABEL: 'Advanced settings'
+	} as const;
+
 	interface Props {
 		initialSection?: string;
 		/** Where the phone's section tabs pin, see SettingsChatMobileHeader */
@@ -37,7 +46,17 @@
 
 	let { initialSection, mobileHeaderClass, onClose, onSectionChange }: Props = $props();
 
-	const sections = $derived(settingsChatSections(agenticMode.enabled));
+	// the few settings most people change show by default; Advanced settings shows them all.
+	// The switch is a view of the dialog, so it applies at once and is not part of Save
+	let showAdvanced = $derived(Boolean(settingsStore.config[SETTINGS_KEYS.SHOW_ADVANCED_SETTINGS]));
+
+	function handleShowAdvancedChange(checked: boolean) {
+		settingsStore.updateConfig(SETTINGS_KEYS.SHOW_ADVANCED_SETTINGS, checked);
+		localConfig[SETTINGS_KEYS.SHOW_ADVANCED_SETTINGS] = checked;
+		void tick().then(() => mobileHeader?.updateCarousel());
+	}
+
+	const sections = $derived(settingsChatSections(agenticMode.enabled, showAdvanced));
 
 	let activeSlug = $derived(initialSection ?? SETTINGS_SECTION_SLUGS.GENERAL);
 
@@ -78,7 +97,9 @@
 
 	// a setting for another kind of device is left out
 	let sectionFields = $derived(
-		(currentSection.fields ?? []).filter((field) => isSettingShownOn(field, deviceStore.isMobile))
+		(showAdvanced ? (currentSection.fields ?? []) : SETTINGS_ESSENTIAL_FIELDS).filter((field) =>
+			isSettingShownOn(field, deviceStore.isMobile)
+		)
 	);
 
 	// inputs hand back strings for numeric fields, so compare stringified values
@@ -225,7 +246,7 @@
 								onThemeChange={handleThemeChange}
 							/>
 
-							{#if currentSection.slug === SETTINGS_SECTION_SLUGS.GENERAL}
+							{#if showAdvanced && currentSection.slug === SETTINGS_SECTION_SLUGS.GENERAL}
 								<SettingsHuggingFaceAccount />
 
 								<div class="flex justify-end gap-2">
@@ -241,7 +262,23 @@
 					{/if}
 				</div>
 
-				<div class="mt-8 border-t border-border/30 pt-6 pb-6">
+				<div class="mt-8 flex flex-col gap-4 border-t border-border/30 pt-6 pb-6">
+					<div class="flex items-center justify-between gap-4">
+						<div class="grid gap-0.5">
+							<Label class="text-label" for={SETTINGS_KEYS.SHOW_ADVANCED_SETTINGS}>
+								{ADVANCED_TEXT.LABEL}
+							</Label>
+
+							<p class="text-caption text-muted-foreground">{ADVANCED_TEXT.HELP}</p>
+						</div>
+
+						<Switch
+							checked={showAdvanced}
+							id={SETTINGS_KEYS.SHOW_ADVANCED_SETTINGS}
+							onCheckedChange={handleShowAdvancedChange}
+						/>
+					</div>
+
 					<p class="text-caption text-muted-foreground">
 						Settings are saved in browser's localStorage
 					</p>
