@@ -21,19 +21,19 @@
 
 <Dialog.Root onOpenChange={handleOpenChange} {open}>
 	<Dialog.Content
-		class="md:h-[calc(100vh-4rem)]! md:max-h-240! md:w-[calc(100vw-4rem)]! md:max-w-4xl! flex flex-col p-0 md:p-6 gap-0"
+		class="md:h-[calc(100vh-4rem)]! md:max-h-240! md:w-[calc(100vw-4rem)]! md:max-w-4xl! flex flex-col gap-0 overflow-y-auto p-0"
 		onOpenAutoFocus={(event) => deviceStore.isMobile && event.preventDefault()}
 	>
-		<Dialog.Header class="md:p-0 p-4" showCloseButton={false}>
+		<!-- the whole dialog scrolls, under its title, and is cut off at its own edge -->
+		<Dialog.Header class="sticky top-0 z-10 bg-inherit p-4 md:px-6" showCloseButton={false}>
 			<Dialog.Title class="flex items-center gap-2">
 				<Settings class="size-icon-lg" />
 
 				<span>Settings</span>
 			</Dialog.Title>
 
-			<!-- the body is flush with the dialog, so the corner close needs its own inset -->
 			<Dialog.Close
-				class="absolute top-0 right-0 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden max-md:top-1 max-md:right-1 {PANEL_CLOSE_MOBILE_CLASS}"
+				class="absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden max-md:top-1 max-md:right-1 {PANEL_CLOSE_MOBILE_CLASS}"
 			>
 				<X class="size-4" />
 
@@ -41,8 +41,7 @@
 			</Dialog.Close>
 		</Dialog.Header>
 
-		<!-- the settings scroll under the title, which stays in place -->
-		<div class="min-h-0 flex-1 overflow-y-auto">
+		<div class="md:px-4">
 			<SettingsChat onClose={() => (open = false)} />
 		</div>
 	</Dialog.Content>
