@@ -73,6 +73,23 @@ export interface Tool {
   execute(call: ToolCall, context: ToolContext): Promise<ToolResult>;
 }
 
+/**
+ * Tools that can change while a run goes on, e.g. tools loaded on demand: the loop asks for them before each turn
+ * and looks a called tool up when it runs it.
+ */
+export interface ToolProvider {
+  /** The tools the model is given now. */
+  tools(): Tool[];
+  /**
+   * Find a tool the model called that is not among them, e.g. one it knows of but did not load. Return it to run the
+   * call as if it were listed; return nothing for an `Unknown tool` error.
+   */
+  resolve?(name: string): Tool | undefined;
+}
+
+/** The tools of a run: a fixed list, or a provider whose list changes between turns. */
+export type ToolSet = Tool[] | ToolProvider;
+
 /** Token counts and times of one request, as llama-server reports them. */
 export interface LlmTimings {
   cache_n?: number;
@@ -207,7 +224,7 @@ export interface RunOptions {
 export interface Harness {
   run(
     messages: Message[],
-    tools: Tool[],
+    tools: ToolSet,
     signal?: AbortSignal,
     options?: RunOptions,
   ): AsyncIterable<HarnessEvent>;

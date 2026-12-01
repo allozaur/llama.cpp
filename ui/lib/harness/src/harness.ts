@@ -11,10 +11,10 @@ import type {
   RunOptions,
   RunTimings,
   Timings,
-  Tool,
   ToolCall,
   ToolCallTiming,
   ToolResult,
+  ToolSet,
   TurnStats,
 } from "./types.js";
 
@@ -62,14 +62,14 @@ export function createHarness(client: InferenceClient): Harness {
 async function* run(
   client: InferenceClient,
   messages: Message[],
-  tools: Tool[],
+  tools: ToolSet,
   signal?: AbortSignal,
   options: RunOptions = {},
 ): AsyncGenerator<HarnessEvent> {
   const { interrupted = () => false, maxTurns = Infinity, onTurnLimit } = options;
   const history = [...messages];
-  const definitions = tools.map((tool) => tool.definition);
-  const toolsByName = new Map(tools.map((tool) => [tool.definition.function.name, tool]));
+  // a provider's tools can change between turns, so they are asked for at each use
+  const currentTools = () => (Array.isArray(tools) ? tools : tools.tools());
   const totals: RunTimings = {
     llm: emptyTotals(),
     perTurn: [],
@@ -138,6 +138,8 @@ async function* run(
       toolCalls,
       type: "message",
     });
+
+    const definitions = currentTools().map((tool) => tool.definition);
 
     try {
       const stream = client.stream({
@@ -266,7 +268,10 @@ async function* run(
 
       yield { toolCall, type: "tool_call" };
 
-      const tool = toolsByName.get(toolCall.function.name);
+      const tool =
+        currentTools().find(
+          (candidate) => candidate.definition.function.name === toolCall.function.name,
+        ) ?? (Array.isArray(tools) ? undefined : tools.resolve?.(toolCall.function.name));
       const startTime = performance.now();
       const startedAt = Date.now();
 
