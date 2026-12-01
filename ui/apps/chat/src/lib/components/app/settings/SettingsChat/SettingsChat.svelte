@@ -30,6 +30,8 @@
 	import { setMode } from 'mode-watcher';
 	import { fade } from 'svelte/transition';
 	const ADVANCED_LABEL = 'Advanced settings';
+	/** The first section's heading, which stands where the dialog's title would. */
+	const GENERAL_HEADING = 'General settings';
 
 	interface Props {
 		onClose?: () => void;
@@ -192,7 +194,7 @@
 			<div class="space-y-6 pt-3">
 				<div class="grid">
 					<div class="space-y-10">
-						<SettingsGroup title={SETTINGS_SECTION_TITLES.GENERAL}>
+						<SettingsGroup title={GENERAL_HEADING}>
 							<SettingsChatEssentials
 								fields={sectionFields}
 								{localConfig}
