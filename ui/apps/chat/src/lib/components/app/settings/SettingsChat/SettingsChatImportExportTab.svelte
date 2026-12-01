@@ -241,8 +241,8 @@
 		</InsetList>
 	</div>
 {:else}
-	<div in:fade={{ duration: FADE_MS }} class="space-y-12">
-		<SettingsGroup title={TEXT.IMPORT}>
+	<div in:fade={{ duration: FADE_MS }} class="space-y-10">
+		<SettingsGroup sub title={TEXT.IMPORT}>
 			<p class="text-body-sm text-muted-foreground">
 				{TEXT.IMPORT_NOTE}
 			</p>
@@ -250,7 +250,7 @@
 			<SettingsChatImportDropZone />
 		</SettingsGroup>
 
-		<SettingsGroup title={TEXT.EXPORT}>
+		<SettingsGroup sub title={TEXT.EXPORT}>
 			<!-- three tiles in a row, a radio group under the hood: the radio is its tile's corner mark -->
 			<RadioGroup.Root
 				class="grid grid-cols-1 gap-3 sm:grid-cols-3"
@@ -307,7 +307,7 @@
 			</Button>
 		</SettingsGroup>
 
-		<SettingsGroup title={TEXT.DELETE}>
+		<SettingsGroup sub title={TEXT.DELETE}>
 			<SettingsChatImportExportSection
 				IconComponent={Trash2}
 				buttonClass="justify-start justify-self-start md:w-auto"

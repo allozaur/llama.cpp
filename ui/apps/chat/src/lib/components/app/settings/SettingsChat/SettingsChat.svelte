@@ -183,7 +183,7 @@
 </script>
 
 {#snippet advancedTrigger()}
-	<span class="text-label">{ADVANCED_LABEL}</span>
+	<span class="text-body font-semibold">{ADVANCED_LABEL}</span>
 {/snippet}
 
 <div in:fade={{ duration: 150 }} class="mx-auto flex size-full flex-col">
@@ -210,7 +210,9 @@
 						{/if}
 
 						<div class="border-t border-border/30 pt-10">
-							<SettingsChatImportExportTab />
+							<SettingsGroup title={SETTINGS_SECTION_TITLES.IMPORT_EXPORT}>
+								<SettingsChatImportExportTab />
+							</SettingsGroup>
 						</div>
 
 						<CollapsibleSection
@@ -220,7 +222,7 @@
 						>
 							<div class="space-y-12 pt-6">
 								{#each advancedGroups as group (group.slug)}
-									<SettingsGroup title={group.title}>
+									<SettingsGroup sub title={group.title}>
 										{#if group.slug === SETTINGS_SECTION_SLUGS.VOICE}
 											<SettingsChatVoiceTab
 												fields={group.fields}
