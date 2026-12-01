@@ -3,7 +3,6 @@
 	import SettingsChatImportExportSection from './SettingsChatImportExportSection.svelte';
 	import { InsetList, InsetListRow } from '@ggml-org/llama-ui/app/sheets';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
-	import { Checkbox } from '@ggml-org/llama-ui/ui/checkbox';
 	import { Label } from '@ggml-org/llama-ui/ui/label';
 	import * as RadioGroup from '@ggml-org/llama-ui/ui/radio-group';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
@@ -276,12 +275,12 @@
 
 			{#if exportsSettings}
 				<div transition:fade={{ duration: FADE_MS }} class="grid gap-1">
-					<div class="flex items-center gap-2">
-						<Checkbox bind:checked={includeSensitiveData} id="export-sensitive" />
-
+					<div class="flex items-center justify-between gap-6">
 						<Label class="text-body-sm font-normal" for="export-sensitive">
 							{TEXT.INCLUDE_SENSITIVE}
 						</Label>
+
+						<Switch bind:checked={includeSensitiveData} id="export-sensitive" size="md" />
 					</div>
 
 					<p

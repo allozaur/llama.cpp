@@ -11,7 +11,7 @@
 		initialSection?: string;
 	}
 
-	let { initialSection, onOpenChange, open = $bindable(false) }: Props = $props();
+	let { onOpenChange, open = $bindable(false) }: Props = $props();
 
 	function handleOpenChange(value: boolean) {
 		open = value;
@@ -21,7 +21,7 @@
 
 <Dialog.Root onOpenChange={handleOpenChange} {open}>
 	<Dialog.Content
-		class="md:h-[calc(100vh-4rem)]! md:max-h-240! md:w-[calc(100vw-4rem)]! md:max-w-6xl! flex flex-col p-0 md:p-6 gap-0"
+		class="md:h-[calc(100vh-4rem)]! md:max-h-240! md:w-[calc(100vw-4rem)]! md:max-w-3xl! flex flex-col p-0 md:p-6 gap-0"
 		onOpenAutoFocus={(event) => deviceStore.isMobile && event.preventDefault()}
 	>
 		<Dialog.Header class="md:p-0 p-4" showCloseButton={false}>
@@ -41,6 +41,9 @@
 			</Dialog.Close>
 		</Dialog.Header>
 
-		<SettingsChat {initialSection} onClose={() => (open = false)} onSectionChange={() => {}} />
+		<!-- the settings scroll under the title, which stays in place -->
+		<div class="min-h-0 flex-1 overflow-y-auto">
+			<SettingsChat onClose={() => (open = false)} />
+		</div>
 	</Dialog.Content>
 </Dialog.Root>

@@ -3,11 +3,9 @@
 	import { RefreshCw } from '@lucide/svelte';
 	import { CollapsibleSection } from '#lib/components/app/index.ts';
 	import {
-		SettingsChatDesktopSidebar,
 		SettingsChatEssentials,
 		SettingsChatFields,
 		SettingsChatImportExportTab,
-		SettingsChatMobileHeader,
 		SettingsChatToolsTab,
 		SettingsChatVoiceTab,
 		SettingsFooter,
@@ -22,29 +20,34 @@
 		SETTINGS_ESSENTIAL_FIELDS,
 		SETTINGS_KEYS,
 		SETTINGS_SECTION_SLUGS,
+		SETTINGS_SECTION_TITLES,
 		settingsChatSections
 	} from '#lib/constants/index.ts';
 	import { ColorMode } from '#lib/enums/ui.enums.ts';
 	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
 	import { deviceStore, modelsStore, serverStore, settingsStore } from '#lib/stores/index.ts';
-	import type { SettingsSection, SettingsSectionTitle } from '#lib/types/index.ts';
 	import { isSettingShownOn } from '#lib/utils/index.ts';
 	import { setMode } from 'mode-watcher';
-	import { tick } from 'svelte';
 	import { fade } from 'svelte/transition';
 	const ADVANCED_LABEL = 'Advanced settings';
 
 	interface Props {
-		initialSection?: string;
-		/** Where the phone's section tabs pin, see SettingsChatMobileHeader */
-		mobileHeaderClass?: string;
-		onSectionChange?: (section: SettingsSectionTitle) => void;
 		onClose?: () => void;
 	}
 
-	let { initialSection, mobileHeaderClass, onClose, onSectionChange }: Props = $props();
+	let { onClose }: Props = $props();
 
-	const sections = $derived(settingsChatSections(agenticMode.enabled, false));
+	let localConfig: SettingsConfigType = $state({ ...settingsStore.config });
+	// the config as the form last read it: Save writes only what was changed since, so settings
+	// saved elsewhere meanwhile (an MCP server added, say) are not written back over
+	let baseline: SettingsConfigType = { ...settingsStore.config };
+
+	// the tools and MCP servers show on a server that runs agents
+	const showMcpServers = $derived(
+		settingsChatSections(agenticMode.enabled, false).some(
+			(section) => section.slug === SETTINGS_SECTION_SLUGS.TOOLS
+		)
+	);
 
 	// General lists the few settings most people change; every other one waits under
 	// Advanced settings, grouped by the section it belongs to
@@ -60,43 +63,6 @@
 			.filter((group) => group.fields.length > 0)
 	);
 
-	let activeSlug = $derived(initialSection ?? SETTINGS_SECTION_SLUGS.GENERAL);
-
-	let contentEl = $state<HTMLDivElement>();
-
-	// a new section starts at its top, whether the dialog, the drawer or the page scrolls
-	function scrollToTop() {
-		let el: HTMLElement | null = contentEl ?? null;
-
-		while (el) {
-			const { overflowY } = getComputedStyle(el);
-
-			if ((overflowY === 'auto' || overflowY === 'scroll') && el.scrollHeight > el.clientHeight)
-				break;
-
-			el = el.parentElement;
-		}
-
-		(el ?? document.scrollingElement)?.scrollTo({ top: 0 });
-	}
-
-	function handleSectionChange(section: SettingsSectionTitle) {
-		const found = sections.find((s) => s.title === section);
-
-		if (found && found.slug !== activeSlug) {
-			activeSlug = found.slug;
-			void tick().then(scrollToTop);
-		}
-
-		onSectionChange?.(section);
-	}
-
-	let currentSection = $derived(
-		sections.find((section) => section.slug === activeSlug) || sections[0]
-	);
-
-	let localConfig: SettingsConfigType = $state({ ...settingsStore.config });
-
 	// a setting for another kind of device is left out
 	let sectionFields = $derived(
 		SETTINGS_ESSENTIAL_FIELDS.filter((field) =>
@@ -106,24 +72,13 @@
 
 	// inputs hand back strings for numeric fields, so compare stringified values
 	let hasChanges = $derived.by(() => {
-		const saved = settingsStore.config;
-		const keys = new Set([...Object.keys(saved), ...Object.keys(localConfig)]);
-
-		for (const key of keys) {
-			if (String(localConfig[key] ?? '') !== String(saved[key] ?? '')) {
-				return true;
-			}
-		}
-
-		return false;
+		return changedKeys().length > 0;
 	});
-
-	let mobileHeader: { updateCarousel: () => void } | undefined;
 
 	let fetchInitiated = false;
 
 	$effect(() => {
-		if (serverStore.isRouterMode && currentSection.fields?.length && !fetchInitiated) {
+		if (serverStore.isRouterMode && !fetchInitiated) {
 			fetchInitiated = true;
 
 			void modelsStore
@@ -153,10 +108,24 @@
 		}
 	}
 
+	/** The keys the form changed since it last read the config. */
+	function changedKeys(): string[] {
+		const keys = new Set([...Object.keys(baseline), ...Object.keys(localConfig)]);
+
+		return [...keys].filter(
+			(key) => String(localConfig[key] ?? '') !== String(baseline[key] ?? '')
+		);
+	}
+
+	/** Reads the config afresh into the form. */
+	function readConfig() {
+		baseline = { ...settingsStore.config };
+		localConfig = { ...baseline };
+	}
+
 	function handleReset() {
-		localConfig = { ...settingsStore.config };
+		readConfig();
 		setMode(localConfig.theme as ColorMode);
-		mobileHeader?.updateCarousel();
 	}
 
 	function handleSave() {
@@ -175,7 +144,9 @@
 			}
 		}
 
-		const processedConfig = { ...localConfig };
+		const processedConfig: Partial<SettingsConfigType> = Object.fromEntries(
+			changedKeys().map((key) => [key, localConfig[key]])
+		);
 
 		for (const field of NUMERIC_FIELDS) {
 			if (processedConfig[field] !== undefined && processedConfig[field] !== '') {
@@ -202,11 +173,12 @@
 		}
 
 		settingsStore.updateMultipleConfig(processedConfig);
+		readConfig();
 		onClose?.();
 	}
 
 	export function reset() {
-		localConfig = { ...settingsStore.config };
+		readConfig();
 	}
 </script>
 
@@ -215,77 +187,67 @@
 {/snippet}
 
 <div in:fade={{ duration: 150 }} class="mx-auto flex size-full flex-col">
-	<div class="flex flex-1 flex-col md:flex-row md:gap-4">
-		<SettingsChatDesktopSidebar
-			isActive={(section: SettingsSection) => section.slug === activeSlug}
-			onSectionChange={handleSectionChange}
-			{sections}
-		/>
-
-		<SettingsChatMobileHeader
-			bind:this={mobileHeader}
-			class={mobileHeaderClass}
-			isActive={(section: SettingsSection) => section.slug === activeSlug}
-			onSectionChange={handleSectionChange}
-			{sections}
-		/>
-
-		<div bind:this={contentEl} class="mx-auto max-w-2xl px-4 flex-1 md:mt-4">
+	<div class="flex flex-1 flex-col">
+		<div class="mx-auto w-full max-w-2xl flex-1 px-4 md:mt-4">
 			<div class="space-y-6 pt-3">
 				<div class="grid">
-					{#if currentSection.slug === SETTINGS_SECTION_SLUGS.TOOLS}
-						<SettingsChatToolsTab />
-					{:else}
-						<div class="space-y-6">
-							<SettingsChatEssentials
-								fields={sectionFields}
-								{localConfig}
-								onConfigChange={handleConfigChange}
-								onThemeChange={handleThemeChange}
-							/>
+					<div class="space-y-6">
+						<SettingsChatEssentials
+							fields={sectionFields}
+							{localConfig}
+							onConfigChange={handleConfigChange}
+							onThemeChange={handleThemeChange}
+						/>
 
+						{#if showMcpServers}
 							<div class="border-t border-border/30 pt-6">
-								<SettingsChatImportExportTab />
+								<SettingsGroup title={SETTINGS_SECTION_TITLES.TOOLS}>
+									<SettingsChatToolsTab />
+								</SettingsGroup>
 							</div>
+						{/if}
 
-							<CollapsibleSection
-								defaultOpen={false}
-								trigger={advancedTrigger}
-								triggerClass="flex w-full items-center border-t border-border/30 pt-6 text-left"
-							>
-								<div class="space-y-12 pt-6">
-									{#each advancedGroups as group (group.slug)}
-										<SettingsGroup title={group.title}>
-											{#if group.slug === SETTINGS_SECTION_SLUGS.VOICE}
-												<SettingsHuggingFaceAccount />
-
-								<SettingsChatVoiceTab
-													fields={group.fields}
-													{localConfig}
-													onConfigChange={handleConfigChange}
-												/>
-											{:else}
-												<SettingsChatFields
-													fields={group.fields}
-													{localConfig}
-													onConfigChange={handleConfigChange}
-												/>
-											{/if}
-										</SettingsGroup>
-									{/each}
-
-									<div class="flex justify-end gap-2">
-										<SettingsResetButton onReset={handleReset} />
-
-										<Button onclick={() => window.location.reload()} variant="outline">
-											<RefreshCw class="size-icon-md" />
-											Reload app
-										</Button>
-									</div>
-								</div>
-							</CollapsibleSection>
+						<div class="border-t border-border/30 pt-6">
+							<SettingsChatImportExportTab />
 						</div>
-					{/if}
+
+						<CollapsibleSection
+							defaultOpen={false}
+							trigger={advancedTrigger}
+							triggerClass="flex w-full items-center border-t border-border/30 pt-6 text-left"
+						>
+							<div class="space-y-12 pt-6">
+								{#each advancedGroups as group (group.slug)}
+									<SettingsGroup title={group.title}>
+										{#if group.slug === SETTINGS_SECTION_SLUGS.VOICE}
+											<SettingsChatVoiceTab
+												fields={group.fields}
+												{localConfig}
+												onConfigChange={handleConfigChange}
+											/>
+										{:else}
+											<SettingsChatFields
+												fields={group.fields}
+												{localConfig}
+												onConfigChange={handleConfigChange}
+											/>
+										{/if}
+									</SettingsGroup>
+								{/each}
+
+								<SettingsHuggingFaceAccount />
+
+								<div class="flex justify-end gap-2">
+									<SettingsResetButton onReset={handleReset} />
+
+									<Button onclick={() => window.location.reload()} variant="outline">
+										<RefreshCw class="size-icon-md" />
+										Reload app
+									</Button>
+								</div>
+							</div>
+						</CollapsibleSection>
+					</div>
 				</div>
 
 				<div class="mt-8 border-t border-border/30 pt-6 pb-6">
