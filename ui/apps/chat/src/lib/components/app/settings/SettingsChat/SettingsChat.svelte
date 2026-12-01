@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { Button } from '@ggml-org/llama-ui/ui/button';
-	import { RefreshCw } from '@lucide/svelte';
-	import { CollapsibleSection } from '#lib/components/app/index.ts';
+	import { ChevronLeft, ChevronRight, RefreshCw } from '@lucide/svelte';
 	import {
 		SettingsChatEssentials,
 		SettingsChatFields,
@@ -28,16 +27,54 @@
 	import { deviceStore, modelsStore, serverStore, settingsStore } from '#lib/stores/index.ts';
 	import { isSettingShownOn } from '#lib/utils/index.ts';
 	import { setMode } from 'mode-watcher';
-	import { fade } from 'svelte/transition';
-	const ADVANCED_LABEL = 'Advanced settings';
-	/** The first section's heading, which stands where the dialog's title would. */
-	const GENERAL_HEADING = 'General settings';
+	import { fade, fly } from 'svelte/transition';
+
+	const TEXT = {
+		ADVANCED: 'Advanced settings',
+		ADVANCED_NOTE: 'Every other setting: display, voice, the agent and developer options.',
+		ADVANCED_OPEN: 'Open',
+		BACK: 'Back to settings',
+		/** The first section's heading, which stands where the dialog's title would. */
+		HEADING: 'Settings'
+	} as const;
+
+	/** The settings' two levels: the page itself, and the advanced settings one step in. */
+	const SettingsLevel = { ADVANCED: 'advanced', MAIN: 'main' } as const;
+
+	type SettingsLevel = (typeof SettingsLevel)[keyof typeof SettingsLevel];
+
+	const FADE_MS = 150;
+	const SLIDE_MS = 250;
+	/** Where a level waits outside the view: the first one to the left, the second to the right. */
+	const SLIDE_OUT_LEFT = '-100%';
+	const SLIDE_OUT_RIGHT = '100%';
 
 	interface Props {
 		onClose?: () => void;
 	}
 
 	let { onClose }: Props = $props();
+
+	let level = $state<SettingsLevel>(SettingsLevel.MAIN);
+	let contentEl = $state<HTMLDivElement>();
+
+	// a level starts at its top, whichever of the dialog or the page scrolls
+	function showLevel(next: SettingsLevel) {
+		level = next;
+
+		let el: HTMLElement | null = contentEl ?? null;
+
+		while (el) {
+			const { overflowY } = getComputedStyle(el);
+
+			if ((overflowY === 'auto' || overflowY === 'scroll') && el.scrollHeight > el.clientHeight)
+				break;
+
+			el = el.parentElement;
+		}
+
+		(el ?? document.scrollingElement)?.scrollTo({ top: 0 });
+	}
 
 	let localConfig: SettingsConfigType = $state({ ...settingsStore.config });
 	// the config as the form last read it: Save writes only what was changed since, so settings
@@ -184,45 +221,76 @@
 	}
 </script>
 
-{#snippet advancedTrigger()}
-	<span class="text-title">{ADVANCED_LABEL}</span>
-{/snippet}
-
-<div in:fade={{ duration: 150 }} class="mx-auto flex size-full flex-col">
+<div in:fade={{ duration: FADE_MS }} class="mx-auto flex size-full flex-col">
 	<div class="flex flex-1 flex-col">
 		<div class="w-full flex-1 px-4 md:px-0">
-			<div class="space-y-6 pt-2.5 md:pt-0">
-				<div class="grid">
-					<div class="space-y-12">
-						<SettingsGroup title={GENERAL_HEADING}>
-							<SettingsChatEssentials
-								fields={sectionFields}
-								{localConfig}
-								onConfigChange={handleConfigChange}
-								onThemeChange={handleThemeChange}
-							/>
-						</SettingsGroup>
+			<div bind:this={contentEl} class="space-y-6 pt-2.5 md:pt-0">
+				<!-- two levels in one cell: the first slides out to the left as the advanced
+				     settings slide in from the right, and back -->
+				<div class="grid overflow-x-clip *:col-start-1 *:row-start-1">
+					{#if level === SettingsLevel.MAIN}
+						<div
+							in:fly={{ duration: SLIDE_MS, x: SLIDE_OUT_LEFT }}
+							out:fly={{ duration: SLIDE_MS, x: SLIDE_OUT_LEFT }}
+							class="space-y-12"
+						>
+							<SettingsGroup title={TEXT.HEADING}>
+								<SettingsChatEssentials
+									fields={sectionFields}
+									{localConfig}
+									onConfigChange={handleConfigChange}
+									onThemeChange={handleThemeChange}
+								/>
+							</SettingsGroup>
 
-						{#if showMcpServers}
+							{#if showMcpServers}
+								<div class="border-t border-border/30 pt-12">
+									<SettingsGroup title={SETTINGS_SECTION_TITLES.TOOLS}>
+										<SettingsChatToolsTab />
+									</SettingsGroup>
+								</div>
+							{/if}
+
 							<div class="border-t border-border/30 pt-12">
-								<SettingsGroup title={SETTINGS_SECTION_TITLES.TOOLS}>
-									<SettingsChatToolsTab />
+								<SettingsGroup title={SETTINGS_SECTION_TITLES.IMPORT_EXPORT}>
+									<SettingsChatImportExportTab />
 								</SettingsGroup>
 							</div>
-						{/if}
 
-						<div class="border-t border-border/30 pt-12">
-							<SettingsGroup title={SETTINGS_SECTION_TITLES.IMPORT_EXPORT}>
-								<SettingsChatImportExportTab />
-							</SettingsGroup>
+							<div class="border-t border-border/30 pt-12">
+								<SettingsGroup title={TEXT.ADVANCED}>
+									<div class="flex items-center justify-between gap-6">
+										<p class="text-body-sm text-muted-foreground">{TEXT.ADVANCED_NOTE}</p>
+
+										<Button onclick={() => showLevel(SettingsLevel.ADVANCED)} variant="outline">
+											{TEXT.ADVANCED_OPEN}
+
+											<ChevronRight class="size-icon-md" />
+										</Button>
+									</div>
+								</SettingsGroup>
+							</div>
 						</div>
-
-						<CollapsibleSection
-							defaultOpen={false}
-							trigger={advancedTrigger}
-							triggerClass="flex w-full items-center border-t border-border/30 pt-12 text-left"
+					{:else}
+						<div
+							in:fly={{ duration: SLIDE_MS, x: SLIDE_OUT_RIGHT }}
+							out:fly={{ duration: SLIDE_MS, x: SLIDE_OUT_RIGHT }}
 						>
-							<div class="space-y-12 pt-6">
+							<div class="mb-8 flex items-center gap-2">
+								<Button
+									aria-label={TEXT.BACK}
+									class="-ml-2"
+									onclick={() => showLevel(SettingsLevel.MAIN)}
+									size="icon"
+									variant="ghost"
+								>
+									<ChevronLeft class="size-icon-md" />
+								</Button>
+
+								<h3 class="text-title">{TEXT.ADVANCED}</h3>
+							</div>
+
+							<div class="space-y-12">
 								{#each advancedGroups as group (group.slug)}
 									<SettingsGroup sub title={group.title}>
 										{#if group.slug === SETTINGS_SECTION_SLUGS.VOICE}
@@ -252,8 +320,8 @@
 									</Button>
 								</div>
 							</div>
-						</CollapsibleSection>
-					</div>
+						</div>
+					{/if}
 				</div>
 
 				<div class="mt-8 border-t border-border/30 pt-6 pb-6 md:pb-0">
