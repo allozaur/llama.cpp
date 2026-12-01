@@ -183,12 +183,12 @@
 </script>
 
 {#snippet advancedTrigger()}
-	<span class="text-body font-semibold">{ADVANCED_LABEL}</span>
+	<span class="text-title">{ADVANCED_LABEL}</span>
 {/snippet}
 
 <div in:fade={{ duration: 150 }} class="mx-auto flex size-full flex-col">
 	<div class="flex flex-1 flex-col">
-		<div class="w-full flex-1 px-4 md:mt-6 md:px-2">
+		<div class="w-full flex-1 px-4 md:mt-2 md:px-2">
 			<div class="space-y-6 pt-3">
 				<div class="grid">
 					<div class="space-y-10">
