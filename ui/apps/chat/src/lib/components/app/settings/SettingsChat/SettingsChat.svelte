@@ -188,33 +188,35 @@
 
 <div in:fade={{ duration: 150 }} class="mx-auto flex size-full flex-col">
 	<div class="flex flex-1 flex-col">
-		<div class="mx-auto w-full max-w-2xl flex-1 px-4 md:mt-4">
+		<div class="w-full flex-1 px-4 md:mt-6 md:px-2">
 			<div class="space-y-6 pt-3">
 				<div class="grid">
-					<div class="space-y-6">
-						<SettingsChatEssentials
-							fields={sectionFields}
-							{localConfig}
-							onConfigChange={handleConfigChange}
-							onThemeChange={handleThemeChange}
-						/>
+					<div class="space-y-10">
+						<SettingsGroup title={SETTINGS_SECTION_TITLES.GENERAL}>
+							<SettingsChatEssentials
+								fields={sectionFields}
+								{localConfig}
+								onConfigChange={handleConfigChange}
+								onThemeChange={handleThemeChange}
+							/>
+						</SettingsGroup>
 
 						{#if showMcpServers}
-							<div class="border-t border-border/30 pt-6">
+							<div class="border-t border-border/30 pt-10">
 								<SettingsGroup title={SETTINGS_SECTION_TITLES.TOOLS}>
 									<SettingsChatToolsTab />
 								</SettingsGroup>
 							</div>
 						{/if}
 
-						<div class="border-t border-border/30 pt-6">
+						<div class="border-t border-border/30 pt-10">
 							<SettingsChatImportExportTab />
 						</div>
 
 						<CollapsibleSection
 							defaultOpen={false}
 							trigger={advancedTrigger}
-							triggerClass="flex w-full items-center border-t border-border/30 pt-6 text-left"
+							triggerClass="flex w-full items-center border-t border-border/30 pt-10 text-left"
 						>
 							<div class="space-y-12 pt-6">
 								{#each advancedGroups as group (group.slug)}
