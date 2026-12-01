@@ -5,20 +5,24 @@
 		title: string;
 		/** A group inside a section: a quieter heading, one level below the section's. */
 		sub?: boolean;
+		/** Heads something that cannot be undone, in the danger colour. */
+		destructive?: boolean;
 		children: Snippet;
 	}
 
-	let { children, sub = false, title }: Props = $props();
+	let { children, destructive = false, sub = false, title }: Props = $props();
 </script>
 
 <div>
 	{#if sub}
-		<h4 class="mb-4 text-label text-muted-foreground">{title}</h4>
+		<h4 class={['mb-4 text-body', destructive ? 'text-destructive' : 'text-muted-foreground']}>
+			{title}
+		</h4>
 	{:else}
-		<h3 class="mb-8 text-title">{title}</h3>
+		<h3 class={['mb-6 text-body font-semibold', destructive && 'text-destructive']}>{title}</h3>
 	{/if}
 
-	<div class="space-y-10">
+	<div class="space-y-6">
 		{@render children()}
 	</div>
 </div>
