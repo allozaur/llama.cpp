@@ -18,12 +18,20 @@ import ListRestart from '@lucide/svelte/icons/list-restart';
 import Mic from '@lucide/svelte/icons/mic';
 import Monitor from '@lucide/svelte/icons/monitor';
 import Moon from '@lucide/svelte/icons/moon';
+import Package from '@lucide/svelte/icons/package';
+import PackageSearch from '@lucide/svelte/icons/package-search';
 import PencilRuler from '@lucide/svelte/icons/pencil-ruler';
 import SlidersVertical from '@lucide/svelte/icons/sliders-vertical';
+import Sparkles from '@lucide/svelte/icons/sparkles';
 import Sun from '@lucide/svelte/icons/sun';
 import TextCursorInput from '@lucide/svelte/icons/text-cursor-input';
 import McpLogo from '#lib/components/app/misc/McpLogo.svelte';
-import { SettingsPlatform, SyncableParameterType, VoiceInputMode } from '#lib/enums/index.ts';
+import {
+	SettingsPlatform,
+	SyncableParameterType,
+	ToolLoadingMode,
+	VoiceInputMode
+} from '#lib/enums/index.ts';
 import { SettingsFieldType } from '#lib/enums/settings.enums.ts';
 import { ColorMode } from '#lib/enums/ui.enums.ts';
 import type {
@@ -604,6 +612,18 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				min: 1,
 				placeholder: `${COMPACTION.DEFAULT_BUDGET_PERCENT}`,
 				type: SettingsFieldType.INPUT
+			},
+			{
+				defaultValue: ToolLoadingMode.AUTO,
+				help: 'When the model gets the definitions of its tools. On demand, it starts with a short catalog of every tool and loads the ones it needs, which keeps the context for the conversation. Automatic does so once the definitions would take a tenth of the context, and sends them all otherwise.',
+				key: SETTINGS_KEYS.TOOL_LOADING,
+				label: 'Tool loading',
+				options: [
+					{ icon: Sparkles, label: 'Automatic', value: ToolLoadingMode.AUTO },
+					{ icon: PackageSearch, label: 'On demand', value: ToolLoadingMode.ON_DEMAND },
+					{ icon: Package, label: 'All up front', value: ToolLoadingMode.UP_FRONT }
+				],
+				type: SettingsFieldType.SELECT
 			},
 			{
 				defaultValue: DEFAULT_AGENTIC_CONFIG.maxTurns,

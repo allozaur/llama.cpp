@@ -8,6 +8,14 @@ export enum ScrollCarouselVariant {
 	TOP = 'top'
 }
 
+/** A panel that can leave its popover and dock in the chat screen's side panel. */
+export enum ChatSidePanel {
+	BACKGROUND_TASKS = 'background-tasks',
+	CONTEXT = 'context',
+	ENVIRONMENT = 'environment',
+	MCP_SERVERS = 'mcp-servers'
+}
+
 /**
  * Sidebar icon strip actions handled directly by the sidebar.
  */

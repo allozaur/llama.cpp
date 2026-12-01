@@ -23,6 +23,7 @@
 		SIDEBAR_COLLAPSE_WIDTH,
 		SIDEBAR_COLLAPSED_WIDTH,
 		SIDEBAR_CONTENT_FADE_MS,
+		SIDEBAR_DEFAULT_WIDTH,
 		SIDEBAR_KEYS_TEXT,
 		SIDEBAR_MAX_WIDTH,
 		SIDEBAR_MIN_WIDTH,
@@ -545,7 +546,7 @@
 
 			if (uiStore.sidebarWidth === startWidth) return;
 
-			const width = uiStore.sidebarWidth ?? minPx;
+			const width = uiStore.sidebarWidth ?? remToPx(SIDEBAR_DEFAULT_WIDTH);
 			const clamped = Math.min(maxPx, Math.max(minPx, width));
 
 			if (clamped !== width) {
@@ -708,15 +709,18 @@
 			<div
 				in:fade={{ duration: SIDEBAR_CONTENT_FADE_MS }}
 				out:fade={{ duration: SIDEBAR_CONTENT_FADE_MS }}
-				class="flex min-h-0 flex-1 flex-col gap-7 max-md:mt-6 md:gap-1 md:transition-opacity md:duration-150 md:ease-out {isStripHidden
+				class="flex min-h-0 flex-1 flex-col gap-7 max-md:mt-6 md:mt-5 md:gap-3 md:transition-opacity md:duration-150 md:ease-out {isStripHidden
 					? 'md:opacity-0 md:invisible'
 					: ''}"
 				inert={isStripHidden}
 			>
-				<!-- a phone has New chat and Settings pinned under the conversations instead -->
+				<!-- a phone has New chat and Settings pinned under the conversations instead; the
+				     actions read as far under the logo as the conversations read under them: the logo
+				     is a filled key and a row's label sits inside its own padding, so the margin above
+				     is the larger one -->
 				{#if !isOnMobile}
 					<SidebarNavigationActions
-						class="px-2 md:my-3"
+						class="px-2"
 						onAction={handleSidebarAction}
 						onNavigate={navigateBehind}
 					/>

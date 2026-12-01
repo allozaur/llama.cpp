@@ -29,7 +29,8 @@
 	} from '#lib/stores/index.ts';
 	import { abbreviateWorkingDir } from '#lib/utils/index.ts';
 	import { cubicInOut } from 'svelte/easing';
-	import { fade, slide } from 'svelte/transition';
+	import { fade } from 'svelte/transition';
+	import { slide } from 'svelte/transition';
 
 	interface Props {
 		canSend?: boolean;

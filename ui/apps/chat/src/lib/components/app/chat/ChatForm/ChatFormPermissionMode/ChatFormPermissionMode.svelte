@@ -6,6 +6,7 @@
 	import { Check, TriangleAlert } from '@lucide/svelte';
 	import {
 		BYPASS_CONFIRMATION_PHRASE,
+		CHAT_FORM_CONTROL_TEXT_CLASS,
 		ICON_CLASS_DEFAULT,
 		TOOL_PERMISSION_MODE_TEXT as TEXT,
 		TOOL_PERMISSION_MODE_UI,
@@ -56,8 +57,7 @@
 	<DropdownMenu.Trigger
 		aria-label={TEXT.TITLE}
 		class={[
-			buttonVariants({ size: 'xs', variant: 'ghost' }),
-			'mt-1.5',
+			buttonVariants({ class: CHAT_FORM_CONTROL_TEXT_CLASS, size: 'xs', variant: 'ghost' }),
 			mode === ToolPermissionMode.AUTO && 'text-muted-foreground',
 			className
 		]}

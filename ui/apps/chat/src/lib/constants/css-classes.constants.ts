@@ -79,13 +79,18 @@ export const ICON_CLASS_XS = 'size-icon-xs';
  * The model selector's trigger, a ghost button under the chat form: no fill and no blur at rest,
  * so it shows exactly the colour behind it.
  */
+/** The small controls around the chat form (the model, folder, system message and permission
+ *  chips) on top of the `xs` button: one row's height, and text as large as the form's own. */
+export const CHAT_FORM_CONTROL_TEXT_CLASS = 'h-6 py-0 text-body-sm font-normal';
+
 export const MODEL_TRIGGER_CLEAR_CLASS = 'bg-transparent backdrop-blur-none';
 
-/**
- * The small controls around the chat form (the model, folder, system message and background tasks
- * chips) on top of the `xs` button: one row's height, and text as large as the form's own.
- */
-export const CHAT_FORM_CONTROL_TEXT_CLASS = 'h-6 py-0 text-body-sm font-normal';
+/** The icon of the form's add and send keys: 2px larger on a phone, where the keys are larger too. */
+/** A row of a card in the chat screen's side panel: an icon, then what it says. */
+export const CHAT_SIDE_PANEL_ROW_CLASS =
+	'flex h-8 w-full min-w-0 items-center gap-2.5 rounded-md px-2 text-left';
+
+export const CHAT_FORM_KEY_ICON_CLASS = 'size-icon-md max-md:size-4.5';
 
 /**
  * The surface of a key in the chat form, as the + button wears it: the page's own fill, lifted by

@@ -6,9 +6,9 @@ import {
 	SHORTCUT_SETTINGS
 } from './keyboard-shortcuts.constants';
 import { ROUTES } from './routes.constants';
-import Plus from '@lucide/svelte/icons/plus';
 import Search from '@lucide/svelte/icons/search';
 import Settings from '@lucide/svelte/icons/settings';
+import SquarePen from '@lucide/svelte/icons/square-pen';
 import { SidebarAction, ToolSource } from '#lib/enums/index.ts';
 import type { DesktopIconStripItem } from '#lib/types/index.ts';
 
@@ -128,7 +128,12 @@ export const ICON_STRIP_TRANSITION_DELAY_MULTIPLIER = 50;
 
 /** Collapsed desktop sidebar strip width, matching its `md:w-12`. */
 export const SIDEBAR_COLLAPSED_WIDTH = '3rem';
-/** Bounds the expanded desktop sidebar can be dragged between. */
+/**
+ * The expanded desktop sidebar's width until its edge is dragged, and the chat screen's side panel's
+ * too; `--sidebar-width` and `--chat-side-panel-width` in app.css say the same.
+ */
+export const SIDEBAR_DEFAULT_WIDTH = '20rem';
+/** Bounds either of them can be dragged between. */
 export const SIDEBAR_MIN_WIDTH = '18rem';
 export const SIDEBAR_MAX_WIDTH = '32rem';
 /** Dragging the sidebar edge narrower than this snaps it to the pointer; letting go hides it. */
@@ -175,7 +180,7 @@ export const MAX_HEIGHT_CODE_BLOCK = '22rem';
 export const SIDEBAR_ACTIONS_ITEMS: DesktopIconStripItem[] = [
 	{
 		action: SidebarAction.NEW_CHAT,
-		icon: Plus,
+		icon: SquarePen,
 		keys: SHORTCUT_NEW_CHAT,
 		tooltip: 'New'
 	},

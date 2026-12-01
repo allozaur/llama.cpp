@@ -27,6 +27,16 @@ export const RESULT_STAT_SEPARATOR = ' - ';
 // session when they are joined for the clipboard.
 export const AGENTIC_TEXT_COPY_SEPARATOR = '\n\n';
 
+/** When tools load on demand in the automatic mode, and how their size is told before a count. */
+export const TOOL_LOADING = {
+	/** Automatic defers the tools once their definitions would take this share of the context. */
+	AUTO_SHARE: 0.1,
+	/** A rough size of definitions not counted by a tokenizer. */
+	CHARS_PER_TOKEN: 4,
+	/** The context assumed while the model's own size is not known yet. */
+	DEFAULT_CONTEXT_TOKENS: 8192
+} as const;
+
 export const DEFAULT_AGENTIC_CONFIG: AgenticConfig = {
 	enabled: true,
 	maxTurns: 100

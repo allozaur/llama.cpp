@@ -10,6 +10,7 @@
 <script lang="ts">
 	import ModelAvatar from '../ModelAvatar.svelte';
 	import ModelId from '../ModelId.svelte';
+	import ModelLoadControl from '../ModelLoadControl.svelte';
 	import ModelsSelectorReasoning from './ModelsSelectorReasoning.svelte';
 	import { SearchInput } from '@ggml-org/llama-ui/app/forms';
 	import {
@@ -20,8 +21,19 @@
 		useSheetPages
 	} from '@ggml-org/llama-ui/app/sheets';
 	import { SHEET_CONTENT_CLASS } from '@ggml-org/llama-ui/constants';
+	import { ModelDraftSidecars } from '@ggml-org/llama-ui/models';
+	import { Badge } from '@ggml-org/llama-ui/ui/badge';
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
-	import { Check, Info, Loader2, Mic, MicOff, MoreHorizontal, PowerOff } from '@lucide/svelte';
+	import {
+		ChevronDown,
+		ChevronRight,
+		Info,
+		Loader2,
+		Mic,
+		MicOff,
+		MoreHorizontal,
+		PowerOff
+	} from '@lucide/svelte';
 	import { DialogConfirmDictationUnlink } from '#lib/components/app/dialogs/index.ts';
 	import DropdownMenuActions from '#lib/components/app/navigation/DropdownMenuActions.svelte';
 	import {
@@ -35,6 +47,7 @@
 	import { ModelsSheetPage } from '#lib/enums/index.ts';
 	import { useLongPress } from '#lib/hooks/use-long-press.svelte.ts';
 	import { useReasoningMenu } from '#lib/hooks/use-reasoning-menu.svelte.ts';
+	import { HuggingFaceService } from '#lib/services/huggingface.service.ts';
 	import {
 		modelsStore,
 		serverStore,
@@ -43,12 +56,18 @@
 		voiceStore
 	} from '#lib/stores/index.ts';
 	import type { MenuAction } from '#lib/types/index.ts';
+	import type { ModelOption } from '#lib/types/models.js';
 	import {
+		badgedDraftSidecars,
 		type GroupedModelOptions,
 		groupModelFamilies,
-		type ModelItem
+		type ModelItem,
+		type ModelItemGroup,
+		modelItemGroups,
+		quantOf
 	} from '#lib/utils/index.ts';
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 
 	interface Props {
 		/** The chat's model, marked among the rows. */
@@ -100,6 +119,9 @@
 		unavailableModel = null
 	}: Props = $props();
 
+	/** A line of the model tree, drawn in the rows' gutter. */
+	const TREE_LINE = 'absolute w-px bg-border/70';
+
 	/** Marks a model's row, to bring the highlighted one into view. */
 	const MODEL_ID_ATTR = 'data-model-id';
 
@@ -120,6 +142,59 @@
 	let showFull = $derived(page.id === ModelsSheetPage.ALL || isSearching);
 	let hasEffort = $derived(showReasoning && reasoning.levels.length > 0);
 
+	// the chat's model leads both pages in a group of its own, with every file of it, and the
+	// groups below leave it out; the dictation model hangs under it, loaded or not, as in the
+	// desktop list
+	let allItems = $derived.by(() => {
+		const seen = new SvelteSet<string>();
+
+		return [
+			...loadedItems,
+			...favoriteItems,
+			...quickItems,
+			...groups.available.flatMap((group) => group.items)
+		].filter((item) => !seen.has(item.option.id) && seen.add(item.option.id));
+	});
+	let selectedGroup = $derived(
+		modelItemGroups(allItems).find((group) =>
+			group.items.some((item) => item.option.id === activeId)
+		) ?? null
+	);
+	let selectedModel = $derived(
+		selectedGroup?.items.find((item) => item.option.id === activeId)?.option.model ?? null
+	);
+	let dictationItem = $derived.by(() => {
+		const model = voiceStore.dictationModel;
+
+		if (!model || !selectedModel || model === selectedModel) return null;
+
+		// loaded or not, it hangs under the chat's model; only one that is up while the chat's is not
+		// stays an ordinary row, since nothing loaded is there for it to hang off
+		if (modelsStore.isModelRunning(model) && !modelsStore.isModelRunning(selectedModel)) {
+			return null;
+		}
+
+		return allItems.find((item) => item.option.model === model) ?? null;
+	});
+	// by id, since the same file comes as a different item from each list
+	const isTreeItem = (item: ModelItem) =>
+		(selectedGroup?.items.some((file) => file.option.id === item.option.id) ?? false) ||
+		item.option.id === dictationItem?.option.id;
+	let restQuickItems = $derived(quickItems.filter((item) => !isTreeItem(item)));
+
+	// the tree's gutter is the avatar's column; with no avatars it narrows to a sliver, so a model's
+	// line stays level with the rows around it
+	let withAvatars = $derived(HuggingFaceService.isEnabled());
+	let gutter = $derived(withAvatars ? 'w-6' : 'w-2');
+
+	// the models whose other files are unveiled below the one that matters here
+	const revealedQuants = new SvelteSet<string>();
+
+	function toggleRevealed(key: string) {
+		if (revealedQuants.has(key)) revealedQuants.delete(key);
+		else revealedQuants.add(key);
+	}
+
 	// the models past the loaded and favorite ones: a group per family, or one for them all
 	let otherGroups = $derived.by(() => {
 		const items = groups.available.flatMap((group) => group.items);
@@ -136,27 +211,31 @@
 			title: family.label
 		}));
 	});
-	let fullGroups = $derived([
-		...(loadedItems.length > 0
-			? [
-					{
-						items: loadedItems,
-						key: MODELS_SHEET_GROUP_KEYS.LOADED,
-						title: MODELS_SHEET_TEXT.LOADED
-					}
-				]
-			: []),
-		...(favoriteItems.length > 0
-			? [
-					{
-						items: favoriteItems,
-						key: MODELS_SHEET_GROUP_KEYS.FAVORITES,
-						title: MODELS_SHEET_TEXT.FAVORITES
-					}
-				]
-			: []),
-		...otherGroups
-	]);
+	let fullGroups = $derived(
+		[
+			...(loadedItems.length > 0
+				? [
+						{
+							items: loadedItems,
+							key: MODELS_SHEET_GROUP_KEYS.LOADED,
+							title: MODELS_SHEET_TEXT.LOADED
+						}
+					]
+				: []),
+			...(favoriteItems.length > 0
+				? [
+						{
+							items: favoriteItems,
+							key: MODELS_SHEET_GROUP_KEYS.FAVORITES,
+							title: MODELS_SHEET_TEXT.FAVORITES
+						}
+					]
+				: []),
+			...otherGroups
+		]
+			.map((group) => ({ ...group, items: group.items.filter((item) => !isTreeItem(item)) }))
+			.filter((group) => group.items.length > 0)
+	);
 
 	// a held row's menu, anchored to the row; raw, so a row's item still equals the one held
 	let menuItem = $state.raw<ModelItem | null>(null);
@@ -259,6 +338,67 @@
 	// the height of the sheet's floating foot, which the list keeps clear below its last row
 	let footHeight = $state(0);
 
+	// switching between the short view and the full list changes the sheet's height: it grows or
+	// shrinks to the new one rather than jumping, from the height measured before the switch
+	const RESIZE_MS = 320;
+	const RESIZE_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
+	const sheetOf = () => scrollEl?.closest<HTMLElement>('[data-vaul-drawer]') ?? null;
+
+	// the short view's height, kept when the full list opens over it: going back, the sheet shrinks
+	// to it while the pages slide, rather than waiting for the full list to leave to measure it
+	let shortHeight = 0;
+
+	$effect.pre(() => {
+		const full = showFull;
+		const sheet = untrack(sheetOf);
+
+		if (!sheet || !untrack(() => open)) return;
+
+		if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+		const from = sheet.getBoundingClientRect().height;
+
+		if (full) shortHeight = from;
+
+		sheet.style.transition = 'none';
+		sheet.style.height = `${from}px`;
+
+		void tick().then(() => {
+			let to = shortHeight;
+
+			if (full) {
+				sheet.style.height = '';
+				to = sheet.getBoundingClientRect().height;
+				sheet.style.height = `${from}px`;
+			}
+
+			void sheet.offsetHeight;
+
+			const release = () => {
+				sheet.style.transition = '';
+				sheet.style.height = '';
+			};
+
+			if (!to || Math.abs(to - from) < 1) {
+				release();
+
+				return;
+			}
+
+			sheet.style.transition = `height ${RESIZE_MS}ms ${RESIZE_EASE}`;
+			sheet.style.height = `${to}px`;
+
+			const done = (event: TransitionEvent) => {
+				if (event.target !== sheet || event.propertyName !== 'height') return;
+
+				sheet.removeEventListener('transitionend', done);
+				release();
+			};
+
+			sheet.addEventListener('transitionend', done);
+		});
+	});
+
 	function openAllModels() {
 		pages.push({ id: ModelsSheetPage.ALL });
 		void tick().then(() => scrollEl?.scrollTo({ top: 0 }));
@@ -270,9 +410,10 @@
 	}
 </script>
 
-{#snippet modelRow(item: ModelItem)}
-	{@const inChat = activeId === item.option.id}
-	{@const dictates = !inChat && voiceStore.isDictationModel(item.option.model)}
+{#snippet modelRow(
+	item: ModelItem,
+	tree?: { leading: import('svelte').Snippet; quantOnly?: boolean }
+)}
 	{@const isHeld = longPress.isPressing && pressed?.item === item}
 	{@const isLit = (menuOpen && menuItem === item) || (showFull && highlightedId === item.option.id)}
 
@@ -281,7 +422,12 @@
 	<InsetListRow
 		bodyClass="gap-3"
 		class={[
-			'select-none [-webkit-touch-callout:none] [content-visibility:auto] [contain-intrinsic-size:auto_3rem]',
+			'relative select-none [-webkit-touch-callout:none]',
+			tree && 'gap-1.5',
+			// only the long list skips rows out of view: the few rows the sheet opens with must
+			// be drawn while it slides in, and a skipped row shows its surface without its text
+			// for a moment as it enters the screen
+			showFull && '[content-visibility:auto] [contain-intrinsic-size:auto_3rem]',
 			isHeld && 'bg-(--surface-pressed) duration-(--row-hold-ms) ease-out',
 			isLit && 'bg-(--surface-pressed)'
 		]}
@@ -299,39 +445,165 @@
 		onpointerup={longPress.handlePointerEnd}
 	>
 		{#snippet leading()}
-			<ModelAvatar class="shrink-0" option={item.option} size="size-6" />
+			{#if tree}
+				{@render tree.leading()}
+			{:else}
+				<ModelAvatar class="shrink-0" option={item.option} showBaseModelAvatar size="size-6" />
+			{/if}
 		{/snippet}
 
 		<span class="flex min-w-0 flex-1 items-center gap-1.5">
-			<!-- the parameters, the quant and the drafts; the tags on request -->
-			<ModelId
-				class="min-w-0"
-				draftSidecars={item.option.draftSidecars}
-				hideCapabilities
-				hideModalities
-				{hideOrgName}
-				hideQuantization={false}
-				hideTags={showAllBadges ? undefined : true}
-				modelId={item.option.model}
-				tags={item.option.tags}
-			/>
+			{#if tree?.quantOnly}
+				<Badge class="h-6 shrink-0 px-2 text-caption" variant="secondary">
+					{quantOf(item.option)}
+				</Badge>
+
+				<ModelDraftSidecars draftSidecars={badgedDraftSidecars(item.option)} showQuant />
+			{:else}
+				<!-- the parameters, the quant and the drafts; the tags on request -->
+				<ModelId
+					class="min-w-0"
+					draftSidecars={item.option.draftSidecars}
+					hideCapabilities
+					hideModalities
+					{hideOrgName}
+					hideQuantization={false}
+					hideTags={showAllBadges ? undefined : true}
+					modelId={item.option.model}
+					tags={item.option.tags}
+				/>
+			{/if}
 		</span>
 
 		<!-- what the model does now: the chat's, or the one that transcribes dictation -->
-		{#if inChat}
-			{@render role(MODELS_SHEET_TEXT.IN_CHAT, Check, 'text-(--action-primary)')}
-		{:else if dictates}
-			{@render role(MODELS_SHEET_TEXT.DICTATION, Mic, 'text-destructive')}
-		{/if}
+		{@render loadDot([item.option])}
 	</InsetListRow>
 {/snippet}
 
-{#snippet role(label: string, Icon: typeof Check, iconClass: string)}
-	<span class="flex shrink-0 items-center gap-1 text-caption text-muted-foreground">
-		{label}
+<!-- the tree: a model in several files is a line naming it that folds them, each file hanging
+     off it on a curved elbow under its avatar, as in the desktop list -->
+{#snippet elbow(last: boolean, width = gutter)}
+	<span aria-hidden="true" class={['relative shrink-0 self-stretch', width]}>
+		<span class="absolute top-0 left-1/2 h-1/2 w-3 rounded-bl-md border-b border-l border-border/70"
+		></span>
 
-		<Icon class="size-4 {iconClass}" />
+		{#if !last}
+			<span class={[TREE_LINE, 'top-0 bottom-0 left-1/2']}></span>
+		{/if}
 	</span>
+{/snippet}
+
+{#snippet dictationNode(last = true)}
+	{#if dictationItem}
+		{@const item = dictationItem}
+
+		{#snippet leading()}
+			<span class="flex shrink-0 items-center gap-1.5 self-stretch">
+				{@render elbow(last)}
+
+				<Mic class="size-4 shrink-0 text-muted-foreground" />
+
+				<ModelAvatar class="shrink-0" option={item.option} showBaseModelAvatar size="size-6" />
+			</span>
+		{/snippet}
+
+		{@render modelRow(item, { leading })}
+	{/if}
+{/snippet}
+
+{#snippet railedAvatar(option: ModelOption)}
+	<span class={['relative flex shrink-0 items-center self-stretch', !withAvatars && 'w-0 -mr-3']}>
+		<ModelAvatar class="shrink-0" {option} showBaseModelAvatar size="size-6" />
+
+		<span
+			aria-hidden="true"
+			class={[TREE_LINE, 'top-[calc(50%+0.75rem)] bottom-0', withAvatars ? 'left-1/2' : 'left-1']}
+		></span>
+	</span>
+{/snippet}
+
+<!-- a model in several files is the row of the one that matters here - the conversation's, else
+     the one that is up - with the dictation model hanging off it and a row that unveils the other
+     files -->
+{#snippet modelTree(group: ModelItemGroup, hasChild = false)}
+	{#if group.items.length > 1}
+		{@const primary =
+			group.items.find((item) => item.option.id === activeId) ??
+			group.items.find((item) => modelsStore.isModelRunning(item.option.model)) ??
+			group.base}
+		{@const others = group.items.filter((item) => item !== primary)}
+		{@const revealed = revealedQuants.has(group.key)}
+
+		{#snippet leading()}
+			{@render railedAvatar(primary.option)}
+		{/snippet}
+
+		{@render modelRow(primary, { leading })}
+
+		{#if hasChild}
+			{@render dictationNode(false)}
+		{/if}
+
+		{#if revealed}
+			{#each others as item (item.option.id)}
+				{#snippet quantLeading()}
+					{@render elbow(false)}
+				{/snippet}
+
+				{@render modelRow(item, { leading: quantLeading, quantOnly: true })}
+			{/each}
+		{/if}
+
+		<InsetListRow
+			bodyClass="gap-3 text-muted-foreground"
+			class="relative gap-1.5 select-none"
+			onclick={() => toggleRevealed(group.key)}
+		>
+			{#snippet leading()}
+				{@render elbow(true)}
+			{/snippet}
+
+			<span class="min-w-0 flex-1 truncate text-body-sm">
+				{revealed
+					? MODELS_SHEET_TEXT.HIDE_OTHER_QUANTS
+					: MODELS_SHEET_TEXT.OTHER_QUANTS(others.length)}
+			</span>
+
+			{#if revealed}
+				<ChevronDown class="size-4 shrink-0" />
+			{:else}
+				<ChevronRight class="size-4 shrink-0" />
+			{/if}
+		</InsetListRow>
+	{:else if hasChild}
+		{#snippet leading()}
+			{@render railedAvatar(group.base.option)}
+		{/snippet}
+
+		{@render modelRow(group.base, { leading })}
+
+		{@render dictationNode()}
+	{:else}
+		{@render modelRow(group.base)}
+	{/if}
+{/snippet}
+
+{#snippet selectedList()}
+	{#if selectedGroup}
+		<InsetList title={MODELS_SHEET_TEXT.SELECTED}>
+			{@render modelTree(selectedGroup, dictationItem !== null)}
+		</InsetList>
+	{/if}
+{/snippet}
+
+<!-- the state of a model or of any of its files: the dot the desktop rows show -->
+{#snippet loadDot(files: ModelOption[])}
+	<ModelLoadControl
+		isLoaded={files.some((file) => modelsStore.isModelRunning(file.model))}
+		isLoading={files.some((file) => modelsStore.isModelLoading(file.model))}
+		option={files[0]}
+		showAction={false}
+	/>
 {/snippet}
 
 <!-- the chat's model, when the server no longer lists it: shown, and not to be picked -->
@@ -397,23 +669,27 @@
 				{#if isEmpty}
 					<p class="px-4 py-3 text-body-sm text-muted-foreground">{emptyMessage}</p>
 				{:else}
+					{@render selectedList()}
+
 					{#each fullGroups as group (group.key)}
 						<InsetList title={group.title}>
-							{#each group.items as item (item.option.id)}
-								{@render modelRow(item)}
+							{#each modelItemGroups(group.items) as model (model.key)}
+								{@render modelTree(model)}
 							{/each}
 						</InsetList>
 					{/each}
 				{/if}
 			{:else}
 				<!-- plain rows in one rounded group, as the add sheet's -->
-				{#if quickItems.length > 0}
+				{@render selectedList()}
+
+				{#if restQuickItems.length > 0}
 					<InsetList>
-						{#each quickItems as item (item.option.id)}
-							{@render modelRow(item)}
+						{#each modelItemGroups(restQuickItems) as model (model.key)}
+							{@render modelTree(model)}
 						{/each}
 					</InsetList>
-				{:else if isEmpty}
+				{:else if isEmpty && !selectedGroup}
 					<p class="px-4 text-body-sm text-muted-foreground">{emptyMessage}</p>
 				{/if}
 

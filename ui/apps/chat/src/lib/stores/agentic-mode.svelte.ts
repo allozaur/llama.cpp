@@ -21,6 +21,13 @@ class AgenticMode {
 	/** Set by the tools store once the server has answered about its tools, either way. */
 	serverToolsKnown = $state(false);
 
+	/**
+	 * What the chat form shows: the agent controls under it or the model in it. It follows
+	 * `fromServer`, except while a server change is being staged (see the root layout): then it
+	 * holds until the new tools and models are in, so the form changes once, smoothly.
+	 */
+	shown = $state<boolean | null>(null);
+
 	/** The loop runs and the model gets tools, the browser's own at least. */
 	get enabled(): boolean {
 		return AGENTIC_ENABLED;
@@ -31,6 +38,10 @@ class AgenticMode {
 		return (
 			AGENTIC_ENABLED && (this.serverHasTools || (serverStore.props?.cors_proxy_enabled ?? false))
 		);
+	}
+
+	get presented(): boolean {
+		return this.shown ?? this.fromServer;
 	}
 
 	/** True once the server has said what it offers, so a page can act on `fromServer` being false. */

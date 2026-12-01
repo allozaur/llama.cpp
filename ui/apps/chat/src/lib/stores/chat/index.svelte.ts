@@ -1557,7 +1557,8 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 		const branchPath = [...filterByLeafNodeId(allMessages, leafId, false)];
 		const request = await agenticStore.requestFor(
 			await ChatService.normalizeMessagesForApi(sliceAtLastCompaction(branchPath), model),
-			this.toolPolicy()
+			this.toolPolicy(),
+			model
 		);
 
 		return ChatService.preEncode(
@@ -1723,7 +1724,8 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 			// reuses the prefix it cached and only the instruction is new.
 			const request = await agenticStore.requestFor(
 				await ChatService.normalizeMessagesForApi(source.slice(0, cut), effectiveModel),
-				this.toolPolicy()
+				this.toolPolicy(),
+				effectiveModel
 			);
 			const configValue = settingsStore.config;
 			const compactionPrompt =

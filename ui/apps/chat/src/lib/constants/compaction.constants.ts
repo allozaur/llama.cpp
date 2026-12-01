@@ -22,3 +22,9 @@ export const COMPACTION = {
 	STREAM_ID_PREFIX: `compact${CONVERSATION_ID_SEPARATOR}`,
 	SUMMARY_PLACEHOLDER
 } as const;
+
+/** The switch on the docked context card for the Compact automatically after a run setting. */
+export const AUTO_COMPACT_LABEL = 'Auto-compact';
+/** When it acts, beside the switch: the budget the setting next to it holds. */
+export const AUTO_COMPACT_HINT = (budgetPercent: number): string =>
+	`after a run past ${budgetPercent}%`;

@@ -164,12 +164,9 @@
 				<span>{ATTACHMENT_MENU_TEXT.SYSTEM_MESSAGE}</span>
 			</DropdownMenu.Item>
 
-			<!-- what the chat can call: the MCP servers, then every tool. The Computer is on with
-			     `--agent`; a chat switches its tools off in Tools -->
-			{#if mcpServersEnabled}
-				<ChatFormActionAddMcpServersSubmenu />
-			{/if}
-
+			<!-- what the chat can call, and last among what the menu offers: every tool, then the
+			     MCP servers a tool reaches through. The Computer is on with `--agent`; a chat switches
+			     its tools off in Tools -->
 			{#if agenticMode.enabled}
 				<ChatFormActionAddToolsRow
 					onTools={() => {
@@ -178,6 +175,10 @@
 						chatFormActions.onToolsClick?.();
 					}}
 				/>
+			{/if}
+
+			{#if mcpServersEnabled}
+				<ChatFormActionAddMcpServersSubmenu />
 			{/if}
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>

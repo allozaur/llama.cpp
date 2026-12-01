@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ChatFormActionAddMcpServerLabel from './ChatFormActionAddMcpServerLabel.svelte';
 	import * as DropdownMenu from '@ggml-org/llama-ui/ui/dropdown-menu';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
 	import { Blocks } from '@lucide/svelte';
@@ -8,8 +9,9 @@
 		ICON_CLASS_DEFAULT,
 		SETTINGS_SECTION_SLUGS
 	} from '#lib/constants/index.ts';
+	import { ChatSidePanel } from '#lib/enums/index.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
-	import { toolsStore, uiStore } from '#lib/stores/index.ts';
+	import { chatSidePanelStore, uiStore } from '#lib/stores/index.ts';
 
 	const toolsPanel = useToolsPanel();
 
@@ -47,23 +49,7 @@
 						toolsPanel.toggleGroupByKey(group.key);
 					}}
 				>
-					{@const GroupIdentity = toolsStore.getGroupIdentity(group)}
-					{@const favicon = toolsStore.getGroupIcon(group)}
-
-					{#if GroupIdentity && group.serverId}
-						<!-- the identity draws the logo and the name itself -->
-						<span class="flex min-w-0 flex-1">
-							<GroupIdentity groupId={group.serverId} label={group.label} />
-						</span>
-					{:else}
-						{#if favicon}
-							<img alt="" class="{ICON_CLASS_DEFAULT} shrink-0 rounded-sm" src={favicon} />
-						{:else}
-							<Blocks class="{ICON_CLASS_DEFAULT} shrink-0" />
-						{/if}
-
-						<span class="min-w-0 flex-1 truncate">{group.label}</span>
-					{/if}
+					<ChatFormActionAddMcpServerLabel {group} label={group.label} />
 
 					<Switch
 						checked={toolsPanel.isGroupChecked(group)}
@@ -81,13 +67,7 @@
 						void group.enable();
 					}}
 				>
-					{#if group.icon}
-						<img alt="" class="{ICON_CLASS_DEFAULT} shrink-0 rounded-sm" src={group.icon} />
-					{:else}
-						<Blocks class="{ICON_CLASS_DEFAULT} shrink-0" />
-					{/if}
-
-					<span class="min-w-0 flex-1 truncate">{group.label}</span>
+					<ChatFormActionAddMcpServerLabel icon={group.icon} label={group.label} />
 
 					<Switch checked={false} class="pointer-events-none" tabindex={-1} />
 				</DropdownMenu.Item>
@@ -101,6 +81,16 @@
 			>
 				<span>{ATTACHMENT_MENU_TEXT.MANAGE_MCP_SERVERS}</span>
 			</DropdownMenu.Item>
+
+			<!-- a menu is no place to drag a grip out of: the list docks beside the chat from here -->
+			{#if chatSidePanelStore.canDock && !chatSidePanelStore.isDocked(ChatSidePanel.MCP_SERVERS)}
+				<DropdownMenu.Item
+					class="cursor-pointer"
+					onSelect={() => chatSidePanelStore.dock(ChatSidePanel.MCP_SERVERS)}
+				>
+					<span>{ATTACHMENT_MENU_TEXT.SHOW_IN_SIDE_PANEL}</span>
+				</DropdownMenu.Item>
+			{/if}
 		</DropdownMenu.SubContent>
 	</DropdownMenu.Sub>
 {/if}

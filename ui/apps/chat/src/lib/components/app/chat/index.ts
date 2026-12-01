@@ -409,6 +409,13 @@ export { default as ChatMessageActionCard } from './ChatMessages/ChatMessageActi
 export { default as ChatMessageActionCardContinueRequest } from './ChatMessages/ChatMessageActions/ChatMessageActionCard/ChatMessageActionCardContinueRequest.svelte';
 
 /**
+ * The card under a reply's tool calls while a shell command is still running: the permission
+ * card's shape, asking whether the command should go on as a background task, with the command's
+ * terminal inside.
+ */
+export { default as ChatMessageActionCardBackgroundRequest } from './ChatMessages/ChatMessageActions/ChatMessageActionCard/ChatMessageActionCardBackgroundRequest.svelte';
+
+/**
  * Action buttons toolbar for messages. Displays copy, edit, delete, and regenerate
  * buttons based on message role. Includes branching controls when message has siblings.
  * Shows delete confirmation dialog with cascade delete count. Handles raw output toggle
@@ -567,6 +574,12 @@ export { default as ChatMessageSystem } from './ChatMessages/ChatMessage/ChatMes
  * ```
  */
 export { default as ChatScreen } from './ChatScreen/ChatScreen.svelte';
+
+/**
+ * The chat screen's side panel, across the chat from the sidebar: the panels dragged out of their
+ * popovers by their grip (the context panel, so far) and kept beside the conversation.
+ */
+export { default as ChatScreenSidePanel } from './ChatScreen/ChatScreenSidePanel.svelte';
 
 /**
  * **ChatTabs** - Browser-style tab bar for open conversations

@@ -6,6 +6,7 @@
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import * as Popover from '@ggml-org/llama-ui/ui/popover';
 	import { FolderOpen, X } from '@lucide/svelte';
+	import ChatScreenSidePanelGrip from '#lib/components/app/chat/ChatScreen/ChatScreenSidePanelGrip.svelte';
 	import {
 		CHAT_FORM_CHIP_SPLIT,
 		CHAT_FORM_CHIP_TRANSITION_MS,
@@ -16,12 +17,17 @@
 		SEARCH,
 		UI_DATA_ATTRS
 	} from '#lib/constants/index.ts';
-	import { BuiltInTool, KeyboardKey, ToolSource } from '#lib/enums/index.ts';
+	import { BuiltInTool, ChatSidePanel, KeyboardKey, ToolSource } from '#lib/enums/index.ts';
 	import { useDebouncedSearch } from '#lib/hooks/use-debounced-search.svelte.ts';
 	import { usePickerNavigation } from '#lib/hooks/use-picker-navigation.svelte.ts';
 	import { useScrollActiveRow } from '#lib/hooks/use-scroll-active-row.svelte.ts';
 	import { ToolsService } from '#lib/services/tools.service.ts';
-	import { conversationsStore, deviceStore, toolsStore } from '#lib/stores/index.ts';
+	import {
+		chatSidePanelStore,
+		conversationsStore,
+		deviceStore,
+		toolsStore
+	} from '#lib/stores/index.ts';
 	import type { GlobSearchChildResult } from '#lib/types/glob.js';
 	import {
 		abbreviateHome,
@@ -390,6 +396,15 @@
 			!!directory
 	);
 
+	// how far the grip has carried the picker from under the chat form
+	let carried = $state({ x: 0, y: 0 });
+	const isCarried = $derived(chatSidePanelStore.drag?.panel === ChatSidePanel.ENVIRONMENT);
+
+	// a picker dropped at the side closes where it was let go; the next one opens under the form
+	$effect.pre(() => {
+		if (isOpen) carried = { x: 0, y: 0 };
+	});
+
 	let innerWidth = $state(0);
 	const showTooltip = $derived(innerWidth > DEFAULT_MOBILE_BREAKPOINT);
 </script>
@@ -430,6 +445,16 @@
 					onClose={closePicker}
 					placeholder="Choose working directory"
 				/>
+
+				<!-- the grip carries the environment (this folder, its computer and branch) off to
+				     the chat screen's side panel; a drawer has no side to carry it to -->
+				{#if !inDrawer && chatSidePanelStore.canDock && !chatSidePanelStore.isDocked(ChatSidePanel.ENVIRONMENT)}
+					<ChatScreenSidePanelGrip
+						bind:offset={carried}
+						onDock={closePicker}
+						panel={ChatSidePanel.ENVIRONMENT}
+					/>
+				{/if}
 			</div>
 		{/if}
 
@@ -548,7 +573,10 @@
 		     pull it into the list as the + menu closes -->
 		<Popover.Content
 			align="start"
-			class="max-h-(--bits-popover-content-available-height) w-(--bits-popover-anchor-width) overflow-y-auto rounded-xl p-0"
+			class={[
+				'max-h-(--bits-popover-content-available-height) w-(--bits-popover-anchor-width) overflow-y-auto rounded-xl p-0',
+				!isCarried && 'transition-[translate] duration-200'
+			]}
 			customAnchor={anchor}
 			onCloseAutoFocus={(event) => event.preventDefault()}
 			onInteractOutside={handleInteractOutside}
@@ -557,6 +585,7 @@
 			preventScroll={false}
 			side="bottom"
 			sideOffset={CHAT_FORM_PANEL_GAP_PX}
+			style="translate: {carried.x}px {carried.y}px"
 			trapFocus={!inline}
 		>
 			{@render picker(false)}
