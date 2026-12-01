@@ -71,6 +71,7 @@ export const SETTINGS_KEYS = {
 	SHOW_MODELS_MANAGER: 'showModelsManager',
 	SHOW_RAW_MODEL_NAMES: 'showRawModelNames',
 	SHOW_RAW_OUTPUT_SWITCH: 'showRawOutputSwitch',
+	SHOW_SIDEBAR_ROW_DETAILS: 'showSidebarRowDetails',
 	SHOW_SYSTEM_MESSAGE: 'showSystemMessage',
 	SHOW_THOUGHT_IN_PROGRESS: 'showThoughtInProgress',
 	SHOW_TOOL_CALL_IN_PROGRESS: 'showToolCallInProgress',

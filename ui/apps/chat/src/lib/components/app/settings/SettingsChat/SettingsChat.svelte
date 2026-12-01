@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { Button } from '@ggml-org/llama-ui/ui/button';
-	import { Label } from '@ggml-org/llama-ui/ui/label';
-	import { Switch } from '@ggml-org/llama-ui/ui/switch';
 	import { RefreshCw } from '@lucide/svelte';
+	import { CollapsibleSection } from '#lib/components/app/index.ts';
 	import {
 		SettingsChatDesktopSidebar,
 		SettingsChatEssentials,
@@ -15,10 +14,11 @@
 		SettingsHuggingFaceAccount,
 		SettingsResetButton
 	} from '#lib/components/app/settings/index.ts';
+	import SettingsGroup from '#lib/components/app/settings/SettingsGroup.svelte';
 	import {
 		NUMERIC_FIELDS,
 		POSITIVE_INTEGER_FIELDS,
-		SETTING_CONFIG_INFO,
+		SETTINGS_CHAT_SECTIONS,
 		SETTINGS_ESSENTIAL_FIELDS,
 		SETTINGS_KEYS,
 		SETTINGS_SECTION_SLUGS,
@@ -32,10 +32,7 @@
 	import { setMode } from 'mode-watcher';
 	import { tick } from 'svelte';
 	import { fade } from 'svelte/transition';
-	const ADVANCED_TEXT = {
-		HELP: SETTING_CONFIG_INFO[SETTINGS_KEYS.SHOW_ADVANCED_SETTINGS],
-		LABEL: 'Advanced settings'
-	} as const;
+	const ADVANCED_LABEL = 'Advanced settings';
 
 	interface Props {
 		initialSection?: string;
@@ -47,17 +44,21 @@
 
 	let { initialSection, mobileHeaderClass, onClose, onSectionChange }: Props = $props();
 
-	// the few settings most people change show by default; Advanced settings shows them all.
-	// The switch is a view of the dialog, so it applies at once and is not part of Save
-	let showAdvanced = $derived(Boolean(settingsStore.config[SETTINGS_KEYS.SHOW_ADVANCED_SETTINGS]));
+	const sections = $derived(settingsChatSections(agenticMode.enabled, false));
 
-	function handleShowAdvancedChange(checked: boolean) {
-		settingsStore.updateConfig(SETTINGS_KEYS.SHOW_ADVANCED_SETTINGS, checked);
-		localConfig[SETTINGS_KEYS.SHOW_ADVANCED_SETTINGS] = checked;
-		void tick().then(() => mobileHeader?.updateCarousel());
-	}
-
-	const sections = $derived(settingsChatSections(agenticMode.enabled, showAdvanced));
+	// General lists the few settings most people change; every other one waits under
+	// Advanced settings, grouped by the section it belongs to
+	const advancedGroups = $derived(
+		settingsChatSections(agenticMode.enabled)
+			.map((section) => ({
+				fields: (section.fields ?? []).filter(
+					(field) => !field.isEssential && isSettingShownOn(field, deviceStore.isMobile)
+				),
+				slug: section.slug,
+				title: section.title
+			}))
+			.filter((group) => group.fields.length > 0)
+	);
 
 	let activeSlug = $derived(initialSection ?? SETTINGS_SECTION_SLUGS.GENERAL);
 
@@ -98,7 +99,7 @@
 
 	// a setting for another kind of device is left out
 	let sectionFields = $derived(
-		(showAdvanced ? (currentSection.fields ?? []) : SETTINGS_ESSENTIAL_FIELDS).filter((field) =>
+		SETTINGS_ESSENTIAL_FIELDS.filter((field) =>
 			isSettingShownOn(field, deviceStore.isMobile)
 		)
 	);
@@ -182,9 +183,9 @@
 
 				if (!isNaN(numValue)) {
 					if ((POSITIVE_INTEGER_FIELDS as readonly string[]).includes(field)) {
-						const entryByMinMax = sections
-							.flatMap((section) => section.fields ?? [])
-							.find((entry) => entry.key === field);
+						const entryByMinMax = SETTINGS_CHAT_SECTIONS.flatMap(
+							(section) => section.fields ?? []
+						).find((entry) => entry.key === field);
 						const lo = entryByMinMax?.min ?? 1;
 						const hi = entryByMinMax?.max ?? Number.POSITIVE_INFINITY;
 
@@ -209,6 +210,10 @@
 	}
 </script>
 
+{#snippet advancedTrigger()}
+	<span class="text-label">{ADVANCED_LABEL}</span>
+{/snippet}
+
 <div in:fade={{ duration: 150 }} class="mx-auto flex size-full flex-col">
 	<div class="flex flex-1 flex-col md:flex-row md:gap-4">
 		<SettingsChatDesktopSidebar
@@ -232,63 +237,56 @@
 						<SettingsChatToolsTab />
 					{:else if currentSection.slug === SETTINGS_SECTION_SLUGS.IMPORT_EXPORT}
 						<SettingsChatImportExportTab />
-					{:else if currentSection.slug === SETTINGS_SECTION_SLUGS.VOICE && currentSection.fields}
-						<SettingsChatVoiceTab
-							fields={sectionFields}
-							{localConfig}
-							onConfigChange={handleConfigChange}
-						/>
-					{:else if currentSection.fields}
+					{:else}
 						<div class="space-y-6">
-							{#if showAdvanced}
-								<SettingsChatFields
-									fields={sectionFields}
-									{localConfig}
-									onConfigChange={handleConfigChange}
-									onThemeChange={handleThemeChange}
-								/>
-							{:else}
-								<SettingsChatEssentials
-									fields={sectionFields}
-									{localConfig}
-									onConfigChange={handleConfigChange}
-									onThemeChange={handleThemeChange}
-								/>
-							{/if}
+							<SettingsChatEssentials
+								fields={sectionFields}
+								{localConfig}
+								onConfigChange={handleConfigChange}
+								onThemeChange={handleThemeChange}
+							/>
 
-							{#if showAdvanced && currentSection.slug === SETTINGS_SECTION_SLUGS.GENERAL}
-								<SettingsHuggingFaceAccount />
+							<CollapsibleSection
+								defaultOpen={false}
+								trigger={advancedTrigger}
+								triggerClass="flex w-full items-center border-t border-border/30 pt-6 text-left"
+							>
+								<div class="space-y-12 pt-6">
+									{#each advancedGroups as group (group.slug)}
+										<SettingsGroup title={group.title}>
+											{#if group.slug === SETTINGS_SECTION_SLUGS.VOICE}
+												<SettingsHuggingFaceAccount />
 
-								<div class="flex justify-end gap-2">
-									<SettingsResetButton onReset={handleReset} />
+								<SettingsChatVoiceTab
+													fields={group.fields}
+													{localConfig}
+													onConfigChange={handleConfigChange}
+												/>
+											{:else}
+												<SettingsChatFields
+													fields={group.fields}
+													{localConfig}
+													onConfigChange={handleConfigChange}
+												/>
+											{/if}
+										</SettingsGroup>
+									{/each}
 
-									<Button onclick={() => window.location.reload()} variant="outline">
-										<RefreshCw class="size-icon-md" />
-										Reload app
-									</Button>
+									<div class="flex justify-end gap-2">
+										<SettingsResetButton onReset={handleReset} />
+
+										<Button onclick={() => window.location.reload()} variant="outline">
+											<RefreshCw class="size-icon-md" />
+											Reload app
+										</Button>
+									</div>
 								</div>
-							{/if}
+							</CollapsibleSection>
 						</div>
 					{/if}
 				</div>
 
-				<div class="mt-8 flex flex-col gap-4 border-t border-border/30 pt-6 pb-6">
-					<div class="flex items-center justify-between gap-4">
-						<div class="grid gap-0.5">
-							<Label class="text-label" for={SETTINGS_KEYS.SHOW_ADVANCED_SETTINGS}>
-								{ADVANCED_TEXT.LABEL}
-							</Label>
-
-							<p class="text-caption text-muted-foreground">{ADVANCED_TEXT.HELP}</p>
-						</div>
-
-						<Switch
-							checked={showAdvanced}
-							id={SETTINGS_KEYS.SHOW_ADVANCED_SETTINGS}
-							onCheckedChange={handleShowAdvancedChange}
-						/>
-					</div>
-
+				<div class="mt-8 border-t border-border/30 pt-6 pb-6">
 					<p class="text-caption text-muted-foreground">
 						Settings are saved in browser's localStorage
 					</p>

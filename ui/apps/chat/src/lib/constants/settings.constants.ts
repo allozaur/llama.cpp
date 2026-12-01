@@ -88,14 +88,6 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				type: SettingsFieldType.SELECT
 			},
 			{
-				defaultValue: false,
-				help: 'Show every section and setting, beyond the few most people change.',
-				key: SETTINGS_KEYS.SHOW_ADVANCED_SETTINGS,
-				label: 'Advanced settings',
-				standaloneField: false,
-				type: SettingsFieldType.CHECKBOX
-			},
-			{
 				defaultValue: '',
 				help: `Set the API Key if you are using <code> ${CLI_FLAGS.API_KEY} </code> option for the server.`,
 				isPrivate: true,
