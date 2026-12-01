@@ -251,25 +251,32 @@
 		</SettingsGroup>
 
 		<SettingsGroup title={TEXT.EXPORT}>
+			<!-- three tiles in a row, a radio group under the hood: the radio is its tile's corner mark -->
 			<RadioGroup.Root
-				class="gap-3"
+				class="grid grid-cols-1 gap-3 sm:grid-cols-3"
 				onValueChange={(value) => (exportScope = value as DataExportScope)}
 				value={exportScope}
 			>
 				{#each EXPORT_OPTIONS as option (option.value)}
 					{@const id = `export-${option.value}`}
 
-					<div class="flex items-start gap-3">
-						<RadioGroup.Item class="mt-0.5" {id} value={option.value} />
-
-						<Label class="grid cursor-pointer gap-0.5" for={id}>
+					<Label
+						class={[
+							'flex cursor-pointer flex-col items-start gap-1 rounded-lg border p-3 transition-colors',
+							exportScope === option.value
+								? 'border-(--action-primary) bg-accent'
+								: 'border-border hover:bg-muted/50'
+						]}
+						for={id}
+					>
+						<span class="flex w-full items-center justify-between gap-2">
 							<span class="text-label">{option.label}</span>
 
-							<span class="text-caption font-normal text-muted-foreground"
-								>{option.description}</span
-							>
-						</Label>
-					</div>
+							<RadioGroup.Item {id} value={option.value} />
+						</span>
+
+						<span class="text-caption font-normal text-muted-foreground">{option.description}</span>
+					</Label>
 				{/each}
 			</RadioGroup.Root>
 
