@@ -44,6 +44,24 @@ interface Harness {
 
 An app can put another loop behind the same `Harness` interface. What sits above the loop is the same for every loop: the tools, and whatever an app wraps around `execute`, such as a permission prompt.
 
+## Tools on demand
+
+A conversation with many tools need not open with every schema. `deferTools` gives the model one tool, `load_tools`, whose description lists every tool by name with a line about it; the model gets a tool's full definition once it asks for it.
+
+```ts
+import { createHarness, deferTools } from "@ggml-org/llama-harness";
+
+const tools = deferTools(allTools, { groupOf: (tool) => serverOf(tool), history: messages });
+
+for await (const event of harness.run(messages, tools)) { /* ... */ }
+```
+
+- **`run` takes a `ToolSet`:** a fixed list of tools, or a `ToolProvider` whose list the loop asks for before each turn.
+- **The catalog never changes** as tools load, and loaded tools are appended after it in the order they were loaded, so the start of the prompt stays the same from turn to turn. Loading a tool still changes the tool list, so the server reads the conversation again once per load: the catalog asks the model to load what it needs in one call.
+- **Nothing is stored.** What a conversation loaded or called before is read back from `history`.
+- **A listed tool called without loading it** runs and stays loaded, so a model that skips the step keeps working.
+- **With fewer than `minTools` tools** (4 by default) nothing is deferred.
+
 ## Traces
 
 A run's steps also read as an agent trace: what each tool call did, in plain words. That part is headless too, so any app on the harness can show the same lines.

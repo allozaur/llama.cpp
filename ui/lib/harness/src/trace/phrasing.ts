@@ -6,6 +6,7 @@
 // built-in tools, then a phrasing table, and any other tool reads as
 // "Used <tool>" with its main argument.
 
+import { LOAD_TOOLS_NAME, LOAD_TOOLS_NAMES_ARG } from "../deferred-tools.js";
 import { extractToolArgString, fileNameFromPath, memoizeBounded, parsePartialJsonArgs } from "./args.js";
 import {
   type ResolvedToolCall,
@@ -261,9 +262,26 @@ export interface TracePhraser {
   ): string | null;
 }
 
-/** Phrasing for an app's traces: its own tools first, then llama-server's, then any tool. */
+/** Phrases the harness's own `load_tools`, with the tools it loaded: "Loaded read_file, edit_file". */
+export const loadToolsResolver: ToolCallResolver = (call) => {
+  if (call.name !== LOAD_TOOLS_NAME) return undefined;
+
+  const names = call.args()?.[LOAD_TOOLS_NAMES_ARG];
+
+  return {
+    phrasing: {
+      object: "tools",
+      past: "Loaded",
+      present: "Loading",
+      summary: ToolCallSummaryKind.LOAD_TOOLS,
+    },
+    target: Array.isArray(names) && names.length > 0 ? names.join(", ") : undefined,
+  };
+};
+
+/** Phrasing for an app's traces: its own tools first, then the harness's and llama-server's, then any tool. */
 export function createTracePhraser(options: TracePhraserOptions = {}): TracePhraser {
-  const resolvers = [...(options.resolvers ?? []), llamaServerToolResolver];
+  const resolvers = [...(options.resolvers ?? []), loadToolsResolver, llamaServerToolResolver];
   const phrasings = options.phrasings ?? {};
 
   function resolveCall(name: string, rawArgs: string): ResolvedToolCall {
