@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { Button } from '@ggml-org/llama-ui/ui/button';
-	import { Checkbox } from '@ggml-org/llama-ui/ui/checkbox';
 	import { Input } from '@ggml-org/llama-ui/ui/input';
 	import { Label } from '@ggml-org/llama-ui/ui/label';
 	import * as RadioGroup from '@ggml-org/llama-ui/ui/radio-group';
 	import * as Select from '@ggml-org/llama-ui/ui/select';
+	import { Switch } from '@ggml-org/llama-ui/ui/switch';
 	import { Textarea } from '@ggml-org/llama-ui/ui/textarea';
 	import { FlaskConical, RotateCcw } from '@lucide/svelte';
 	import McpLogo from '#lib/components/app/mcp/McpLogo.svelte';
@@ -123,17 +123,18 @@
 				{/if}
 
 				{#if field.key === SETTINGS_KEYS.SYSTEM_MESSAGE}
-					<div class="mt-3 flex items-center gap-2">
-						<Checkbox
+					<div class="mt-3 flex items-center justify-between gap-6">
+						<Label class="cursor-pointer text-body-sm font-normal" for="showSystemMessage">
+							Show system message in conversations
+						</Label>
+
+						<Switch
 							checked={Boolean(localConfig.showSystemMessage ?? true)}
 							id="showSystemMessage"
 							onCheckedChange={(checked) =>
 								onConfigChange(SETTINGS_KEYS.SHOW_SYSTEM_MESSAGE, Boolean(checked))}
+							size="md"
 						/>
-
-						<Label class="cursor-pointer text-body-sm font-normal" for="showSystemMessage">
-							Show system message in conversations
-						</Label>
 					</div>
 				{/if}
 			{:else if field.type === SettingsFieldType.SELECT}
@@ -267,18 +268,10 @@
 					</p>
 				{/if}
 			{:else if field.type === SettingsFieldType.CHECKBOX}
-				<div class="flex items-start space-x-3">
-					<Checkbox
-						checked={Boolean(localConfig[field.key])}
-						class="mt-1"
-						disabled={fieldDefaults.isLocked(field.key)}
-						id={field.key}
-						onCheckedChange={(checked) => onConfigChange(field.key, checked)}
-					/>
-
+				<div class="flex items-center justify-between gap-6">
 					<div class="space-y-1">
 						<label
-							class="flex items-center gap-1.5 pt-1 pb-0.5 text-label leading-none {fieldDefaults.isLocked(
+							class="flex items-center gap-1.5 text-label leading-none {fieldDefaults.isLocked(
 								field.key
 							)
 								? 'cursor-default opacity-80'
@@ -311,6 +304,14 @@
 							</Button>
 						{/if}
 					</div>
+
+					<Switch
+						checked={Boolean(localConfig[field.key])}
+						disabled={fieldDefaults.isLocked(field.key)}
+						id={field.key}
+						onCheckedChange={(checked) => onConfigChange(field.key, checked)}
+						size="md"
+					/>
 				</div>
 			{/if}
 		</div>
