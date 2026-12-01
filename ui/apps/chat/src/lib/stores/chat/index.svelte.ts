@@ -13,6 +13,7 @@ import {
 	COMPACTION,
 	CWD_CLEARED_TEXT,
 	REASONING_EFFORT_TOKENS,
+	SETTINGS_KEYS,
 	SYSTEM_MESSAGE_PLACEHOLDER,
 	TITLE_GENERATION
 } from '#lib/constants/index.ts';
@@ -52,6 +53,7 @@ import type {
 import {
 	canCompactMessages,
 	compactionCut,
+	contextPercentOf,
 	filterByLeafNodeId,
 	findMessageById,
 	formatCwdMessage,
@@ -59,6 +61,7 @@ import {
 	getConversationModel,
 	isAbortError,
 	normalizeModelName,
+	shouldAutoCompact,
 	sliceAtLastCompaction
 } from '#lib/utils/index.ts';
 import { SvelteMap } from 'svelte/reactivity';
@@ -1320,6 +1323,9 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 					await this.generateTitleWithLLM(firstUserMessageContent, streamedContent, convId);
 				}
 
+				// the run filled its budget of the context: summarize it before the next turn reads it
+				if (!agenticResult.error) await this.autoCompactAfterRun(convId);
+
 				// Check if there's a pending steering message to re-send
 				const pending = agenticStore.consumePendingSteeringMessage(convId);
 
@@ -1448,6 +1454,33 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 			for (const c of this.abortControllers.values()) c.abort();
 			this.abortControllers.clear();
 		}
+	}
+
+	/**
+	 * What the end of an agentic run does about the context: with auto-compact on and the
+	 * conversation past its budget of the model's window, what the run just answered is summarized
+	 * into a compaction node, so the next turn starts from the summary. Only a run that ended on
+	 * its own terms is compacted - a stopped or failed one leaves the branch as it was shown - and
+	 * only the conversation on screen, which is the one compaction works on.
+	 */
+	private async autoCompactAfterRun(convId: string): Promise<void> {
+		if (settingsStore.config[SETTINGS_KEYS.AGENTIC_AUTO_COMPACT] !== true) return;
+
+		if (conversationsStore.activeConversation?.id !== convId) return;
+
+		const messages = [...conversationsStore.activeMessages];
+		const model = modelsStore.activeModelId;
+		const percent = contextPercentOf(
+			messages,
+			model ? modelsStore.props.getModelContextSize(model) : null
+		);
+		const budget = Number(settingsStore.config[SETTINGS_KEYS.AGENTIC_AUTO_COMPACT_BUDGET_PERCENT]);
+
+		if (!shouldAutoCompact(percent, budget)) return;
+
+		if (!this.canCompact(messages)) return;
+
+		await this.compactConversation();
 	}
 
 	/** The steps a compaction keeps as written, as the settings set them. */

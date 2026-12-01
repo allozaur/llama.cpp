@@ -405,8 +405,11 @@ export {
 	canCompactMessages,
 	compactionCut,
 	compactionTokensBefore,
+	contextPercentOf,
 	lastContextBearingMessage,
-	sliceAtLastCompaction
+	shouldAutoCompact,
+	sliceAtLastCompaction,
+	timingsTokens
 } from './compaction';
 
 // Sandbox tool definition
