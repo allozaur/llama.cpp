@@ -6,7 +6,6 @@
 		SettingsChatEssentials,
 		SettingsChatFields,
 		SettingsChatImportExportTab,
-		SettingsChatToolsTab,
 		SettingsChatMobileHeader,
 		SettingsChatVoiceTab,
 		SettingsFooter,
@@ -23,8 +22,7 @@
 		SETTINGS_KEYS,
 		SETTINGS_SECTION_SLUGS,
 		SETTINGS_SECTION_TITLES,
-		settingsAdvancedSections,
-		settingsChatSections
+		settingsAdvancedSections
 	} from '#lib/constants/index.ts';
 	import { ColorMode } from '#lib/enums/ui.enums.ts';
 	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
@@ -86,13 +84,6 @@
 	// the config as the form last read it: Save writes only what was changed since, so settings
 	// saved elsewhere meanwhile (an MCP server added, say) are not written back over
 	let baseline: SettingsConfigType = { ...settingsStore.config };
-
-	// the tools and MCP servers show on a server that runs agents
-	const showMcpServers = $derived(
-		settingsChatSections(agenticMode.enabled, false).some(
-			(section) => section.slug === SETTINGS_SECTION_SLUGS.TOOLS
-		)
-	);
 
 	// the second level: every other setting, in sections by topic with a menu beside them
 	const advancedSections = $derived(
@@ -266,14 +257,6 @@
 									onThemeChange={handleThemeChange}
 								/>
 							</SettingsGroup>
-
-							{#if showMcpServers}
-								<div class="border-t border-border/30 pt-12">
-									<SettingsGroup title={SETTINGS_SECTION_TITLES.TOOLS}>
-										<SettingsChatToolsTab />
-									</SettingsGroup>
-								</div>
-							{/if}
 
 							<div class="border-t border-border/30 pt-12">
 								<SettingsGroup title={SETTINGS_SECTION_TITLES.IMPORT_EXPORT}>
