@@ -190,8 +190,8 @@
 
 <div in:fade={{ duration: 150 }} class="mx-auto flex size-full flex-col">
 	<div class="flex flex-1 flex-col">
-		<div class="w-full flex-1 px-4 md:px-2">
-			<div class="space-y-6 pt-2.5">
+		<div class="w-full flex-1 px-4 md:px-0">
+			<div class="space-y-6 pt-2.5 md:pt-0">
 				<div class="grid">
 					<div class="space-y-10">
 						<SettingsGroup title={GENERAL_HEADING}>
@@ -256,7 +256,7 @@
 					</div>
 				</div>
 
-				<div class="mt-8 border-t border-border/30 pt-6 pb-6">
+				<div class="mt-8 border-t border-border/30 pt-6 pb-6 md:pb-0">
 					<p class="text-caption text-muted-foreground">
 						Settings are saved in browser's localStorage
 					</p>
