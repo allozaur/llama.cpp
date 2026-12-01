@@ -27,7 +27,7 @@
 >
 	<SwitchPrimitive.Thumb
 		class={cn(
-			'pointer-events-none block h-3.25 w-5.75 group-data-[size=md]/switch:h-4.5 group-data-[size=md]/switch:w-7 group-data-[size=lg]/switch:h-5.5 group-data-[size=lg]/switch:w-8.5 rounded-full bg-(--surface-lifted) shadow-(--elevation-control) ring-0 transition-transform data-[state=checked]:translate-x-3 group-data-[size=md]/switch:data-[state=checked]:translate-x-4.5 group-data-[size=lg]/switch:data-[state=checked]:translate-x-5 data-[state=checked]:bg-(--switch-thumb-on) data-[state=unchecked]:translate-x-0'
+			'pointer-events-none block h-3.25 w-5.25 group-data-[size=md]/switch:h-4.5 group-data-[size=md]/switch:w-7 group-data-[size=lg]/switch:h-5.5 group-data-[size=lg]/switch:w-8.5 rounded-full bg-(--surface-lifted) shadow-(--elevation-control) ring-0 transition-transform data-[state=checked]:translate-x-3.5 group-data-[size=md]/switch:data-[state=checked]:translate-x-4.5 group-data-[size=lg]/switch:data-[state=checked]:translate-x-5 data-[state=checked]:bg-(--switch-thumb-on) data-[state=unchecked]:translate-x-0'
 		)}
 		data-slot="switch-thumb"
 	/>
