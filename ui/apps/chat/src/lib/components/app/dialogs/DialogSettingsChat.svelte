@@ -30,7 +30,7 @@
 
 		<div class="sticky top-0 z-10 h-0">
 			<Dialog.Close
-				class="absolute top-4 right-4 rounded-xs md:right-6 opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden max-md:top-1 max-md:right-1 {PANEL_CLOSE_MOBILE_CLASS}"
+				class="absolute top-4 right-4 rounded-xs md:top-9.5 md:right-8 opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden max-md:top-1 max-md:right-1 {PANEL_CLOSE_MOBILE_CLASS}"
 			>
 				<X class="size-4" />
 
@@ -38,7 +38,7 @@
 			</Dialog.Close>
 		</div>
 
-		<div class="md:px-4">
+		<div class="md:p-8">
 			<SettingsChat onClose={() => (open = false)} />
 		</div>
 	</Dialog.Content>
