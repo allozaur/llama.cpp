@@ -8,7 +8,10 @@
 	import { Textarea } from '@ggml-org/llama-ui/ui/textarea';
 	import { FlaskConical, RotateCcw } from '@lucide/svelte';
 	import McpLogo from '#lib/components/app/mcp/McpLogo.svelte';
-	import { SettingsChatParameterSourceIndicator } from '#lib/components/app/settings/index.ts';
+	import {
+		SettingsChatParameterSourceIndicator,
+		SettingsInfoTooltip
+	} from '#lib/components/app/settings/index.ts';
 	import {
 		ICON_CLASS_DEFAULT,
 		ICON_CLASS_SM,
@@ -50,6 +53,10 @@
 							<FlaskConical class="size-icon-sm text-muted-foreground" />
 						{/if}
 					</Label>
+
+					{#if field.details}
+						<SettingsInfoTooltip text={field.details} />
+					{/if}
 
 					{#if isCustomRealTime}
 						<SettingsChatParameterSourceIndicator />
@@ -123,7 +130,7 @@
 				{/if}
 
 				{#if field.key === SETTINGS_KEYS.SYSTEM_MESSAGE}
-					<div class="mt-3 flex items-center justify-between gap-6">
+					<div class="mt-3 flex items-center justify-between gap-12">
 						<Label class="cursor-pointer text-body-sm font-normal" for="showSystemMessage">
 							Show system message in conversations
 						</Label>
@@ -153,6 +160,10 @@
 							<FlaskConical class="size-icon-sm text-muted-foreground" />
 						{/if}
 					</Label>
+
+					{#if field.details}
+						<SettingsInfoTooltip text={field.details} />
+					{/if}
 
 					{#if isCustomRealTime}
 						<SettingsChatParameterSourceIndicator />
@@ -268,11 +279,11 @@
 					</p>
 				{/if}
 			{:else if field.type === SettingsFieldType.CHECKBOX}
-				<div class="flex items-center justify-between gap-6">
-					<div class="space-y-1">
+				<div class="flex items-center justify-between gap-12">
+					<div class="space-y-1.5">
 						<label
 							class="flex items-center gap-1.5 text-label leading-none {fieldDefaults.isLocked(
-								field.key
+								field
 							)
 								? 'cursor-default opacity-80'
 								: 'cursor-pointer'}"
@@ -285,9 +296,9 @@
 							{/if}
 						</label>
 
-						{#if field.help || SETTING_CONFIG_INFO[field.key]}
+						{#if fieldDefaults.helpOf(field)}
 							<p class="text-caption text-muted-foreground">
-								{field.help || SETTING_CONFIG_INFO[field.key]}
+								{fieldDefaults.helpOf(field)}
 							</p>
 						{/if}
 
