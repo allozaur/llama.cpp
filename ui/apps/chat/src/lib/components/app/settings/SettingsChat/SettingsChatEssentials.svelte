@@ -53,7 +53,7 @@
 				</ToggleGroup.Root>
 			</div>
 		{:else if field.type === SettingsFieldType.CHECKBOX}
-			<div class="flex items-center justify-between gap-6">
+			<div class="flex items-center justify-between gap-12">
 				<div class="grid gap-0.5">
 					<Label class="text-label" for={field.key}>{field.label}</Label>
 

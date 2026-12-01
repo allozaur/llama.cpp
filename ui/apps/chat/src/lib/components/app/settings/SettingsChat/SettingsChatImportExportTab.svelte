@@ -282,7 +282,7 @@
 
 			{#if exportsSettings}
 				<div transition:fade={{ duration: FADE_MS }} class="grid gap-1">
-					<div class="flex items-center justify-between gap-6">
+					<div class="flex items-center justify-between gap-12">
 						<Label class="text-body-sm font-normal" for="export-sensitive">
 							{TEXT.INCLUDE_SENSITIVE}
 						</Label>
