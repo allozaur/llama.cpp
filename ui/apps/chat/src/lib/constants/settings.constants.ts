@@ -35,11 +35,13 @@ import type {
 /** Settings sections — slug is the routing identity, title is the display label. */
 export const SETTINGS_SECTIONS = {
 	AGENTIC: { slug: 'agentic', title: 'Agentic' },
-	CHAT: { slug: 'chat', title: 'Chat' },
+	COMPOSER: { slug: 'composer', title: 'Composer' },
 	DEVELOPER: { slug: 'developer', title: 'Developer' },
 	DISPLAY: { slug: 'display', title: 'Display' },
 	GENERAL: { slug: 'general', title: 'General' },
 	IMPORT_EXPORT: { slug: 'import-export', title: 'Import/Export' },
+	MESSAGES: { slug: 'messages', title: 'Messages' },
+	MODELS: { slug: 'models', title: 'Models' },
 	SAMPLING_PENALTIES: { slug: 'sampling-penalties', title: 'Sampling & Penalties' },
 	TOOLS: { slug: 'tools', title: 'Tools' },
 	VOICE: { slug: 'voice', title: 'Voice' }
@@ -47,11 +49,13 @@ export const SETTINGS_SECTIONS = {
 
 export const SETTINGS_SECTION_SLUGS = {
 	AGENTIC: SETTINGS_SECTIONS.AGENTIC.slug,
-	CHAT: SETTINGS_SECTIONS.CHAT.slug,
+	COMPOSER: SETTINGS_SECTIONS.COMPOSER.slug,
 	DEVELOPER: SETTINGS_SECTIONS.DEVELOPER.slug,
 	DISPLAY: SETTINGS_SECTIONS.DISPLAY.slug,
 	GENERAL: SETTINGS_SECTIONS.GENERAL.slug,
 	IMPORT_EXPORT: SETTINGS_SECTIONS.IMPORT_EXPORT.slug,
+	MESSAGES: SETTINGS_SECTIONS.MESSAGES.slug,
+	MODELS: SETTINGS_SECTIONS.MODELS.slug,
 	SAMPLING_PENALTIES: SETTINGS_SECTIONS.SAMPLING_PENALTIES.slug,
 	TOOLS: SETTINGS_SECTIONS.TOOLS.slug,
 	VOICE: SETTINGS_SECTIONS.VOICE.slug
@@ -59,11 +63,13 @@ export const SETTINGS_SECTION_SLUGS = {
 
 export const SETTINGS_SECTION_TITLES = {
 	AGENTIC: SETTINGS_SECTIONS.AGENTIC.title,
-	CHAT: SETTINGS_SECTIONS.CHAT.title,
+	COMPOSER: SETTINGS_SECTIONS.COMPOSER.title,
 	DEVELOPER: SETTINGS_SECTIONS.DEVELOPER.title,
 	DISPLAY: SETTINGS_SECTIONS.DISPLAY.title,
 	GENERAL: SETTINGS_SECTIONS.GENERAL.title,
 	IMPORT_EXPORT: SETTINGS_SECTIONS.IMPORT_EXPORT.title,
+	MESSAGES: SETTINGS_SECTIONS.MESSAGES.title,
+	MODELS: SETTINGS_SECTIONS.MODELS.title,
 	SAMPLING_PENALTIES: SETTINGS_SECTIONS.SAMPLING_PENALTIES.title,
 	TOOLS: SETTINGS_SECTIONS.TOOLS.title,
 	VOICE: SETTINGS_SECTIONS.VOICE.title
