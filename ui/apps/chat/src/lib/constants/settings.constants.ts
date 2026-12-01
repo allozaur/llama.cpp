@@ -921,12 +921,9 @@ export const SETTINGS_CHAT_SECTIONS: SettingsSection[] = SETTINGS_REGISTRY.map(t
 
 /**
  * Sections that show without Advanced settings: General, which then lists the essential
- * settings of every section, and the data's own page.
+ * settings of every section and holds the data's import and export.
  */
-const ESSENTIAL_SECTION_SLUGS: readonly string[] = [
-	SETTINGS_SECTION_SLUGS.GENERAL,
-	SETTINGS_SECTION_SLUGS.IMPORT_EXPORT
-];
+const ESSENTIAL_SECTION_SLUGS: readonly string[] = [SETTINGS_SECTION_SLUGS.GENERAL];
 /** The same, on a server that runs agents: its MCP servers are what the agent works with. */
 const ESSENTIAL_AGENT_SECTION_SLUGS: readonly string[] = [SETTINGS_SECTION_SLUGS.TOOLS];
 

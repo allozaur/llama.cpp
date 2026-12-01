@@ -235,8 +235,6 @@
 				<div class="grid">
 					{#if currentSection.slug === SETTINGS_SECTION_SLUGS.TOOLS}
 						<SettingsChatToolsTab />
-					{:else if currentSection.slug === SETTINGS_SECTION_SLUGS.IMPORT_EXPORT}
-						<SettingsChatImportExportTab />
 					{:else}
 						<div class="space-y-6">
 							<SettingsChatEssentials
@@ -245,6 +243,10 @@
 								onConfigChange={handleConfigChange}
 								onThemeChange={handleThemeChange}
 							/>
+
+							<div class="border-t border-border/30 pt-6">
+								<SettingsChatImportExportTab />
+							</div>
 
 							<CollapsibleSection
 								defaultOpen={false}
