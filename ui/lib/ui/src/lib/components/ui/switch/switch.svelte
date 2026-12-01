@@ -6,11 +6,11 @@
 		checked = $bindable(false),
 		class: className,
 		ref = $bindable(null),
-		size = 'default',
+		size = 'sm',
 		...restProps
 	}: WithoutChildrenOrChild<SwitchPrimitive.RootProps> & {
-		/** `lg` is sized for a finger, for touch screens' settings lists. */
-		size?: 'default' | 'lg';
+		/** `sm` sits in dense rows and menus, `md` in a settings row, `lg` is sized for a finger. */
+		size?: 'sm' | 'md' | 'lg';
 	} = $props();
 </script>
 
@@ -18,7 +18,7 @@
 	bind:checked
 	bind:ref
 	class={cn(
-		'peer group/switch inline-flex h-5 w-9 px-0.5 data-[size=lg]:h-7 data-[size=lg]:w-13 shrink-0 cursor-pointer items-center rounded-full border border-transparent bg-(--surface-muted) shadow-(--elevation-inset) transition-all outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-(--action-primary)',
+		'peer group/switch inline-flex h-5 w-10 px-0.5 data-[size=md]:h-6 data-[size=md]:w-12 data-[size=lg]:h-7 data-[size=lg]:w-14 shrink-0 cursor-pointer items-center rounded-full border border-transparent bg-(--surface-muted) shadow-(--elevation-inset) transition-all outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-(--action-primary)',
 		className
 	)}
 	data-size={size}
@@ -27,7 +27,7 @@
 >
 	<SwitchPrimitive.Thumb
 		class={cn(
-			'pointer-events-none block h-3.5 w-5 group-data-[size=lg]/switch:h-5.5 group-data-[size=lg]/switch:w-8 rounded-full bg-(--surface-lifted) shadow-(--elevation-control) ring-0 transition-transform data-[state=checked]:translate-x-2.5 group-data-[size=lg]/switch:data-[state=checked]:translate-x-3.5 data-[state=checked]:bg-(--switch-thumb-on) data-[state=unchecked]:translate-x-0'
+			'pointer-events-none block h-3.5 w-4.5 group-data-[size=md]/switch:h-4.5 group-data-[size=md]/switch:w-6 group-data-[size=lg]/switch:h-5.5 group-data-[size=lg]/switch:w-7.5 rounded-full bg-(--surface-lifted) shadow-(--elevation-control) ring-0 transition-transform data-[state=checked]:translate-x-4 group-data-[size=md]/switch:data-[state=checked]:translate-x-4.5 group-data-[size=lg]/switch:data-[state=checked]:translate-x-5 data-[state=checked]:bg-(--switch-thumb-on) data-[state=unchecked]:translate-x-0'
 		)}
 		data-slot="switch-thumb"
 	/>

@@ -66,6 +66,7 @@
 					checked={Boolean(localConfig[field.key])}
 					id={field.key}
 					onCheckedChange={(checked) => onConfigChange(field.key, checked)}
+					size="md"
 				/>
 			</div>
 		{:else if field.type === SettingsFieldType.TEXTAREA}
