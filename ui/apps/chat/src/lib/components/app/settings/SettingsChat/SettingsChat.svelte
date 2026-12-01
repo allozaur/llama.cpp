@@ -36,7 +36,8 @@
 
 	const TEXT = {
 		ADVANCED: 'Advanced settings',
-		ADVANCED_NOTE: 'Every other setting, by topic: the interface, the chat, the agent and voice.',
+		ADVANCED_NOTE:
+			'Every other setting, by topic: the composer, messages, models, the agent, voice and developer options.',
 		ADVANCED_OPEN: 'Open',
 		BACK: 'Back to settings',
 		/** The first section's heading, which stands where the dialog's title would. */
@@ -101,7 +102,7 @@
 		}))
 	);
 
-	let advancedSlug = $state<string>(SETTINGS_SECTION_SLUGS.GENERAL);
+	let advancedSlug = $state<string>(SETTINGS_SECTION_SLUGS.COMPOSER);
 	let advancedSection = $derived(
 		advancedSections.find((section) => section.slug === advancedSlug) ?? advancedSections[0]
 	);
@@ -346,7 +347,7 @@
 											</SettingsGroup>
 										{/each}
 
-										{#if advancedSection.slug === SETTINGS_SECTION_SLUGS.GENERAL}
+										{#if advancedSection.slug === SETTINGS_SECTION_SLUGS.DEVELOPER}
 											<SettingsHuggingFaceAccount />
 
 											<div class="flex justify-end gap-2">

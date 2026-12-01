@@ -1,6 +1,5 @@
 /**
- * How the advanced settings are laid out: sections by topic, each with titled groups, the
- * settings few people change last in their group. The settings
+ * How the advanced settings are laid out: sections by topic, each with titled groups. The settings
  * themselves are the registry's (settings.constants.ts); this only says where each one goes.
  * The settings of the first level (the essential ones) are left out here.
  */
@@ -12,9 +11,11 @@ import {
 } from './settings.constants';
 import { SETTINGS_KEYS } from './settings-keys.constants';
 import Bot from '@lucide/svelte/icons/bot';
+import Box from '@lucide/svelte/icons/box';
+import Code from '@lucide/svelte/icons/code';
 import MessageSquare from '@lucide/svelte/icons/message-square';
 import Mic from '@lucide/svelte/icons/mic';
-import Settings from '@lucide/svelte/icons/settings';
+import SquarePen from '@lucide/svelte/icons/square-pen';
 import type {
 	SettingsFieldConfig,
 	SettingsSection,
@@ -24,10 +25,9 @@ import type { Component } from 'svelte';
 
 interface SettingsLayoutGroup {
 	title: string;
-	/** Settings listed in the open. */
 	keys?: string[];
-	/** Settings few people change, listed after the others. */
-	advancedKeys?: string[];
+	/** Settings listed after them, only on a server that runs agents. */
+	agentKeys?: string[];
 }
 
 interface SettingsLayoutSection {
@@ -56,22 +56,84 @@ const OTHER_GROUP_TITLE = 'Other';
 const SETTINGS_ADVANCED_LAYOUT: SettingsLayoutSection[] = [
 	{
 		groups: [
-			{ keys: [SETTINGS_KEYS.API_KEY], title: 'Server' },
 			{
-				advancedKeys: [SETTINGS_KEYS.SHOW_BUILD_VERSION, SETTINGS_KEYS.CUSTOM_CSS],
+				keys: [
+					SETTINGS_KEYS.LIVE_MARKDOWN_PREVIEW,
+					SETTINGS_KEYS.AUTO_MIC_ON_EMPTY,
+					SETTINGS_KEYS.PASTE_LONG_TEXT_TO_FILE_LEN
+				],
+				title: 'Input'
+			},
+			{
+				keys: [
+					SETTINGS_KEYS.PDF_AS_IMAGE,
+					SETTINGS_KEYS.PDF_DPI,
+					SETTINGS_KEYS.MAX_IMAGE_RESOLUTION,
+					SETTINGS_KEYS.COPY_TEXT_ATTACHMENTS_AS_PLAIN_TEXT
+				],
+				title: 'Attachments'
+			},
+			{
+				agentKeys: [SETTINGS_KEYS.MENTION_SEARCH_MAX_DEPTH],
+				keys: [SETTINGS_KEYS.SHOW_FULL_PATH_IN_MENTIONS],
+				title: 'File mentions'
+			}
+		],
+		icon: SquarePen,
+		slug: SETTINGS_SECTION_SLUGS.COMPOSER,
+		title: SETTINGS_SECTION_TITLES.COMPOSER
+	},
+	{
+		groups: [
+			{
 				keys: [
 					SETTINGS_KEYS.ALWAYS_SHOW_SIDEBAR_ON_DESKTOP,
 					SETTINGS_KEYS.SESSION_TABS,
 					SETTINGS_KEYS.SINGLE_ROW_CHAT_FORM
 				],
-				title: 'Interface'
+				title: 'Layout'
 			},
+			{
+				keys: [
+					SETTINGS_KEYS.RENDER_USER_CONTENT_AS_MARKDOWN,
+					SETTINGS_KEYS.RENDER_THINKING_AS_MARKDOWN,
+					SETTINGS_KEYS.FULL_HEIGHT_CODE_BLOCKS
+				],
+				title: 'Rendering'
+			},
+			{
+				keys: [
+					SETTINGS_KEYS.SHOW_THOUGHT_IN_PROGRESS,
+					SETTINGS_KEYS.SHOW_TOOL_CALL_IN_PROGRESS,
+					SETTINGS_KEYS.ALWAYS_SHOW_TOOL_CALL_CONTENT,
+					SETTINGS_KEYS.DISABLE_AUTO_SCROLL
+				],
+				title: 'While generating'
+			},
+			{
+				keys: [SETTINGS_KEYS.SHOW_AGENTIC_TURN_STATS, SETTINGS_KEYS.ALWAYS_SHOW_MESSAGE_STATS],
+				title: 'Statistics'
+			},
+			{
+				keys: [
+					SETTINGS_KEYS.TITLE_GENERATION_USE_FIRST_LINE,
+					SETTINGS_KEYS.TITLE_GENERATION_PROMPT
+				],
+				title: 'Titles'
+			}
+		],
+		icon: MessageSquare,
+		slug: SETTINGS_SECTION_SLUGS.MESSAGES,
+		title: SETTINGS_SECTION_TITLES.MESSAGES
+	},
+	{
+		groups: [
 			{
 				keys: [SETTINGS_KEYS.SHOW_MODELS_MANAGER, SETTINGS_KEYS.USE_HUGGING_FACE_HUB],
-				title: 'Models'
+				title: 'Features'
 			},
 			{
-				advancedKeys: [
+				keys: [
 					SETTINGS_KEYS.SHOW_RAW_MODEL_NAMES,
 					SETTINGS_KEYS.SHOW_MODEL_QUANTIZATION,
 					SETTINGS_KEYS.SHOW_MODEL_TAGS,
@@ -81,99 +143,33 @@ const SETTINGS_ADVANCED_LAYOUT: SettingsLayoutSection[] = [
 					SETTINGS_KEYS.SHOW_MODEL_ORG_NAME_ON_MOBILE,
 					SETTINGS_KEYS.GROUP_MODELS_BY_FAMILY
 				],
-				title: 'Model names'
+				title: 'Names'
 			}
 		],
-		icon: Settings,
-		slug: SETTINGS_SECTION_SLUGS.GENERAL,
-		title: SETTINGS_SECTION_TITLES.GENERAL
+		icon: Box,
+		slug: SETTINGS_SECTION_SLUGS.MODELS,
+		title: SETTINGS_SECTION_TITLES.MODELS
 	},
 	{
 		groups: [
-			{
-				advancedKeys: [SETTINGS_KEYS.PASTE_LONG_TEXT_TO_FILE_LEN],
-				keys: [SETTINGS_KEYS.LIVE_MARKDOWN_PREVIEW, SETTINGS_KEYS.AUTO_MIC_ON_EMPTY],
-				title: 'Input'
-			},
+			{ keys: [SETTINGS_KEYS.AGENTIC_MAX_TURNS], title: 'Agent loop' },
 			{
 				keys: [
-					SETTINGS_KEYS.TITLE_GENERATION_USE_FIRST_LINE,
-					SETTINGS_KEYS.TITLE_GENERATION_PROMPT
-				],
-				title: 'Conversations'
-			},
-			{
-				advancedKeys: [
-					SETTINGS_KEYS.FULL_HEIGHT_CODE_BLOCKS,
-					SETTINGS_KEYS.SHOW_FULL_PATH_IN_MENTIONS,
-					SETTINGS_KEYS.SHOW_RAW_OUTPUT_SWITCH
-				],
-				keys: [
-					SETTINGS_KEYS.RENDER_USER_CONTENT_AS_MARKDOWN,
-					SETTINGS_KEYS.RENDER_THINKING_AS_MARKDOWN
-				],
-				title: 'Messages'
-			},
-			{
-				advancedKeys: [SETTINGS_KEYS.DISABLE_AUTO_SCROLL],
-				keys: [
-					SETTINGS_KEYS.SHOW_THOUGHT_IN_PROGRESS,
-					SETTINGS_KEYS.SHOW_TOOL_CALL_IN_PROGRESS,
-					SETTINGS_KEYS.ALWAYS_SHOW_TOOL_CALL_CONTENT
-				],
-				title: 'While generating'
-			},
-			{
-				keys: [SETTINGS_KEYS.SHOW_AGENTIC_TURN_STATS, SETTINGS_KEYS.ALWAYS_SHOW_MESSAGE_STATS],
-				title: 'Statistics'
-			},
-			{
-				advancedKeys: [
-					SETTINGS_KEYS.PDF_AS_IMAGE,
-					SETTINGS_KEYS.PDF_DPI,
-					SETTINGS_KEYS.MAX_IMAGE_RESOLUTION,
-					SETTINGS_KEYS.COPY_TEXT_ATTACHMENTS_AS_PLAIN_TEXT
-				],
-				title: 'Attachments'
-			},
-			{
-				advancedKeys: [
-					SETTINGS_KEYS.DISABLE_REASONING_PARSING,
-					SETTINGS_KEYS.EXCLUDE_REASONING_FROM_CONTEXT,
-					SETTINGS_KEYS.PRE_ENCODE_CONVERSATION,
-					SETTINGS_KEYS.CUSTOM_JSON
-				],
-				title: 'Requests'
-			}
-		],
-		icon: MessageSquare,
-		slug: SETTINGS_SECTION_SLUGS.CHAT,
-		title: SETTINGS_SECTION_TITLES.CHAT
-	},
-	{
-		groups: [
-			{
-				keys: [
-					SETTINGS_KEYS.AGENTIC_MAX_TURNS,
 					SETTINGS_KEYS.AGENTIC_AUTO_COMPACT,
-					SETTINGS_KEYS.AGENTIC_AUTO_COMPACT_BUDGET_PERCENT
+					SETTINGS_KEYS.AGENTIC_AUTO_COMPACT_BUDGET_PERCENT,
+					SETTINGS_KEYS.COMPACTION_PROMPT,
+					SETTINGS_KEYS.COMPACTION_PRESERVED_STEPS
 				],
-				title: 'Agent loop'
+				title: 'Compaction'
 			},
 			{
-				advancedKeys: [SETTINGS_KEYS.MCP_REQUEST_TIMEOUT_SECONDS],
-				keys: [SETTINGS_KEYS.ENABLE_MCP],
+				keys: [SETTINGS_KEYS.ENABLE_MCP, SETTINGS_KEYS.MCP_REQUEST_TIMEOUT_SECONDS],
 				title: 'MCP servers'
 			},
 			{
-				advancedKeys: [SETTINGS_KEYS.TOOL_CALL_SHOWN_ARG, SETTINGS_KEYS.SYMBOLIC_MATH_ENABLED],
+				keys: [SETTINGS_KEYS.TOOL_CALL_SHOWN_ARG, SETTINGS_KEYS.SYMBOLIC_MATH_ENABLED],
 				title: 'Tool calls'
-			},
-			{
-				advancedKeys: [SETTINGS_KEYS.COMPACTION_PROMPT, SETTINGS_KEYS.COMPACTION_PRESERVED_STEPS],
-				title: 'Compaction'
-			},
-			{ advancedKeys: [SETTINGS_KEYS.MENTION_SEARCH_MAX_DEPTH], title: 'Files' }
+			}
 		],
 		icon: Bot,
 		requiresAgent: true,
@@ -186,6 +182,28 @@ const SETTINGS_ADVANCED_LAYOUT: SettingsLayoutSection[] = [
 		registrySlug: SETTINGS_SECTION_SLUGS.VOICE,
 		slug: SETTINGS_SECTION_SLUGS.VOICE,
 		title: SETTINGS_SECTION_TITLES.VOICE
+	},
+	{
+		groups: [
+			{ keys: [SETTINGS_KEYS.API_KEY], title: 'Server' },
+			{
+				keys: [
+					SETTINGS_KEYS.DISABLE_REASONING_PARSING,
+					SETTINGS_KEYS.EXCLUDE_REASONING_FROM_CONTEXT,
+					SETTINGS_KEYS.PRE_ENCODE_CONVERSATION,
+					SETTINGS_KEYS.CUSTOM_JSON
+				],
+				title: 'Requests'
+			},
+			{
+				keys: [SETTINGS_KEYS.SHOW_RAW_OUTPUT_SWITCH, SETTINGS_KEYS.SHOW_BUILD_VERSION],
+				title: 'Debugging'
+			},
+			{ keys: [SETTINGS_KEYS.CUSTOM_CSS], title: 'Styling' }
+		],
+		icon: Code,
+		slug: SETTINGS_SECTION_SLUGS.DEVELOPER,
+		title: SETTINGS_SECTION_TITLES.DEVELOPER
 	}
 ];
 
@@ -212,9 +230,10 @@ export function settingsAdvancedSections(serverOffersTools: boolean): SettingsAd
 		}),
 		title
 	});
+	const offersAgent = AGENTIC_ENABLED && serverOffersTools;
 	const hasFields = (group: SettingsFieldGroup) => group.fields.length > 0;
 	const sections = SETTINGS_ADVANCED_LAYOUT.filter(
-		(section) => !section.requiresAgent || (AGENTIC_ENABLED && serverOffersTools)
+		(section) => !section.requiresAgent || offersAgent
 	).map((section): SettingsAdvancedSection => {
 		const own = section.registrySlug
 			? (SETTINGS_CHAT_SECTIONS.find((entry) => entry.slug === section.registrySlug)?.fields ?? [])
@@ -223,7 +242,10 @@ export function settingsAdvancedSections(serverOffersTools: boolean): SettingsAd
 			: [];
 		const groups = [
 			...section.groups.map((group) =>
-				resolve(group.title, [...(group.keys ?? []), ...(group.advancedKeys ?? [])])
+				resolve(group.title, [
+					...(group.keys ?? []),
+					...(offersAgent ? (group.agentKeys ?? []) : [])
+				])
 			),
 			resolve(section.title, own)
 		].filter(hasFields);
@@ -239,9 +261,14 @@ export function settingsAdvancedSections(serverOffersTools: boolean): SettingsAd
 	// the agent's settings stay out of a plain chat, placed or not
 	const agentKeys = new Set(
 		SETTINGS_ADVANCED_LAYOUT.filter((section) => section.requiresAgent).flatMap((section) =>
-			section.groups.flatMap((group) => [...(group.keys ?? []), ...(group.advancedKeys ?? [])])
+			section.groups.flatMap((group) => group.keys ?? [])
 		)
 	);
+
+	for (const section of SETTINGS_ADVANCED_LAYOUT) {
+		for (const group of section.groups) for (const key of group.agentKeys ?? []) agentKeys.add(key);
+	}
+
 	const others = all.filter((field) => !placed.has(field.key) && !agentKeys.has(field.key));
 
 	if (others.length > 0 && sections[0]) {
