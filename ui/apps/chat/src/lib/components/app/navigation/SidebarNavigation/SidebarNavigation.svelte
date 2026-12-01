@@ -16,8 +16,7 @@
 		ModelsManagerModelDrawer,
 		SettingsSheet,
 		SidebarNavigationActions,
-		SidebarNavigationConversationList,
-		SidebarNavigationFooter
+		SidebarNavigationConversationList
 	} from '#lib/components/app/index.ts';
 	import {
 		ROUTES,
@@ -696,11 +695,10 @@
 					/>
 				</div>
 
-				<!-- the footer, at the bottom of the sidebar and of its collapsed strip alike; a
-				     phone pins Settings to its left corner and New chat to its right -->
-				{#if !isOnMobile}
-					<SidebarNavigationFooter onAction={handleSidebarAction} />
-				{:else}
+				<!-- a phone keeps its own keys pinned under the conversations: Settings to the left
+				     corner, New chat to the right; on a wider screen those actions sit at the top of the
+				     sidebar with the rest -->
+				{#if isOnMobile}
 					<div class="flex shrink-0 items-center justify-between px-2 pb-safe-3">
 						<ActionIcon
 							ariaLabel={SIDEBAR_KEYS_TEXT.SETTINGS}

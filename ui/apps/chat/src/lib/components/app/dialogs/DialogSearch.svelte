@@ -25,8 +25,7 @@
 		ICON_CLASS_DEFAULT,
 		ICON_CLASS_SM,
 		ICON_CLASS_XS,
-		SIDEBAR_ACTIONS_ITEMS,
-		SIDEBAR_FOOTER_ITEMS
+		SIDEBAR_ACTIONS_ITEMS
 	} from '#lib/constants/index.ts';
 	import { KeyboardKey, SidebarAction } from '#lib/enums/index.ts';
 	import { useDebouncedSearch } from '#lib/hooks/use-debounced-search.svelte.ts';
@@ -284,14 +283,13 @@
 	const actionEntries = $derived.by((): SearchEntry[] =>
 		// every sidebar action the sidebar shows but Search itself, which is what opened this
 		// dialog, and the models manager on a phone, which picks its models in the selector
-		[...SIDEBAR_ACTIONS_ITEMS, ...SIDEBAR_FOOTER_ITEMS]
-			.filter(
-				(item) =>
-					item.action &&
-					item.action !== SidebarAction.SEARCH &&
-					uiStore.isSidebarActionShown(item.action) &&
-					(item.action !== SidebarAction.MANAGE_MODELS || !deviceStore.isMobile)
-			)
+		SIDEBAR_ACTIONS_ITEMS.filter(
+			(item) =>
+				item.action &&
+				item.action !== SidebarAction.SEARCH &&
+				uiStore.isSidebarActionShown(item.action) &&
+				(item.action !== SidebarAction.MANAGE_MODELS || !deviceStore.isMobile)
+		)
 			.map((item) => ({
 				icon: item.icon,
 				id: `action-${item.action}`,

@@ -1094,8 +1094,8 @@ screens. Status lamps, avatars and the round icon buttons in the chat form are f
 - **Sidebar:** `sidebar-surface`, the muted fill at 60% with no inner highlight and the
   ambient edge. On small screens it keeps a plain `shadow-md` instead.
 - **Inset groups:** `inset-group-surface` gathers rows inside a glass panel, like the
-  sidebar footer's Models, MCP and Settings, instead of a rule between them and the rows
-  above. In light mode it is a soft white (`surface-raised` at 85%) on the grey glass; in dark
+  rows of a phone's settings sheet, instead of a rule between them and the rows above. In
+  light mode it is a soft white (`surface-raised` at 85%) on the grey glass; in dark
   mode a raised fill would be darker than the glass, so it is a 3% tint of the text colour. It
   takes the sidebar's ambient edge, no inner highlight and only a faint, wide shade under it
   (`0 2px 8px -4px`, 8% black in light, 40% in dark), with the card radius. It reads as part of
