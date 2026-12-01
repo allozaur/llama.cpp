@@ -75,11 +75,13 @@ export { extractRootDomain, sanitizeExternalUrl, canonicalizeServerUrl } from '.
 export {
 	filterModelOptions,
 	groupModelOptions,
+	modelItemGroups,
 	optionsByRepo,
 	pickQuickModels,
 	windowLocalGroups,
 	type GroupedModelOptions,
 	type ModelItem,
+	type ModelItemGroup,
 	type OrgGroup
 } from './model-list';
 
