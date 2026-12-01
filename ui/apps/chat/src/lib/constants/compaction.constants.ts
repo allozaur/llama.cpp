@@ -5,6 +5,9 @@ const SUMMARY_PLACEHOLDER = '{{SUMMARY}}';
 
 export const COMPACTION = {
 	CONTEXT_TEMPLATE: `This conversation was compacted. Summary of the earlier exchange:\n\n${SUMMARY_PLACEHOLDER}`,
+	// Share of the model's context an agentic run may leave filled before the run is
+	// compacted on its own. A setting, this is where its default lives.
+	DEFAULT_BUDGET_PERCENT: 80,
 	// Steps a compaction keeps as written: a user message, or an assistant
 	// message with its tool results.
 	DEFAULT_PRESERVED_STEPS: 10,

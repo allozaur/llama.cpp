@@ -588,6 +588,24 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 		icon: ListRestart,
 		settings: [
 			{
+				defaultValue: false,
+				help: 'When an agentic run ends with the conversation past the budget below, summarize what it just answered, so the next turn reads a summary rather than the whole exchange.',
+				key: SETTINGS_KEYS.AGENTIC_AUTO_COMPACT,
+				label: 'Compact automatically after a run',
+				type: SettingsFieldType.CHECKBOX
+			},
+			{
+				defaultValue: COMPACTION.DEFAULT_BUDGET_PERCENT,
+				help: 'The percentage of the model context the conversation may hold when an agentic run ends. Past it the run is compacted; below it nothing is summarized.',
+				isPositiveInteger: true,
+				key: SETTINGS_KEYS.AGENTIC_AUTO_COMPACT_BUDGET_PERCENT,
+				label: 'Auto-compact context budget (%)',
+				max: 100,
+				min: 1,
+				placeholder: `${COMPACTION.DEFAULT_BUDGET_PERCENT}`,
+				type: SettingsFieldType.INPUT
+			},
+			{
 				defaultValue: DEFAULT_AGENTIC_CONFIG.maxTurns,
 				help: 'Maximum number of tool execution cycles before stopping (prevents infinite loops).',
 				isPositiveInteger: true,
