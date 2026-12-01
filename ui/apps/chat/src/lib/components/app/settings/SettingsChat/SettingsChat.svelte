@@ -1,17 +1,21 @@
 <script lang="ts">
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import { ChevronLeft, ChevronRight, RefreshCw } from '@lucide/svelte';
+	import { CollapsibleSection } from '#lib/components/app/index.ts';
 	import {
+		SettingsChatDesktopSidebar,
 		SettingsChatEssentials,
 		SettingsChatFields,
 		SettingsChatImportExportTab,
 		SettingsChatToolsTab,
+		SettingsChatMobileHeader,
 		SettingsChatVoiceTab,
 		SettingsFooter,
 		SettingsHuggingFaceAccount,
 		SettingsResetButton
 	} from '#lib/components/app/settings/index.ts';
 	import SettingsGroup from '#lib/components/app/settings/SettingsGroup.svelte';
+	import type { SettingsFieldGroup } from '#lib/constants/index.ts';
 	import {
 		NUMERIC_FIELDS,
 		POSITIVE_INTEGER_FIELDS,
@@ -20,22 +24,26 @@
 		SETTINGS_KEYS,
 		SETTINGS_SECTION_SLUGS,
 		SETTINGS_SECTION_TITLES,
+		settingsAdvancedSections,
 		settingsChatSections
 	} from '#lib/constants/index.ts';
 	import { ColorMode } from '#lib/enums/ui.enums.ts';
 	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
 	import { deviceStore, modelsStore, serverStore, settingsStore } from '#lib/stores/index.ts';
+	import type { SettingsSectionTitle } from '#lib/types/index.ts';
 	import { isSettingShownOn } from '#lib/utils/index.ts';
 	import { setMode } from 'mode-watcher';
 	import { fade, fly } from 'svelte/transition';
 
 	const TEXT = {
 		ADVANCED: 'Advanced settings',
-		ADVANCED_NOTE: 'Every other setting: display, voice, the agent and developer options.',
+		ADVANCED_NOTE: 'Every other setting, by topic: the interface, the chat, the agent and voice.',
 		ADVANCED_OPEN: 'Open',
 		BACK: 'Back to settings',
 		/** The first section's heading, which stands where the dialog's title would. */
-		HEADING: 'Settings'
+		HEADING: 'Settings',
+		/** The collapsed block at a section's end, with the settings few people change. */
+		MORE: 'Advanced'
 	} as const;
 
 	/** The settings' two levels: the page itself, and the advanced settings one step in. */
@@ -88,19 +96,38 @@
 		)
 	);
 
-	// General lists the few settings most people change; every other one waits under
-	// Advanced settings, grouped by the section it belongs to
-	const advancedGroups = $derived(
-		settingsChatSections(agenticMode.enabled)
-			.map((section) => ({
-				fields: (section.fields ?? []).filter(
-					(field) => !field.isEssential && isSettingShownOn(field, deviceStore.isMobile)
-				),
-				slug: section.slug,
-				title: section.title
-			}))
-			.filter((group) => group.fields.length > 0)
+	// the second level: every other setting, in sections by topic with a menu beside them
+	const advancedSections = $derived(
+		settingsAdvancedSections(agenticMode.enabled).map((section) => ({
+			...section,
+			advancedGroups: section.advancedGroups.map(shownOnThisDevice).filter(hasFields),
+			groups: section.groups.map(shownOnThisDevice).filter(hasFields)
+		}))
 	);
+
+	let advancedSlug = $state<string>(SETTINGS_SECTION_SLUGS.GENERAL);
+	let advancedSection = $derived(
+		advancedSections.find((section) => section.slug === advancedSlug) ?? advancedSections[0]
+	);
+
+	function shownOnThisDevice(group: SettingsFieldGroup): SettingsFieldGroup {
+		return {
+			...group,
+			fields: group.fields.filter((field) =>
+				isSettingShownOn(field, deviceStore.isMobile)
+			)
+		};
+	}
+
+	function hasFields(group: SettingsFieldGroup): boolean {
+		return group.fields.length > 0;
+	}
+
+	function showAdvancedSection(title: SettingsSectionTitle) {
+		const found = advancedSections.find((section) => section.title === title);
+
+		if (found) advancedSlug = found.slug;
+	}
 
 	// a setting for another kind of device is left out
 	let sectionFields = $derived(
@@ -221,6 +248,10 @@
 	}
 </script>
 
+{#snippet moreTrigger()}
+	<span class="text-label">{TEXT.MORE}</span>
+{/snippet}
+
 <div in:fade={{ duration: FADE_MS }} class="mx-auto flex size-full flex-col">
 	<div class="flex flex-1 flex-col">
 		<div class="w-full flex-1 px-4 md:px-0">
@@ -290,35 +321,76 @@
 								<h3 class="text-title">{TEXT.ADVANCED}</h3>
 							</div>
 
-							<div class="space-y-12">
-								{#each advancedGroups as group (group.slug)}
-									<SettingsGroup sub title={group.title}>
-										{#if group.slug === SETTINGS_SECTION_SLUGS.VOICE}
-											<SettingsChatVoiceTab
-												fields={group.fields}
-												{localConfig}
-												onConfigChange={handleConfigChange}
-											/>
-										{:else}
-											<SettingsChatFields
-												fields={group.fields}
-												{localConfig}
-												onConfigChange={handleConfigChange}
-											/>
+							<div class="flex flex-col md:flex-row md:gap-8">
+								<SettingsChatDesktopSidebar
+									isActive={(section) => section.slug === advancedSection?.slug}
+									onSectionChange={showAdvancedSection}
+									sections={advancedSections}
+								/>
+
+								<SettingsChatMobileHeader
+									isActive={(section) => section.slug === advancedSection?.slug}
+									onSectionChange={showAdvancedSection}
+									sections={advancedSections}
+								/>
+
+								{#if advancedSection}
+									<div class="min-w-0 flex-1 space-y-12">
+										{#each advancedSection.groups as group (group.title)}
+											<SettingsGroup sub title={group.title}>
+												{#if advancedSection.slug === SETTINGS_SECTION_SLUGS.VOICE}
+													<SettingsChatVoiceTab
+														fields={group.fields}
+														{localConfig}
+														onConfigChange={handleConfigChange}
+													/>
+												{:else}
+													<SettingsChatFields
+														fields={group.fields}
+														{localConfig}
+														onConfigChange={handleConfigChange}
+													/>
+												{/if}
+											</SettingsGroup>
+										{/each}
+
+										{#if advancedSection.advancedGroups.length > 0}
+											<!-- the settings few people change, collapsed at the section's end -->
+											{#key advancedSection.slug}
+												<CollapsibleSection
+													defaultOpen={false}
+													trigger={moreTrigger}
+													triggerClass="flex w-full items-center border-t border-border/30 pt-8 text-left"
+												>
+													<div class="space-y-12 pt-8">
+														{#each advancedSection.advancedGroups as group (group.title)}
+															<SettingsGroup sub title={group.title}>
+																<SettingsChatFields
+																	fields={group.fields}
+																	{localConfig}
+																	onConfigChange={handleConfigChange}
+																/>
+															</SettingsGroup>
+														{/each}
+													</div>
+												</CollapsibleSection>
+											{/key}
 										{/if}
-									</SettingsGroup>
-								{/each}
 
-								<SettingsHuggingFaceAccount />
+										{#if advancedSection.slug === SETTINGS_SECTION_SLUGS.GENERAL}
+											<SettingsHuggingFaceAccount />
 
-								<div class="flex justify-end gap-2">
-									<SettingsResetButton onReset={handleReset} />
+											<div class="flex justify-end gap-2">
+												<SettingsResetButton onReset={handleReset} />
 
-									<Button onclick={() => window.location.reload()} variant="outline">
-										<RefreshCw class="size-icon-md" />
-										Reload app
-									</Button>
-								</div>
+												<Button onclick={() => window.location.reload()} variant="outline">
+													<RefreshCw class="size-icon-md" />
+													Reload app
+												</Button>
+											</div>
+										{/if}
+									</div>
+								{/if}
 							</div>
 						</div>
 					{/if}
