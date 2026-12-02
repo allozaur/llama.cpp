@@ -98,7 +98,7 @@
 		onStop?.(conversation.id);
 	}
 
-	let canOpenInNewTab = $derived(Boolean(settingsStore.config.conversationTabs));
+	let canOpenInNewTab = $derived(settingsStore.sessionTabs);
 
 	function openInNewTab() {
 		void tabsStore.openInNewTab(conversation.id);

@@ -727,11 +727,11 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	/**
 	 * Start a fresh chat by navigating to the bare `#/` new-chat screen.
 	 *
-	 * @param options.inNewTab - With Conversation tabs on, open it in a tab of
+	 * @param options.inNewTab - With Session tabs on, open it in a tab of
 	 *   its own, like the tab bar's "+", so the open chat keeps its tab
 	 */
 	async openNewChat({ inNewTab = false } = {}): Promise<void> {
-		if (inNewTab && settingsStore.config.conversationTabs)
+		if (inNewTab && settingsStore.sessionTabs)
 			await tabsStore.openInNewTab(NEW_CHAT_TAB_ID);
 
 		this.clearActiveConversation();

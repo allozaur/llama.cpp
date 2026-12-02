@@ -374,26 +374,18 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				type: SettingsFieldType.CHECKBOX
 			},
 			{
-				defaultValue: true,
-				help: 'On desktop, keep a one-line message on the same row as the + button, the model selector and the send button. A second line, or a line too long for the row, brings back the two-row form.',
-				key: SETTINGS_KEYS.SINGLE_ROW_CHAT_FORM,
-				label: 'Single-row chat form for short messages',
-				platform: SettingsPlatform.DESKTOP,
+				defaultValue: false,
+				help: 'Show a second line under each chat in the sidebar: the beginning of its last reply, and the folder it works in.',
+				key: SETTINGS_KEYS.SHOW_SIDEBAR_ROW_DETAILS,
+				label: 'Show last reply and folder in the sidebar',
 				type: SettingsFieldType.CHECKBOX
 			},
 			{
-				defaultValue: false,
-				help: 'Always keep the sidebar visible on desktop instead of auto-hiding it.',
-				key: SETTINGS_KEYS.ALWAYS_SHOW_SIDEBAR_ON_DESKTOP,
-				label: 'Always show sidebar on desktop',
-				platform: SettingsPlatform.DESKTOP,
-				type: SettingsFieldType.CHECKBOX
-			},
-			{
-				defaultValue: false,
-				help: 'Show open chats as browser-style tabs above the conversation, one per open chat. When disabled, only one chat is shown at a time.',
-				key: SETTINGS_KEYS.CONVERSATION_TABS,
-				label: 'Conversation tabs',
+				// unset until chosen: on where llama-server offers its agent features, off otherwise
+				defaultValue: undefined,
+				help: 'Show open chats as browser-style tabs above the conversation, one per open chat. When disabled, only one chat is shown at a time. On by default in agent mode.',
+				key: SETTINGS_KEYS.SESSION_TABS,
+				label: 'Session tabs',
 				platform: SettingsPlatform.DESKTOP,
 				type: SettingsFieldType.CHECKBOX
 			},
@@ -422,14 +414,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 			},
 			{
 				defaultValue: false,
-				help: 'Show the modality and capability icons (vision, audio, reasoning, tools) on the models selector rows.',
-				key: SETTINGS_KEYS.SHOW_MODEL_CAPABILITIES_IN_SELECTOR,
-				label: 'Show model modalities & capabilities in models selector',
-				type: SettingsFieldType.CHECKBOX
-			},
-			{
-				defaultValue: false,
-				help: 'Keep the quantization and draft badges (e.g. Q8_0, MTP) on the model shown in the selector button. Off keeps the button to the model name alone; the badges stay in the list.',
+				help: 'Keep the draft badges (e.g. MTP) on the model shown in the selector button. Off keeps them to the list.',
 				key: SETTINGS_KEYS.SHOW_MODEL_BADGES_IN_SELECTOR,
 				label: 'Show draft badges in the models selector button',
 				lockedBy: SETTINGS_KEYS.SHOW_RAW_MODEL_NAMES,

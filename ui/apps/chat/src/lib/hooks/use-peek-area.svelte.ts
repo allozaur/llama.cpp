@@ -6,10 +6,14 @@
  * widths) the area narrows with it, and with less than the sidebar's own width it reveals nothing. The area is watched rather than
  * covered, so what is under it (messages, the chat form) keeps every click. Right after the
  * sidebar is hidden under the pointer, the area stays quiet until the pointer has left it once,
- * so it does not pop straight back.
+ * so it does not pop straight back. What lies over the area and wants the pointer for itself (the
+ * tab bar) is marked with SIDEBAR_PEEK_BLOCK_ATTRIBUTE: over it nothing peeks, nor level with it
+ * or just under it, so a pointer that slips off it does not show the sidebar by accident.
  */
 import {
 	CHAT_SIDE_PANEL_PEEK_DELAY_MS,
+	SIDEBAR_PEEK_BLOCK_ATTRIBUTE,
+	SIDEBAR_PEEK_BLOCK_MARGIN_PX,
 	SIDEBAR_PEEK_FULL_AREA_WIDTHS
 } from '#lib/constants/index.ts';
 import { remToPx } from '#lib/utils/css.ts';
@@ -72,11 +76,30 @@ export function usePeekArea(options: PeekAreaOptions) {
 		return freeSpace() >= reach();
 	}
 
+	/**
+	 * Whether the pointer is over what keeps it for itself (the tab bar), or in the part of the
+	 * area beside and just under it: there it has only slipped off, and is not resting at the edge.
+	 */
+	function isTaken(event: PointerEvent): boolean {
+		const selector = `[${SIDEBAR_PEEK_BLOCK_ATTRIBUTE}]`;
+
+		if (event.target instanceof Element && event.target.closest(selector)) return true;
+
+		return Array.from(document.querySelectorAll(selector), (block) =>
+			block.getBoundingClientRect()
+		).some(
+			(box) =>
+				box.height > 0 &&
+				event.clientY >= box.top - SIDEBAR_PEEK_BLOCK_MARGIN_PX &&
+				event.clientY <= box.bottom + SIDEBAR_PEEK_BLOCK_MARGIN_PX
+		);
+	}
+
 	function handlePointerMove(event: PointerEvent): void {
 		// a drag (a card, a resize, a selection) is not a hover
 		if (event.buttons !== 0 || event.pointerType === 'touch') return;
 
-		if (!isInside(event.clientX) || !isClearOfChat()) {
+		if (isTaken(event) || !isInside(event.clientX) || !isClearOfChat()) {
 			suppressed = false;
 			clearTimeout(timer);
 			timer = undefined;

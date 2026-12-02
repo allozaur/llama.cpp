@@ -41,7 +41,9 @@
 	// form (a new chat opened or left) or changes the room the panel takes (two sessions, one with
 	// its panel closed) waits until the chat is out of sight: the session left keeps its panel
 	// drawn while everything fades, the page takes its new width unseen, and all fades back in
-	let wantsPanel = $derived(!showCenteredEmpty && !isUnavailable && chatSidePanelStore.isOpen);
+	let wantsPanel = $derived(
+		!showCenteredEmpty && !isUnavailable && chatSidePanelStore.hasRoom && chatSidePanelStore.isOpen
+	);
 	let isPanelShown = $state(untrack(() => wantsPanel));
 	// set while a route change waits for the chat to be out of sight
 	let isWaitingForChat = $state(false);
@@ -175,14 +177,14 @@
 	});
 
 	let showTabs = $derived(
-		Boolean(settingsStore.config.conversationTabs) &&
+		settingsStore.sessionTabs &&
 			(page.params.id || tabsStore.openTabs.some((id) => id !== NEW_CHAT_TAB_ID))
 	);
 
 	$effect(() => {
 		const id = page.params.id ?? (page.route.id === '/(chat)' ? NEW_CHAT_TAB_ID : undefined);
 
-		if (id && settingsStore.config.conversationTabs) {
+		if (id && settingsStore.sessionTabs) {
 			tabsStore.syncWithRoute(id);
 		}
 	});

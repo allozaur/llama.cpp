@@ -8,12 +8,20 @@ export const MCP_SERVERS_PANEL_TITLE = 'MCP servers';
 /** The Context card's name, on the card and in the side panel's menu. */
 export const CONTEXT_PANEL_TITLE = 'Context';
 
+/** The System message card: the session's own system message, read and written there. */
+export const SYSTEM_MESSAGE_PANEL_TITLE = 'System message';
+export const SYSTEM_MESSAGE_PANEL_TEXT = {
+	ADD: 'Add a system message',
+	EDIT: 'Edit the system message'
+} as const;
+
 /** What each of the side panel's cards is called. */
 export const CHAT_SIDE_PANEL_TITLES: Record<ChatSidePanel, string> = {
 	[ChatSidePanel.BACKGROUND_TASKS]: BACKGROUND_TASKS_DIALOG_TITLE,
 	[ChatSidePanel.CONTEXT]: CONTEXT_PANEL_TITLE,
 	[ChatSidePanel.ENVIRONMENT]: ENVIRONMENT_PANEL_TITLE,
-	[ChatSidePanel.MCP_SERVERS]: MCP_SERVERS_PANEL_TITLE
+	[ChatSidePanel.MCP_SERVERS]: MCP_SERVERS_PANEL_TITLE,
+	[ChatSidePanel.SYSTEM_MESSAGE]: SYSTEM_MESSAGE_PANEL_TITLE
 };
 
 /**
@@ -22,6 +30,7 @@ export const CHAT_SIDE_PANEL_TITLES: Record<ChatSidePanel, string> = {
  */
 export const CHAT_SIDE_PANEL_DEFAULT_ORDER: ChatSidePanel[] = [
 	ChatSidePanel.ENVIRONMENT,
+	ChatSidePanel.SYSTEM_MESSAGE,
 	ChatSidePanel.CONTEXT,
 	ChatSidePanel.BACKGROUND_TASKS,
 	ChatSidePanel.MCP_SERVERS

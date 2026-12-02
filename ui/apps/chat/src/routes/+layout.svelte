@@ -92,8 +92,8 @@
 	}
 
 	function navigateToTab(direction: -1 | 1) {
-		// only makes sense with conversation tabs enabled
-		if (!settingsStore.config.conversationTabs) return;
+		// only makes sense with session tabs enabled
+		if (!settingsStore.sessionTabs) return;
 
 		const openTabs = tabsStore.openTabs;
 
