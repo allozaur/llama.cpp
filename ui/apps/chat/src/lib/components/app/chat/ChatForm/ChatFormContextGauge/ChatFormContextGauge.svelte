@@ -7,7 +7,6 @@
 	import { cn } from '@ggml-org/llama-ui/utils';
 	import GlassKey from '#lib/components/app/actions/GlassKey.svelte';
 	import ChatScreenSidePanelGrip from '#lib/components/app/chat/ChatScreen/ChatScreenSidePanelGrip.svelte';
-	import { CHAT_FORM_PANEL_GAP_PX } from '#lib/constants/index.ts';
 	import { ChatSidePanel } from '#lib/enums/index.ts';
 	import { useContextGauge } from '#lib/hooks/use-context-gauge.svelte.ts';
 	import {
@@ -16,7 +15,6 @@
 		conversationsStore,
 		deviceStore
 	} from '#lib/stores/index.ts';
-	import { chatFormCardAnchor } from '#lib/utils/index.ts';
 	import { untrack } from 'svelte';
 
 	interface Props {
@@ -29,13 +27,6 @@
 	let { class: className = '', corner = false }: Props = $props();
 
 	const gauge = useContextGauge();
-
-	/** The gap to the dial where it sits under the chat form. */
-	const DIAL_SIDE_OFFSET = 8;
-
-	let triggerRef = $state<HTMLElement | null>(null);
-	// inside the chat form's card the panel opens clear of the card
-	const cardAnchor = $derived(gaugePopup.open ? chatFormCardAnchor(triggerRef) : null);
 
 	$effect(() => {
 		const conv = conversationsStore.activeConversation;
@@ -113,11 +104,8 @@
 		</button>
 	{/if}
 {:else}
-	<Popover.Root
-		bind:open={() => gaugePopup.open && !isDocked, (open) => (gaugePopup.open = open && !isDocked)}
-	>
+	<Popover.Root bind:open={gaugePopup.open}>
 		<Popover.Trigger
-			bind:ref={triggerRef}
 			aria-label="Context usage"
 			class={cn(
 				buttonVariants({ variant: 'ghost' }),
@@ -141,16 +129,15 @@
 				'w-80 rounded-xl p-3 text-body-sm',
 				!isCarried && 'transition-[translate] duration-200'
 			]}
-			customAnchor={cardAnchor}
 			role="dialog"
 			side="bottom"
-			sideOffset={cardAnchor ? CHAT_FORM_PANEL_GAP_PX : DIAL_SIDE_OFFSET}
+			sideOffset={8}
 			style="translate: {carried.x}px {carried.y}px"
 		>
-			<!-- the popover keeps to the basics -->
-			<ContextGaugePanel basic>
+			<!-- with the Context card beside the chat, the popover keeps to the basics: the card has the rest -->
+			<ContextGaugePanel basic={isDocked}>
 				{#snippet action()}
-					{#if chatSidePanelStore.canDock}
+					{#if chatSidePanelStore.canDock && !isDocked}
 						<ChatScreenSidePanelGrip
 							bind:offset={carried}
 							class="-my-1 -mr-1"

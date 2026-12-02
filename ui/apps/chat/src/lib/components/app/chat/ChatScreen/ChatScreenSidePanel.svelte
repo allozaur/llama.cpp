@@ -23,9 +23,14 @@
 	import {
 		BACKGROUND_TASKS_STOP_ALL_LABEL,
 		CHAT_SIDE_PANEL_DEFAULT_ORDER,
+		CHAT_SIDE_PANEL_EMPTY_TEXT,
 		CHAT_SIDE_PANEL_FLASH_MS,
 		CHAT_SIDE_PANEL_FLASH_TINT,
+		CHAT_SIDE_PANEL_LAND_EASING,
+		CHAT_SIDE_PANEL_LAND_MS,
 		CHAT_SIDE_PANEL_MENU_TEXT,
+		CHAT_SIDE_PANEL_ROUTE_FADE_IN_MS,
+		CHAT_SIDE_PANEL_ROUTE_FADE_OUT_MS,
 		CHAT_SIDE_PANEL_SLIDE_MS,
 		CHAT_SIDE_PANEL_TITLES,
 		SETTINGS_KEYS
@@ -33,8 +38,24 @@
 	import { ChatSidePanel, KeyboardKey, MouseButton } from '#lib/enums/index.ts';
 	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
 	import { backgroundTasksStore, chatSidePanelStore, settingsStore } from '#lib/stores/index.ts';
+	import { tick } from 'svelte';
 	import { flip } from 'svelte/animate';
-	import { fade, slide } from 'svelte/transition';
+	import { cubicOut } from 'svelte/easing';
+	import { fade, type TransitionConfig } from 'svelte/transition';
+
+	interface Props {
+		/** Out of sight for a route change, fading with the chat form; it keeps its width meanwhile. */
+		faded?: boolean;
+		/** Out of sight at once, with no fade: its session was let go, and what it shows is no longer it. */
+		cleared?: boolean;
+		/**
+		 * Peeked over the page from the window's edge while the panel is hidden: it fills the box it
+		 * floats in, is there even with no cards (offering some), and takes no room of the page's.
+		 */
+		floating?: boolean;
+	}
+
+	let { cleared = false, faded = false, floating = false }: Props = $props();
 
 	// the sidebar's own frame, mirrored: the same inset from the window, the same height and corners
 	const FRAME_CLASS = 'top-(--sidebar-inset) w-(--chat-side-panel-width)';
@@ -79,6 +100,10 @@
 		else chatSidePanelStore.dock(panel);
 	}
 
+	// the first card on its way here opens the column under the drag, so it shows where the card
+	// will land; let go short of it, the column slides back out
+	const isOpeningForDrop = $derived(panels.length === 0 && chatSidePanelStore.drag !== null);
+
 	// the width the user dragged the column to, over the default the stylesheet gives it
 	const draggedWidth = $derived(
 		chatSidePanelStore.width === null ? undefined : `${chatSidePanelStore.width}px`
@@ -109,6 +134,59 @@
 			{ duration: CHAT_SIDE_PANEL_FLASH_MS, easing: 'ease-out' }
 		);
 	});
+
+	/**
+	 * A card whose panel was just dropped here starts where the panel was let go, at its size, and
+	 * glides into its place: the move the drop began, finished. Others appear as they are.
+	 */
+	function landFrom(node: HTMLElement, panel: ChatSidePanel): void {
+		const from = chatSidePanelStore.takeLanding(panel);
+
+		if (!from) return;
+
+		// measured once the column is in the page (a first card mounts with it), before it is painted
+		void tick().then(() => glide(node, from));
+	}
+
+	function glide(node: HTMLElement, from: DOMRect): void {
+		const to = node.getBoundingClientRect();
+
+		if (!to.width || !to.height) return;
+
+		node.animate(
+			[
+				{
+					transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`,
+					// the corners line up from the top left, where both rects are measured from
+					transformOrigin: 'top left'
+				},
+				{ transform: 'none', transformOrigin: 'top left' }
+			],
+			{ duration: CHAT_SIDE_PANEL_LAND_MS, easing: CHAT_SIDE_PANEL_LAND_EASING }
+		);
+	}
+
+	/**
+	 * The column coming or going: its room opens or closes beside the chat, which moves over to make
+	 * it or take it back, while the cards, held to the right edge, only fade. Nothing slides in.
+	 */
+	function makeRoom(node: HTMLElement, { duration }: { duration: number }): TransitionConfig {
+		const style = getComputedStyle(node);
+		const marginRight = parseFloat(style.marginRight) || 0;
+		// the whole footprint (the column and its inset from the window) opens or closes as width; the
+		// inset is kept as padding, so the cards hold their final place at the right edge throughout
+		const room = node.offsetWidth + marginRight;
+		// one faded out with the chat form (a route change) leaves its opacity to its own fade, which
+		// brings it in with the form once it may show; one in view fades with its room
+		const fadesWithRoom = parseFloat(style.opacity) > 0;
+
+		return {
+			css: (t) =>
+				`width: ${t * room}px; margin-right: 0; padding-right: ${marginRight}px; box-sizing: border-box; overflow: visible;${fadesWithRoom ? ` opacity: ${t * t};` : ''}`,
+			duration,
+			easing: cubicOut
+		};
+	}
 
 	/** Trades the card's place with a neighbour's; a card with none on that side stays. */
 	function tradePlaces(panel: ChatSidePanel, step: -1 | 1): ChatSidePanel | null {
@@ -238,15 +316,32 @@
      away; the trigger takes no box of its own -->
 <ContextMenu.Root>
 	<ContextMenu.Trigger class="contents">
-		{#if panels.length > 0}
+		{#if panels.length > 0 || isOpeningForDrop || floating}
 			<aside
 				bind:this={asideEl}
 				style:--chat-side-panel-width={draggedWidth}
-				transition:slide={{ axis: 'x', duration: CHAT_SIDE_PANEL_SLIDE_MS }}
+				style:transition-duration="{cleared
+					? 0
+					: faded
+						? CHAT_SIDE_PANEL_ROUTE_FADE_OUT_MS
+						: CHAT_SIDE_PANEL_ROUTE_FADE_IN_MS}ms"
+				transition:makeRoom|global={{
+					// a panel dropped here makes its room at once: its card glides in instead; a peeked
+					// one comes with the box it floats in
+					duration: chatSidePanelStore.landing || floating ? 0 : CHAT_SIDE_PANEL_SLIDE_MS
+				}}
 				aria-label="Side panel"
 				class={[
-					FRAME_CLASS,
-					'sticky z-20 mt-(--sidebar-inset) mr-(--sidebar-inset) h-[calc(100dvh-2*var(--sidebar-inset))] shrink-0 self-start'
+					floating
+						? 'relative h-full w-full'
+						: [
+								FRAME_CLASS,
+								// the cards hold to the right edge, so while the room opens or closes they stay
+								// where they sit and only fade; the chat beside them is what moves
+								'sticky z-20 mt-(--sidebar-inset) mr-(--sidebar-inset) flex h-[calc(100dvh-2*var(--sidebar-inset))] shrink-0 justify-end self-start'
+							],
+					'transition-opacity',
+					(faded || cleared) && 'pointer-events-none opacity-0'
 				]}
 			>
 				<!-- the handle the column is resized by, the sidebar's own in width and tint: a straight
@@ -254,7 +349,10 @@
 		     top edge to its bottom; faint under the pointer and solid while it moves -->
 				<!-- svelte-ignore a11y_no_static_element_interactions -->
 				<div
-					class="group/resize absolute -inset-y-(--sidebar-inset) -left-2 z-20 w-2 cursor-ew-resize touch-none select-none"
+					class={[
+						'group/resize absolute -inset-y-(--sidebar-inset) -left-2 z-20 w-2 cursor-ew-resize touch-none select-none',
+						floating && 'hidden'
+					]}
 					data-slot="side-panel-resize-handle"
 					ondblclick={() => chatSidePanelStore.setWidth(null)}
 					onpointerdown={handleResizePointerDown}
@@ -274,7 +372,9 @@
 		     reaches past the column to the window's edges, or it would cut the surfaces' shadows off;
 		     the gap between two surfaces is the column's own inset from the window -->
 				<div
-					class="-m-(--sidebar-inset) flex h-[calc(100%+2*var(--sidebar-inset))] w-[calc(var(--chat-side-panel-width)+2*var(--sidebar-inset))] flex-col gap-(--sidebar-inset) overflow-y-auto p-(--sidebar-inset) text-body-sm"
+					class={[
+						'-m-(--sidebar-inset) flex h-[calc(100%+2*var(--sidebar-inset))] shrink-0 w-[calc(var(--chat-side-panel-width)+2*var(--sidebar-inset))] flex-col gap-(--sidebar-inset) overflow-y-auto p-(--sidebar-inset) text-body-sm'
+					]}
 				>
 					{#each panels as panel (panel)}
 						{@const isCarried = carriedCard?.panel === panel}
@@ -285,6 +385,7 @@
 						<section
 							animate:flip={{ duration: isCarried ? 0 : CHAT_SIDE_PANEL_SLIDE_MS }}
 							style:translate="0 {isCarried ? carriedCard?.offset : 0}px"
+							use:landFrom={panel}
 							class={[
 								CORNER_CLASS,
 								'group/card sidebar-surface shrink-0 p-4',
@@ -351,6 +452,29 @@
 							</Collapsible.Root>
 						</section>
 					{/each}
+
+					<!-- a peek with no cards yet offers them: one click puts a card in the panel -->
+					{#if floating && panels.length === 0}
+						<section class={[CORNER_CLASS, 'sidebar-surface flex flex-col gap-2 p-4']}>
+							<span class="font-medium">{CHAT_SIDE_PANEL_EMPTY_TEXT.ADD}</span>
+
+							<ul class="-mx-2 flex flex-col">
+								{#each menuPanels as panel (panel)}
+									<li>
+										<button
+											class="flex h-8 w-full items-center rounded-md px-2 text-left hover:bg-(--action-ghost-hover)"
+											onclick={() => chatSidePanelStore.dock(panel)}
+											type="button"
+										>
+											{CHAT_SIDE_PANEL_TITLES[panel]}
+										</button>
+									</li>
+								{/each}
+							</ul>
+
+							<p class="text-caption text-muted-foreground">{CHAT_SIDE_PANEL_EMPTY_TEXT.HINT}</p>
+						</section>
+					{/if}
 				</div>
 			</aside>
 		{/if}
@@ -382,9 +506,12 @@
 
 		<ContextMenu.Separator />
 
-		<ContextMenu.Item class="cursor-pointer" onSelect={() => chatSidePanelStore.reset()}>
-			{CHAT_SIDE_PANEL_MENU_TEXT.RESET}
-		</ContextMenu.Item>
+		<!-- an open panel is hidden from here; hovering the chat screen's right edge brings it back -->
+		{#if !floating && chatSidePanelStore.isOpen}
+			<ContextMenu.Item class="cursor-pointer" onSelect={() => chatSidePanelStore.toggleOpen()}>
+				{CHAT_SIDE_PANEL_MENU_TEXT.HIDE}
+			</ContextMenu.Item>
+		{/if}
 	</ContextMenu.Content>
 </ContextMenu.Root>
 

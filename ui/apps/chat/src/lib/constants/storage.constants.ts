@@ -51,6 +51,10 @@ export const SIDEBAR_WIDTH_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.sidebarWidth`
 /** The panels the user docked in the chat screen's side panel. */
 export const CHAT_SIDE_PANEL_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.chatSidePanel`;
 export const CHAT_SIDE_PANEL_WIDTH_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.chatSidePanelWidth`;
+/** The side panel's cards of each session, by its id. */
+export const CHAT_SIDE_PANEL_LAYOUTS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.chatSidePanelLayouts`;
+/** The sessions whose side panel is closed, its cards kept for when it opens again. */
+export const CHAT_SIDE_PANEL_CLOSED_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.chatSidePanelClosed`;
 export const CHAT_SIDE_PANEL_COLLAPSED_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.chatSidePanelCollapsed`;
 export const USER_OVERRIDES_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.userOverrides`;
 export const DISMISSED_RECOMMENDED_MCP_SERVERS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.dismissedRecommendedMcpServers`;

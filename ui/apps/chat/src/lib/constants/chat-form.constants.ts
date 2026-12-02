@@ -52,6 +52,13 @@ export const CHAT_FORM_MOVE_IN_MS = 180;
 // there right away
 export const CHAT_FORM_MOVE_TO_BOTTOM_OUT_MS = 90;
 export const CHAT_FORM_MOVE_TO_BOTTOM_IN_MS = 160;
+/**
+ * The pause, out of sight, between the form leaving one place and coming back at the other (the
+ * new-chat screen's middle, a chat's bottom): the layout settles in it (the side panel comes or goes).
+ */
+export const CHAT_FORM_MOVE_PAUSE_MS = 80;
+/** How long a change of the page's width waits for the chat form to move before it goes ahead. */
+export const CHAT_FORM_MOVE_WAIT_MAX_MS = 400;
 export const CHAT_FORM_MOVE_SHIFT_PX = 10;
 /** Share of the exit by which the form is gone: it vanishes just before the end of its drift. */
 export const CHAT_FORM_MOVE_OUT_FADE_END = 0.8;
@@ -123,7 +130,30 @@ export const CHAT_SIDE_PANEL_MIN_VIEWPORT_PX = 1024;
 export const CHAT_SIDE_PANEL_DRAG_THRESHOLD_PX = 6;
 /** The side panel sliding in and out, and a popover dropped short of it gliding back. */
 export const CHAT_SIDE_PANEL_SLIDE_MS = 200;
+/**
+ * How long the pointer rests in a hidden sidebar's area (the part of the screen it covers when
+ * open) before it peeks: long enough that passing through on the way elsewhere does not open it.
+ */
+export const CHAT_SIDE_PANEL_PEEK_DELAY_MS = 250;
+/**
+ * A hidden sidebar peeks from its full width while the free space beside the chat is at least this
+ * many sidebar widths; with less, from that share of what is free, narrowing as the window does.
+ */
+export const SIDEBAR_PEEK_FULL_AREA_WIDTHS = 2;
+/**
+ * The side panel's cards fading out and back in with the chat form when the route changes: out as
+ * quickly as the form leaves its place, in as the form comes back at the other.
+ */
+export const CHAT_SIDE_PANEL_ROUTE_FADE_OUT_MS = CHAT_FORM_MOVE_OUT_MS;
+export const CHAT_SIDE_PANEL_ROUTE_FADE_IN_MS = CHAT_FORM_MOVE_IN_MS;
 /** How long a side panel card's ground stays lit, fading, after its trigger under the form is clicked. */
 export const CHAT_SIDE_PANEL_FLASH_MS = 900;
+/** How long a panel dropped at the side takes to glide from where it was let go into its card's place. */
+export const CHAT_SIDE_PANEL_LAND_MS = 320;
+/** The glide's curve: quick off the pointer, settling softly into place. */
+export const CHAT_SIDE_PANEL_LAND_EASING = 'cubic-bezier(0.2, 0.9, 0.3, 1)';
+/** What a grip's panel is drawn in: the popover, dialog or menu it is carried in. */
+export const CHAT_SIDE_PANEL_CARRIED_SELECTOR =
+	'[data-slot="popover-content"], [data-slot="dropdown-menu-sub-content"], [role="dialog"]';
 /** The tint that lights it: the text colour, faint, so it reads in either theme. */
 export const CHAT_SIDE_PANEL_FLASH_TINT = 'color-mix(in oklab, currentColor 14%, transparent)';

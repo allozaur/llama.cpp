@@ -4,8 +4,10 @@
 	import * as Select from '@ggml-org/llama-ui/ui/select';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
 	import { ChevronDown, ChevronRight } from '@lucide/svelte';
-	import { TruncatedText } from '#lib/components/app/index.ts';
+	import { Logo, TruncatedText } from '#lib/components/app/index.ts';
 	import {
+		BUILT_IN_TOOLS_GROUP_KEY,
+		BUILT_IN_TOOLS_LOGO_SIZE,
 		ICON_CLASS_DEFAULT,
 		TOOL_ENVIRONMENT_UI,
 		TOOL_SETTINGS_TEXT,
@@ -56,6 +58,11 @@
 					{@const GroupIdentity = toolsStore.getGroupIdentity(member)}
 
 					<span class="inline-flex min-w-0 items-center gap-1.5 font-medium">
+						<!-- the tools Llama Chat comes with wear its own logo -->
+						{#if group.key === BUILT_IN_TOOLS_GROUP_KEY}
+							<Logo class="shrink-0" style="--size: {BUILT_IN_TOOLS_LOGO_SIZE}" />
+						{/if}
+
 						{#if GroupIdentity && member.serverId}
 							<GroupIdentity groupId={member.serverId} label={group.label} />
 						{:else}

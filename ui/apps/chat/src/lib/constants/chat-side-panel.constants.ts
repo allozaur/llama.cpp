@@ -27,8 +27,17 @@ export const CHAT_SIDE_PANEL_DEFAULT_ORDER: ChatSidePanel[] = [
 	ChatSidePanel.MCP_SERVERS
 ];
 
+/** How long the peek waits after the pointer leaves it, so a brief slip does not close it. */
+export const CHAT_SIDE_PANEL_PEEK_LEAVE_MS = 80;
+
+/** What a peeked side panel with no cards offers: the cards it can show. */
+export const CHAT_SIDE_PANEL_EMPTY_TEXT = {
+	ADD: 'Add a card',
+	HINT: 'Cards stay beside the chat. Right-click the panel to show or hide them.'
+} as const;
+
 export const CHAT_SIDE_PANEL_MENU_TEXT = {
-	RESET: 'Reset to defaults',
+	HIDE: 'Hide side panel',
 	SHOW: 'Show'
 } as const;
 

@@ -15,9 +15,14 @@
 	interface Props {
 		messages?: DatabaseMessage[];
 		onMessagesReady?: (messageCount: number) => void;
+		/**
+		 * The conversation the messages belong to, for one held on screen after it was left (fading
+		 * out with the chat form): the list stays the same one rather than starting anew.
+		 */
+		conversationId?: string;
 	}
 
-	let { messages = [], onMessagesReady }: Props = $props();
+	let { conversationId, messages = [], onMessagesReady }: Props = $props();
 
 	let allConversationMessages = $state<DatabaseMessage[]>([]);
 
@@ -239,7 +244,7 @@
 
 <!-- Re-created per conversation, so each one starts from fresh rows that
      mount eagerly at its bottom. -->
-{#key conversationsStore.activeConversation?.id ?? 'new'}
+{#key conversationId ?? conversationsStore.activeConversation?.id ?? 'new'}
 	<div class="chat-messages">
 		{#each displayMessages as { isLastAssistantMessage, isLastUserMessage, message, nextAssistantMessage, siblingInfo, toolMessages }, index (message.id)}
 			<LazyChatMessage

@@ -9,8 +9,8 @@
  * the current tab, and only `openInNewTab()` adds a tab.
  *
  * **Architecture & Relationships:**
- * - **conversationsStore**: owns conversation data; calls `removeTabs()` /
- *   `closeConversation()` when conversations are deleted. This store never
+ * - **conversationsStore**: owns conversation data; calls `removeTabs()` when
+ *   conversations are deleted. This store never
  *   imports it, so there is no circular dependency - tab names are resolved
  *   by the ChatTabs component from conversationsStore.
  * - Tab order persists to localStorage and is pruned against the loaded
@@ -90,11 +90,6 @@ export class TabsStore {
 		const next = (idx > 0 ? visible[idx - 1] : visible[0]) ?? null;
 
 		await goto(next ? view.hrefFor(next) : view.fallbackHref);
-	}
-
-	/** Close the tab of the conversation open in the route, e.g. after deleting it */
-	async closeConversation(id: string): Promise<void> {
-		await this.close(id, true);
 	}
 
 	/**

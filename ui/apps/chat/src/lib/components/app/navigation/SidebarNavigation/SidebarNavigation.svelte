@@ -35,6 +35,7 @@
 	import { SidebarAction, TooltipSide } from '#lib/enums/index.ts';
 	import { useKeyboardShortcuts } from '#lib/hooks/use-keyboard-shortcuts.svelte.ts';
 	import { useMarqueeSelection } from '#lib/hooks/use-marquee-selection.svelte.ts';
+	import { usePeekArea } from '#lib/hooks/use-peek-area.svelte.ts';
 	import { RouterService } from '#lib/services/router.service.ts';
 	import {
 		chatStore,
@@ -118,6 +119,7 @@
 			// slide closed at strip width, kept hidden under the pointer, then float once out of sight
 			isPeeking = false;
 			isPeekSuppressed = true;
+			peekArea.suppress();
 			isDocked = true;
 			uiStore.isSidebarExpanded = false;
 			dockTimeout = setTimeout(() => snapDocked(false), SIDEBAR_TOGGLE_MS);
@@ -145,6 +147,15 @@
 			isPeeking = true;
 		}
 	}
+
+	// hidden, the sidebar also peeks from the part of the screen it covers when open, as the side
+	// panel does from the right: the pointer resting there a moment shows it
+	const peekArea = usePeekArea({
+		enabled: () => !uiStore.isSidebarExpanded && !isOnMobile && !isPeeking,
+		onPeek: peek,
+		side: 'left',
+		width: () => uiStore.sidebarWidth ?? remToPx(SIDEBAR_DEFAULT_WIDTH)
+	});
 
 	function handleAsideFocusOut(event: FocusEvent) {
 		if (!asideEl?.contains(event.relatedTarget as Node | null)) {

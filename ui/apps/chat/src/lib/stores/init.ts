@@ -1,4 +1,5 @@
 // direct imports, not via the barrel, to avoid circular deps
+import { chatSidePanelStore } from './chat-side-panel.svelte';
 import { conversationsStore } from './conversations/index.svelte';
 import { groupsStore } from './groups.svelte';
 import { permissionsStore } from './permissions.svelte';
@@ -37,8 +38,11 @@ export function initStores(): Promise<void> {
 		permissionsStore.initialize();
 		toolsStore.initialize();
 
-		// extensions start once the settings they read are in place
-		for (const manifest of BUILT_IN_EXTENSIONS) extensions.register(manifest);
+		// extensions start once the settings they read are in place. A hot update of this module (in
+		// development) runs it again while the registry keeps what it knew: those stay as they are
+		for (const manifest of BUILT_IN_EXTENSIONS) {
+			if (!extensions.isRegistered(manifest.id)) extensions.register(manifest);
+		}
 
 		await extensions.activateAll();
 
@@ -47,6 +51,9 @@ export function initStores(): Promise<void> {
 
 		// the full conversation list loads in the background; once it is back,
 		// prune persisted tabs against the conversations that still exist
+		// a deleted session's side panel layout goes with it
+		conversationsStore.onConversationsDeleted((ids) => chatSidePanelStore.forget(ids));
+
 		void conversationsStore.initialize().then(() => {
 			tabsStore.init(conversationsStore.conversations.map((c) => c.id));
 		});

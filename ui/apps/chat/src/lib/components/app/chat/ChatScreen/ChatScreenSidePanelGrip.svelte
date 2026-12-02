@@ -6,7 +6,10 @@
 -->
 <script lang="ts">
 	import { Grip } from '@lucide/svelte';
-	import { CHAT_SIDE_PANEL_DRAG_THRESHOLD_PX } from '#lib/constants/index.ts';
+	import {
+		CHAT_SIDE_PANEL_CARRIED_SELECTOR,
+		CHAT_SIDE_PANEL_DRAG_THRESHOLD_PX
+	} from '#lib/constants/index.ts';
 	import { ChatSidePanel, KeyboardKey, MouseButton } from '#lib/enums/index.ts';
 	import { chatSidePanelStore } from '#lib/stores/index.ts';
 
@@ -30,11 +33,31 @@
 
 	// where the press began; a press that never travels the threshold stays a press
 	let origin: Point | null = null;
+	// what is carried, and where it sat when the press began: it is placed by its anchor, which
+	// moves when the side panel opens under the drag, so the carried offset makes up for that
+	let carriedEl: HTMLElement | null = null;
+	let restingAt: Point = REST;
+
+	/** Where the carried panel would sit now with no offset: its anchor's place. */
+	function anchorDrift(): Point {
+		if (!carriedEl) return REST;
+
+		const rect = carriedEl.getBoundingClientRect();
+
+		return { x: rect.left - offset.x - restingAt.x, y: rect.top - offset.y - restingAt.y };
+	}
 
 	function handlePointerDown(event: PointerEvent): void {
 		if (event.button !== MouseButton.PRIMARY) return;
 
 		origin = { x: event.clientX, y: event.clientY };
+		carriedEl = (event.currentTarget as HTMLElement).closest<HTMLElement>(
+			CHAT_SIDE_PANEL_CARRIED_SELECTOR
+		);
+
+		const rect = carriedEl?.getBoundingClientRect();
+
+		restingAt = rect ? { x: rect.left - offset.x, y: rect.top - offset.y } : REST;
 		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
 		// no text selection and no focus ring trailing the drag
 		event.preventDefault();
@@ -51,17 +74,49 @@
 			chatSidePanelStore.startDrag(panel);
 		}
 
-		offset = travelled;
+		travel = travelled;
+		pin();
 		chatSidePanelStore.moveDrag(event.clientX);
 	}
 
-	function handlePointerUp(): void {
+	// how far the pointer is from where the press began, and the frame that keeps the panel on it
+	let travel: Point = REST;
+	let pinFrame = 0;
+
+	/**
+	 * Keeps the carried panel under the pointer even while its anchor moves (the side panel
+	 * sliding open narrows the chat), on every frame while it is carried, not only on a move.
+	 */
+	function pin(): void {
+		const drift = anchorDrift();
+
+		offset = { x: travel.x - drift.x, y: travel.y - drift.y };
+
+		cancelAnimationFrame(pinFrame);
+
+		if (chatSidePanelStore.drag) pinFrame = requestAnimationFrame(pin);
+	}
+
+	function handlePointerUp(event: PointerEvent): void {
 		if (!origin) return;
 
 		origin = null;
+		cancelAnimationFrame(pinFrame);
+		travel = REST;
 
-		if (chatSidePanelStore.endDrag()) onDock?.();
-		else offset = REST;
+		// what the grip carried: its card glides in from where it was let go, and the popover itself
+		// steps out of sight at once rather than fading out over the glide
+		const carried = (event.currentTarget as HTMLElement).closest<HTMLElement>(
+			CHAT_SIDE_PANEL_CARRIED_SELECTOR
+		);
+
+		if (chatSidePanelStore.endDrag(carried?.getBoundingClientRect())) {
+			if (carried) carried.style.visibility = 'hidden';
+
+			onDock?.();
+		} else {
+			offset = REST;
+		}
 	}
 
 	function handleKeydown(event: KeyboardEvent): void {

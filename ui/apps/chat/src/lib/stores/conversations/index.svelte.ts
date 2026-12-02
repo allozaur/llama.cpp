@@ -185,11 +185,8 @@ class ConversationsStore implements ConversationsPreferencesHost {
 			this.notifyConversationsDeleted([...idsToRemove]);
 
 			if (activeWasDeleted) {
-				const activeId = this.activeConversation!.id;
-
-				tabsStore.removeTabs([...idsToRemove].filter((id) => id !== activeId));
-				this.clearActiveConversation();
-				await tabsStore.closeConversation(activeId);
+				tabsStore.removeTabs([...idsToRemove]);
+				await this.leaveDeletedConversation();
 			} else {
 				tabsStore.removeTabs([...idsToRemove]);
 			}
@@ -345,7 +342,9 @@ class ConversationsStore implements ConversationsPreferencesHost {
 		// the defaults. Working directory picked on the new-chat screen gets
 		// threaded in here too, then cleared so it doesn't bleed onto subsequent
 		// new chats.
-		const pendingCwd = this.preferences.pendingCwd;
+		// a folder is an agent session's: without `--agent` a chat starts in none (the folder picked
+		// stays remembered for the next agent session)
+		const pendingCwd = agenticMode.fromServer ? this.preferences.pendingCwd : null;
 		const conversation = await DatabaseService.createSession(conversationName, {
 			// started with the agent on, it is an agent session: its page is /session/<id>
 			agent: agenticMode.fromServer,
@@ -445,11 +444,8 @@ class ConversationsStore implements ConversationsPreferencesHost {
 				this.conversations = this.conversations.filter((c) => !idsToRemove.has(c.id));
 
 				if (this.activeConversation && idsToRemove.has(this.activeConversation.id)) {
-					const activeId = this.activeConversation.id;
-
-					tabsStore.removeTabs([...idsToRemove].filter((id) => id !== activeId));
-					this.clearActiveConversation();
-					await tabsStore.closeConversation(activeId);
+					tabsStore.removeTabs([...idsToRemove]);
+					await this.leaveDeletedConversation();
 				} else {
 					tabsStore.removeTabs([...idsToRemove]);
 				}
@@ -469,8 +465,8 @@ class ConversationsStore implements ConversationsPreferencesHost {
 					);
 
 				if (this.activeConversation?.id === convId) {
-					this.clearActiveConversation();
-					await tabsStore.closeConversation(convId);
+					tabsStore.removeTabs([convId]);
+					await this.leaveDeletedConversation();
 				} else {
 					tabsStore.removeTabs([convId]);
 				}
@@ -940,6 +936,15 @@ class ConversationsStore implements ConversationsPreferencesHost {
 		}
 	}
 
+	/**
+	 * Leaves the open conversation once it is deleted: straight to the new-chat screen, never through
+	 * a neighbouring tab, which would show another conversation on the way.
+	 */
+	private async leaveDeletedConversation(): Promise<void> {
+		this.clearActiveConversation();
+		await goto(resolve(ROUTES.START));
+	}
+
 	private notifyConversationsDeleted(convIds: string[]): void {
 		if (convIds.length === 0) return;
 
@@ -947,6 +952,14 @@ class ConversationsStore implements ConversationsPreferencesHost {
 			listener(convIds);
 		}
 	}
+
+	/**
+	 *
+	 *
+	 * Import & Export
+	 *
+	 *
+	 */
 
 	/**
 	 * Removes deleted conversations' worktrees in the background, each only while it holds no
@@ -964,14 +977,6 @@ class ConversationsStore implements ConversationsPreferencesHost {
 			});
 		}
 	}
-
-	/**
-	 *
-	 *
-	 * Import & Export
-	 *
-	 *
-	 */
 
 	/** A conversation and every fork below it, the ones that go when it goes with its forks. */
 	private withForks(convId: string): string[] {
