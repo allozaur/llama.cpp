@@ -2,6 +2,7 @@
 	import ModelAvatar from '../ModelAvatar.svelte';
 	import ModelCapabilities from '../ModelCapabilities.svelte';
 	import ModelCard from '../ModelCard.svelte';
+	import ModelCardStat from '../ModelCardStat.svelte';
 	import ModelContext from '../ModelContext.svelte';
 	import ModelDraftSubline from '../ModelDraftSubline.svelte';
 	import ModelId from '../ModelId.svelte';
@@ -14,8 +15,9 @@
 		resolveModelSize
 	} from './utils';
 	import { ModelDownloadProgressBar } from '@ggml-org/llama-ui/models';
-	import { Heart, MoreHorizontal } from '@lucide/svelte';
+	import { Database, Heart, MoreHorizontal, ScrollText } from '@lucide/svelte';
 	import { DropdownMenuActions } from '#lib/components/app/index.ts';
+	import { MODEL_CARD_STATS_CLASS } from '#lib/constants/index.ts';
 	import { ModelRowDownloadState } from '#lib/enums/index.ts';
 	import { modelsStore } from '#lib/stores/index.ts';
 	import type { ModelOption, ModelSidecarBadge } from '#lib/types/models.js';
@@ -117,8 +119,8 @@
 
 	<p class="truncate font-mono text-caption text-muted-foreground">{repo}</p>
 
-	<!-- what the model can do, each named in a badge -->
-	<ModelCapabilities asBadges {option} />
+	<!-- what the model can do, each named beside its icon -->
+	<ModelCapabilities asLabels {option} />
 
 	{#if sidecarBadges?.length}
 		<div class="flex w-fit flex-col">
@@ -134,13 +136,13 @@
 	{/if}
 
 	{#snippet footer()}
-		<span class="flex min-w-0 items-center gap-1.5">
-			<ModelContext class="text-xs" configured={configuredContext(option)} {option} />
+		<span class={MODEL_CARD_STATS_CLASS}>
+			<ModelCardStat icon={ScrollText} label="Context length">
+				<ModelContext class="text-xs" configured={configuredContext(option)} hideUnit {option} />
+			</ModelCardStat>
 
 			{#if size}
-				<span aria-hidden="true">·</span>
-
-				<span class="shrink-0">{size}</span>
+				<ModelCardStat icon={Database} label="Size on disk">{size}</ModelCardStat>
 			{/if}
 		</span>
 	{/snippet}

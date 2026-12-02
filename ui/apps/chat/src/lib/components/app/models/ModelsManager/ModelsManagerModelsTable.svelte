@@ -70,6 +70,8 @@
 		/** Rendered after the sections, inside the scroll area: the Hub results. */
 		footer?: Snippet;
 		groups: ModelsTableGroup[];
+		/** Rendered under the toolbar, ahead of the sections: the suggested models. */
+		header?: Snippet;
 		isFavorite: (option: ModelOption) => boolean;
 		onSelect: (option: ModelOption) => void;
 		/** Modalities a model must support at least one of. */
@@ -85,6 +87,7 @@
 		filter = $bindable(''),
 		footer,
 		groups,
+		header,
 		isFavorite,
 		modalities = $bindable<ModalityKey[]>([]),
 		onSelect,
@@ -495,6 +498,9 @@
 
 	<!-- the grid has no columns: its order comes from the toolbar's sort menu -->
 	{#if !isGrid}
+		<!-- above the column headers, which belong to the rows under them -->
+		{@render header?.()}
+
 		<div
 			class="{MODEL_ROW_GRID_CLASS} shrink-0 border-b border-border/30 px-2 pb-2 text-label-sm text-muted-foreground max-md:px-3 dark:border-border/20"
 		>
@@ -511,6 +517,11 @@
 	{/if}
 
 	<div class="mt-2 min-h-0 flex-1 overflow-y-auto">
+		<!-- the grid scrolls its suggestions away with the cards -->
+		{#if isGrid}
+			{@render header?.()}
+		{/if}
+
 		{#each sections as group (group.key)}
 			{#if group.items.length > 0}
 				{#snippet groupIcon()}

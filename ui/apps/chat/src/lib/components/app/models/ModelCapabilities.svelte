@@ -14,13 +14,21 @@
 	interface Props {
 		/** Name every capability in an outline badge instead of a bare icon. */
 		asBadges?: boolean;
+		/** Name every capability beside its icon, with no box around it. */
+		asLabels?: boolean;
 		class?: string;
 		/** Hide the modality icons, keeping the capability ones. */
 		hideModalities?: boolean;
 		option: ModelOption;
 	}
 
-	let { asBadges = false, class: className = '', hideModalities = false, option }: Props = $props();
+	let {
+		asBadges = false,
+		asLabels = false,
+		class: className = '',
+		hideModalities = false,
+		option
+	}: Props = $props();
 
 	// a listing that declares its capabilities (Ollama-compatible backends) needs no lookup
 	let declared = $derived(option.capabilities);
@@ -63,6 +71,7 @@
 <span {@attach nearViewport(() => (isNearViewport = true))} class={className}>
 	<ModelCapabilityIcons
 		{asBadges}
+		{asLabels}
 		{hideModalities}
 		modalities={option.modalities}
 		{supportsThinking}

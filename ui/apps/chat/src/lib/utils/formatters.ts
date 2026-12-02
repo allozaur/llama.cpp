@@ -50,12 +50,14 @@ const UNKNOWN_VALUE = '-';
  * Context window of a model: `configured / supported tokens`, or whichever is known.
  * Equal values collapse to one, `131 072 tokens` instead of `131 072 / 131 072 tokens`.
  */
-export function formatContextLength(values: number[]): string {
+export function formatContextLength(values: number[], withUnit = true): string {
 	const unique = [...new Set(values)];
 
-	return unique.length
-		? `${unique.map((value) => formatNumber(value)).join(CONTEXT_VALUE_SEPARATOR)} ${CONTEXT_UNIT}`
-		: UNKNOWN_VALUE;
+	if (unique.length === 0) return UNKNOWN_VALUE;
+
+	const figures = unique.map((value) => formatNumber(value)).join(CONTEXT_VALUE_SEPARATOR);
+
+	return withUnit ? `${figures} ${CONTEXT_UNIT}` : figures;
 }
 
 /**
