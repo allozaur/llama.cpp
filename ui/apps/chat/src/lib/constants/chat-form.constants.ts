@@ -70,6 +70,8 @@ export const CHAT_FORM_MOVE_IN_EASING = 'cubic-bezier(0.23, 1, 0.32, 1)';
  * halfway through the form's fade-in so both read as one motion.
  */
 export const CHAT_GREETING_ENTER_DELAY_MS = CHAT_FORM_MOVE_IN_MS / 2;
+/** A chat's messages come the same way: a beat after the form at the bottom, as one motion. */
+export const CHAT_MESSAGES_ENTER_DELAY_MS = CHAT_GREETING_ENTER_DELAY_MS;
 
 /**
  * The main chat form growing into its expanded editor and back (the
@@ -146,6 +148,11 @@ export const SIDEBAR_PEEK_FULL_AREA_WIDTHS = 2;
  */
 export const CHAT_SIDE_PANEL_ROUTE_FADE_OUT_MS = CHAT_FORM_MOVE_OUT_MS;
 export const CHAT_SIDE_PANEL_ROUTE_FADE_IN_MS = CHAT_FORM_MOVE_IN_MS;
+/** The cards come last, all together: a beat after the messages, which come a beat after the form. */
+export const CHAT_SIDE_PANEL_ROUTE_FADE_IN_DELAY_MS = 2 * CHAT_MESSAGES_ENTER_DELAY_MS;
+/** A side panel card easing to its content's new height (rows coming or going, another session's). */
+export const CHAT_SIDE_PANEL_CARD_RESIZE_MS = 200;
+export const CHAT_SIDE_PANEL_CARD_RESIZE_EASING = 'cubic-bezier(0.23, 1, 0.32, 1)';
 /** How long a side panel card's ground stays lit, fading, after its trigger under the form is clicked. */
 export const CHAT_SIDE_PANEL_FLASH_MS = 900;
 /** How long a panel dropped at the side takes to glide from where it was let go into its card's place. */

@@ -22,6 +22,8 @@
 	import { ChevronDown, Grip, PanelRight } from '@lucide/svelte';
 	import {
 		BACKGROUND_TASKS_STOP_ALL_LABEL,
+		CHAT_SIDE_PANEL_CARD_RESIZE_EASING,
+		CHAT_SIDE_PANEL_CARD_RESIZE_MS,
 		CHAT_SIDE_PANEL_DEFAULT_ORDER,
 		CHAT_SIDE_PANEL_EMPTY_TEXT,
 		CHAT_SIDE_PANEL_FLASH_MS,
@@ -29,6 +31,7 @@
 		CHAT_SIDE_PANEL_LAND_EASING,
 		CHAT_SIDE_PANEL_LAND_MS,
 		CHAT_SIDE_PANEL_MENU_TEXT,
+		CHAT_SIDE_PANEL_ROUTE_FADE_IN_DELAY_MS,
 		CHAT_SIDE_PANEL_ROUTE_FADE_IN_MS,
 		CHAT_SIDE_PANEL_ROUTE_FADE_OUT_MS,
 		CHAT_SIDE_PANEL_SLIDE_MS,
@@ -38,7 +41,8 @@
 	import { ChatSidePanel, KeyboardKey, MouseButton } from '#lib/enums/index.ts';
 	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
 	import { backgroundTasksStore, chatSidePanelStore, settingsStore } from '#lib/stores/index.ts';
-	import { tick } from 'svelte';
+	import { smoothHeight } from '#lib/utils/index.ts';
+	import { tick, untrack } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import { cubicOut } from 'svelte/easing';
 	import { fade, type TransitionConfig } from 'svelte/transition';
@@ -53,12 +57,20 @@
 		 * floats in, is there even with no cards (offering some), and takes no room of the page's.
 		 */
 		floating?: boolean;
+		/**
+		 * Comes or goes with no room opening or closing: a route change, while the chat form and the
+		 * messages are out of sight, so the page takes its new width before they fade back in.
+		 */
+		instant?: boolean;
 	}
 
-	let { cleared = false, faded = false, floating = false }: Props = $props();
+	let { cleared = false, faded = false, floating = false, instant = false }: Props = $props();
 
 	// the sidebar's own frame, mirrored: the same inset from the window, the same height and corners
 	const FRAME_CLASS = 'top-(--sidebar-inset) w-(--chat-side-panel-width)';
+	// marks a card with its panel's name
+	const CARD_ATTRIBUTE = 'data-side-panel-card';
+	const GHOST_SLOT = 'side-panel-ghost';
 	const CORNER_CLASS = 'rounded-(--surface-sidebar-radius)';
 	// a card's own controls stay out of sight until the pointer is on it, or the keyboard on them
 	const REVEAL_ON_CARD_HOVER_CLASS =
@@ -110,12 +122,69 @@
 	);
 
 	let asideEl = $state<HTMLElement | null>(null);
+	let scrollerEl = $state<HTMLElement | null>(null);
+
+	// out of sight for a route change or a session let go. The cards themselves go at once, and a
+	// still copy of them, taken before anything in them changes, is what fades: the session on its
+	// way out or in redraws them (other rows, other heights), and that would show as a jolt mid-fade
+	const isOutOfSight = $derived(faded || cleared);
+	let ghost: HTMLElement | null = null;
+
+	$effect.pre(() => {
+		const out = isOutOfSight;
+
+		// before the page is updated: the copy is of the cards as they are on screen
+		untrack(() => (out ? leaveGhost() : dropGhost()));
+	});
+
+	function leaveGhost(): void {
+		if (!scrollerEl || !asideEl || ghost || floating) return;
+
+		const copy = scrollerEl.cloneNode(true) as HTMLElement;
+
+		// a picture only: out of reach, and not taken for the cards by anything that looks for them
+		copy.inert = true;
+		copy.dataset.slot = GHOST_SLOT;
+		copy.setAttribute('aria-hidden', 'true');
+		copy.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
+		copy.querySelectorAll(`[${CARD_ATTRIBUTE}]`).forEach((node) => {
+			node.removeAttribute(CARD_ATTRIBUTE);
+		});
+		// laid over the cards, where they are
+		Object.assign(copy.style, {
+			height: `${scrollerEl.offsetHeight}px`,
+			left: `${scrollerEl.offsetLeft}px`,
+			margin: '0',
+			position: 'absolute',
+			top: `${scrollerEl.offsetTop}px`,
+			width: `${scrollerEl.offsetWidth}px`
+		});
+
+		asideEl.append(copy);
+		copy.scrollTop = scrollerEl.scrollTop;
+		ghost = copy;
+
+		void copy
+			.animate([{ opacity: 1 }, { opacity: 0 }], {
+				duration: CHAT_SIDE_PANEL_ROUTE_FADE_OUT_MS,
+				fill: 'forwards'
+			})
+			.finished.then(() => {
+				if (ghost === copy) dropGhost();
+			})
+			.catch(() => {});
+	}
+
+	function dropGhost(): void {
+		ghost?.remove();
+		ghost = null;
+	}
 
 	// the card being carried to a new place, and how far it is from where the column lays it out
 	let carriedCard = $state<{ offset: number; panel: ChatSidePanel } | null>(null);
 
 	const cardOf = (panel: ChatSidePanel) =>
-		asideEl?.querySelector<HTMLElement>(`[data-side-panel-card="${panel}"]`) ?? null;
+		asideEl?.querySelector<HTMLElement>(`[${CARD_ATTRIBUTE}="${panel}"]`) ?? null;
 
 	// a card pointed at from under the form: in view, its ground lit and fading back. The tint is
 	// laid inside the card's own shadows, which keeps what the surface already casts
@@ -320,15 +389,10 @@
 			<aside
 				bind:this={asideEl}
 				style:--chat-side-panel-width={draggedWidth}
-				style:transition-duration="{cleared
-					? 0
-					: faded
-						? CHAT_SIDE_PANEL_ROUTE_FADE_OUT_MS
-						: CHAT_SIDE_PANEL_ROUTE_FADE_IN_MS}ms"
 				transition:makeRoom|global={{
 					// a panel dropped here makes its room at once: its card glides in instead; a peeked
-					// one comes with the box it floats in
-					duration: chatSidePanelStore.landing || floating ? 0 : CHAT_SIDE_PANEL_SLIDE_MS
+					// one comes with the box it floats in; a route change makes it out of sight
+					duration: chatSidePanelStore.landing || floating || instant ? 0 : CHAT_SIDE_PANEL_SLIDE_MS
 				}}
 				aria-label="Side panel"
 				class={[
@@ -340,8 +404,7 @@
 								// where they sit and only fade; the chat beside them is what moves
 								'sticky z-20 mt-(--sidebar-inset) mr-(--sidebar-inset) flex h-[calc(100dvh-2*var(--sidebar-inset))] shrink-0 justify-end self-start'
 							],
-					'transition-opacity',
-					(faded || cleared) && 'pointer-events-none opacity-0'
+					isOutOfSight && 'pointer-events-none'
 				]}
 			>
 				<!-- the handle the column is resized by, the sidebar's own in width and tint: a straight
@@ -372,6 +435,7 @@
 		     reaches past the column to the window's edges, or it would cut the surfaces' shadows off;
 		     the gap between two surfaces is the column's own inset from the window -->
 				<div
+					bind:this={scrollerEl}
 					class={[
 						'-m-(--sidebar-inset) flex h-[calc(100%+2*var(--sidebar-inset))] shrink-0 w-[calc(var(--chat-side-panel-width)+2*var(--sidebar-inset))] flex-col gap-(--sidebar-inset) overflow-y-auto p-(--sidebar-inset) text-body-sm'
 					]}
@@ -382,16 +446,26 @@
 
 						<!-- the carried card rides over the others, which glide to their new places; let go,
 				     it glides into its own -->
+						<!-- a route change takes the cards out of sight at once (a copy of them fades in
+						     their place, see leaveGhost) and fades them back in after the chat form and
+						     the messages, all together -->
 						<section
 							animate:flip={{ duration: isCarried ? 0 : CHAT_SIDE_PANEL_SLIDE_MS }}
+							style:opacity={isOutOfSight ? 0 : 1}
+							style:transition-delay="0ms, {isOutOfSight
+								? 0
+								: CHAT_SIDE_PANEL_ROUTE_FADE_IN_DELAY_MS}ms"
+							style:transition-duration="{CHAT_SIDE_PANEL_SLIDE_MS}ms, {isOutOfSight
+								? 0
+								: CHAT_SIDE_PANEL_ROUTE_FADE_IN_MS}ms"
 							style:translate="0 {isCarried ? carriedCard?.offset : 0}px"
 							use:landFrom={panel}
 							class={[
 								CORNER_CLASS,
 								'group/card sidebar-surface shrink-0 p-4',
-								isCarried ? 'relative z-10' : 'transition-[translate] duration-200'
+								isCarried ? 'relative z-10 transition-none' : 'transition-[translate,opacity]'
 							]}
-							data-side-panel-card={panel}
+							{...{ [CARD_ATTRIBUTE]: panel }}
 						>
 							<!-- the title folds the card down to itself and lets it out again; the chevron
 							     beside it and the grip in the corner show while the pointer is on the card -->
@@ -436,17 +510,26 @@
 								<!-- the folding region clips what leaves it: it reaches into the card's padding as
 								     far as the rows do, or their rounded hover would be cut square at the sides -->
 								<Collapsible.Content class="-mx-2 px-2">
-									<!-- the room under the title folds away with the body -->
-									<div class="pt-3">
-										{#if panel === ChatSidePanel.BACKGROUND_TASKS}
-											<ChatFormBackgroundTasksList compact />
-										{:else if panel === ChatSidePanel.MCP_SERVERS}
-											<ChatScreenMcpServers />
-										{:else if panel === ChatSidePanel.ENVIRONMENT}
-											<ChatScreenEnvironment />
-										{:else if panel === ChatSidePanel.CONTEXT}
-											<ContextGaugePanel headless showAutoCompact />
-										{/if}
+									<!-- the body eases to its height when what it shows changes (another session's
+									     rows, a task that ends); the room under the title folds away with it -->
+									<div
+										{@attach smoothHeight({
+											duration: CHAT_SIDE_PANEL_CARD_RESIZE_MS,
+											easing: CHAT_SIDE_PANEL_CARD_RESIZE_EASING,
+											isPaused: () => chatSidePanelStore.isResizing || isOutOfSight
+										})}
+									>
+										<div class="pt-3">
+											{#if panel === ChatSidePanel.BACKGROUND_TASKS}
+												<ChatFormBackgroundTasksList compact />
+											{:else if panel === ChatSidePanel.MCP_SERVERS}
+												<ChatScreenMcpServers />
+											{:else if panel === ChatSidePanel.ENVIRONMENT}
+												<ChatScreenEnvironment />
+											{:else if panel === ChatSidePanel.CONTEXT}
+												<ContextGaugePanel headless showAutoCompact />
+											{/if}
+										</div>
 									</div>
 								</Collapsible.Content>
 							</Collapsible.Root>

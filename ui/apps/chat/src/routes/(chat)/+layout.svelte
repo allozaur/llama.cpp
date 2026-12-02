@@ -19,6 +19,7 @@
 		uiStore
 	} from '#lib/stores/index.ts';
 	import { remToPx } from '#lib/utils/css.ts';
+	import { onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
@@ -36,52 +37,82 @@
 		)
 	);
 
-	// whether the page wants the panel, and whether it shows: a change that comes with the chat
-	// form moving (a new chat opened or left) waits until the form is out of sight, so the column
-	// changes its width with no form in view to slide sideways
+	// whether the page wants the panel, and whether it shows. A route change that moves the chat
+	// form (a new chat opened or left) or changes the room the panel takes (two sessions, one with
+	// its panel closed) waits until the chat is out of sight: the session left keeps its panel
+	// drawn while everything fades, the page takes its new width unseen, and all fades back in
 	let wantsPanel = $derived(!showCenteredEmpty && !isUnavailable && chatSidePanelStore.isOpen);
 	let isPanelShown = $state(untrack(() => wantsPanel));
-	// set while a switch between the new-chat screen and a chat waits for its form to be out of sight
-	let isWaitingForForm = false;
-	let wasCentered = untrack(() => showCenteredEmpty);
+	// set while a route change waits for the chat to be out of sight
+	let isWaitingForChat = $state(false);
+	let waitTimer: ReturnType<typeof setTimeout> | undefined;
+
+	/** That session's panel takes room beside the chat; a read-only session has none. */
+	function takesRoom(id: string | undefined): boolean {
+		const session = conversationsStore.conversations.find((other) => other.id === id);
+
+		return chatSidePanelStore.takesRoom(id) && !conversationsStore.isUnavailable(session);
+	}
+
+	/** The page is out of sight, or will not be after all: the panel follows the route again. */
+	function settlePanel(): void {
+		clearTimeout(waitTimer);
+		isWaitingForChat = false;
+		chatSidePanelStore.release();
+		isPanelShown = wantsPanel;
+	}
+
+	onNavigate((navigation) => {
+		const from = navigation.from?.params?.id;
+		const to = navigation.to?.params?.id;
+
+		// a phone has no side panel and its form only switches: nothing to wait for
+		if (from === to || deviceStore.isMobile) return;
+
+		const movesForm = !from !== !to;
+
+		if (!movesForm && takesRoom(from) === takesRoom(to)) return;
+
+		if (from) chatSidePanelStore.hold(from);
+
+		isWaitingForChat = true;
+		// between two sessions the form stays where it is, so the fade is asked for
+		if (!movesForm) uiStore.isChatSwitchAsked = true;
+
+		// a chat that does not fade after all (a form that had no move to make) is not waited for long
+		clearTimeout(waitTimer);
+		waitTimer = setTimeout(() => {
+			if (isWaitingForChat && uiStore.chatFormMove !== ChatFormMovePhase.LEAVING) settlePanel();
+		}, CHAT_FORM_MOVE_WAIT_MAX_MS);
+	});
 
 	$effect(() => {
 		const wants = wantsPanel;
-		const centered = showCenteredEmpty;
 		const move = uiStore.chatFormMove;
 
+		const isWaiting = isWaitingForChat;
+
 		untrack(() => {
-			if (centered !== wasCentered) {
-				wasCentered = centered;
-				isWaitingForForm = true;
-
-				// a phone's form only switches, leaving nothing to wait for; elsewhere a form that does
-				// not move after all (a chat with nothing in it yet) is not waited for for long
-				if (deviceStore.isMobile) {
-					isWaitingForForm = false;
-				} else {
-					setTimeout(() => {
-						if (isWaitingForForm && !uiStore.chatFormMove) {
-							isWaitingForForm = false;
-							isPanelShown = wantsPanel;
-						}
-					}, CHAT_FORM_MOVE_WAIT_MAX_MS);
-				}
-			}
-
-			if (isWaitingForForm && move !== ChatFormMovePhase.HIDDEN) return;
-
-			isWaitingForForm = false;
-			isPanelShown = wants;
+			if (!isWaiting) isPanelShown = wants;
+			else if (move === ChatFormMovePhase.HIDDEN) settlePanel();
 		});
 	});
 
 	// a route change fades the cards out with the chat form, and back in with it once the page has
 	// its new width: they never slide. The width changes only while both are out of sight
-	let isPanelFaded = $derived(!wantsPanel || uiStore.chatFormMove === ChatFormMovePhase.HIDDEN);
+	let isPanelFaded = $derived(
+		!wantsPanel ||
+			isWaitingForChat ||
+			uiStore.isChatSwitchAsked ||
+			uiStore.chatFormMove === ChatFormMovePhase.LEAVING ||
+			uiStore.chatFormMove === ChatFormMovePhase.HIDDEN
+	);
 	// leaving a session lets it go a moment before the route changes, and its cards would redraw
 	// empty while still in view: they go out of sight at once instead, before anything in them changes
-	let isPanelCleared = $derived(!!page.params.id && !conversationsStore.activeConversation);
+	// So does a panel held for a session the route has already left for the new-chat screen
+	let isPanelCleared = $derived(
+		page.params.id ? !conversationsStore.activeConversation : chatSidePanelStore.isHeld
+	);
 
 	// the panel can peek while it does not show, beside a session (the new-chat screen has none):
 	// room for it, and not a read-only session
@@ -172,7 +203,11 @@
 
 	<!-- a conversation's own: the new-chat screen has nothing yet for it to show -->
 	{#if isPanelShown}
-		<ChatScreenSidePanel cleared={isPanelCleared} faded={isPanelFaded} />
+		<ChatScreenSidePanel
+			cleared={isPanelCleared}
+			faded={isPanelFaded}
+			instant={uiStore.chatFormMove === ChatFormMovePhase.HIDDEN}
+		/>
 	{/if}
 
 	<!-- hidden (a new chat, a session with it closed or no cards), the panel peeks over the page from
