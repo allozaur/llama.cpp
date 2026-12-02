@@ -34,6 +34,7 @@
 		SETTINGS_SECTION_SLUGS,
 		SETTINGS_SHEET_TEXT,
 		SETTINGS_SHEET_THEMES,
+		SETTINGS_VOICE_ESSENTIAL_FIELDS,
 		settingsAdvancedSections,
 		SHEET_FULL_HEIGHT_CLASS
 	} from '#lib/constants/index.ts';
@@ -333,6 +334,15 @@
 		onManageMcpServers={() => openPage({ id: SettingsSheetPage.MCP_SERVERS })}
 		title={SETTINGS_SHEET_TEXT.FEATURES}
 	/>
+
+	{#if !agenticMode.enabled}
+		<SettingsChatVoiceTab
+			fields={SETTINGS_VOICE_ESSENTIAL_FIELDS}
+			inset
+			localConfig={config}
+			onConfigChange={commit}
+		/>
+	{/if}
 
 	{@render sectionRows(mainSections)}
 

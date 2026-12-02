@@ -25,6 +25,7 @@
 		SETTINGS_KEYS,
 		SETTINGS_SECTION_SLUGS,
 		SETTINGS_SECTION_TITLES,
+		SETTINGS_VOICE_ESSENTIAL_FIELDS,
 		settingsAdvancedSections
 	} from '#lib/constants/index.ts';
 	import { ColorMode } from '#lib/enums/ui.enums.ts';
@@ -302,6 +303,16 @@
 								<div class="border-t border-border/30 pt-12">
 									<SettingsGroup title={TEXT.FEATURES}>
 										{@render features()}
+									</SettingsGroup>
+								</div>
+
+								<div class="border-t border-border/30 pt-12">
+									<SettingsGroup title={SETTINGS_SECTION_TITLES.VOICE}>
+										<SettingsChatVoiceTab
+											fields={SETTINGS_VOICE_ESSENTIAL_FIELDS}
+											{localConfig}
+											onConfigChange={handleConfigChange}
+										/>
 									</SettingsGroup>
 								</div>
 
