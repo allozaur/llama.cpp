@@ -32,6 +32,8 @@
 		CHAT_FORM_CONTROLS_GROW_MS,
 		CHAT_FORM_CONTROLS_SWAP_MS,
 		CHAT_FORM_INSTALLED_APP_PLAIN_DROP_PX,
+		CHAT_FORM_PHONE_REST_INSET_CLASS,
+		CHAT_FORM_PHONE_REST_LIFT_PX,
 		CHAT_FORM_PLAIN_GAP_PX,
 		CHAT_FORM_RESIZE_MS,
 		CHAT_FORM_ROW_HEIGHT_PX,
@@ -493,6 +495,12 @@
 	);
 	// starts as it will settle, so a phone's new chat never draws a frame of the single row
 	let isSingleRow = $state(untrack(() => canBeSingleRow));
+	// at rest a phone's one row is a little narrower than the form it opens into, and a little
+	// higher above the screen's bottom
+	let isPhoneRestRow = $derived(restsOnPhone && isSingleRow);
+	let shownCardDrop = $derived(
+		Math.max(0, cardDrop - (isPhoneRestRow ? CHAT_FORM_PHONE_REST_LIFT_PX : 0))
+	);
 
 	// Re-runs after its own switch too, and measures the text as it is laid out then: the
 	// height the input last reported can be the other layout's
@@ -902,7 +910,7 @@
 <ChatFormInputFileInputInvisible bind:this={fileInputRef} onFileSelect={handleFileSelect} />
 
 <form
-	style:--chat-form-card-drop="{cardDrop}px"
+	style:--chat-form-card-drop="{shownCardDrop}px"
 	class={[
 		// one flex column in both states, so expanding changes only sizes, which ease
 		'relative flex flex-col',
@@ -1031,6 +1039,7 @@
 			class={[
 				'chat-form-surface group/chat-form relative flex shrink flex-col overflow-hidden outline-none transition-[min-height,padding,border-radius,border-color,background-color] duration-400 ease-[var(--chat-form-resize-ease,cubic-bezier(0.3,1.12,0.5,1))] motion-reduce:transition-none',
 				isSingleRow ? 'rounded-(--chat-form-single-row-radius)' : 'rounded-4xl md:rounded-3xl',
+				isPhoneRestRow && CHAT_FORM_PHONE_REST_INSET_CLASS,
 				// on a phone the sheet's animation moves it (see useChatFormExpansion): only its
 				// border, hidden on the sheet, fades back in after
 				'max-md:transition-[border-color] max-md:duration-200',

@@ -184,3 +184,9 @@ export const CHAT_SIDE_PANEL_CARRIED_SELECTOR =
 	'[data-slot="popover-content"], [data-slot="dropdown-menu-sub-content"], [role="dialog"]';
 /** The tint that lights it: the text colour, faint, so it reads in either theme. */
 export const CHAT_SIDE_PANEL_FLASH_TINT = 'color-mix(in oklab, currentColor 14%, transparent)';
+
+/** How much higher a phone's resting one-row form sits than the form it opens into. */
+export const CHAT_FORM_PHONE_REST_LIFT_PX = 6;
+
+/** A phone's resting one-row form is this much narrower, on each side. */
+export const CHAT_FORM_PHONE_REST_INSET_CLASS = 'max-md:mx-2';

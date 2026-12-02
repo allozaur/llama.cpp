@@ -27,6 +27,7 @@
 		CHAT_FORM_MOVE_TO_BOTTOM_IN_MS,
 		CHAT_FORM_MOVE_TO_BOTTOM_OUT_MS,
 		CHAT_FORM_MOVE_WAIT_MAX_MS,
+		CHAT_FORM_TYPING_BOTTOM_CLASS,
 		CHAT_MESSAGES_ENTER_DELAY_MS,
 		ROUTES,
 		SESSION_UNAVAILABLE_MESSAGES_OPACITY
@@ -484,10 +485,10 @@
 				uiStore.isComposerExpanded
 					? 'bottom-0 right-0 left-0'
 					: deviceStore.isStandalone
-						? 'bottom-6 right-4 left-4'
+						? ['bottom-6 right-4 left-4', CHAT_FORM_TYPING_BOTTOM_CLASS.installedApp]
 						: deviceStore.isIOSSafari
-							? 'bottom-2 left-2 right-2'
-							: 'bottom-3 right-2 left-2',
+							? ['bottom-2 left-2 right-2', CHAT_FORM_TYPING_BOTTOM_CLASS.browser]
+							: ['bottom-3 right-2 left-2', CHAT_FORM_TYPING_BOTTOM_CLASS.browser],
 				// Lifted on a new chat until the resting card's top edge is on the screen's middle,
 				// by its sticky bottom offset and not a translate, which a quick reversal starts a
 				// frame ahead of the card's height

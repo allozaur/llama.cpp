@@ -212,6 +212,13 @@
 		min-height: 1.5rem;
 	}
 
+	/* The placeholder is one line whatever room the form gives it: while the form changes its rows
+	   the text's width passes through narrow ones, and a placeholder that wrapped there would
+	   jump to two lines and back */
+	.chat-form-input :global(.cm-placeholder) {
+		white-space: nowrap;
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		.chat-form-input {
 			transition: none;
