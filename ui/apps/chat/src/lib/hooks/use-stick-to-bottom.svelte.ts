@@ -319,7 +319,7 @@ export class StickToBottom {
 		// with native anchoring the pin already held the bottom; write only when
 		// it could not, e.g. once it went offscreen during an interaction grace
 		if (this.enabled && this.stick && !pressedRecently && !(this.native && atBottom)) {
-			el.scrollTop = this.bottomOf(el);
+			this.moveDownTo(el, this.bottomOf(el));
 			this.atBottom = true;
 			this.farFromBottom = false;
 
@@ -373,6 +373,15 @@ export class StickToBottom {
 		this.syncAnchor();
 	}
 
+	/**
+	 * Following only ever moves the page down. Where it already sits past the bottom, the browser
+	 * put it there: iOS scrolls a page on past its end to bring a focused field above the
+	 * keyboard, and writing the bottom back would send the chat form behind the keyboard again.
+	 */
+	private moveDownTo(el: HTMLElement, top: number): void {
+		if (el.scrollTop < top) el.scrollTop = top;
+	}
+
 	private shownHeight(el: HTMLElement): number {
 		// the document shows what the screen does, which in the installed iOS app is more than
 		// the viewport it reports while the page is locked or short (see visibleHeight): a session
@@ -397,7 +406,8 @@ export class StickToBottom {
 
 		const step = (now: number): void => {
 			const dt = Math.min(now - previous, GLIDE_MAX_FRAME_MS);
-			const target = this.bottomOf(el);
+			// never above where the page already is, see moveDownTo
+			const target = Math.max(this.bottomOf(el), el.scrollTop);
 
 			previous = now;
 			elapsed += dt;
@@ -411,7 +421,7 @@ export class StickToBottom {
 
 			if (elapsed >= GLIDE_MAX_MS || (elapsed >= GLIDE_MIN_MS && settledFor >= GLIDE_SETTLED_MS)) {
 				this.stopGlide();
-				el.scrollTop = this.bottomOf(el);
+				this.moveDownTo(el, this.bottomOf(el));
 				this.measure();
 
 				return;

@@ -19,7 +19,13 @@
 	import { useContextBreakdown } from '#lib/hooks/use-context-breakdown.svelte.ts';
 	import { useContextGauge } from '#lib/hooks/use-context-gauge.svelte.ts';
 	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
-	import { agenticStore, chatStore, conversationsStore, settingsStore } from '#lib/stores/index.ts';
+	import {
+		agenticStore,
+		chatStore,
+		conversationsStore,
+		deviceStore,
+		settingsStore
+	} from '#lib/stores/index.ts';
 	import { isAgentSession } from '#lib/utils/conversation-utils.ts';
 	import { formatParameters } from '#lib/utils/formatters.ts';
 	import type { Snippet } from 'svelte';
@@ -64,6 +70,9 @@
 			(gauge.activeModelId !== null || gauge.isActiveModelLoaded)
 	);
 
+	// a phone's drawer, the context one or the session's: a button a thumb finds, clear of the
+	// switch above it
+	const isTouchSized = $derived(inDrawer || deviceStore.isMobile);
 	const showCompactButton = $derived(chatStore.canCompact(conversationsStore.activeMessages));
 
 	const compactLabel = $derived(
@@ -111,7 +120,7 @@
 			class="w-full gap-1.5"
 			disabled={isCompactDisabled}
 			onclick={handleCompact}
-			size={inDrawer ? 'lg' : 'sm'}
+			size={isTouchSized ? 'lg' : 'sm'}
 			variant="secondary"
 		>
 			{#if isCompacting}
@@ -127,6 +136,17 @@
 
 {#snippet body()}
 	{#if gauge.activeModelId !== null && !gauge.isActiveModelLoaded}
+		<!-- what takes room shows with or without the model: its parts are counted roughly until it
+		     is loaded, as asking the tokenizer of an unloaded model would load it -->
+		{#if !basic && breakdown.used.some((part) => part.tokens > 0)}
+			<!-- without the context's size there is nothing to cut a bar from: the rows alone -->
+			<ContextGaugeBreakdown
+				parts={breakdown.parts}
+				rowsOnly={!gauge.contextTotal}
+				used={breakdown.used}
+			/>
+		{/if}
+
 		<ContextGaugeLoadModel
 			isLoading={gauge.isActiveModelLoading}
 			modelId={gauge.activeModelId}
@@ -219,14 +239,16 @@
 	{#if hasAutoCompact || showCompactButton}
 		<!-- one group, apart from the numbers above: the switch says when it compacts by itself, the
 		     button does it now -->
-		<div class="mt-2 flex flex-col gap-2">
+		<div class={['mt-2 flex flex-col', isTouchSized ? 'gap-5' : 'gap-3.5']}>
 			{#if hasAutoCompact}
 				<!-- the whole row is the switch's label, so a click anywhere on it flips the switch -->
 				<label class="flex cursor-pointer items-center gap-2">
-					<span>{AUTO_COMPACT_LABEL}</span>
-
-					<span class="min-w-0 truncate text-caption text-muted-foreground">
-						{AUTO_COMPACT_HINT(autoCompactBudget)}
+					<!-- one line of text: the smaller hint sits on the label's baseline, a plain space apart -->
+					<span class="min-w-0 truncate">
+						{AUTO_COMPACT_LABEL}
+						<span class="text-caption text-muted-foreground">
+							{AUTO_COMPACT_HINT(autoCompactBudget)}
+						</span>
 					</span>
 
 					<Switch

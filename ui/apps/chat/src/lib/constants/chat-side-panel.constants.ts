@@ -62,3 +62,12 @@ export const SESSION_UNAVAILABLE_TEXT = {
 
 /** How faint the messages of such a session are: read-only, and still easy to read. */
 export const SESSION_UNAVAILABLE_MESSAGES_OPACITY = 0.65;
+
+/** The phone's session drawer: the side panel's cards, opened from the keys in the screen's corner. */
+export const SESSION_DRAWER_TEXT = {
+	APPROVALS: 'Approvals',
+	CONTEXT_DESCRIPTION: 'Context window usage of the model the chat runs',
+	DESCRIPTION:
+		'What the session works with: its environment, MCP servers, system message and context',
+	TITLE: 'Session'
+} as const;

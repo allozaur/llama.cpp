@@ -11,7 +11,15 @@
 	import { SHEET_CONTENT_CLASS } from '@ggml-org/llama-ui/constants';
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
-	import { Blocks, Camera, Folder, MessageSquare, Paperclip, PencilRuler } from '@lucide/svelte';
+	import {
+		Camera,
+		Folder,
+		MessageSquare,
+		Paperclip,
+		PencilRuler,
+		Settings2
+	} from '@lucide/svelte';
+	import { McpLogo } from '#lib/components/app/misc/index.ts';
 	import SettingsSheetTools, {
 		type SettingsToolsView
 	} from '#lib/components/app/settings/SettingsSheet/SettingsSheetTools.svelte';
@@ -23,6 +31,7 @@
 		BUILT_IN_TOOLS_LABEL,
 		ICON_CLASS_DEFAULT,
 		MODALITY_ICONS,
+		SETTINGS_SECTION_SLUGS,
 		SHEET_SHORT_HEIGHT_CLASS
 	} from '#lib/constants/index.ts';
 	import { getChatFormActionsContext } from '#lib/contexts/index.ts';
@@ -35,7 +44,8 @@
 	} from '#lib/enums/index.ts';
 	import { useAttachmentMenu } from '#lib/hooks/use-attachment-menu.svelte.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
-	import { toolsStore } from '#lib/stores/index.ts';
+	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
+	import { toolsStore, uiStore } from '#lib/stores/index.ts';
 	import type { ToolGroup } from '#lib/types/index.ts';
 	import { getToolDisplay } from '#lib/utils/index.ts';
 	import { page as appPage } from '$app/state';
@@ -127,6 +137,19 @@
 			? allGroups.find((group) => group.key === page.groupKey)
 			: undefined
 	);
+
+	const hasMcpServers = $derived(
+		toolsPanel.otherGroups.length > 0 || toolsPanel.offGroups.length > 0
+	);
+	// the Enable MCP setting, on by default, as for the desktop menu's row
+	const mcpServersEnabled = $derived(
+		agenticMode.enabled && toolsStore.areMcpServersEnabled
+	);
+
+	function manageMcpServers() {
+		drawerOpen = false;
+		uiStore.openSettingsSection(SETTINGS_SECTION_SLUGS.EXTENSIONS);
+	}
 
 	const title = $derived.by(() => {
 		if (page.id === AddSheetPage.TOOL_GROUP)
@@ -241,6 +264,7 @@
 						onChange={(directory) => chatFormActions.onWorkingDirectoryChange?.(directory)}
 						onClose={pages.pop}
 						showChip={false}
+						showWorktreeToggle={!appPage.params.id}
 					/>
 				{:else if currentGroup}
 					{@render groupPage(currentGroup)}
@@ -281,7 +305,7 @@
 	</InsetList>
 
 	<!-- the MCP servers, each with its switch -->
-	{#if toolsPanel.otherGroups.length > 0 || toolsPanel.offGroups.length > 0}
+	{#if hasMcpServers || mcpServersEnabled}
 		<InsetList>
 			{#each toolsPanel.otherGroups as group (group.key)}
 				{@render groupRow(group)}
@@ -295,6 +319,17 @@
 					<Switch checked={false} onCheckedChange={() => void group.enable()} size="lg" />
 				</InsetListRow>
 			{/each}
+
+			<!-- where MCP servers are added and set up, as the last row of their group -->
+			{#if mcpServersEnabled}
+				<InsetListRow chevron icon={Settings2} onclick={manageMcpServers}>
+					<span class="flex-1">
+						{hasMcpServers
+							? ATTACHMENT_MENU_TEXT.MANAGE_MCP_SERVERS
+							: ATTACHMENT_MENU_TEXT.ADD_MCP_SERVERS}
+					</span>
+				</InsetListRow>
+			{/if}
 		</InsetList>
 	{/if}
 

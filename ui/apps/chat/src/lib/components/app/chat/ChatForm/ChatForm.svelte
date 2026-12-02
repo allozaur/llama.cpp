@@ -1,5 +1,5 @@
 <script lang="ts">
-	import ContextGaugeDrawer from './ChatFormContextGauge/ContextGaugeDrawer.svelte';
+	import ChatFormSessionDrawer from './ChatFormSessionDrawer.svelte';
 	import { micNotice } from './mic-notice.svelte.ts';
 	import * as Alert from '@ggml-org/llama-ui/ui/alert';
 	import {
@@ -35,6 +35,7 @@
 		CHAT_FORM_PHONE_REST_INSET_CLASS,
 		CHAT_FORM_PHONE_REST_LIFT_PX,
 		CHAT_FORM_PLAIN_GAP_PX,
+		CHAT_FORM_PRESS_HOLD_MS,
 		CHAT_FORM_RESIZE_MS,
 		CHAT_FORM_ROW_HEIGHT_PX,
 		CHAT_FORM_SINGLE_ROW_MAX_TEXT_LINES,
@@ -222,7 +223,8 @@
 	// where there is no side panel (a phone, a narrow window, a chat that is not an agent session):
 	// beside a session, the System message card is where it is read and written
 	let systemMessageChip = $derived.by(() => {
-		if (chatSidePanelStore.canDock) return undefined;
+		// a phone has the session drawer for it
+		if (chatSidePanelStore.canDock || deviceStore.isMobile) return undefined;
 
 		const content = conversationsStore.activeConversation ? systemMessage?.content : undefined;
 		const globalContent = String(settingsStore.config[SETTINGS_KEYS.SYSTEM_MESSAGE] ?? '');
@@ -265,9 +267,9 @@
 		conversationsStore.preferences.isComputerOn() ||
 			(agentControls && conversationsStore.preferences.isCategoryEnabled(ToolSource.SERVER))
 	);
-	// the row keeps its room only for what shows in it: on a phone, where the model is in the form,
-	// that is the approvals or a custom system message; background tasks live in the side panel
-	let rowHasAgentItems = $derived(!modelControlsInForm || showPermissionMode);
+	// the row keeps its room only for what shows in it: a phone, where the model is in the form,
+	// shows nothing there; its gauge key opens the session drawer for the rest
+	let rowHasAgentItems = $derived(!modelControlsInForm);
 	let rowExpanded = $derived((!agentRowHidden && rowHasAgentItems) || Boolean(systemMessageChip));
 	// how far the card rests below its place in plain chat: down into the agent row's room, to a
 	// small gap above the row's bottom, so the page's layout (and the messages) never change
@@ -302,11 +304,9 @@
 		conversationsStore.preferences.hasEnabledCwdTools() || (agentControls && Boolean(cwd))
 	);
 	// The folder shows under the composer while the Computer is on, set or not. A phone chat shows
-	// it in its header instead (see ChatScreenMobileHeader); a new chat has no header yet, so there
-	// the chip stands under the form as on a desktop. The + menu repeats it only on a desktop
-	let showWorkingDirectoryChip = $derived(
-		showWorkingDirectory && (!deviceStore.isMobile || !conversationsStore.activeConversation)
-	);
+	// it in its header instead (see ChatScreenMobileHeader), and a new chat, with no header yet,
+	// offers it in the + menu and the session drawer. The + menu repeats it only on a desktop
+	let showWorkingDirectoryChip = $derived(showWorkingDirectory && !deviceStore.isMobile);
 	let isWorkingDirectoryInAddMenu = $derived(showWorkingDirectory && !deviceStore.isMobile);
 
 	// what extensions add to the form: slash commands, the pickers they open, and
@@ -482,7 +482,45 @@
 	// A phone's form is the two rows, but in a chat it rests as one, without the model, until it
 	// is touched: the messages get the room. A new chat has the two rows from the start
 	let isFocusWithin = $state(false);
-	let restsOnPhone = $derived(deviceStore.isMobile && Boolean(page.params.id) && !isFocusWithin);
+	// the model picker's drawer takes the focus out of the form: resting then would take the
+	// selector, and the drawer with it, off the page
+	let isModelSelectorOpen = $state(false);
+	// a press on one of the form's controls, until its click: iOS takes the focus from the editor
+	// in between, and a form resting then would take the pressed control away before the click
+	const FORM_CONTROL_SELECTOR = 'button';
+
+	let isPressWithin = $state(false);
+	let pressHoldTimer: ReturnType<typeof setTimeout> | undefined;
+	let restsOnPhone = $derived(
+		deviceStore.isMobile &&
+			Boolean(page.params.id) &&
+			!isFocusWithin &&
+			!isModelSelectorOpen &&
+			!isPressWithin
+	);
+
+	function handlePressStart(event: PointerEvent) {
+		// only an open form is held open, and only by a press on one of its buttons: a press on the
+		// resting row, or on the editor, opens the form by its focus as before
+		if (!deviceStore.isMobile || restsOnPhone) return;
+
+		if (!(event.target instanceof Element) || !event.target.closest(FORM_CONTROL_SELECTOR)) return;
+
+		clearTimeout(pressHoldTimer);
+		isPressWithin = true;
+		// a press that ends in no click (a scroll, a drag) lets go by itself
+		pressHoldTimer = setTimeout(() => (isPressWithin = false), CHAT_FORM_PRESS_HOLD_MS);
+	}
+
+	/** The click has run its handlers: what it opened holds the form by now. */
+	function handlePressEnd() {
+		if (!isPressWithin) return;
+
+		clearTimeout(pressHoldTimer);
+		void tick().then(() => (isPressWithin = false));
+	}
+
+	$effect(() => () => clearTimeout(pressHoldTimer));
 	let canBeSingleRow = $derived(
 		singleRow &&
 			(!deviceStore.isMobile || restsOnPhone) &&
@@ -920,8 +958,10 @@
 			'max-h-[calc(100dvh-var(--chat-tabs-offset,0px)-var(--chat-form-padding-top)-2rem)] max-md:max-h-dvh',
 		className
 	]}
+	onclick={handlePressEnd}
 	onfocusin={handleFocusIn}
 	onfocusout={handleFocusOut}
+	onpointerdown={handlePressStart}
 	onsubmit={(event) => {
 		event.preventDefault();
 		void submit();
@@ -1153,6 +1193,7 @@
 					<!-- kept while recording, so its selector and menus keep their state -->
 					<div class={voice.isActive ? 'hidden' : 'contents'}>
 						<ChatFormActions
+							bind:isModelSelectorOpen
 							bind:this={chatFormActionsRef}
 							canSend={canSubmit}
 							class={isSingleRow ? undefined : 'px-3'}
@@ -1195,8 +1236,15 @@
 		</div>
 	</div>
 
+	<!-- a phone keeps what stands under the form elsewhere in the drawer its gauge key opens -->
 	{#if deviceStore.isMobile}
-		<ContextGaugeDrawer />
+		<ChatFormSessionDrawer
+			agent={!agentRowHidden}
+			{disabled}
+			readOnly={agentControls}
+			{showPermissionMode}
+			showWorktreeToggle={showWorkingDirectory && Boolean(cwd) && !page.params.id}
+		/>
 	{/if}
 
 	<!-- iOS Safari tints its bottom toolbar from a solid fixed element at the screen's bottom
@@ -1271,7 +1319,7 @@
 				<!-- across from the folder: the approvals while the Computer is on, the model and its
 				     context; all of them fade in and out together -->
 				<div {...agentItem} class="ml-auto flex items-center gap-0.5">
-					{#if showPermissionMode}
+					{#if showPermissionMode && !deviceStore.isMobile}
 						<ChatFormPermissionMode {disabled} />
 					{/if}
 

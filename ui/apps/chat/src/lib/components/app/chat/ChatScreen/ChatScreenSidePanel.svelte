@@ -25,7 +25,6 @@
 		BACKGROUND_TASKS_STOP_ALL_LABEL,
 		CHAT_SIDE_PANEL_CARD_RESIZE_EASING,
 		CHAT_SIDE_PANEL_CARD_RESIZE_MS,
-		CHAT_SIDE_PANEL_DEFAULT_ORDER,
 		CHAT_SIDE_PANEL_EMPTY_TEXT,
 		CHAT_SIDE_PANEL_FLASH_MS,
 		CHAT_SIDE_PANEL_FLASH_TINT,
@@ -39,12 +38,14 @@
 		CHAT_SIDE_PANEL_ROWS_END_CLASS,
 		CHAT_SIDE_PANEL_SLIDE_MS,
 		CHAT_SIDE_PANEL_TITLES,
-		SESSION_UNAVAILABLE_MESSAGES_OPACITY,
-		SETTINGS_KEYS
+		SESSION_UNAVAILABLE_MESSAGES_OPACITY
 	} from '#lib/constants/index.ts';
 	import { ChatSidePanel, KeyboardKey, MouseButton } from '#lib/enums/index.ts';
-	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
-	import { backgroundTasksStore, chatSidePanelStore, settingsStore } from '#lib/stores/index.ts';
+	import {
+		availableChatSidePanels,
+		isChatSidePanelAvailable
+	} from '#lib/hooks/use-chat-side-panel-cards.svelte.ts';
+	import { backgroundTasksStore, chatSidePanelStore } from '#lib/stores/index.ts';
 	import { smoothHeight } from '#lib/utils/index.ts';
 	import { tick, untrack } from 'svelte';
 	import { flip } from 'svelte/animate';
@@ -100,25 +101,11 @@
 	const REVEAL_ON_CARD_HOVER_CLASS =
 		'opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100';
 
-	// the background tasks are the server's to run, and the environment is where its tools run:
-	// without them these panels have nothing to show
-	function isAvailable(panel: ChatSidePanel): boolean {
-		if (panel === ChatSidePanel.BACKGROUND_TASKS) return backgroundTasksStore.available;
-
-		// a session read without them still says where it worked
-		if (panel === ChatSidePanel.ENVIRONMENT) return agenticMode.fromServer || readOnly;
-
-		// the Enable MCP setting, on by default, as for the + menu's row
-		if (panel === ChatSidePanel.MCP_SERVERS) {
-			return agenticMode.enabled && settingsStore.config[SETTINGS_KEYS.ENABLE_MCP] !== false;
-		}
-
-		return true;
-	}
+	const isAvailable = (panel: ChatSidePanel) => isChatSidePanelAvailable(panel, readOnly);
 
 	const panels = $derived(chatSidePanelStore.panels.filter(isAvailable));
 	// what a right click on the column offers to show or put away: every card there is one for
-	const menuPanels = $derived(CHAT_SIDE_PANEL_DEFAULT_ORDER.filter(isAvailable));
+	const menuPanels = $derived(availableChatSidePanels(readOnly));
 
 	// the side panel is the one place background tasks are shown: a task starting puts its card
 	// there; one put away stays away until another task starts
@@ -185,6 +172,8 @@
 			width: `${scrollerEl.offsetWidth}px`
 		});
 
+		// a throwaway copy Svelte never rendered, so it has nothing to get confused about
+		// eslint-disable-next-line svelte/no-dom-manipulating
 		asideEl.append(copy);
 		copy.scrollTop = scrollerEl.scrollTop;
 		ghost = copy;

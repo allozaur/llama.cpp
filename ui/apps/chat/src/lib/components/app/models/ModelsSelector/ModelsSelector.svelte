@@ -40,6 +40,8 @@
 		disabled?: boolean;
 		forceForegroundText?: boolean;
 		onModelChange?: (modelId: string, modelName: string) => Promise<boolean> | boolean | void;
+		/** Whether the picker is open, for a caller that must not take the selector away meanwhile. */
+		open?: boolean;
 		/** The chat's reasoning effort at the foot of the picker (the chat form's selector). */
 		showReasoning?: boolean;
 		/** The trigger's look: clear under the chat form, a secondary button beside a message. */
@@ -52,6 +54,7 @@
 		disabled = false,
 		forceForegroundText = false,
 		onModelChange,
+		open: isOpen = $bindable(false),
 		showReasoning = false,
 		triggerVariant = 'ghost',
 		useGlobalSelection = false
@@ -104,7 +107,6 @@
 			: 'max-md:h-8 max-md:px-2.25'
 	]);
 
-	let isOpen = $state(false);
 	let highlightedId = $state<string | null>(null);
 
 	const formModel = useChatFormModel();

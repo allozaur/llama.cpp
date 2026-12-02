@@ -39,6 +39,7 @@
 	import { useShowContextGauge } from '#lib/hooks/use-context-gauge.svelte.ts';
 	import { useKeyboardShortcuts } from '#lib/hooks/use-keyboard-shortcuts.svelte.ts';
 	import { createStickToBottom } from '#lib/hooks/use-stick-to-bottom.svelte.ts';
+	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
 	import {
 		chatStore,
 		conversationsStore,
@@ -425,9 +426,10 @@
 		ondrop={dragAndDrop.dragHandlers.drop}
 		role="main"
 	>
-		<!-- a phone pins the gauge to the top right, across from the menu toggle; like the toggle,
-		     it steps aside while the expanded chat form covers the screen and its collapse key -->
-		{#if deviceStore.isMobile && showContextGauge.current && !uiStore.isComposerExpanded}
+		<!-- a phone pins the gauge to the top right, across from the menu toggle: it opens the
+		     session drawer, so an agent session has it before there is any context to read. Like the
+		     toggle, it steps aside while the expanded chat form covers the screen -->
+		{#if deviceStore.isMobile && (showContextGauge.current || agenticMode.presented || isSessionUnavailable) && !uiStore.isComposerExpanded}
 			<div transition:fade={{ duration: CHAT_FORM_CHROME_FADE_MS }}>
 				<ChatFormContextGauge
 					class="sidebar-reveal-pin-top fixed top-(--corner-control-top) right-4 z-20"

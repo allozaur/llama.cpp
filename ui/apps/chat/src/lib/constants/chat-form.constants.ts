@@ -97,6 +97,13 @@ export const CHAT_FORM_EASE_OUT = 'cubic-bezier(0.32, 0.72, 0, 1)';
 /** The model and its gauge fading out of one place, in the form or under it, before they move. */
 export const CHAT_FORM_CONTROLS_FADE_MS = 200;
 
+/**
+ * How long a phone's form stays open after a press on one of its controls with no click to end
+ * it. iOS takes the focus from the editor between the press and its click: resting then would
+ * take the pressed control away before the click reached it.
+ */
+export const CHAT_FORM_PRESS_HOLD_MS = 700;
+
 /** The room under the form opening for the agent controls, or closing after them. */
 export const CHAT_FORM_CONTROLS_GROW_MS = 320;
 
