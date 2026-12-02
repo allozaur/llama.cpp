@@ -10,10 +10,12 @@
 		class?: string;
 		/** Context the model is set to run with; paired with the supported one. */
 		configured?: number | null;
+		/** Drop the "tokens" unit, where an icon beside the figure already names it. */
+		hideUnit?: boolean;
 		option: ModelOption;
 	}
 
-	let { class: className = '', configured = null, option }: Props = $props();
+	let { class: className = '', configured = null, hideUnit = false, option }: Props = $props();
 
 	// a listing that reports a context window (OpenRouter, Groq, HF) needs no lookup
 	let reported = $derived(option.contextLength ?? null);
@@ -55,5 +57,5 @@
 	{@attach nearViewport(() => (isNearViewport = true))}
 	class={cn('text-body-sm text-muted-foreground', className)}
 >
-	{formatContextLength(values)}
+	{formatContextLength(values, !hideUnit)}
 </span>

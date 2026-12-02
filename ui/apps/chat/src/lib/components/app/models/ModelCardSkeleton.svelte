@@ -12,7 +12,7 @@
 </script>
 
 <!-- Static skeleton of ModelCard: avatar, name over its subline, capability icons, footer facts. -->
-<Card.Root class={['gap-3! bg-muted/30 p-4', className]}>
+<Card.Root class={['gap-4! bg-muted/30 p-5', className]}>
 	<div class="flex items-center gap-3">
 		<Skeleton class="size-9 shrink-0 rounded-md" />
 

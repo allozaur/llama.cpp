@@ -198,13 +198,6 @@
 <svelte:window onkeydown={handleKeydown} />
 
 <div class={['relative flex min-h-0 flex-1 flex-col', className]}>
-	<!-- a search owns the page: the suggestions step aside for its results -->
-	{#if uiStore.isDiscoverEnabled && !filter.trim()}
-		<div class="shrink-0 pb-2">
-			<ModelsDiscoverCarousel />
-		</div>
-	{/if}
-
 	<div class="min-h-0 min-w-0 flex-1">
 		<ModelsManagerModelsTable
 			bind:capabilities={capabilityFilter}
@@ -217,6 +210,15 @@
 			{selectedId}
 			{toolbarEnd}
 		>
+			{#snippet header()}
+				<!-- a search owns the page: the suggestions step aside for its results -->
+				{#if uiStore.isDiscoverEnabled && !filter.trim()}
+					<div class="shrink-0 pb-2">
+						<ModelsDiscoverCarousel />
+					</div>
+				{/if}
+			{/snippet}
+
 			{#snippet footer()}
 				{#if isHubSearch}
 					<ModelsManagerHubResults query={filter} />
