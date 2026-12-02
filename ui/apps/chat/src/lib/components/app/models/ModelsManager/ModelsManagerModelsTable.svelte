@@ -49,8 +49,7 @@
 		ModelCapability,
 		ModelDownloadConfirmAction,
 		ModelsTableGroupKind,
-		ModelsTableSortKey,
-		ModelsViewMode
+		ModelsTableSortKey
 	} from '#lib/enums/index.ts';
 	import { deviceStore, modelsStore, settingsStore, uiStore } from '#lib/stores/index.ts';
 	import type { ModelOption, ModelRowDress } from '#lib/types/models.js';
@@ -94,7 +93,7 @@
 	}: Props = $props();
 
 	let isEmpty = $derived(groups.every((group) => group.items.length === 0));
-	let isGrid = $derived(uiStore.modelsViewMode === ModelsViewMode.GRID);
+	let isGrid = $derived(uiStore.isModelsGrid);
 	/** Cards a grid section shows before its show-more button, per section key. */
 	const gridWindows = new SvelteMap<string, number>();
 	let hasFilters = $derived(hasActiveFilters(contextLimit, modalities, capabilities));
@@ -530,6 +529,7 @@
 
 				<ModelsSection
 					chevronClass="mr-7"
+					collapsible={!isGrid}
 					count={isGrid ? gridEntries(group.items).length : group.items.length}
 					defaultOpen={group.kind !== ModelsTableGroupKind.HIDDEN}
 					icon={groupIcon}

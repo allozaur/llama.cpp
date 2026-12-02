@@ -6,7 +6,6 @@
 		ModelsDiscoverList
 	} from '#lib/components/app/models/discover/index.ts';
 	import { DISCOVER_ICON, MODEL_CARD_GRID_CLASS } from '#lib/constants/index.ts';
-	import { ModelsViewMode } from '#lib/enums/index.ts';
 	import { modelsDiscoverStore, uiStore } from '#lib/stores/index.ts';
 
 	interface Props {
@@ -21,7 +20,7 @@
 		modelsDiscoverStore.searching || query.trim() !== modelsDiscoverStore.query
 	);
 	let results = $derived(modelsDiscoverStore.searchResults);
-	let isGrid = $derived(uiStore.modelsViewMode === ModelsViewMode.GRID);
+	let isGrid = $derived(uiStore.isModelsGrid);
 
 	/** Placeholders while a search is on its way. */
 	const SKELETON_COUNT = 4;
@@ -32,6 +31,7 @@
 {/snippet}
 
 <ModelsSection
+	collapsible={!isGrid}
 	count={pending ? undefined : results.length}
 	error={Boolean(modelsDiscoverStore.searchError)}
 	{icon}

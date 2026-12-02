@@ -2,7 +2,6 @@
 	import ModelCardSkeleton from '../ModelCardSkeleton.svelte';
 	import ModelsDiscoverCard from './ModelsDiscoverCard.svelte';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
-	import { Sparkles } from '@lucide/svelte';
 	import { ModelsSection, ScrollCarousel } from '#lib/components/app/index.ts';
 	import { MODEL_CARD_CAROUSEL_CLASS } from '#lib/constants/index.ts';
 	import { modelsDiscoverStore, uiStore } from '#lib/stores/index.ts';
@@ -21,14 +20,10 @@
 	});
 </script>
 
-{#snippet icon()}
-	<Sparkles class="size-3.5 shrink-0" />
-{/snippet}
-
 <ModelsSection
+	collapsible={!uiStore.isModelsGrid}
 	count={isFirstLoad ? undefined : models.length}
 	error={Boolean(modelsDiscoverStore.error)}
-	{icon}
 	label="Suggested models"
 	loading={modelsDiscoverStore.loading}
 	persistKey="discover-suggested"
