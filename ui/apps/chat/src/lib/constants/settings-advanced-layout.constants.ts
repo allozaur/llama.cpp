@@ -215,6 +215,16 @@ const SETTINGS_ADVANCED_LAYOUT: SettingsLayoutSection[] = [
 		title: SETTINGS_SECTION_TITLES.DEVELOPER
 	}
 ];
+/**
+ * The voice settings a plain chat has on its one short page, with the microphone and the
+ * transcription model beside them. An agent's settings keep them in the Voice section.
+ */
+const VOICE_ESSENTIAL_KEYS: readonly string[] = [SETTINGS_KEYS.VOICE_INPUT_MODE];
+
+export const SETTINGS_VOICE_ESSENTIAL_FIELDS: SettingsFieldConfig[] = (
+	SETTINGS_CHAT_SECTIONS.find((section) => section.slug === SETTINGS_SECTION_SLUGS.VOICE)?.fields ??
+	[]
+).filter((field) => VOICE_ESSENTIAL_KEYS.includes(field.key));
 
 /**
  * The advanced settings' sections with their fields, for a server that does or does not run
@@ -222,8 +232,12 @@ const SETTINGS_ADVANCED_LAYOUT: SettingsLayoutSection[] = [
  * names is listed under Other in the first section.
  */
 export function settingsAdvancedSections(serverOffersTools: boolean): SettingsAdvancedSection[] {
+	const offersAgent = AGENTIC_ENABLED && serverOffersTools;
+	// what the first page already has is left out here
+	const isOnFirstPage = (field: SettingsFieldConfig) =>
+		Boolean(field.isEssential) || (!offersAgent && VOICE_ESSENTIAL_KEYS.includes(field.key));
 	const all = SETTINGS_CHAT_SECTIONS.flatMap((section) => section.fields ?? []).filter(
-		(field) => !field.isEssential
+		(field) => !isOnFirstPage(field)
 	);
 	const byKey = new Map(all.map((field) => [field.key, field]));
 	const placed = new Set<string>();
@@ -240,14 +254,13 @@ export function settingsAdvancedSections(serverOffersTools: boolean): SettingsAd
 		isAdvanced,
 		title
 	});
-	const offersAgent = AGENTIC_ENABLED && serverOffersTools;
 	const hasFields = (group: SettingsFieldGroup) => group.fields.length > 0;
 	const sections = SETTINGS_ADVANCED_LAYOUT.filter(
 		(section) => !section.requiresAgent || offersAgent
 	).map((section): SettingsAdvancedSection => {
 		const own = section.registrySlug
 			? (SETTINGS_CHAT_SECTIONS.find((entry) => entry.slug === section.registrySlug)?.fields ?? [])
-					.filter((field) => !field.isEssential)
+					.filter((field) => !isOnFirstPage(field))
 					.map((field) => field.key)
 			: [];
 		const groups = [
