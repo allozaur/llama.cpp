@@ -50,7 +50,7 @@
      nested in a button is invalid. -->
 <Card.Root
 	class={[
-		'relative min-w-0 gap-3! overflow-hidden bg-muted/30 p-4 transition-colors hover:bg-muted/50',
+		'relative min-w-0 gap-4! overflow-hidden bg-muted/30 p-5 transition-colors hover:bg-muted/50',
 		selected && 'ring-1 ring-primary/40',
 		dimmed && 'opacity-60',
 		className

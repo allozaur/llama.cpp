@@ -6,6 +6,8 @@
 
 	interface Props {
 		children: Snippet;
+		/** Folds under its header; off, the header is a plain heading over the content. */
+		collapsible?: boolean;
 		/** Extra classes for the chevron, to line it up with a row's own control. */
 		chevronClass?: string;
 		/** Number shown next to the label, omitted when undefined. */
@@ -31,6 +33,7 @@
 	let {
 		chevronClass = '',
 		children,
+		collapsible = true,
 		count,
 		defaultOpen = true,
 		error = false,
@@ -45,6 +48,10 @@
 		stickyClass = 'sticky z-10 bg-popover'
 	}: Props = $props();
 
+	/** The header of a section that does not fold: a heading, with nothing to press. */
+	const PLAIN_HEADER_CLASS =
+		'm-0 flex items-center gap-1.5 px-2 py-2 text-body-sm font-semibold text-foreground/85 max-md:px-3';
+
 	let triggerClass = $derived(
 		`${sectionHeaderClass} flex w-full cursor-pointer items-center gap-1.5 text-left${sticky ? ` ${stickyClass}` : ''}`
 	);
@@ -52,46 +59,60 @@
 	let triggerStyle = $derived(sticky ? 'top: var(--dropdown-sticky-height, 0px)' : '');
 </script>
 
-<CollapsibleSection
-	{chevronClass}
-	defaultOpen={persistKey ? modelsStore.isGroupOpen(persistKey, defaultOpen) : defaultOpen}
-	ontoggle={persistKey ? (open: boolean) => modelsStore.setGroupOpen(persistKey, open) : null}
-	{revealChevronOnHover}
-	{triggerClass}
-	{triggerStyle}
->
-	{#snippet trigger()}
-		{#if onBack}
-			<button
-				aria-label="Back to all providers"
-				class="-ml-1 inline-flex shrink-0 cursor-pointer items-center rounded-sm p-0.5 text-muted-foreground transition hover:bg-muted/60 hover:text-foreground"
-				onclick={(event) => {
-					// the back control must not collapse the list it is leaving
-					event.stopPropagation();
-					onBack?.();
-				}}
-				type="button"
-			>
-				<ChevronLeft class="size-icon-sm" />
-			</button>
-		{/if}
+{#snippet header()}
+	{#if onBack}
+		<button
+			aria-label="Back to all providers"
+			class="-ml-1 inline-flex shrink-0 cursor-pointer items-center rounded-sm p-0.5 text-muted-foreground transition hover:bg-muted/60 hover:text-foreground"
+			onclick={(event) => {
+				// the back control must not collapse the list it is leaving
+				event.stopPropagation();
+				onBack?.();
+			}}
+			type="button"
+		>
+			<ChevronLeft class="size-icon-sm" />
+		</button>
+	{/if}
 
-		{#if icon}
-			{@render icon()}
-		{/if}
+	{#if icon}
+		{@render icon()}
+	{/if}
 
-		<span class="truncate">{label}</span>
+	<span class="truncate">{label}</span>
 
-		{#if loading}
-			<Loader2 class="size-icon-xs shrink-0 animate-spin" />
-		{:else if error}
-			<CircleAlert class="size-icon-xs shrink-0 text-destructive" />
-		{/if}
+	{#if loading}
+		<Loader2 class="size-icon-xs shrink-0 animate-spin" />
+	{:else if error}
+		<CircleAlert class="size-icon-xs shrink-0 text-destructive" />
+	{/if}
 
-		{#if count !== undefined}
-			<span class="shrink-0 text-caption text-muted-foreground/70">{count}</span>
-		{/if}
-	{/snippet}
+	{#if count !== undefined}
+		<span class="shrink-0 text-caption text-muted-foreground/70">{count}</span>
+	{/if}
+{/snippet}
 
-	{@render children()}
-</CollapsibleSection>
+{#if collapsible}
+	<CollapsibleSection
+		{chevronClass}
+		defaultOpen={persistKey ? modelsStore.isGroupOpen(persistKey, defaultOpen) : defaultOpen}
+		ontoggle={persistKey ? (open: boolean) => modelsStore.setGroupOpen(persistKey, open) : null}
+		{revealChevronOnHover}
+		{triggerClass}
+		{triggerStyle}
+	>
+		{#snippet trigger()}
+			{@render header()}
+		{/snippet}
+
+		{@render children()}
+	</CollapsibleSection>
+{:else}
+	<section>
+		<h3 class={PLAIN_HEADER_CLASS}>
+			{@render header()}
+		</h3>
+
+		{@render children()}
+	</section>
+{/if}

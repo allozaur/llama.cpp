@@ -18,6 +18,7 @@ import {
 } from '#lib/constants/index.ts';
 import { ChatFormMovePhase, ModelsViewMode, SidebarAction, ToolSource } from '#lib/enums/index.ts';
 import { deviceStore } from '#lib/stores/device.svelte.ts';
+import { isHuggingFaceHubOn } from '#lib/stores/huggingface.svelte.ts';
 import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
 import { toolsStore } from '#lib/stores/tools.svelte.ts';
 import type { Group } from '#lib/types/groups.js';
@@ -155,15 +156,12 @@ class UiStore {
 	#isSidebarExpanded = $state(this.loadSidebarExpanded());
 
 	/**
-	 * Whether Discover is available: the Hugging Face Hub API finds the models on the Hub, and the
-	 * models manager is where they are downloaded and loaded. Every Discover entry point hides
-	 * without both.
+	 * Whether Discover is available: the Hub's MCP server turns the Hub on, so the search finds
+	 * models on the Hub, and the models manager is where they are downloaded and loaded. Every
+	 * Discover entry point hides without both.
 	 */
 	get isDiscoverEnabled(): boolean {
-		return (
-			Boolean(settingsStore.getConfig(SETTINGS_KEYS.USE_HUGGING_FACE_HUB)) &&
-			this.isModelsManagerShown
-		);
+		return isHuggingFaceHubOn() && this.isModelsManagerShown;
 	}
 
 	/** Whether the Hub details drawer is open. */
@@ -174,6 +172,11 @@ class UiStore {
 	/** Whether the model details drawer is open. */
 	get isModelDetailsOpen(): boolean {
 		return this.modelDetailsFocus !== null;
+	}
+
+	/** Whether the models page shows cards: its sections then are plain headings, not folds. */
+	get isModelsGrid(): boolean {
+		return this.modelsViewMode === ModelsViewMode.GRID;
 	}
 
 	/**
