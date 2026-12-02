@@ -34,6 +34,8 @@ import type {
 
 /** Settings sections — slug is the routing identity, title is the display label. */
 export const SETTINGS_SECTIONS = {
+	// the plain chat's way into every other setting; no registry section of its own
+	ADVANCED: { slug: 'advanced', title: 'Advanced' },
 	AGENTIC: { slug: 'agentic', title: 'Agentic' },
 	COMPOSER: { slug: 'composer', title: 'Composer' },
 	DEVELOPER: { slug: 'developer', title: 'Developer' },
@@ -48,6 +50,7 @@ export const SETTINGS_SECTIONS = {
 } as const;
 
 export const SETTINGS_SECTION_SLUGS = {
+	ADVANCED: SETTINGS_SECTIONS.ADVANCED.slug,
 	AGENTIC: SETTINGS_SECTIONS.AGENTIC.slug,
 	COMPOSER: SETTINGS_SECTIONS.COMPOSER.slug,
 	DEVELOPER: SETTINGS_SECTIONS.DEVELOPER.slug,
@@ -62,6 +65,7 @@ export const SETTINGS_SECTION_SLUGS = {
 } as const;
 
 export const SETTINGS_SECTION_TITLES = {
+	ADVANCED: SETTINGS_SECTIONS.ADVANCED.title,
 	AGENTIC: SETTINGS_SECTIONS.AGENTIC.title,
 	COMPOSER: SETTINGS_SECTIONS.COMPOSER.title,
 	DEVELOPER: SETTINGS_SECTIONS.DEVELOPER.title,
@@ -163,7 +167,6 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 			{
 				defaultValue: false,
 				help: 'Show Models in the sidebar and "Manage models" in the model selector, to see, load and configure the models on the server.',
-				isEssential: true,
 				key: SETTINGS_KEYS.SHOW_MODELS_MANAGER,
 				label: 'Show Models',
 				type: SettingsFieldType.CHECKBOX
@@ -241,7 +244,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				type: SettingsFieldType.CHECKBOX
 			},
 			{
-				defaultValue: false,
+				defaultValue: true,
 				help: 'Parse PDF as image instead of text. Automatically falls back to text processing for non-vision models.',
 				key: SETTINGS_KEYS.PDF_AS_IMAGE,
 				label: 'Parse PDF as image',
@@ -387,10 +390,11 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				type: SettingsFieldType.CHECKBOX
 			},
 			{
-				defaultValue: true,
-				help: 'Display quantization badges (e.g. Q8_0, Q4_K_M) next to model names throughout the interface.',
+				defaultValue: false,
+				help: 'Keep the quantization (e.g. Q8_0, Q4_K_M) on the model shown in the selector button. The models list and the models manager always show it.',
 				key: SETTINGS_KEYS.SHOW_MODEL_QUANTIZATION,
-				label: 'Show model quantization information',
+				label: 'Show quantization in the models selector button',
+				lockedBy: SETTINGS_KEYS.SHOW_RAW_MODEL_NAMES,
 				type: SettingsFieldType.CHECKBOX
 			},
 			{
@@ -398,6 +402,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				help: 'Display model tags (e.g. "vision", "reasoning") next to model names throughout the interface.',
 				key: SETTINGS_KEYS.SHOW_MODEL_TAGS,
 				label: 'Show model tags',
+				lockedBy: SETTINGS_KEYS.SHOW_RAW_MODEL_NAMES,
 				type: SettingsFieldType.CHECKBOX
 			},
 			{
@@ -408,8 +413,8 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				type: SettingsFieldType.CHECKBOX
 			},
 			{
-				defaultValue: true,
-				help: 'Display the organization name alongside model names in the model selector, in the trigger and in the model rows.',
+				defaultValue: false,
+				help: 'Display the organization name alongside model names in the models selector: its button, and the rows of its dropdown and sheet.',
 				key: SETTINGS_KEYS.SHOW_MODEL_ORG_NAME,
 				label: 'Show organization name in model selector',
 				type: SettingsFieldType.CHECKBOX
@@ -453,7 +458,9 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 		settings: [
 			{
 				defaultValue: VoiceInputMode.AUTO,
-				help: 'Automatic sends your voice to a model that understands audio, as a voice message with its transcript, and turns it into text in the message input for any other model. Always dictate turns it into text for every model, so only the text reaches the chat.',
+				details:
+					'Automatic sends your voice to a model that understands audio, as a voice message with its transcript, and turns it into text in the message input for any other model. Always dictate turns it into text for every model, so only the text reaches the chat.',
+				help: 'How your voice reaches the chat.',
 				key: SETTINGS_KEYS.VOICE_INPUT_MODE,
 				label: 'Voice input',
 				options: [
@@ -464,7 +471,9 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 			},
 			{
 				defaultValue: VOICE_TRANSCRIPTION_MODEL_AUTO,
-				help: 'The model that turns speech into text when the chat model has no audio input. Automatic uses a model with audio input that is already loaded, so dictating loads nothing.',
+				details:
+					'Automatic uses a model with audio input that is already loaded, so dictating loads nothing. Only models with audio input are listed. A model you pick is loaded when you dictate, alongside the chat model; a server that keeps one model at a time (--models-max 1) unloads the chat model to do it.',
+				help: 'Turns speech into text for a chat model without audio input.',
 				key: SETTINGS_KEYS.VOICE_TRANSCRIPTION_MODEL,
 				label: 'Transcription model',
 				standaloneField: false,
@@ -472,7 +481,9 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 			},
 			{
 				defaultValue: VOICE_MICROPHONE_AUTO,
-				help: "The microphone you record from. Automatic takes the system's default one, unless that is a Bluetooth headset's: recording from it switches the headset to its call mode, which plays music in low quality, so the built-in microphone is used instead.",
+				details:
+					"Automatic takes the system's default microphone, unless that is a Bluetooth headset's: recording from it switches the headset to its call mode, which plays music in low quality, so the built-in microphone is used instead.",
+				help: 'The microphone you record from.',
 				key: SETTINGS_KEYS.VOICE_MICROPHONE,
 				label: 'Microphone',
 				standaloneField: false,
@@ -483,13 +494,6 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				help: 'Write down what was said in each voice message, to read under its waveform. The chat model writes it, and a model without audio input gets it in place of the audio.',
 				key: SETTINGS_KEYS.VOICE_TRANSCRIBE_MESSAGES,
 				label: 'Transcribe voice messages',
-				type: SettingsFieldType.CHECKBOX
-			},
-			{
-				defaultValue: false,
-				help: 'Show the transcript of a voice message folded under its waveform, to open on hover or with a tap, instead of open.',
-				key: SETTINGS_KEYS.VOICE_COLLAPSE_TRANSCRIPTS,
-				label: 'Collapse transcripts',
 				type: SettingsFieldType.CHECKBOX
 			},
 			{
@@ -890,6 +894,11 @@ export const SETTING_CONFIG_INFO: Record<string, string> = Object.fromEntries(
 	getAllSettings().map((s) => [s.key, s.help])
 ) as Record<string, string>;
 
+/** The longer explanation of the settings that have one, for the info tooltip beside the title. */
+export const SETTING_CONFIG_DETAILS: Record<string, string> = Object.fromEntries(
+	getAllSettings().flatMap((s) => (s.details ? [[s.key, s.details]] : []))
+);
+
 /** Sidebar sections + field configs (as consumed by UI). */
 function toSettingsSection(section: SettingsSectionEntry): SettingsSection {
 	return {
@@ -897,6 +906,7 @@ function toSettingsSection(section: SettingsSectionEntry): SettingsSection {
 			.filter((s) => s.standaloneField !== false)
 			.map((s) => ({
 				dependsOn: s.dependsOn,
+				details: s.details,
 				help: s.help,
 				isEssential: s.isEssential,
 				isExperimental: s.isExperimental,
@@ -904,6 +914,7 @@ function toSettingsSection(section: SettingsSectionEntry): SettingsSection {
 				isPrivate: s.isPrivate,
 				key: s.key,
 				label: s.label,
+				lockedBy: s.lockedBy,
 				max: s.max,
 				min: s.min,
 				options: s.options as SettingsFieldConfig['options'],
@@ -923,9 +934,13 @@ export const SETTINGS_CHAT_SECTIONS: SettingsSection[] = SETTINGS_REGISTRY.map(t
 
 /**
  * Sections that show without Advanced settings: General, which then lists the essential
- * settings of every section and holds the data's import and export.
+ * settings of every section and holds the data's import and export, and the MCP servers, which
+ * the Enable MCP switch beside them turns on.
  */
-const ESSENTIAL_SECTION_SLUGS: readonly string[] = [SETTINGS_SECTION_SLUGS.GENERAL];
+const ESSENTIAL_SECTION_SLUGS: readonly string[] = [
+	SETTINGS_SECTION_SLUGS.GENERAL,
+	SETTINGS_SECTION_SLUGS.EXTENSIONS
+];
 /** General lists the essential settings by kind: the choices, the switches, then the texts. */
 const ESSENTIAL_TYPE_ORDER: readonly SettingsFieldType[] = [
 	SettingsFieldType.SELECT,
@@ -933,11 +948,7 @@ const ESSENTIAL_TYPE_ORDER: readonly SettingsFieldType[] = [
 	SettingsFieldType.TEXTAREA
 ];
 /** The switches that turn a whole feature of the app on, kept within easy reach. */
-const FEATURE_KEYS: readonly string[] = [
-	SETTINGS_KEYS.ENABLE_MCP,
-	SETTINGS_KEYS.SHOW_MODELS_MANAGER,
-	SETTINGS_KEYS.USE_HUGGING_FACE_HUB
-];
+const FEATURE_KEYS: readonly string[] = [SETTINGS_KEYS.ENABLE_MCP];
 const FIRST_LEVEL_FIELDS: SettingsFieldConfig[] = SETTINGS_CHAT_SECTIONS.flatMap(
 	(section) => section.fields ?? []
 ).filter((field) => field.isEssential);
