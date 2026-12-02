@@ -1,13 +1,11 @@
 <script lang="ts">
 	import { Button } from '@ggml-org/llama-ui/ui/button';
-	import * as Collapsible from '@ggml-org/llama-ui/ui/collapsible';
-	import { ChevronDown, ChevronLeft, ChevronRight, RefreshCw } from '@lucide/svelte';
+	import { ChevronLeft, RefreshCw, SlidersHorizontal } from '@lucide/svelte';
 	import {
 		SettingsChatDesktopSidebar,
 		SettingsChatEssentials,
 		SettingsChatFields,
 		SettingsChatImportExportTab,
-		SettingsMcpServers,
 		SettingsChatMobileHeader,
 		SettingsChatVoiceTab,
 		SettingsFooter,
@@ -29,50 +27,66 @@
 		SETTINGS_VOICE_ESSENTIAL_FIELDS,
 		settingsAdvancedSections
 	} from '#lib/constants/index.ts';
+	import { SettingsFieldType } from '#lib/enums/settings.enums.ts';
 	import { ColorMode } from '#lib/enums/ui.enums.ts';
 	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
-	import { deviceStore, modelsStore, serverStore, settingsStore } from '#lib/stores/index.ts';
+	import {
+		deviceStore,
+		modelsStore,
+		serverStore,
+		settingsStore,
+		toolsStore
+	} from '#lib/stores/index.ts';
 	import type { SettingsSection, SettingsSectionTitle } from '#lib/types/index.ts';
 	import { isSettingShownOn } from '#lib/utils/index.ts';
 	import { setMode } from 'mode-watcher';
-	import { fade, fly } from 'svelte/transition';
+	import { tick, untrack } from 'svelte';
+	import { fade } from 'svelte/transition';
 
 	const TEXT = {
 		ADVANCED: 'Advanced settings',
 		ADVANCED_GROUPS: 'Advanced',
-		ADVANCED_NOTE:
-			'Every other setting, by topic: the composer, messages, models, the agent, voice and developer options.',
-		ADVANCED_OPEN: 'Open',
 		BACK: 'Back to settings',
 		FEATURES: 'Features',
-		/** The first section's heading, which stands where the dialog's title would. */
-		HEADING: 'Settings'
+		SYSTEM_MESSAGE: 'System message'
 	} as const;
 
-	/** The settings' two levels: the page itself, and the advanced settings one step in. */
+	/** The plain chat's two levels: its short menu, and the advanced settings one step in. */
 	const SettingsLevel = { ADVANCED: 'advanced', MAIN: 'main' } as const;
 
 	type SettingsLevel = (typeof SettingsLevel)[keyof typeof SettingsLevel];
 
 	const FADE_MS = 150;
-	const SLIDE_MS = 250;
-	/** Where a level waits outside the view: the first one to the left, the second to the right. */
-	const SLIDE_OUT_LEFT = '-100%';
-	const SLIDE_OUT_RIGHT = '100%';
+
+	/** The plain chat's menu entry that opens the advanced settings. */
+	const ADVANCED_ENTRY: SettingsSection = {
+		icon: SlidersHorizontal,
+		slug: SETTINGS_SECTION_SLUGS.ADVANCED,
+		title: SETTINGS_SECTION_TITLES.ADVANCED
+	};
 
 	interface Props {
+		initialSection?: string;
+		/** Where the phone's section tabs pin, see SettingsChatMobileHeader */
+		mobileHeaderClass?: string;
+		onSectionChange?: (section: SettingsSectionTitle) => void;
 		onClose?: () => void;
 	}
 
-	let { onClose }: Props = $props();
+	let { initialSection, mobileHeaderClass, onClose, onSectionChange }: Props = $props();
 
 	let level = $state<SettingsLevel>(SettingsLevel.MAIN);
 	let contentEl = $state<HTMLDivElement>();
 
-	// a level starts at its top, whichever of the dialog or the page scrolls
 	function showLevel(next: SettingsLevel) {
 		level = next;
+		// each level opens on its first section
+		activeSlug = undefined;
+		void tick().then(scrollToTop);
+	}
 
+	// a section starts at its top, whether the dialog, the drawer or the page scrolls
+	function scrollToTop() {
 		let el: HTMLElement | null = contentEl ?? null;
 
 		while (el) {
@@ -104,21 +118,46 @@
 		}))
 	);
 
-	// an agent has more to set up, so its settings open as sections with a menu beside them:
-	// General, the MCP servers, each topic, then the data. A plain chat keeps to one short page,
-	// with the topics one level in.
+	// an agent has more to set up, so its menu lists every section: General, each topic, then
+	// the data. A plain chat's menu is short, with the topics one level in.
 	const showsAllSections = $derived(agenticMode.enabled);
 
 	const allSections = $derived<SettingsSection[]>([
 		...registrySections(SETTINGS_SECTION_SLUGS.GENERAL),
-		...(showMcpServers ? registrySections(SETTINGS_SECTION_SLUGS.TOOLS) : []),
 		...advancedSections,
 		...registrySections(SETTINGS_SECTION_SLUGS.IMPORT_EXPORT)
 	]);
 
-	const menuSections = $derived(showsAllSections ? allSections : advancedSections);
+	const simpleSections = $derived<SettingsSection[]>([
+		...registrySections(SETTINGS_SECTION_SLUGS.GENERAL),
+		...registrySections(SETTINGS_SECTION_SLUGS.VOICE),
+		...registrySections(SETTINGS_SECTION_SLUGS.IMPORT_EXPORT),
+		ADVANCED_ENTRY
+	]);
 
-	let activeSlug = $state<string>();
+	// the plain chat's short menu, while it is not inside the advanced settings
+	const isSimpleMenu = $derived(!showsAllSections && level === SettingsLevel.MAIN);
+
+	const menuSections = $derived(
+		showsAllSections ? allSections : isSimpleMenu ? simpleSections : advancedSections
+	);
+
+	const menuSections = $derived(isSimpleMenu ? simpleSections : advancedSections);
+
+	let activeSlug = $derived<string | undefined>(initialSection);
+
+	// asked for a section of the advanced settings, the menu opens one level in
+	$effect(() => {
+		const slug = initialSection;
+
+		untrack(() => {
+			if (!slug) return;
+
+			if (simpleSections.some((section) => section.slug === slug)) return;
+
+			if (advancedSections.some((section) => section.slug === slug)) level = SettingsLevel.ADVANCED;
+		});
+	});
 	let activeSection = $derived(
 		menuSections.find((section) => section.slug === activeSlug) ?? menuSections[0]
 	);
@@ -154,9 +193,20 @@
 	}
 
 	function showSection(title: SettingsSectionTitle) {
+		if (isSimpleMenu && title === ADVANCED_ENTRY.title) {
+			showLevel(SettingsLevel.ADVANCED);
+
+			return;
+		}
+
 		const found = menuSections.find((section) => section.title === title);
 
-		if (found) activeSlug = found.slug;
+		if (found && found.slug !== activeSection?.slug) {
+			activeSlug = found.slug;
+			void tick().then(scrollToTop);
+		}
+
+		onSectionChange?.(title);
 	}
 
 	// a setting for another kind of device is left out
@@ -164,6 +214,13 @@
 		SETTINGS_ESSENTIAL_FIELDS.filter((field) =>
 			isSettingShownOn(field, deviceStore.isMobile)
 		)
+	);
+	// General shows the look first, then the texts, and the features last
+	let displayFields = $derived(
+		sectionFields.filter((field) => field.type !== SettingsFieldType.TEXTAREA)
+	);
+	let textFields = $derived(
+		sectionFields.filter((field) => field.type === SettingsFieldType.TEXTAREA)
 	);
 	let featureFields = $derived(
 		SETTINGS_FEATURE_FIELDS.filter((field) =>
@@ -175,6 +232,8 @@
 	let hasChanges = $derived.by(() => {
 		return changedKeys().length > 0;
 	});
+
+	let mobileHeader: { updateCarousel: () => void } | undefined;
 
 	let fetchInitiated = false;
 
@@ -227,6 +286,7 @@
 	function handleReset() {
 		readConfig();
 		setMode(localConfig.theme as ColorMode);
+		mobileHeader?.updateCarousel();
 	}
 
 	function handleSave() {
@@ -287,86 +347,37 @@
 	<div class="flex flex-1 flex-col">
 		<div class="w-full flex-1 px-4 md:px-0">
 			<div bind:this={contentEl} class="space-y-6 pt-2.5 md:pt-0">
-				{#if showsAllSections}
+				{#if isSimpleMenu || showsAllSections}
 					<h3 class="mb-8 text-title">{TEXT.HEADING}</h3>
-
-					{@render sectionsWithMenu()}
 				{:else}
-					<!-- two levels in one cell: the first slides out to the left as the advanced
-					     settings slide in from the right, and back -->
-					<div class="grid overflow-x-clip *:col-start-1 *:row-start-1">
-						{#if level === SettingsLevel.MAIN}
-							<div
-								in:fly={{ duration: SLIDE_MS, x: SLIDE_OUT_LEFT }}
-								out:fly={{ duration: SLIDE_MS, x: SLIDE_OUT_LEFT }}
-								class="space-y-12"
-							>
-								<SettingsGroup title={TEXT.HEADING}>
-									{@render essentials()}
-								</SettingsGroup>
+					<div class="mb-8 flex items-center gap-2">
+						<Button
+							aria-label={TEXT.BACK}
+							class="-ml-2"
+							onclick={() => showLevel(SettingsLevel.MAIN)}
+							size="icon"
+							variant="ghost"
+						>
+							<ChevronLeft class="size-icon-md" />
+						</Button>
 
-								<div class="border-t border-border/30 pt-12">
-									<SettingsGroup title={TEXT.FEATURES}>
-										{@render features()}
-									</SettingsGroup>
-								</div>
-
-								<div class="border-t border-border/30 pt-12">
-									<SettingsGroup title={SETTINGS_SECTION_TITLES.VOICE}>
-										<SettingsChatVoiceTab
-											fields={SETTINGS_VOICE_ESSENTIAL_FIELDS}
-											{localConfig}
-											onConfigChange={handleConfigChange}
-										/>
-									</SettingsGroup>
-								</div>
-
-								<div class="border-t border-border/30 pt-12">
-									<SettingsGroup title={SETTINGS_SECTION_TITLES.IMPORT_EXPORT}>
-										<SettingsChatImportExportTab />
-									</SettingsGroup>
-								</div>
-
-								<div class="border-t border-border/30 pt-12">
-									<SettingsGroup title={TEXT.ADVANCED}>
-										<div class="flex items-center justify-between gap-6">
-											<p class="text-body-sm text-muted-foreground">{TEXT.ADVANCED_NOTE}</p>
-
-											<Button onclick={() => showLevel(SettingsLevel.ADVANCED)} variant="outline">
-												{TEXT.ADVANCED_OPEN}
-
-												<ChevronRight class="size-icon-md" />
-											</Button>
-										</div>
-									</SettingsGroup>
-								</div>
-							</div>
-						{:else}
-							<div
-								in:fly={{ duration: SLIDE_MS, x: SLIDE_OUT_RIGHT }}
-								out:fly={{ duration: SLIDE_MS, x: SLIDE_OUT_RIGHT }}
-							>
-								<div class="mb-8 flex items-center gap-2">
-									<Button
-										aria-label={TEXT.BACK}
-										class="-ml-2"
-										onclick={() => showLevel(SettingsLevel.MAIN)}
-										size="icon"
-										variant="ghost"
-									>
-										<ChevronLeft class="size-icon-md" />
-									</Button>
-
-									<h3 class="text-title">{TEXT.ADVANCED}</h3>
-								</div>
-
-								{@render sectionsWithMenu()}
-							</div>
-						{/if}
+						<h3 class="text-title">{TEXT.ADVANCED}</h3>
 					</div>
 				{/if}
 
-				<div class="mt-8 border-t border-border/30 pt-6 pb-6 md:pb-0">
+		<SettingsChatMobileHeader
+			bind:this={mobileHeader}
+			class={mobileHeaderClass}
+			isActive={(section) => section.slug === activeSection?.slug}
+			onSectionChange={showSection}
+			sections={menuSections}
+		/>
+
+		<div bind:this={contentEl} class="mx-auto max-w-2xl flex-1 px-4 md:mt-4">
+			<div class="space-y-6 pt-3">
+				{@render sectionContent()}
+
+				<div class="mt-8 border-t border-border/30 pt-6 pb-6">
 					<p class="text-caption text-muted-foreground">
 						Settings are saved in browser's localStorage
 					</p>
@@ -378,21 +389,21 @@
 	</div>
 </div>
 
-{#snippet essentials()}
+{#snippet backToSettings()}
+	<Button class="mb-2 justify-start" onclick={() => showLevel(SettingsLevel.MAIN)} variant="ghost">
+		<ChevronLeft class="size-icon-md" />
+
+		{TEXT.BACK}
+	</Button>
+{/snippet}
+
+{#snippet essentials(fields: SettingsFieldConfig[])}
 	<SettingsChatEssentials
-		fields={sectionFields}
+		{fields}
 		{localConfig}
 		onConfigChange={handleConfigChange}
 		onThemeChange={handleThemeChange}
 	/>
-
-	{#if apiKeyRequired}
-		<SettingsChatFields
-			fields={SETTINGS_API_KEY_FIELDS}
-			{localConfig}
-			onConfigChange={handleConfigChange}
-		/>
-	{/if}
 {/snippet}
 
 {#snippet features()}
@@ -403,32 +414,44 @@
 	/>
 {/snippet}
 
-{#snippet sectionsWithMenu()}
-	<div class="flex flex-col md:flex-row md:gap-8">
-		<SettingsChatDesktopSidebar
-			isActive={(section) => section.slug === activeSection?.slug}
-			onSectionChange={showSection}
-			sections={menuSections}
-		/>
+{#snippet sectionContent()}
+	{#if activeSection}
+		<div class="min-w-0 space-y-10">
+			{#if activeSection.slug === SETTINGS_SECTION_SLUGS.GENERAL}
+				<SettingsGroup sub title={SETTINGS_SECTION_TITLES.DISPLAY}>
+					{@render essentials(displayFields)}
 
-		<SettingsChatMobileHeader
-			isActive={(section) => section.slug === activeSection?.slug}
-			onSectionChange={showSection}
-			sections={menuSections}
-		/>
+					{#if apiKeyRequired}
+						<SettingsChatFields
+							fields={SETTINGS_API_KEY_FIELDS}
+							{localConfig}
+							onConfigChange={handleConfigChange}
+						/>
+					{/if}
+				</SettingsGroup>
 
-		{#if activeSection}
-			<div class="min-w-0 flex-1 space-y-12">
-				{#if activeSection.slug === SETTINGS_SECTION_SLUGS.GENERAL}
-					<SettingsGroup sub title={activeSection.title}>
-						{@render essentials()}
+				{#if textFields.length > 0}
+					<SettingsGroup sub title={TEXT.SYSTEM_MESSAGE}>
+						{@render essentials(textFields)}
 					</SettingsGroup>
+				{/if}
 
 					<SettingsGroup sub title={TEXT.FEATURES}>
 						{@render features()}
 					</SettingsGroup>
-				{:else if activeSection.slug === SETTINGS_SECTION_SLUGS.TOOLS}
-					<SettingsMcpServers />
+
+					{#if textFields.length > 0}
+						<SettingsGroup sub title={TEXT.SYSTEM_MESSAGE}>
+							{@render essentials(textFields)}
+						</SettingsGroup>
+					{/if}
+				{:else if isSimpleMenu && activeSection.slug === SETTINGS_SECTION_SLUGS.VOICE}
+					<!-- the plain chat's Voice is the one choice most people make; the rest is in Advanced -->
+					<SettingsChatVoiceTab
+						fields={SETTINGS_VOICE_ESSENTIAL_FIELDS}
+						{localConfig}
+						onConfigChange={handleConfigChange}
+					/>
 				{:else if activeSection.slug === SETTINGS_SECTION_SLUGS.IMPORT_EXPORT}
 					<SettingsChatImportExportTab />
 				{:else}
@@ -456,22 +479,21 @@
 						</Collapsible.Root>
 					{/if}
 
-					{#if activeSection.slug === SETTINGS_SECTION_SLUGS.DEVELOPER}
-						<SettingsHuggingFaceAccount />
+				{#if activeSection.slug === SETTINGS_SECTION_SLUGS.DEVELOPER}
+					<SettingsHuggingFaceAccount />
 
-						<div class="flex justify-end gap-2">
-							<SettingsResetButton onReset={handleReset} />
+					<div class="flex justify-end gap-2">
+						<SettingsResetButton onReset={handleReset} />
 
-							<Button onclick={() => window.location.reload()} variant="outline">
-								<RefreshCw class="size-icon-md" />
-								Reload app
-							</Button>
-						</div>
-					{/if}
+						<Button onclick={() => window.location.reload()} variant="outline">
+							<RefreshCw class="size-icon-md" />
+							Reload app
+						</Button>
+					</div>
 				{/if}
-			</div>
-		{/if}
-	</div>
+			{/if}
+		</div>
+	{/if}
 {/snippet}
 
 {#snippet groups(entries: SettingsFieldGroup[], slug: string)}
