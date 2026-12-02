@@ -119,3 +119,13 @@ export enum BackgroundTasksServerEvent {
 	TASK_OUTPUT = 'task_output',
 	TASK_STARTED = 'task_started'
 }
+
+/** What became of a conversation's worktree when the conversation went. */
+export enum WorktreeRemoval {
+	/** It is not one git knows, or git failed: left as it was. */
+	FAILED = 'failed',
+	/** It holds changes or new files, so it stays rather than lose them. */
+	KEPT = 'kept',
+	/** It was clean, and is gone; its branch stays, with whatever was committed on it. */
+	REMOVED = 'removed'
+}

@@ -5,7 +5,7 @@
 	import * as DropdownMenu from '@ggml-org/llama-ui/ui/dropdown-menu';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
 	import { cn } from '@ggml-org/llama-ui/utils';
-	import { MessageSquare, Paperclip, Plus } from '@lucide/svelte';
+	import { Blocks, MessageSquare, Paperclip, Plus } from '@lucide/svelte';
 	import {
 		ATTACHMENT_FILE_ITEMS,
 		ATTACHMENT_MENU_TEXT,
@@ -15,11 +15,16 @@
 		MODALITY_ICONS
 	} from '#lib/constants/index.ts';
 	import { getChatFormActionsContext } from '#lib/contexts/index.ts';
-	import { AttachmentAction, AttachmentItemEnabledWhen, ModelModality } from '#lib/enums/index.ts';
+	import {
+		AttachmentAction,
+		AttachmentItemEnabledWhen,
+		ChatSidePanel,
+		ModelModality
+	} from '#lib/enums/index.ts';
 	import { useAttachmentMenu } from '#lib/hooks/use-attachment-menu.svelte.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
 	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
-	import { settingsStore } from '#lib/stores/index.ts';
+	import { chatSidePanelStore, settingsStore } from '#lib/stores/index.ts';
 	import type { Component } from 'svelte';
 
 	interface Props {
@@ -179,7 +184,18 @@
 				/>
 			{/if}
 
-			{#if mcpServersEnabled}
+			<!-- docked beside the chat, the MCP servers are switched there: the row only points at the
+			     card, which lights up, as the context dial does for its own -->
+			{#if mcpServersEnabled && chatSidePanelStore.isDocked(ChatSidePanel.MCP_SERVERS)}
+				<DropdownMenu.Item
+					class="flex cursor-pointer items-center gap-2"
+					onSelect={() => chatSidePanelStore.flash(ChatSidePanel.MCP_SERVERS)}
+				>
+					<Blocks class={ICON_CLASS_DEFAULT} />
+
+					<span>{ATTACHMENT_MENU_TEXT.MCP_SERVERS}</span>
+				</DropdownMenu.Item>
+			{:else if mcpServersEnabled}
 				<ChatFormActionAddMcpServersSubmenu />
 			{/if}
 		</DropdownMenu.Content>

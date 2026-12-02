@@ -127,7 +127,7 @@
 		});
 
 		return {
-			commitMessage: TEXT.commitMessage(trace.conv.name),
+			commitMessage: TEXT.commitMessage(trace.conv.title),
 			content: ConversationTransferService.serializeSessionToJsonl(trace),
 			path: ConversationTransferService.generateConversationFilename(trace.conv, trace.messages),
 			preview: buildTracePreview(trace)
@@ -220,6 +220,7 @@
 		onShared={() => toast.success(TEXT.SHARED)}
 		{scopes}
 		{sharedMessages}
-		subject={conversation ? TEXT.subject(conversation.name) : TEXT.SUBJECT_FALLBACK}
+		{signIn}
+		subject={conversation ? TEXT.subject(conversation.title) : TEXT.SUBJECT_FALLBACK}
 	/>
 {/if}

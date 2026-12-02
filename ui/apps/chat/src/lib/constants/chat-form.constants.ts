@@ -125,3 +125,7 @@ export const CHAT_SIDE_PANEL_MIN_VIEWPORT_PX = 1024;
 export const CHAT_SIDE_PANEL_DRAG_THRESHOLD_PX = 6;
 /** The side panel sliding in and out, and a popover dropped short of it gliding back. */
 export const CHAT_SIDE_PANEL_SLIDE_MS = 200;
+/** How long a side panel card's ground stays lit, fading, after its trigger under the form is clicked. */
+export const CHAT_SIDE_PANEL_FLASH_MS = 900;
+/** The tint that lights it: the text colour, faint, so it reads in either theme. */
+export const CHAT_SIDE_PANEL_FLASH_TINT = 'color-mix(in oklab, currentColor 14%, transparent)';

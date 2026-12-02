@@ -9,7 +9,7 @@ import { render } from 'vitest-browser-svelte';
 
 const PHONE = { height: 844, width: 390 };
 const DESKTOP = { height: 900, width: 1280 };
-const conversation: DatabaseConversation = {
+const conversation: DatabaseSession = {
 	currNode: null,
 	id: 'conv-1',
 	lastModified: Date.now(),
@@ -47,7 +47,7 @@ describe('conversation row on a phone', () => {
 
 	it('shows no three-dot trigger', async () => {
 		const screen = render(ConversationRowHarness, { conversation });
-		const row = screen.getByRole('button', { name: conversation.name });
+		const row = screen.getByRole('button', { name: conversation.title });
 
 		await row.hover();
 
@@ -57,7 +57,7 @@ describe('conversation row on a phone', () => {
 	it('opens the actions menu on a hold, without opening the chat', async () => {
 		const onSelect = vi.fn();
 		const screen = render(ConversationRowHarness, { conversation, onSelect });
-		const row = screen.getByRole('button', { name: conversation.name }).element();
+		const row = screen.getByRole('button', { name: conversation.title }).element();
 
 		touch(row, 'pointerdown');
 		await wait(ROW_LONG_PRESS_MS + 50);
@@ -70,7 +70,7 @@ describe('conversation row on a phone', () => {
 
 	it('treats a drift as a scroll, not a hold', async () => {
 		const screen = render(ConversationRowHarness, { conversation });
-		const row = screen.getByRole('button', { name: conversation.name }).element();
+		const row = screen.getByRole('button', { name: conversation.title }).element();
 
 		touch(row, 'pointerdown');
 		touch(row, 'pointermove', ROW_LONG_PRESS_SLOP_PX * 2);
@@ -82,7 +82,7 @@ describe('conversation row on a phone', () => {
 	it('opens the chat on a tap', async () => {
 		const onSelect = vi.fn();
 		const screen = render(ConversationRowHarness, { conversation, onSelect });
-		const row = screen.getByRole('button', { name: conversation.name }).element();
+		const row = screen.getByRole('button', { name: conversation.title }).element();
 
 		touch(row, 'pointerdown');
 		touch(row, 'pointerup');

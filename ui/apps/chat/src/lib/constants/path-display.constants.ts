@@ -12,6 +12,25 @@ import { UrlProtocol } from '#lib/enums/index.ts';
 export const CWD_CHANGED_PREFIX = 'Set working directory to ';
 export const CWD_CLEARED_TEXT = 'Working directory cleared';
 
+/**
+ * What follows the link when the session works in a worktree of its own, telling the model where
+ * it is: whose worktree it is (a second link), on which branch, and that the repository's own
+ * checkout is left alone. Parsed back by the UI, so its fixed words are kept here.
+ */
+export const CWD_WORKTREE_OF = ' This is a git worktree of ';
+export const CWD_WORKTREE_ON_BRANCH = ', made for this session on its own branch `';
+export const CWD_WORKTREE_SUFFIX =
+	'`. Your commands already run in it, with no need to change directory: work and commit there, and the checkout of the repository itself stays as it is.';
+/** The worktree part of the message: the repository's link, then its branch. */
+export const CWD_WORKTREE_REGEX =
+	/ This is a git worktree of \[file:\/\/([\s\S]*?)\]\(([\s\S]*?)\), made for this session on its own branch `([^`]+)`/;
+
+/** The UI's words for a session working in a worktree: the folder picked, then the worktree. */
+export const CWD_SET_LABEL = 'Set working directory to';
+export const CWD_WORKTREE_AT_LABEL = 'with worktree at';
+/** What a hover over the worktree's path adds: the session's branch. */
+export const CWD_WORKTREE_BRANCH_TOOLTIP = (branch: string): string => `Branch: ${branch}`;
+
 /** Trailing separator that marks a path as a directory. */
 export const DIRECTORY_PATH_SUFFIX = '/';
 

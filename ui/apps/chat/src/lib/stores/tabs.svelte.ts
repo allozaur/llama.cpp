@@ -118,7 +118,7 @@ export class TabsStore {
 	}
 
 	hrefFor(id: string): ResolvedPathname {
-		return id === NEW_CHAT_TAB_ID ? resolve(ROUTES.START) : RouterService.chat(id);
+		return id === NEW_CHAT_TAB_ID ? resolve(ROUTES.START) : RouterService.session(id);
 	}
 
 	/**

@@ -6,9 +6,9 @@
 	import { UI_DATA_ATTRS } from '#lib/constants/index.ts';
 
 	interface Props {
-		conversations: DatabaseConversation[];
+		conversations: DatabaseSession[];
 		messageCountMap?: Map<string, number>;
-		onOpen: (conversation: DatabaseConversation) => void;
+		onOpen: (conversation: DatabaseSession) => void;
 		onClose: () => void;
 		open?: boolean;
 	}
@@ -31,7 +31,7 @@
 
 	let filteredConversations = $derived(
 		conversations.filter((conv) => {
-			const name = conv.name || 'Untitled conversation';
+			const name = conv.title || 'Untitled conversation';
 
 			return name.toLowerCase().includes(searchQuery.toLowerCase());
 		})
@@ -85,8 +85,11 @@
 											onclick={() => onOpen(conv)}
 										>
 											<td class="p-3 text-body-sm">
-												<div class="max-w-68 truncate" title={conv.name || 'Untitled conversation'}>
-													{conv.name || 'Untitled conversation'}
+												<div
+													class="max-w-68 truncate"
+													title={conv.title || 'Untitled conversation'}
+												>
+													{conv.title || 'Untitled conversation'}
 												</div>
 											</td>
 

@@ -14,15 +14,7 @@
 	} from '#lib/constants/index.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
 	import { uiStore } from '#lib/stores/index.ts';
-	import type { Snippet } from 'svelte';
 	import { onMount } from 'svelte';
-
-	interface Props {
-		/** What the title row ends with: the card's reorder grip and its way out of the panel. */
-		action?: Snippet;
-	}
-
-	let { action }: Props = $props();
 
 	const toolsPanel = useToolsPanel();
 
@@ -41,14 +33,6 @@
 </script>
 
 <div class="flex flex-col gap-2">
-	<div class="flex items-center gap-2">
-		<span class="font-medium">{ATTACHMENT_MENU_TEXT.MCP_SERVERS}</span>
-
-		{#if action}
-			<span class="ml-auto flex shrink-0">{@render action()}</span>
-		{/if}
-	</div>
-
 	<!-- the rows reach out to the card's padding, so their icons stand under its title -->
 	<ul class="-mx-2 flex flex-col">
 		{#each mcpServers as group (group.key)}

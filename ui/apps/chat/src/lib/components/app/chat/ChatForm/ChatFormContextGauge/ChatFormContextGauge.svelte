@@ -67,6 +67,8 @@
 	// how far the grip has carried the popover from under the dial
 	let carried = $state({ x: 0, y: 0 });
 	const isCarried = $derived(chatSidePanelStore.drag?.panel === ChatSidePanel.CONTEXT);
+	// the breakdown is beside the chat already: the dial stays a reading and opens nothing over it
+	const isDocked = $derived(chatSidePanelStore.isDocked(ChatSidePanel.CONTEXT));
 
 	// a popover dropped at the side closes where it was let go; the next one opens under the dial
 	$effect.pre(() => {
@@ -111,7 +113,9 @@
 		</button>
 	{/if}
 {:else}
-	<Popover.Root bind:open={gaugePopup.open}>
+	<Popover.Root
+		bind:open={() => gaugePopup.open && !isDocked, (open) => (gaugePopup.open = open && !isDocked)}
+	>
 		<Popover.Trigger
 			bind:ref={triggerRef}
 			aria-label="Context usage"
@@ -120,6 +124,7 @@
 				'size-7 cursor-pointer rounded-full p-0',
 				className
 			)}
+			onclick={() => isDocked && chatSidePanelStore.flash(ChatSidePanel.CONTEXT)}
 		>
 			{@render dial('sm')}
 		</Popover.Trigger>
@@ -145,8 +150,7 @@
 			<!-- the popover keeps to the basics -->
 			<ContextGaugePanel basic>
 				{#snippet action()}
-					<!-- docked already, the card has only its own way back: the dial still opens the popover -->
-					{#if chatSidePanelStore.canDock && !chatSidePanelStore.isDocked(ChatSidePanel.CONTEXT)}
+					{#if chatSidePanelStore.canDock}
 						<ChatScreenSidePanelGrip
 							bind:offset={carried}
 							class="-my-1 -mr-1"

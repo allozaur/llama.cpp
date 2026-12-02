@@ -14,7 +14,6 @@
 		ChatAttachmentsList,
 		ChatFormActions,
 		ChatFormActionsRecording,
-		ChatFormBackgroundTasks,
 		ChatFormContextGauge,
 		ChatFormCurrentWorkingDirectory,
 		ChatFormInput,
@@ -24,6 +23,7 @@
 		ChatFormSystemMessageAttachment,
 		ChatFormSystemMessageChip,
 		ChatFormToolsPopover,
+		ChatFormWorktreeToggle,
 		ModelsSelector
 	} from '#lib/components/app/index.ts';
 	import {
@@ -58,7 +58,6 @@
 	} from '#lib/hooks/use-chat-form-voice.svelte.ts';
 	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
 	import {
-		backgroundTasksStore,
 		chatStore,
 		contextStatsStore,
 		conversationsStore,
@@ -79,6 +78,7 @@
 		parseClipboardContent,
 		uuid
 	} from '#lib/utils/index.ts';
+	import { page } from '$app/state';
 	import { onMount, tick, untrack } from 'svelte';
 	import type { ClassValue } from 'svelte/elements';
 	import { fly, slide } from 'svelte/transition';
@@ -100,8 +100,6 @@
 		isLoading?: boolean;
 		placeholder?: string;
 		showAddButton?: boolean;
-		/** List the conversation's background tasks under the form; one form on the page does. */
-		showBackgroundTasks?: boolean;
 		showModelSelector?: boolean;
 		/** Writing the system message: the form takes the system message's dashed, muted look. */
 		systemMode?: boolean;
@@ -139,7 +137,6 @@
 		onValueChange,
 		placeholder = 'Type a message...',
 		showAddButton = true,
-		showBackgroundTasks = false,
 		showModelSelector = true,
 		singleRow = false,
 		systemMode = false,
@@ -241,14 +238,8 @@
 	// the mode is the Computer's: without it, MCP servers' calls ask as in Auto
 	let showPermissionMode = $derived(conversationsStore.preferences.isComputerOn());
 	// the row keeps its room only for what shows in it: on a phone, where the model is in the form,
-	// that is the approvals, the background tasks or a custom system message
-	let rowHasAgentItems = $derived(
-		!modelControlsInForm ||
-			showPermissionMode ||
-			(showBackgroundTasks &&
-				backgroundTasksStore.available &&
-				backgroundTasksStore.tasks.length > 0)
-	);
+	// that is the approvals or a custom system message; background tasks live in the side panel
+	let rowHasAgentItems = $derived(!modelControlsInForm || showPermissionMode);
 	let rowExpanded = $derived((!agentRowHidden && rowHasAgentItems) || Boolean(systemMessageChip));
 	// how far the card rests below its place in plain chat: down into the agent row's room, to a
 	// small gap above the row's bottom, so the page's layout (and the messages) never change
@@ -1153,19 +1144,20 @@
 							onClose={pickers.handleWorkingDirectoryClose}
 							onOpen={pickers.handleWorkingDirectoryOpen}
 							showChip={showWorkingDirectoryChip}
+							worktree={conversationsStore.activeConversation?.worktree}
 						/>
 					</div>
+
+					<!-- a chat not started yet in a folder can still choose to work in a worktree of it -->
+					{#if showWorkingDirectoryChip && cwd && !page.params.id}
+						<div {...agentItem}>
+							<ChatFormWorktreeToggle {disabled} />
+						</div>
+					{/if}
 				{/if}
 
 				{#if systemMessageChip}
 					<ChatFormSystemMessageChip content={systemMessageChip} {disabled} />
-				{/if}
-
-				{#if showBackgroundTasks}
-					<!-- the shell tool's tasks running in the background, an agent control like the rest -->
-					<div {...agentItem}>
-						<ChatFormBackgroundTasks />
-					</div>
 				{/if}
 
 				<!-- across from the folder: the approvals while the Computer is on, the model and its

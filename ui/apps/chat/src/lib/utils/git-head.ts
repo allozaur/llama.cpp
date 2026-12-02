@@ -12,6 +12,8 @@ export interface GitHead {
 	isDetached: boolean;
 	/** The branch's name, or the commit's short id. */
 	label: string;
+	/** The folder is a linked worktree of the repository, not its main checkout. */
+	isWorktree?: boolean;
 }
 
 /** Reads the contents of a `HEAD` file; null when it is neither a branch ref nor a commit. */

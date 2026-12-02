@@ -34,7 +34,7 @@ export function resolveTabView(page: TabRoute, openTabs: string[]): TabView {
 	return {
 		activeId: resolveTabTarget(page),
 		fallbackHref: resolve(ROUTES.START),
-		hrefFor: (id) => (id === NEW_CHAT_TAB_ID ? resolve(ROUTES.START) : RouterService.chat(id)),
+		hrefFor: (id) => (id === NEW_CHAT_TAB_ID ? resolve(ROUTES.START) : RouterService.session(id)),
 		ids: openTabs
 	};
 }

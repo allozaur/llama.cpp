@@ -93,7 +93,7 @@ export { default as ContextMenuActions } from './ContextMenuActions.svelte';
  * - Handles conversation CRUD operations via conversationsStore
  *
  * **Navigation:**
- * - Click conversation to navigate to `/chat/[id]`
+ * - Click conversation to navigate to `/session/[id]` or `/chat/[id]`
  * - New chat button navigates to `/` (root)
  * - Active conversation highlighted based on route params
  *

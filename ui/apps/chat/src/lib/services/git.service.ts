@@ -50,8 +50,9 @@ export class GitService {
 
 			if (gitDir) {
 				const linked = await readText(gitDir + PATH_SEPARATOR + GIT_HEAD_FILE, signal);
+				const head = linked === null ? null : parseGitHead(linked);
 
-				return linked === null ? null : parseGitHead(linked);
+				return head && { ...head, isWorktree: true };
 			}
 
 			if (signal?.aborted) return null;

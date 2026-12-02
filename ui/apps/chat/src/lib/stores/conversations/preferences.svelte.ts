@@ -11,13 +11,16 @@
  * rows these options persist onto.
  */
 
-import { REASONING_EFFORT_DEFAULT_LOCALSTORAGE_KEY } from '#lib/constants/index.ts';
+import {
+	NEW_CHAT_CWD_LOCALSTORAGE_KEY,
+	REASONING_EFFORT_DEFAULT_LOCALSTORAGE_KEY
+} from '#lib/constants/index.ts';
 import { ReasoningEffort, ToolPermissionMode, ToolSource } from '#lib/enums/index.ts';
 import { DatabaseService } from '#lib/services/database.service.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { permissionsStore } from '#lib/stores/permissions.svelte.ts';
 import { toolsStore } from '#lib/stores/tools.svelte.ts';
-import type { DatabaseConversation, ToolEntry, ToolGroup } from '#lib/types/index.ts';
+import type { DatabaseSession, ToolEntry, ToolGroup } from '#lib/types/index.ts';
 
 /** Load reasoning effort default from localStorage, DEFAULT defers to the server */
 function loadReasoningEffortDefault(): ReasoningEffort {
@@ -29,6 +32,29 @@ function loadReasoningEffortDefault(): ReasoningEffort {
 		return (raw as ReasoningEffort) || ReasoningEffort.DEFAULT;
 	} catch {
 		return ReasoningEffort.DEFAULT;
+	}
+}
+
+/** The working directory a new chat starts in: the one last picked on the new-chat screen. */
+function loadNewChatCwd(): string | null {
+	if (typeof globalThis.localStorage === 'undefined') return null;
+
+	try {
+		return localStorage.getItem(NEW_CHAT_CWD_LOCALSTORAGE_KEY) || null;
+	} catch {
+		return null;
+	}
+}
+
+/** Keeps the new-chat screen's pick for the next new chat; clearing it there forgets it. */
+function saveNewChatCwd(cwd: string | null): void {
+	if (typeof globalThis.localStorage === 'undefined') return;
+
+	try {
+		if (cwd) localStorage.setItem(NEW_CHAT_CWD_LOCALSTORAGE_KEY, cwd);
+		else localStorage.removeItem(NEW_CHAT_CWD_LOCALSTORAGE_KEY);
+	} catch {
+		// storage unavailable: the pick lasts for this page only
 	}
 }
 
@@ -45,9 +71,9 @@ function saveReasoningEffortDefault(effort: ReasoningEffort): void {
  * conversationsStore implements this structurally.
  */
 export interface ConversationsPreferencesHost {
-	activeConversation: DatabaseConversation | null;
-	conversations: DatabaseConversation[];
-	applyConversationUpdate(id: string, updates: Partial<DatabaseConversation>): void;
+	activeConversation: DatabaseSession | null;
+	conversations: DatabaseSession[];
+	applyConversationUpdate(id: string, updates: Partial<DatabaseSession>): void;
 }
 
 /**
@@ -55,7 +81,7 @@ export interface ConversationsPreferencesHost {
  * defaults when there is no conversation. An existing row with an unset
  * field has an empty policy, not a fallback to defaults.
  */
-function buildDisabledTools(conv: DatabaseConversation | null): Set<string> {
+function buildDisabledTools(conv: DatabaseSession | null): Set<string> {
 	return new Set(conv ? (conv.disabledTools ?? []) : [...toolsStore.disabledTools]);
 }
 
@@ -64,7 +90,7 @@ function buildDisabledTools(conv: DatabaseConversation | null): Set<string> {
  * global defaults when there is no conversation. An existing row with an
  * unset field has an empty policy, not a fallback to defaults.
  */
-function buildDisabledToolCategories(conv: DatabaseConversation | null): Set<ToolSource> {
+function buildDisabledToolCategories(conv: DatabaseSession | null): Set<ToolSource> {
 	return new Set(
 		conv ? (conv.disabledToolCategories ?? []) : [...toolsStore.disabledToolCategories]
 	);
@@ -75,10 +101,11 @@ export class ConversationPreferences {
 	 * Working directory picked on the empty new-chat screen, before any
 	 * conversation exists. Consumed by `chatStore.sendMessage()`, which
 	 * records it into chat history as a synthetic message on first send.
-	 * Cleared by `loadConversation` and `clearActiveConversation` so a
-	 * stale pick can't bleed onto an unrelated chat.
+	 * Dropped by `loadConversation` so it can't bleed onto an unrelated chat, and
+	 * back from storage on the next new-chat screen: every new chat starts in the
+	 * folder last picked there, until it is cleared there.
 	 */
-	pendingCwd = $state<string | null>(null);
+	pendingCwd = $state<string | null>(loadNewChatCwd());
 
 	/**
 	 * Group the chat about to start goes into, picked before any conversation
@@ -204,7 +231,7 @@ export class ConversationPreferences {
 	/** Reload persisted defaults, e.g. when the active conversation is cleared. */
 	resetPending(): void {
 		this.pendingReasoningEffort = loadReasoningEffortDefault();
-		this.pendingCwd = null;
+		this.pendingCwd = loadNewChatCwd();
 	}
 
 	// Working Directory
@@ -225,6 +252,7 @@ export class ConversationPreferences {
 		// No chat yet - buffer for the first chat the user creates.
 		if (!this.host.activeConversation) {
 			this.pendingCwd = trimmed ?? null;
+			saveNewChatCwd(this.pendingCwd);
 
 			return;
 		}
@@ -235,7 +263,7 @@ export class ConversationPreferences {
 			cwd: trimmed
 		});
 
-		await DatabaseService.updateConversation(id, {
+		await DatabaseService.updateSession(id, {
 			cwd: trimmed
 		});
 
@@ -261,13 +289,13 @@ export class ConversationPreferences {
 			reasoningEffort: effort
 		});
 
-		await DatabaseService.updateConversation(this.host.activeConversation.id, {
+		await DatabaseService.updateSession(this.host.activeConversation.id, {
 			reasoningEffort: effort
 		});
 	}
 
 	async toggleCategory(source: ToolSource): Promise<void> {
-		const conv: DatabaseConversation | null = this.host.activeConversation;
+		const conv: DatabaseSession | null = this.host.activeConversation;
 
 		if (!conv) {
 			toolsStore.toggleCategory(source);
@@ -297,7 +325,7 @@ export class ConversationPreferences {
 	}
 
 	async toggleTool(key: string): Promise<void> {
-		const conv: DatabaseConversation | null = this.host.activeConversation;
+		const conv: DatabaseSession | null = this.host.activeConversation;
 
 		if (!conv) {
 			toolsStore.toggleTool(key);
@@ -322,7 +350,7 @@ export class ConversationPreferences {
 
 		this.host.applyConversationUpdate(conv.id, { disabledToolCategories });
 
-		await DatabaseService.updateConversation(conv.id, { disabledToolCategories });
+		await DatabaseService.updateSession(conv.id, { disabledToolCategories });
 	}
 
 	private async persistDisabledTools(disabled: Set<string>): Promise<void> {
@@ -334,6 +362,6 @@ export class ConversationPreferences {
 
 		this.host.applyConversationUpdate(conv.id, { disabledTools });
 
-		await DatabaseService.updateConversation(conv.id, { disabledTools });
+		await DatabaseService.updateSession(conv.id, { disabledTools });
 	}
 }

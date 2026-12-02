@@ -237,8 +237,8 @@ export { default as ChatFormInput } from './ChatForm/ChatFormInput/ChatFormInput
  * synthetic "Set working directory to ..." user message into chat history
  * and is enforced on tool calls via the `x-tool-cwd` request header.
  */
-export { default as ChatFormBackgroundTasks } from './ChatForm/ChatFormBackgroundTasks/ChatFormBackgroundTasks.svelte';
 export { default as ChatFormCurrentWorkingDirectory } from './ChatForm/ChatFormCurrentWorkingDirectory/ChatFormCurrentWorkingDirectory.svelte';
+export { default as ChatFormWorktreeToggle } from './ChatForm/ChatFormCurrentWorkingDirectory/ChatFormWorktreeToggle.svelte';
 
 /** The tools panel the + menu's Tools row opens under the chat form, as wide as it. */
 export { default as ChatFormToolsPopover } from './ChatForm/ChatFormTools/ChatFormToolsPopover.svelte';
@@ -613,6 +613,7 @@ export { default as ChatScreenForm } from './ChatScreen/ChatScreenForm.svelte';
  * Rendered inside ChatScreen when `serverError` store has a value.
  */
 export { default as ChatScreenServerError } from './ChatScreen/ChatScreenServerError.svelte';
+export { default as ChatScreenSessionUnavailable } from './ChatScreen/ChatScreenSessionUnavailable.svelte';
 
 /**
  * Stream resume status indicator. Shows a small "Reconnecting to the stream..."

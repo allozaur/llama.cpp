@@ -90,7 +90,8 @@ import {
 	executeBrowserInfoTool,
 	executeGetDatetimeTool,
 	isAbortError,
-	throwIfAborted
+	throwIfAborted,
+	toolCwdOf
 } from '#lib/utils/index.ts';
 import { toolResultMediaParts } from '#lib/utils/media-content-parts.ts';
 import { SvelteMap } from 'svelte/reactivity';
@@ -512,7 +513,7 @@ class AgenticStore {
 			callbacks.updateToolResultMessage
 		) {
 			const args = this.parseToolArguments(toolCall.function.arguments);
-			const cwd = conversationsStore.activeConversation?.cwd;
+			const cwd = toolCwdOf(conversationsStore.activeConversation);
 
 			// the first update creates the result message, so the output shows live
 			context.update('');
@@ -560,7 +561,7 @@ class AgenticStore {
 
 		if (toolSource === ToolSource.SERVER) {
 			const args = this.parseToolArguments(toolCall.function.arguments);
-			const cwd = conversationsStore.activeConversation?.cwd;
+			const cwd = toolCwdOf(conversationsStore.activeConversation);
 
 			return ToolsService.executeTool(toolName, args, signal, cwd, conversationId);
 		}
@@ -584,7 +585,7 @@ class AgenticStore {
 						vision: modelsStore.props.modelSupportsVision(effectiveModel)
 					},
 					signal,
-					conversationsStore.activeConversation?.cwd
+					toolCwdOf(conversationsStore.activeConversation)
 				);
 			}
 
@@ -767,7 +768,7 @@ class AgenticStore {
 							event.toolCall.id,
 							event.content,
 							undefined,
-							conversationsStore.activeConversation?.cwd
+							toolCwdOf(conversationsStore.activeConversation)
 						);
 
 						streamedResults.set(event.toolCall.id, {

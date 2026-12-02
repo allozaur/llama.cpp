@@ -17,16 +17,16 @@ const AWAY = 'archived';
 const AWAY_PINNED = 'pinned-away';
 
 /** A loose chat, one filed away, and one that is both filed away and pinned. */
-function conversations(): DatabaseConversation[] {
+function conversations(): DatabaseSession[] {
 	return [
-		{ currNode: null, id: LOOSE, lastModified: 3000, name: 'A chat left in the list' },
-		{ archived: true, currNode: null, id: AWAY, lastModified: 2000, name: 'A chat filed away' },
+		{ currNode: null, id: LOOSE, lastModified: 3000, title: 'A chat left in the list' },
+		{ archived: true, currNode: null, id: AWAY, lastModified: 2000, title: 'A chat filed away' },
 		{
 			archived: true,
 			currNode: null,
 			id: AWAY_PINNED,
 			lastModified: 1000,
-			name: 'A pinned chat filed away',
+			title: 'A pinned chat filed away',
 			pinned: true
 		}
 	];
