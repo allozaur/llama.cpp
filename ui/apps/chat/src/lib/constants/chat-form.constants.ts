@@ -97,12 +97,15 @@ export const CHAT_FORM_EASE_OUT = 'cubic-bezier(0.32, 0.72, 0, 1)';
 /** The model and its gauge fading out of one place, in the form or under it, before they move. */
 export const CHAT_FORM_CONTROLS_FADE_MS = 200;
 
+/** How far a finger may move between down and up for a tap outside a phone's form to rest it. */
+export const CHAT_FORM_OUTSIDE_TAP_SLOP_PX = 10;
+
 /**
- * How long a phone's form stays open after a press on one of its controls with no click to end
- * it. iOS takes the focus from the editor between the press and its click: resting then would
- * take the pressed control away before the click reached it.
+ * What is drawn outside the chat form but belongs to what it opened: a tap in a drawer, a dialog
+ * or a menu is not a tap outside the form.
  */
-export const CHAT_FORM_PRESS_HOLD_MS = 700;
+export const CHAT_FORM_OVERLAY_SELECTOR =
+	'[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [data-slot$="-overlay"]';
 
 /** The room under the form opening for the agent controls, or closing after them. */
 export const CHAT_FORM_CONTROLS_GROW_MS = 320;

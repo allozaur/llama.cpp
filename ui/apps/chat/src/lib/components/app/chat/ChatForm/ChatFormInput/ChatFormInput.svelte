@@ -122,6 +122,11 @@
 		editor?.focus();
 	}
 
+	/** Focus a touch asked for: on a phone too, where it raises the keyboard. */
+	export function focusForTouch() {
+		editor?.focus();
+	}
+
 	/** The element that sets the editor's height. */
 	export function getBox() {
 		return box;

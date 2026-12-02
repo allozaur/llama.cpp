@@ -59,6 +59,8 @@
 		};
 		/** The model picker is open: a phone's form keeps its controls while it is. */
 		isModelSelectorOpen?: boolean;
+		/** Takes the focus when a phone's model picker closes. */
+		onModelSelectorCloseFocus?: () => void;
 		showAddButton?: boolean;
 		showModelSelector?: boolean;
 		/** Draws the context gauge and model selector here; off when the form shows them below. */
@@ -85,6 +87,7 @@
 		disabled = false,
 		inline = false,
 		isLoading = false,
+		isModelSelectorOpen = $bindable(false),
 		isReasoning = false,
 		isSendWaiting = false,
 		isVoiceRefining = false,
@@ -93,13 +96,13 @@
 		onFilesSelect,
 		onFileUpload,
 		onMicClick,
+		onModelSelectorCloseFocus,
 		onStop,
 		onSystemModeExit,
 		onSystemPromptClick,
 		onToolsClick,
 		onWorkingDirectoryChange,
 		onWorkingDirectoryClick,
-		isModelSelectorOpen = $bindable(false),
 		showAddButton = true,
 		showModelControls = true,
 		showModelSelector = true,
@@ -137,8 +140,6 @@
 	});
 
 	let selectorModelRef: ModelsSelector | undefined = $state(undefined);
-	// the model controls are on their way in: waiting out their delay, or fading
-	let isModelControlsComingIn = $state(false);
 
 	export function openModelSelector() {
 		selectorModelRef?.open();
@@ -244,13 +245,7 @@
 				easing: cubicInOut
 			}}
 			out:fade={{ duration: CHAT_FORM_CONTROLS_FADE_MS, easing: cubicInOut }}
-			class={[
-				'flex items-center gap-0.5 md:mr-2 md:gap-1.5',
-				// not yet seen, they take no tap: the one that opened the form would land on them
-				isModelControlsComingIn && 'pointer-events-none'
-			]}
-			onintroend={() => (isModelControlsComingIn = false)}
-			onintrostart={() => (isModelControlsComingIn = true)}
+			class="flex items-center gap-0.5 md:mr-2 md:gap-1.5"
 		>
 			{#if showModelSelector}
 				<!-- the reasoning effort sits in the model picker, under the models -->
@@ -259,6 +254,7 @@
 					bind:this={selectorModelRef}
 					{disabled}
 					forceForegroundText
+					onCloseFocus={onModelSelectorCloseFocus}
 					showReasoning
 					useGlobalSelection
 				/>

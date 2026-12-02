@@ -23,7 +23,6 @@
 		ChatFormSystemMessageAttachment,
 		ChatFormSystemMessageChip,
 		ChatFormToolsPopover,
-		ChatFormWorktreeToggle,
 		ModelsSelector
 	} from '#lib/components/app/index.ts';
 	import {
@@ -32,10 +31,11 @@
 		CHAT_FORM_CONTROLS_GROW_MS,
 		CHAT_FORM_CONTROLS_SWAP_MS,
 		CHAT_FORM_INSTALLED_APP_PLAIN_DROP_PX,
+		CHAT_FORM_OUTSIDE_TAP_SLOP_PX,
+		CHAT_FORM_OVERLAY_SELECTOR,
 		CHAT_FORM_PHONE_REST_INSET_CLASS,
 		CHAT_FORM_PHONE_REST_LIFT_PX,
 		CHAT_FORM_PLAIN_GAP_PX,
-		CHAT_FORM_PRESS_HOLD_MS,
 		CHAT_FORM_RESIZE_MS,
 		CHAT_FORM_ROW_HEIGHT_PX,
 		CHAT_FORM_SINGLE_ROW_MAX_TEXT_LINES,
@@ -482,45 +482,103 @@
 	// A phone's form is the two rows, but in a chat it rests as one, without the model, until it
 	// is touched: the messages get the room. A new chat has the two rows from the start
 	let isFocusWithin = $state(false);
-	// the model picker's drawer takes the focus out of the form: resting then would take the
-	// selector, and the drawer with it, off the page
+	let formEl: HTMLFormElement | undefined = $state();
+	// A phone's form in a chat rests as one row and opens into two. Taps decide which, not the
+	// focus: a tap in the form (or the focus arriving there) opens it, and only a tap elsewhere on
+	// the page rests it again. iOS drops the editor's focus when one of the form's buttons is
+	// tapped, before the click: a form that rested with the focus took that button away first
+	let isOpenedOnPhone = $state(false);
+	// the model picker's drawer hangs off the selector in the open form
 	let isModelSelectorOpen = $state(false);
-	// a press on one of the form's controls, until its click: iOS takes the focus from the editor
-	// in between, and a form resting then would take the pressed control away before the click
-	const FORM_CONTROL_SELECTOR = 'button';
-
-	let isPressWithin = $state(false);
-	let pressHoldTimer: ReturnType<typeof setTimeout> | undefined;
 	let restsOnPhone = $derived(
-		deviceStore.isMobile &&
-			Boolean(page.params.id) &&
-			!isFocusWithin &&
-			!isModelSelectorOpen &&
-			!isPressWithin
+		deviceStore.isMobile && Boolean(page.params.id) && !isOpenedOnPhone && !isModelSelectorOpen
 	);
 
-	function handlePressStart(event: PointerEvent) {
-		// only an open form is held open, and only by a press on one of its buttons: a press on the
-		// resting row, or on the editor, opens the form by its focus as before
-		if (!deviceStore.isMobile || restsOnPhone) return;
+	// the picker takes the editor's focus, and the keyboard with it, and gives both back when it
+	// closes: a model is picked in the middle of writing
+	let refocusAfterModelSelector = false;
 
-		if (!(event.target instanceof Element) || !event.target.closest(FORM_CONTROL_SELECTOR)) return;
+	$effect(() => {
+		if (!deviceStore.isMobile) return;
 
-		clearTimeout(pressHoldTimer);
-		isPressWithin = true;
-		// a press that ends in no click (a scroll, a drag) lets go by itself
-		pressHoldTimer = setTimeout(() => (isPressWithin = false), CHAT_FORM_PRESS_HOLD_MS);
+		if (isModelSelectorOpen) {
+			const active = document.activeElement;
+
+			refocusAfterModelSelector =
+				active instanceof HTMLElement && Boolean(formEl?.contains(active));
+
+			// the keyboard would stand over the drawer
+			if (refocusAfterModelSelector) (active as HTMLElement).blur();
+
+			return;
+		}
+
+		// at once, while the tap that closed the picker still counts: iOS raises the keyboard only
+		// for a focus that a touch asked for
+		restoreFocusAfterModelSelector();
+	});
+
+	/** Also what the picker's drawer focuses on closing, in place of its trigger. */
+	function restoreFocusAfterModelSelector() {
+		if (refocusAfterModelSelector && isOpenedOnPhone) inputRef?.focusForTouch();
 	}
 
-	/** The click has run its handlers: what it opened holds the form by now. */
-	function handlePressEnd() {
-		if (!isPressWithin) return;
+	/** A tap in the resting row that reached no field still opens the form and its keyboard. */
+	function handleFormClick() {
+		if (!deviceStore.isMobile || isOpenedOnPhone) return;
 
-		clearTimeout(pressHoldTimer);
-		void tick().then(() => (isPressWithin = false));
+		isOpenedOnPhone = true;
+
+		if (!formEl?.contains(document.activeElement)) inputRef?.focusForTouch();
 	}
 
-	$effect(() => () => clearTimeout(pressHoldTimer));
+	// a tap outside the form rests it: one that ended where it began, so not a scroll, and not in
+	// a drawer, dialog or menu, which are drawn outside the form but belong to what it opened
+	$effect(() => {
+		if (!deviceStore.isMobile || !isOpenedOnPhone) return;
+
+		let start: { x: number; y: number } | null = null;
+
+		const isOutside = (target: EventTarget | null) =>
+			target instanceof Element &&
+			!formEl?.contains(target) &&
+			!target.closest(CHAT_FORM_OVERLAY_SELECTOR);
+		const handleDown = (event: PointerEvent) => {
+			start = isOutside(event.target) ? { x: event.clientX, y: event.clientY } : null;
+		};
+		const handleUp = (event: PointerEvent) => {
+			const from = start;
+
+			start = null;
+
+			if (!from) return;
+
+			const moved = Math.hypot(event.clientX - from.x, event.clientY - from.y);
+
+			if (moved > CHAT_FORM_OUTSIDE_TAP_SLOP_PX) return;
+
+			isOpenedOnPhone = false;
+
+			// the keyboard goes with the form
+			if (
+				document.activeElement instanceof HTMLElement &&
+				formEl?.contains(document.activeElement)
+			) {
+				document.activeElement.blur();
+			}
+		};
+		const handleCancel = () => (start = null);
+
+		document.addEventListener('pointerdown', handleDown, true);
+		document.addEventListener('pointerup', handleUp, true);
+		document.addEventListener('pointercancel', handleCancel, true);
+
+		return () => {
+			document.removeEventListener('pointerdown', handleDown, true);
+			document.removeEventListener('pointerup', handleUp, true);
+			document.removeEventListener('pointercancel', handleCancel, true);
+		};
+	});
 	let canBeSingleRow = $derived(
 		singleRow &&
 			(!deviceStore.isMobile || restsOnPhone) &&
@@ -859,16 +917,15 @@
 	// the audio set-up takes a moment, so it is made while the message is being written;
 	// it asks for no microphone, so the browser shows no recording indicator
 	function handleFocusOut(event: FocusEvent) {
-		const form = event.currentTarget as HTMLElement;
-
 		// focus moving between the form's own controls keeps it open
-		if (!(event.relatedTarget instanceof Node) || !form.contains(event.relatedTarget)) {
+		if (!(event.relatedTarget instanceof Node) || !formEl?.contains(event.relatedTarget)) {
 			isFocusWithin = false;
 		}
 	}
 
 	function handleFocusIn(event: FocusEvent) {
 		isFocusWithin = true;
+		isOpenedOnPhone = true;
 
 		if (voice.showButton && !voice.isActive) warmUpVoiceCapture();
 
@@ -947,7 +1004,10 @@
 
 <ChatFormInputFileInputInvisible bind:this={fileInputRef} onFileSelect={handleFileSelect} />
 
+<!-- the click is a phone's tap that opens the resting form; a keyboard reaches the editor itself -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <form
+	bind:this={formEl}
 	style:--chat-form-card-drop="{shownCardDrop}px"
 	class={[
 		// one flex column in both states, so expanding changes only sizes, which ease
@@ -958,10 +1018,9 @@
 			'max-h-[calc(100dvh-var(--chat-tabs-offset,0px)-var(--chat-form-padding-top)-2rem)] max-md:max-h-dvh',
 		className
 	]}
-	onclick={handlePressEnd}
+	onclick={handleFormClick}
 	onfocusin={handleFocusIn}
 	onfocusout={handleFocusOut}
-	onpointerdown={handlePressStart}
 	onsubmit={(event) => {
 		event.preventDefault();
 		void submit();
@@ -1208,6 +1267,9 @@
 							onFileUpload={handleFileUpload}
 							onFilesSelect={handleFileSelect}
 							onMicClick={handleMicClick}
+							onModelSelectorCloseFocus={deviceStore.isMobile
+								? restoreFocusAfterModelSelector
+								: undefined}
 							{onStop}
 							onSystemModeExit={systemMode ? onSystemModeExit : undefined}
 							onSystemPromptClick={() =>
@@ -1243,7 +1305,6 @@
 			{disabled}
 			readOnly={agentControls}
 			{showPermissionMode}
-			showWorktreeToggle={showWorkingDirectory && Boolean(cwd) && !page.params.id}
 		/>
 	{/if}
 
@@ -1300,16 +1361,10 @@
 							onClose={pickers.handleWorkingDirectoryClose}
 							onOpen={pickers.handleWorkingDirectoryOpen}
 							showChip={showWorkingDirectoryChip}
+							showWorktreeToggle={!page.params.id}
 							worktree={conversationsStore.activeConversation?.worktree}
 						/>
 					</div>
-
-					<!-- a chat not started yet in a folder can still choose to work in a worktree of it -->
-					{#if showWorkingDirectoryChip && cwd && !page.params.id}
-						<div {...agentItem}>
-							<ChatFormWorktreeToggle {disabled} />
-						</div>
-					{/if}
 				{/if}
 
 				{#if systemMessageChip}

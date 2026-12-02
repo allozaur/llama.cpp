@@ -84,6 +84,8 @@
 		isEmpty?: boolean;
 		/** Loaded models, leading the All models page. */
 		loadedItems?: ModelItem[];
+		/** Takes the focus when the sheet closes, in place of the trigger it would go back to. */
+		onCloseFocus?: () => void;
 		onOpenChange?: (open: boolean) => void;
 		onSearchChange?: (value: string) => void;
 		onSearchKeyDown?: (event: KeyboardEvent) => void;
@@ -108,6 +110,7 @@
 		highlightedId = null,
 		isEmpty = false,
 		loadedItems = [],
+		onCloseFocus,
 		onOpenChange,
 		onSearchChange,
 		onSearchKeyDown,
@@ -638,6 +641,12 @@
 			SHEET_CONTENT_CLASS,
 			uiStore.isModelDetailsOpen && 'z-40'
 		]}
+		onCloseAutoFocus={(event) => {
+			if (!onCloseFocus) return;
+
+			event.preventDefault();
+			onCloseFocus();
+		}}
 		onOpenAutoFocus={(event) => event.preventDefault()}
 		overlayClass={uiStore.isModelDetailsOpen ? 'z-40' : undefined}
 		style="--sheet-foot: {footHeight}px"
