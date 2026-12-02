@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button } from '@ggml-org/llama-ui/ui/button';
-	import { ChevronLeft, ChevronRight, RefreshCw } from '@lucide/svelte';
+	import * as Collapsible from '@ggml-org/llama-ui/ui/collapsible';
+	import { ChevronDown, ChevronLeft, ChevronRight, RefreshCw } from '@lucide/svelte';
 	import {
 		SettingsChatDesktopSidebar,
 		SettingsChatEssentials,
@@ -36,6 +37,7 @@
 
 	const TEXT = {
 		ADVANCED: 'Advanced settings',
+		ADVANCED_GROUPS: 'Advanced',
 		ADVANCED_NOTE:
 			'Every other setting, by topic: the composer, messages, models, the agent, voice and developer options.',
 		ADVANCED_OPEN: 'Open',
@@ -117,6 +119,16 @@
 	let activeGroups = $derived(
 		advancedSections.find((section) => section.slug === activeSection?.slug)?.groups ?? []
 	);
+
+	// with every section at hand, a section's rarely changed groups wait folded under Advanced;
+	// the plain chat's sections are the advanced settings already, so they list every group
+	let plainGroups = $derived(
+		showsAllSections ? activeGroups.filter((group) => !group.isAdvanced) : activeGroups
+	);
+	let foldedGroups = $derived(
+		showsAllSections ? activeGroups.filter((group) => group.isAdvanced) : []
+	);
+	let showFolded = $state(false);
 
 	function registrySections(slug: string): SettingsSection[] {
 		return SETTINGS_CHAT_SECTIONS.filter((section) => section.slug === slug);
@@ -396,23 +408,29 @@
 				{:else if activeSection.slug === SETTINGS_SECTION_SLUGS.IMPORT_EXPORT}
 					<SettingsChatImportExportTab />
 				{:else}
-					{#each activeGroups as group (group.title)}
-						<SettingsGroup sub title={group.title}>
-							{#if activeSection.slug === SETTINGS_SECTION_SLUGS.VOICE}
-								<SettingsChatVoiceTab
-									fields={group.fields}
-									{localConfig}
-									onConfigChange={handleConfigChange}
-								/>
-							{:else}
-								<SettingsChatFields
-									fields={group.fields}
-									{localConfig}
-									onConfigChange={handleConfigChange}
-								/>
-							{/if}
-						</SettingsGroup>
-					{/each}
+					{@render groups(plainGroups, activeSection.slug)}
+
+					{#if foldedGroups.length > 0}
+						<Collapsible.Root bind:open={showFolded}>
+							<Collapsible.Trigger
+								class="flex items-center gap-1 text-label text-muted-foreground hover:text-foreground"
+							>
+								{#if showFolded}
+									<ChevronDown class="size-icon-sm" />
+								{:else}
+									<ChevronRight class="size-icon-sm" />
+								{/if}
+
+								{TEXT.ADVANCED_GROUPS}
+							</Collapsible.Trigger>
+
+							<Collapsible.Content>
+								<div class="space-y-12 pt-8">
+									{@render groups(foldedGroups, activeSection.slug)}
+								</div>
+							</Collapsible.Content>
+						</Collapsible.Root>
+					{/if}
 
 					{#if activeSection.slug === SETTINGS_SECTION_SLUGS.DEVELOPER}
 						<SettingsHuggingFaceAccount />
@@ -430,4 +448,24 @@
 			</div>
 		{/if}
 	</div>
+{/snippet}
+
+{#snippet groups(entries: SettingsFieldGroup[], slug: string)}
+	{#each entries as group (group.title)}
+		<SettingsGroup sub title={group.title}>
+			{#if slug === SETTINGS_SECTION_SLUGS.VOICE}
+				<SettingsChatVoiceTab
+					fields={group.fields}
+					{localConfig}
+					onConfigChange={handleConfigChange}
+				/>
+			{:else}
+				<SettingsChatFields
+					fields={group.fields}
+					{localConfig}
+					onConfigChange={handleConfigChange}
+				/>
+			{/if}
+		</SettingsGroup>
+	{/each}
 {/snippet}
