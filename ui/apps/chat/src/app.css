@@ -27,6 +27,9 @@
 	--corner-control-top: calc(1rem + var(--safe-area-top));
 	/* where a phone page's title starts: a row below the corner controls */
 	--page-top: calc(var(--corner-control-top) + 3.75rem);
+	/* how far the desktop sidebar and the chat screen's side panel stand from the window's edges, and
+	   the side panel's cards from one another */
+	--sidebar-inset: 0.625rem;
 	/* expanded desktop sidebar width (SIDEBAR_DEFAULT_WIDTH), overridden once the user drags its edge */
 	--sidebar-width: 20rem;
 	/* the chat screen's side panel, as wide as the sidebar until its own edge is dragged */

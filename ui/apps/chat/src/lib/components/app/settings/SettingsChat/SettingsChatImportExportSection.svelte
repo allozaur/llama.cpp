@@ -29,7 +29,7 @@
 		buttonVariant?: ButtonVariant;
 		buttonClass?: string;
 		wrapperClass?: string;
-		summary?: { show: boolean; verb: string; items: DatabaseConversation[] };
+		summary?: { show: boolean; verb: string; items: DatabaseSession[] };
 	} = $props();
 
 	let sectionButtonClass = $derived(buttonClass ?? 'justify-start justify-self-start md:w-auto');
@@ -37,7 +37,7 @@
 	let isDestructive = $derived(buttonVariant === 'destructive');
 </script>
 
-{#snippet summaryList(summary: { verb: string; items: DatabaseConversation[] })}
+{#snippet summaryList(summary: { verb: string; items: DatabaseSession[] })}
 	<h5 class="mb-2 text-label">
 		{summary.verb}
 		{summary.items.length} conversation{summary.items.length === 1 ? '' : 's'}
@@ -45,7 +45,7 @@
 
 	<ul class="space-y-1 text-body-sm text-muted-foreground">
 		{#each summary.items.slice(0, 10) as conv (conv.id)}
-			<li class="truncate">• {conv.name || 'Untitled conversation'}</li>
+			<li class="truncate">• {conv.title || 'Untitled conversation'}</li>
 		{/each}
 
 		{#if summary.items.length > 10}

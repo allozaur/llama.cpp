@@ -9,6 +9,7 @@
 	} from '#lib/components/app/index.ts';
 	import {
 		CHAT_TABS_MAX_WIDTH,
+		CHAT_TABS_TOP_CLASS,
 		NEW_CHAT_LABEL,
 		NEW_CHAT_TAB_ID,
 		SHORTCUT_CLOSE_TAB,
@@ -40,7 +41,7 @@
 				conversation,
 				href: view.hrefFor(id),
 				id,
-				name: conversation?.name ?? UNNAMED_CHAT_LABEL
+				name: conversation?.title ?? UNNAMED_CHAT_LABEL
 			};
 		})
 	);
@@ -151,7 +152,8 @@
 <nav
 	aria-label="Open conversations"
 	class={[
-		'group sticky pl-1 top-0 z-10 hidden md:block chat-top-fade transition-[padding] duration-200 ease-in-out pt-3.25',
+		'group sticky pl-1 top-0 z-10 hidden md:block chat-top-fade transition-[padding] duration-200 ease-in-out',
+		CHAT_TABS_TOP_CLASS,
 		uiStore.isSidebarExpanded
 			? CHAT_TABS_MAX_WIDTH.EXPANDED_SIDEBAR
 			: CHAT_TABS_MAX_WIDTH.COLLAPSED_SIDEBAR

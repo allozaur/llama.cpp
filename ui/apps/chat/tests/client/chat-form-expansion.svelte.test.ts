@@ -151,7 +151,7 @@ describe('ChatForm expansion', () => {
 		await toggle();
 		expect(isExpanded()).toBe(true);
 
-		conversationsStore.activeConversation = { id: 'other' } as DatabaseConversation;
+		conversationsStore.activeConversation = { id: 'other' } as DatabaseSession;
 		await tick();
 
 		expect(isExpanded()).toBe(false);

@@ -147,7 +147,7 @@ export { default as DialogConversationDelete } from './DialogConversationDelete.
  * ```svelte
  * <DialogConversationRename
  *   bind:open={showRename}
- *   currentTitle={conversation.name}
+ *   currentTitle={conversation.title}
  *   bind:value={renameDraft}
  *   onConfirm={handleRenameConfirm}
  *   onCancel={() => (showRename = false)}

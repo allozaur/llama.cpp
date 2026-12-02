@@ -39,6 +39,8 @@ export const RECENT_MODELS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.recentModels`
 /** Model ids kept out of the selector, backend-qualified. */
 export const HIDDEN_MODELS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.hiddenModels`;
 export const REASONING_EFFORT_DEFAULT_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.reasoningEffortDefault`;
+/** The working directory last picked on the new-chat screen, which the next new chat starts in. */
+export const NEW_CHAT_CWD_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.newChatCwd`;
 /** Sidebar conversation sections the user folded. */
 /** Order the user gave the sidebar's sections by dragging their headings. */
 export const SIDEBAR_SECTION_ORDER_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.sidebarSectionOrder`;
@@ -49,6 +51,7 @@ export const SIDEBAR_WIDTH_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.sidebarWidth`
 /** The panels the user docked in the chat screen's side panel. */
 export const CHAT_SIDE_PANEL_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.chatSidePanel`;
 export const CHAT_SIDE_PANEL_WIDTH_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.chatSidePanelWidth`;
+export const CHAT_SIDE_PANEL_COLLAPSED_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.chatSidePanelCollapsed`;
 export const USER_OVERRIDES_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.userOverrides`;
 export const DISMISSED_RECOMMENDED_MCP_SERVERS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.dismissedRecommendedMcpServers`;
 

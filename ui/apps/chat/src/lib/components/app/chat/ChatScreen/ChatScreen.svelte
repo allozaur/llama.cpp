@@ -9,6 +9,7 @@
 		ChatScreenDragOverlay,
 		ChatScreenForm,
 		ChatScreenServerError,
+		ChatScreenSessionUnavailable,
 		ChatScreenStreamResumeStatus,
 		ServerLoadingSplash
 	} from '#lib/components/app/index.ts';
@@ -34,7 +35,6 @@
 	import { useKeyboardShortcuts } from '#lib/hooks/use-keyboard-shortcuts.svelte.ts';
 	import { createStickToBottom } from '#lib/hooks/use-stick-to-bottom.svelte.ts';
 	import {
-		chatSidePanelStore,
 		chatStore,
 		conversationsStore,
 		deviceStore,
@@ -65,6 +65,10 @@
 	let isFormLifted = $derived(isFormCentered && !isFormHeldAtBottom);
 	let formWrapper: HTMLElement | undefined = $state();
 	let chatScreenForm: ChatScreenForm | undefined = $state();
+	// an agent session opened while llama-server runs without `--agent`: there to read only
+	const isSessionUnavailable = $derived(
+		conversationsStore.isUnavailable(conversationsStore.activeConversation)
+	);
 	let activeErrorDialog = $derived(chatStore.errorDialogState);
 	let isServerLoading = $derived(serverStore.loading);
 	let hasPropsError = $derived(!!serverStore.error);
@@ -309,14 +313,6 @@
 	$effect(() => {
 		if (formWrapper) return stick.followSizeOf(formWrapper);
 	});
-
-	// the side panel's environment card opens the working directory picker, which lives in the form
-	$effect(() => {
-		chatSidePanelStore.openWorkingDirectoryPicker = () =>
-			chatScreenForm?.openWorkingDirectoryPicker();
-
-		return () => (chatSidePanelStore.openWorkingDirectoryPicker = null);
-	});
 </script>
 
 {#if dragAndDrop.isDragOver}
@@ -369,10 +365,18 @@
 		{/if}
 
 		{#if !isEmpty}
-			<ChatMessages
-				messages={conversationsStore.activeMessages}
-				onMessagesReady={handleMessagesReady}
-			/>
+			<!-- a session that cannot go on is there to read: dimmed, its actions out of reach. By a
+			     filter, not opacity: the messages fade in by animating their opacity, which would show
+			     them bright until the fade ended; a filter dims the fade itself, from its first frame -->
+			<div
+				class={['contents', isSessionUnavailable && '*:[filter:opacity(50%)]']}
+				inert={isSessionUnavailable}
+			>
+				<ChatMessages
+					messages={conversationsStore.activeMessages}
+					onMessagesReady={handleMessagesReady}
+				/>
+			</div>
 		{/if}
 
 		<!-- the scroll anchor that keeps the page at its bottom, see createStickToBottom -->
@@ -417,27 +421,36 @@
 
 			<ChatScreenServerError />
 
+			{#if isSessionUnavailable}
+				<ChatScreenSessionUnavailable />
+			{/if}
+
 			{#if page.params.id}
 				<ChatScreenStreamResumeStatus />
 			{/if}
 
 			<div class="pointer-events-none flex flex-col gap-6 items-center w-full">
-				{#if stick.farFromBottom && page.route.id === ROUTES.CHAT && page.params.id}
+				{#if stick.farFromBottom && (page.route.id === ROUTES.CHAT || page.route.id === ROUTES.SESSION) && page.params.id}
 					<ChatScreenActionScrollDown onclick={() => stick.scrollToBottom('smooth')} />
 				{/if}
 			</div>
 
-			<ChatScreenForm
-				bind:this={chatScreenForm}
-				bind:uploadedFiles={fileUpload.uploadedFiles}
-				class="pointer-events-auto conversation-chat-form"
-				disabled={hasPropsError || chatStore.isEditing()}
-				isLoading={isCurrentConversationLoading}
-				onFileRemove={fileUpload.handleFileRemove}
-				onFileUpload={fileUpload.handleFileUpload}
-				onSend={handleSendMessage}
-				onStop={() => chatStore.stopGeneration()}
-			/>
+			<!-- the form of a session that cannot go on takes nothing, none of its actions either -->
+			<div class="contents" inert={isSessionUnavailable}>
+				<ChatScreenForm
+					bind:this={chatScreenForm}
+					bind:uploadedFiles={fileUpload.uploadedFiles}
+					class="pointer-events-auto conversation-chat-form{isSessionUnavailable
+						? ' opacity-60'
+						: ''}"
+					disabled={hasPropsError || chatStore.isEditing() || isSessionUnavailable}
+					isLoading={isCurrentConversationLoading}
+					onFileRemove={fileUpload.handleFileRemove}
+					onFileUpload={fileUpload.handleFileUpload}
+					onSend={handleSendMessage}
+					onStop={() => chatStore.stopGeneration()}
+				/>
+			</div>
 		</div>
 	</div>
 {/if}

@@ -16,12 +16,14 @@ export const URL_PARAMS = {
  * (`#/models` with the hash router); URLs with ids come from RouterService.
  */
 export const ROUTES = {
-	/** A conversation. */
+	/** A chat without the agent: talking to the model and nothing else. */
 	CHAT: '/(chat)/chat/[id]',
 	/** Models manager. */
 	MODELS: '/models',
 	/** Search — mobile-only full-page conversation search. */
 	SEARCH: '/search',
+	/** An agent session: a chat whose model works with tools, in a folder of its own. */
+	SESSION: '/(chat)/session/[id]',
 	/** Settings - a page on a phone, a dialog elsewhere. */
 	SETTINGS: '/settings',
 	/** Root — start of the app. */

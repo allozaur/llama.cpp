@@ -11,6 +11,7 @@
 		AUTO_COMPACT_HINT,
 		AUTO_COMPACT_LABEL,
 		COMPACTION,
+		CONTEXT_PANEL_TITLE,
 		SETTINGS_KEYS
 	} from '#lib/constants/index.ts';
 	import { useContextBreakdown } from '#lib/hooks/use-context-breakdown.svelte.ts';
@@ -33,11 +34,19 @@
 		basic?: boolean;
 		/** The drawer brings its own title, so the panel drops the inline one there. */
 		inDrawer?: boolean;
+		/** The side panel's card draws the title and the usage in its own header. */
+		headless?: boolean;
 		/** The card kept beside the chat also holds the switch for compacting on its own. */
 		showAutoCompact?: boolean;
 	}
 
-	let { action, basic = false, inDrawer = false, showAutoCompact = false }: Props = $props();
+	let {
+		action,
+		basic = false,
+		headless = false,
+		inDrawer = false,
+		showAutoCompact = false
+	}: Props = $props();
 
 	const gauge = useContextGauge();
 	const breakdown = useContextBreakdown();
@@ -148,7 +157,8 @@
 					]}
 				></div>
 			</div>
-		{:else}
+		{:else if gauge.contextUsed > 0}
+			<!-- what the context is made of, once something is in it: an empty one has nothing to break down -->
 			<ContextGaugeBreakdown parts={breakdown.parts} used={breakdown.used} />
 		{/if}
 	{:else}
@@ -178,11 +188,13 @@
 <!-- the shell's padding is the panel's only margin, as in the form's other panels, rather than the
      two stacking; a drawer brings its own frame and so asks the panel for a wider one -->
 <div class={['flex flex-col gap-3', inDrawer && 'px-4 pb-4 max-md:gap-4']}>
-	{#if inDrawer}
+	{#if headless}
+		<!-- the header beside it says it all -->
+	{:else if inDrawer}
 		{@render usage()}
 	{:else}
 		<div class="flex items-center gap-2">
-			<span class="font-medium">Context</span>
+			<span class="font-medium">{CONTEXT_PANEL_TITLE}</span>
 
 			<span class="text-muted-foreground">·</span>
 

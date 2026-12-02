@@ -105,6 +105,8 @@ export {
 	getConversationModel,
 	buildConversationTree,
 	collectForkFamily,
+	isAgentSession,
+	toolCwdOf,
 	type ConversationTreeItem
 } from './conversation-utils';
 

@@ -45,6 +45,8 @@
 		class?: string;
 		disabled?: boolean;
 		directory?: string | null;
+		/** The session's own worktree, which the chip's hover names. */
+		worktree?: string | null;
 		/** Controlled open state; the host owns it so the chip, the + menu and the
 		 * `/cwd` slash command open the picker through the same path. */
 		isOpen: boolean;
@@ -78,7 +80,8 @@
 		onClose,
 		onOpen,
 		query = $bindable(''),
-		showChip = true
+		showChip = true,
+		worktree = null
 	}: Props = $props();
 
 	// File System Access API is opt-in (Chrome / Edge / Opera): the popover
@@ -425,6 +428,7 @@
 				directory={showChip ? directory : chipDirectory}
 				{homeBase}
 				{showTooltip}
+				{worktree}
 			/>
 		</button>
 	</div>

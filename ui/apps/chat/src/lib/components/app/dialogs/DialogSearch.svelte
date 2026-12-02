@@ -50,7 +50,7 @@
 		toolsStore,
 		uiStore
 	} from '#lib/stores/index.ts';
-	import type { DatabaseConversation } from '#lib/types/database.js';
+	import type { DatabaseSession } from '#lib/types/database.js';
 	import type { HfModelInfo } from '#lib/types/huggingface.js';
 	import type { SettingsTarget } from '#lib/types/index.ts';
 	import type { ConversationSearchSnippet } from '#lib/utils/conversation-search.ts';
@@ -128,16 +128,16 @@
 	}
 
 	function chatEntry(
-		conversation: DatabaseConversation,
+		conversation: DatabaseSession,
 		snippet?: ConversationSearchSnippet
 	): SearchEntry {
 		return {
 			icon: conversation.archived ? Archive : MessageSquare,
 			id: `chat-${conversation.id}`,
-			label: conversation.name,
+			label: conversation.title,
 			meta: formatRelativeTime(conversation.lastModified),
 			pinned: conversation.pinned,
-			run: () => close(() => goto(RouterService.chat(conversation.id))),
+			run: () => close(() => goto(RouterService.session(conversation.id))),
 			snippet
 		};
 	}
@@ -148,15 +148,15 @@
 
 	// a filed-away chat rests out of the results, reachable only through the archive toggle
 	const titleMatches = $derived(
-		recentConversations.filter((conversation) => matches(conversation.name))
+		recentConversations.filter((conversation) => matches(conversation.title))
 	);
 
 	// a filed-away chat counts toward the toggle whether the query met its title or its
 	// messages, so a chat matched only by what was said in it is still uncoverable
-	const archivedMatchConversations = $derived.by((): DatabaseConversation[] => {
+	const archivedMatchConversations = $derived.by((): DatabaseSession[] => {
 		if (!needle) return [];
 
-		const byId = new SvelteMap<string, DatabaseConversation>();
+		const byId = new SvelteMap<string, DatabaseSession>();
 
 		for (const conversation of titleMatches) {
 			if (conversation.archived) byId.set(conversation.id, conversation);

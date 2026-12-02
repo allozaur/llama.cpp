@@ -347,7 +347,7 @@
 	}
 
 	function selectConversation(id: string) {
-		navigateBehind(() => goto(RouterService.chat(id)));
+		navigateBehind(() => goto(RouterService.session(id)));
 	}
 
 	// the sidebar hosts the rename and delete dialogs for every conversation menu, tabs included
@@ -362,7 +362,7 @@
 		if (!renameTargetId) return;
 
 		untrack(() => {
-			renameOriginalTitle = renameTarget?.name ?? '';
+			renameOriginalTitle = renameTarget?.title ?? '';
 			renameDraft = renameOriginalTitle;
 		});
 	});
@@ -612,8 +612,9 @@
 	<aside
 		bind:this={asideEl}
 		class={[
-			'fixed md:sticky top-0 left-0 md:top-2 md:left-0 md:ml-2 md:mt-2 pt-2 z-0 md:z-20 w-(--sidebar-reveal)',
-			'h-dvh md:h-[calc(100dvh-1.125rem)]',
+			// desktop: inset from the window by --sidebar-inset on every side it meets
+			'fixed md:sticky top-0 left-0 md:top-(--sidebar-inset) md:left-0 md:ml-(--sidebar-inset) md:mt-(--sidebar-inset) pt-2 z-0 md:z-20 w-(--sidebar-reveal)',
+			'h-dvh md:h-[calc(100dvh-2*var(--sidebar-inset))]',
 			// phone: it stays put under the page, which slides aside to uncover it
 			isOnMobile && 'bg-(--sidebar-reveal-bg)',
 			// concentric with the footer group inset in it (--surface-sidebar-radius in app.css)

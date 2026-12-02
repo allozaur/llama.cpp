@@ -34,7 +34,7 @@
 	const MOVE_TO_GROUP_LABEL = 'Move to group';
 
 	interface Props {
-		conversation: DatabaseConversation;
+		conversation: DatabaseSession;
 		/** The active conversation's menu shows the shortcuts, which act on it. */
 		isActive?: boolean;
 		/** Offer "Open in new tab"; a tab's own menu leaves it out. */

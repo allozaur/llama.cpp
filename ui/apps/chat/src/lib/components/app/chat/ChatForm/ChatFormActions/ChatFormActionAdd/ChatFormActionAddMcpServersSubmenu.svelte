@@ -1,3 +1,7 @@
+<!--
+	The + menu's MCP servers row and the list it opens: a switch per MCP server. It is put in the side
+	panel from the panel's own right-click menu, not dragged out of here.
+-->
 <script lang="ts">
 	import ChatFormActionAddMcpServerLabel from './ChatFormActionAddMcpServerLabel.svelte';
 	import * as DropdownMenu from '@ggml-org/llama-ui/ui/dropdown-menu';
@@ -9,9 +13,8 @@
 		ICON_CLASS_DEFAULT,
 		SETTINGS_SECTION_SLUGS
 	} from '#lib/constants/index.ts';
-	import { ChatSidePanel } from '#lib/enums/index.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
-	import { chatSidePanelStore, uiStore } from '#lib/stores/index.ts';
+	import { uiStore } from '#lib/stores/index.ts';
 
 	const toolsPanel = useToolsPanel();
 
@@ -81,16 +84,6 @@
 			>
 				<span>{ATTACHMENT_MENU_TEXT.MANAGE_MCP_SERVERS}</span>
 			</DropdownMenu.Item>
-
-			<!-- a menu is no place to drag a grip out of: the list docks beside the chat from here -->
-			{#if chatSidePanelStore.canDock && !chatSidePanelStore.isDocked(ChatSidePanel.MCP_SERVERS)}
-				<DropdownMenu.Item
-					class="cursor-pointer"
-					onSelect={() => chatSidePanelStore.dock(ChatSidePanel.MCP_SERVERS)}
-				>
-					<span>{ATTACHMENT_MENU_TEXT.SHOW_IN_SIDE_PANEL}</span>
-				</DropdownMenu.Item>
-			{/if}
 		</DropdownMenu.SubContent>
 	</DropdownMenu.Sub>
 {/if}

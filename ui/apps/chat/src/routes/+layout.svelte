@@ -120,7 +120,7 @@
 		const currentId = page.params.id;
 
 		if (!currentId) {
-			goto(RouterService.chat(allConvs[direction === 1 ? 0 : allConvs.length - 1].id));
+			goto(RouterService.session(allConvs[direction === 1 ? 0 : allConvs.length - 1].id));
 
 			return;
 		}
@@ -132,7 +132,7 @@
 		const targetIdx = idx + direction;
 
 		if (targetIdx >= 0 && targetIdx < allConvs.length) {
-			goto(RouterService.chat(allConvs[targetIdx].id));
+			goto(RouterService.session(allConvs[targetIdx].id));
 		} else {
 			conversationsStore.openNewChat();
 		}
@@ -193,6 +193,7 @@
 			if (
 				(page.route.id === ROUTES.START ||
 					page.route.id === ROUTES.CHAT ||
+					page.route.id === ROUTES.SESSION ||
 					page.route.id === ROUTES.MODELS) &&
 				page.status !== 401 &&
 				page.status !== 403
@@ -538,8 +539,8 @@
 		cancelText="Not now"
 		confirmText="Open"
 		description={dropImport.ui.openImported?.alreadyInLibrary
-			? `"${dropImport.ui.openImported.conv.name}" was already in your library. Open it now?`
-			: `"${dropImport.ui.openImported?.conv.name ?? ''}" is now in your library. Open it now?`}
+			? `"${dropImport.ui.openImported.conv.title}" was already in your library. Open it now?`
+			: `"${dropImport.ui.openImported?.conv.title ?? ''}" is now in your library. Open it now?`}
 		onCancel={dropImport.cancelOpenImported}
 		onConfirm={dropImport.confirmOpenImported}
 		title={dropImport.ui.openImported?.alreadyInLibrary

@@ -271,7 +271,9 @@ class ToolsStore {
 
 			this._serverToolInfos = toolInfos;
 			this._serverTools = toolInfos.map((info) => info.definition);
-			agenticMode.serverHasTools = toolInfos.length > 0;
+			// agent mode is the server's own tools, which only `--agent` turns on: the tools of the
+			// MCP servers in its config alone leave a plain chat (an older server names no type)
+			agenticMode.serverHasTools = toolInfos.some((info) => info.type !== ServerToolType.MCP);
 			this.cwdAwareTools = new SvelteSet(
 				toolInfos.filter((info) => info.uses_cwd).map((info) => info.tool)
 			);

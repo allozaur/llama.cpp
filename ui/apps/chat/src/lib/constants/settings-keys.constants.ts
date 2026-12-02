@@ -8,6 +8,8 @@ export const SETTINGS_KEYS = {
 	AGENTIC_AUTO_COMPACT: 'agenticAutoCompact',
 	AGENTIC_AUTO_COMPACT_BUDGET_PERCENT: 'agenticAutoCompactBudgetPercent',
 	AGENTIC_MAX_TURNS: 'agenticMaxTurns',
+	/** The agent works in a git worktree of its own; only the switch so far, nothing acts on it. */
+	AGENTIC_USE_WORKTREE_FOR_CWD: 'agenticUseWorktreeForCwd',
 	ALWAYS_SHOW_MESSAGE_STATS: 'alwaysShowMessageStats',
 	ALWAYS_SHOW_SIDEBAR_ON_DESKTOP: 'alwaysShowSidebarOnDesktop',
 	ALWAYS_SHOW_TOOL_CALL_CONTENT: 'alwaysShowToolCallContent',

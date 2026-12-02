@@ -7,7 +7,7 @@
  */
 
 import { DatabaseService } from './database.service';
-import type { DatabaseConversation } from '#lib/types/database.js';
+import type { DatabaseSession } from '#lib/types/database.js';
 import {
 	type ConversationSearchSnippet,
 	findMessageMatch,
@@ -15,7 +15,7 @@ import {
 } from '#lib/utils/conversation-search.ts';
 
 export interface ConversationContentMatch {
-	conversation: DatabaseConversation;
+	conversation: DatabaseSession;
 	messageId: string;
 	snippet: ConversationSearchSnippet;
 }
@@ -33,7 +33,7 @@ export class ConversationSearchService {
 	 * Pass `conversations` newest first: the scan stops after `limit` matches.
 	 */
 	static async searchContent(
-		conversations: DatabaseConversation[],
+		conversations: DatabaseSession[],
 		query: string,
 		{ isCurrent = () => true, limit }: ConversationContentSearchOptions
 	): Promise<ConversationContentMatch[]> {

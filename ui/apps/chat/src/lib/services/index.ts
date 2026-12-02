@@ -281,7 +281,7 @@ export {
  * - **All components/stores**: Call RouterService for dynamic route URLs
  *
  * **Key Responsibilities:**
- * - Build chat URLs for specific conversations: `RouterService.chat(id)` → `#/chat/<id>`, via `resolve()`
+ * - Build chat URLs for specific conversations: `RouterService.session(id)` → `#/session/<id>` for an agent session, `#/chat/<id>` for a chat, via `resolve()`
  *
  * @see ROUTES in constants/routes.ts — static route base paths
  */

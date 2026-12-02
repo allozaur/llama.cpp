@@ -84,7 +84,6 @@ export const ATTACHMENT_MENU_TEXT = {
 	MCP_SERVERS: 'MCP Servers',
 	NO_TOOLS: 'No tools available',
 	NONE: 'None',
-	SHOW_IN_SIDE_PANEL: 'Show in side panel',
 	SYSTEM_MESSAGE: 'System Message',
 	TOOLS: 'Tools',
 	TOOLS_FAILED: 'Failed to load tools',
