@@ -224,6 +224,8 @@
 	<!-- the details drawer opens over the menu: the menu stays open under its backdrop -->
 	<DropdownMenu.Content
 		align="end"
+		side={formOffset === undefined ? undefined : 'top'}
+		sideOffset={formOffset}
 		class="flex w-full flex-col overflow-hidden md:min-w-80 md:w-md max-w-[calc(100vw-2rem)] p-0! max-h-[min(40rem,calc(var(--bits-dropdown-menu-content-available-height)-1rem))]"
 		customAnchor={cardAnchor}
 		data-under-details={uiStore.isModelDetailsOpen || undefined}

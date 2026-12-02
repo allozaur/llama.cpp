@@ -22,6 +22,7 @@
 		CHAT_FORM_MOVE_OUT_EASING,
 		CHAT_FORM_MOVE_OUT_FADE_END,
 		CHAT_FORM_MOVE_OUT_MS,
+		CHAT_MESSAGES_ENTER_DELAY_MS,
 		CHAT_FORM_MOVE_PAUSE_MS,
 		CHAT_FORM_MOVE_SHIFT_PX,
 		CHAT_FORM_MOVE_TO_BOTTOM_IN_MS,
@@ -77,12 +78,27 @@
 	let lastConversationId: string | undefined;
 	let holdTimer: ReturnType<typeof setTimeout> | undefined;
 
+	// the session the messages drawn belong to. Leaving one by the browser's history lets the
+	// session go a moment before its messages: they keep its id meanwhile, so the list is not
+	// drawn anew (fading in again) on its way out
+	let shownConversationId = $state<string | undefined>(undefined);
+
+	$effect.pre(() => {
+		const id = conversationsStore.activeConversation?.id;
+		const hasMessages = conversationsStore.activeMessages.length > 0;
+
+		if (id || !hasMessages) shownConversationId = id;
+	});
+
 	$effect.pre(() => {
 		const messages = conversationsStore.activeMessages;
 
 		// the list empties a moment before the route changes, so the emptying is the sign itself
 		untrack(() => {
-			if (messages.length === 0 && lastMessages.length > 0 && !deviceStore.isMobile) {
+			// a switch to a session whose side panel takes other room swaps them instead: the same
+			const isLeft = messages.length === 0 || (uiStore.isChatSwitchAsked && !heldMessages);
+
+			if (isLeft && messages !== lastMessages && lastMessages.length > 0 && !deviceStore.isMobile) {
 				heldMessages = lastMessages;
 				heldConversationId = lastConversationId;
 				clearTimeout(holdTimer);
@@ -107,7 +123,8 @@
 	// the messages are out of sight while the chat form leaves its place and while the page changes
 	// its width; they fade back in with the form
 	const isMessagesHidden = $derived(
-		uiStore.chatFormMove === ChatFormMovePhase.LEAVING ||
+		uiStore.isChatSwitchAsked ||
+			uiStore.chatFormMove === ChatFormMovePhase.LEAVING ||
 			uiStore.chatFormMove === ChatFormMovePhase.HIDDEN
 	);
 	// an agent session opened while llama-server runs without `--agent`: there to read only
@@ -218,7 +235,12 @@
 	onNavigate((navigation) => {
 		lastScrolledConversationId = null;
 
-		if (navigation.to?.params?.id) disableScrollHandling();
+		// a session scrolls itself once its messages are drawn; one left for the new-chat screen
+		// fades out where it is, not scrolled to the top under the eye, and that screen has nothing
+		// to scroll
+		if (navigation.to?.params?.id || navigation.to?.route.id === ROUTES.START) {
+			disableScrollHandling();
+		}
 	});
 
 	// Lands at the bottom of a conversation the first time its messages render.
@@ -250,6 +272,7 @@
 		if (deviceStore.isMobile) {
 			isFormCentered = isEmpty;
 			isFormHeldAtBottom = false;
+			uiStore.isChatSwitchAsked = false;
 
 			return;
 		}
@@ -257,10 +280,12 @@
 		isFormMoving = true;
 		uiStore.chatFormMove = ChatFormMovePhase.LEAVING;
 
-		while (formWrapper && isFormCentered !== isEmpty) {
+		while (formWrapper && (isFormCentered !== isEmpty || uiStore.isChatSwitchAsked)) {
 			const toCenter = isEmpty;
 			const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-			const shift = reduceMotion ? 0 : (toCenter ? -1 : 1) * CHAT_FORM_MOVE_SHIFT_PX;
+			// a form that stays where it is (a switch between two sessions) only fades
+			const drifts = !reduceMotion && isFormCentered !== isEmpty;
+			const shift = drifts ? (toCenter ? -1 : 1) * CHAT_FORM_MOVE_SHIFT_PX : 0;
 			const shown = { opacity: 1, transform: 'translateY(0)' };
 			// `transform` moves the form on top of the offset that centers it
 			const leave = formWrapper.animate(
@@ -285,6 +310,7 @@
 			// out of sight, the page may change its width (the side panel comes or goes); the form
 			// waits a moment for that to settle before it fades back in at its new place
 			uiStore.chatFormMove = ChatFormMovePhase.HIDDEN;
+			uiStore.isChatSwitchAsked = false;
 
 			if (!reduceMotion) {
 				await new Promise((resolve) => setTimeout(resolve, CHAT_FORM_MOVE_PAUSE_MS));
@@ -308,11 +334,12 @@
 		isFormCentered = isEmpty;
 		isFormMoving = false;
 		uiStore.chatFormMove = null;
+		uiStore.isChatSwitchAsked = false;
 		isFormHeldAtBottom = false;
 	}
 
 	$effect(() => {
-		if (isEmpty !== isFormCentered) untrack(() => void moveForm());
+		if (isEmpty !== isFormCentered || uiStore.isChatSwitchAsked) untrack(() => void moveForm());
 	});
 
 	function handleErrorDialogOpenChange(open: boolean) {
@@ -392,15 +419,20 @@
 			     filter, not opacity: the messages fade in by animating their opacity, which would show
 			     them bright until the fade ended; a filter dims the fade itself, from its first frame -->
 			<!-- they also fade with the chat form when it moves (a new chat opened or left): out with
-			     it, hidden while the page changes its width, back in with it -->
+			     it, hidden while the page changes its width, back in a beat after it -->
 			<div
+				style:--messages-delay="{isMessagesHidden ? 0 : CHAT_MESSAGES_ENTER_DELAY_MS}ms"
 				style:--messages-fade="{isMessagesHidden ? CHAT_FORM_MOVE_OUT_MS : CHAT_FORM_MOVE_IN_MS}ms"
 				style:--messages-opacity={isMessagesHidden ? 0 : isSessionUnavailable ? 0.5 : 1}
-				class="contents *:[filter:opacity(var(--messages-opacity))] *:transition-[filter] *:duration-(--messages-fade)"
+				class={[
+					'contents *:[filter:opacity(var(--messages-opacity))] *:transition-[filter] *:delay-(--messages-delay) *:duration-(--messages-fade)',
+					// the last of the fade is cut where the page changes its width, so no trace of them moves
+					uiStore.chatFormMove === ChatFormMovePhase.HIDDEN && '*:invisible'
+				]}
 				inert={isSessionUnavailable}
 			>
 				<ChatMessages
-					conversationId={heldMessages ? heldConversationId : undefined}
+					conversationId={heldMessages ? heldConversationId : shownConversationId}
 					messages={heldMessages ?? conversationsStore.activeMessages}
 					onMessagesReady={handleMessagesReady}
 				/>

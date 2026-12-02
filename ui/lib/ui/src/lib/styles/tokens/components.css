@@ -10,8 +10,12 @@
 	   near-white panel; see .dark for the dark panel */
 	--float-group-background: color-mix(in oklch, var(--fg-default) 4%, transparent);
 
-	/* sidebar: a large ambient glass panel whose edge stays put on focus */
-	--sidebar-background: color-mix(in oklch, var(--surface-muted) 60%, transparent);
+	/* sidebar: a large ambient glass panel whose edge stays put on focus. Its ground is the muted
+	   surface let through over the page by this share: more of it reads darker on the light page,
+	   less of it darker on the dark one (see .dark). What sits beside it as its equal (a side
+	   panel's cards, a tab at rest) takes the same ground */
+	--sidebar-tint: 72%;
+	--sidebar-background: color-mix(in oklch, var(--surface-muted) var(--sidebar-tint), transparent);
 
 	/* inset group: rows grouped inside a glass panel, e.g. the sidebar footer. A soft white on
 	   the light glass, with the sidebar's own ambient edge and a faint shade under it, so it
@@ -81,6 +85,9 @@
 }
 
 .dark {
+	/* the muted surface is lighter than the dark page: less of it keeps the sidebar a shade darker */
+	--sidebar-tint: 50%;
+	--sidebar-background: color-mix(in oklch, var(--surface-muted) var(--sidebar-tint), transparent);
 	/* in dark the keys stay frosted glass and quiet fills, lighter than the page */
 	--button-secondary-background: var(--surface-glass);
 	/* a tint of the light text would lighten the group: the overlay's black darkens it instead */

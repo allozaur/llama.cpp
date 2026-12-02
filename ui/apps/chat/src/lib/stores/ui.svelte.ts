@@ -82,6 +82,11 @@ class UiStore {
 	 * and in with it, so nothing is seen sliding sideways.
 	 */
 	chatFormMove = $state<ChatFormMovePhase | null>(null);
+	/**
+	 * Asks the chat to fade out and back in where it stands, through the same phases: a switch
+	 * between two sessions whose side panels take different room changes the page's width too.
+	 */
+	isChatSwitchAsked = $state(false);
 	/** Sidebar conversation sections the user folded, kept across reloads. */
 	collapsedSidebarSections = loadCollapsedSidebarSections();
 

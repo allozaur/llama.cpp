@@ -118,6 +118,12 @@ class ChatSidePanelStore {
 	/** The sessions whose panel is closed: its cards are kept, and peek from the corner button. */
 	#closed = $state<string[]>(loadClosed());
 
+	/**
+	 * The session whose panel stays drawn while the page fades to another route, null to follow the
+	 * route: its cards and its width go only once the chat is out of sight.
+	 */
+	#heldId = $state<string | null>(null);
+
 	/** The cards folded down to their title, kept across reloads. */
 	#collapsed = $state<ChatSidePanel[]>(loadPanels(CHAT_SIDE_PANEL_COLLAPSED_LOCALSTORAGE_KEY));
 	/**
@@ -135,7 +141,7 @@ class ChatSidePanelStore {
 
 	/** The cards of the session on screen. */
 	get #docked(): ChatSidePanel[] {
-		const id = page.params.id;
+		const id = this.#sessionId;
 
 		if (!id) return this.#newChatLayout;
 
@@ -155,9 +161,14 @@ class ChatSidePanelStore {
 		return this.#wide.current && !deviceStore.isMobile;
 	}
 
+	/** A session's panel is kept drawn through a route change (see `hold`). */
+	get isHeld(): boolean {
+		return this.#heldId !== null;
+	}
+
 	/** The panel of the session on screen is open (it is unless closed); a page with none is. */
 	get isOpen(): boolean {
-		const id = page.params.id;
+		const id = this.#sessionId;
 
 		return !id || !this.#closed.includes(id);
 	}
@@ -170,8 +181,13 @@ class ChatSidePanelStore {
 		return this.hasRoom ? this.#docked : [];
 	}
 
+	/** The session the panel is drawn for: the one held through a route change, else the route's. */
+	get #sessionId(): string | undefined {
+		return this.#heldId ?? page.params.id;
+	}
+
 	set #docked(panels: ChatSidePanel[]) {
-		const id = page.params.id;
+		const id = this.#sessionId;
 
 		if (id) this.#layouts = { ...this.#layouts, [id]: panels };
 		else this.#newChatLayout = panels;
@@ -223,6 +239,11 @@ class ChatSidePanelStore {
 		this.#save();
 	}
 
+	/** Keeps that session's panel drawn whatever the route, until `release`. */
+	hold(id: string): void {
+		this.#heldId = id;
+	}
+
 	isCollapsed(panel: ChatSidePanel): boolean {
 		return this.#collapsed.includes(panel);
 	}
@@ -237,6 +258,11 @@ class ChatSidePanelStore {
 		if (!this.drag) return;
 
 		this.drag.isOverZone = this.zone !== null && pointerX >= this.zone.getBoundingClientRect().left;
+	}
+
+	/** Lets the held session go: the panel follows the route again. */
+	release(): void {
+		this.#heldId = null;
 	}
 
 	/** Follows the edge while it is dragged, inside the bounds; `setWidth` keeps the result. */
@@ -288,6 +314,13 @@ class ChatSidePanelStore {
 		this.#save();
 	}
 
+	/** That session's panel takes room beside the chat: open, with cards, on a screen wide enough. */
+	takesRoom(id: string | undefined): boolean {
+		if (!id || !this.hasRoom || this.#closed.includes(id)) return false;
+
+		return (this.#layouts[id] ?? CHAT_SIDE_PANEL_DEFAULT_ORDER).length > 0;
+	}
+
 	/** Where the card of that panel lands from, once: null for a card that was not dropped. */
 	takeLanding(panel: ChatSidePanel): DOMRect | null {
 		if (this.landing?.panel !== panel) return null;
@@ -301,7 +334,7 @@ class ChatSidePanelStore {
 
 	/** Opens or closes the panel of the session on screen, keeping its cards either way. */
 	toggleOpen(): void {
-		const id = page.params.id;
+		const id = this.#sessionId;
 
 		if (!id) return;
 
