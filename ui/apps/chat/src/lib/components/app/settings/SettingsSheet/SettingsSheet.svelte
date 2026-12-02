@@ -35,14 +35,20 @@
 		SETTINGS_SECTION_SLUGS,
 		SETTINGS_SHEET_TEXT,
 		SETTINGS_SHEET_THEMES,
-		SETTINGS_VOICE_ESSENTIAL_FIELDS,
 		settingsAdvancedSections,
 		SHEET_FULL_HEIGHT_CLASS
 	} from '#lib/constants/index.ts';
 	import { SettingsSheetPage } from '#lib/enums/index.ts';
+	import { SettingsFieldType } from '#lib/enums/settings.enums.ts';
 	import { ColorMode } from '#lib/enums/ui.enums.ts';
 	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
-	import { deviceStore, modelsStore, serverStore, settingsStore } from '#lib/stores/index.ts';
+	import {
+		deviceStore,
+		modelsStore,
+		serverStore,
+		settingsStore,
+		toolsStore
+	} from '#lib/stores/index.ts';
 	import type { SettingsSection } from '#lib/types/index.ts';
 	import { isSettingShownOn } from '#lib/utils/index.ts';
 	import { setMode } from 'mode-watcher';
@@ -75,19 +81,25 @@
 				isSettingShownOn(field, deviceStore.isMobile)
 		)
 	);
+	// as in the settings dialog's General: the look first, the features, then the texts
+	const displayFields = $derived(
+		essentialFields.filter((field) => field.type !== SettingsFieldType.TEXTAREA)
+	);
+	const textFields = $derived(
+		essentialFields.filter((field) => field.type === SettingsFieldType.TEXTAREA)
+	);
 
 	// the first level's own pages, as in the settings dialog: the data
 	const mainSections = SETTINGS_CHAT_SECTIONS.filter(
 		(entry) => entry.slug === SETTINGS_SECTION_SLUGS.IMPORT_EXPORT
 	);
 
-	// a server that asks for an API key lets nobody in without one, so a saved key says it asks:
-	// its field then sits with the essential settings
-	const apiKeyRequired = $derived(Boolean(settingsStore.config[SETTINGS_KEYS.API_KEY]));
+	// the API key's field shows only for a server started with --api-key
+	const apiKeyRequired = $derived(serverStore.asksForApiKey === true);
 
 	// every other setting, in sections by topic; a setting for another kind of device is left out
 	const advancedSections = $derived(
-		settingsAdvancedSections(agenticMode.enabled, apiKeyRequired)
+		settingsAdvancedSections(agenticMode.enabled)
 			.map((entry) => ({
 				...entry,
 				groups: entry.groups
@@ -325,7 +337,7 @@
 	</InsetList>
 
 	<SettingsChatFieldsInset
-		fields={essentialFields}
+		fields={displayFields}
 		localConfig={config}
 		onConfigChange={commit}
 		onManageMcpServers={() => openPage({ id: SettingsSheetPage.MCP_SERVERS })}
@@ -341,6 +353,16 @@
 		/>
 	{/if}
 
+	{#if textFields.length > 0}
+		<SettingsChatFieldsInset
+			fields={textFields}
+			localConfig={config}
+			onConfigChange={commit}
+			onManageMcpServers={() => openPage({ id: SettingsSheetPage.MCP_SERVERS })}
+			title={SETTINGS_SHEET_TEXT.SYSTEM_MESSAGE}
+		/>
+	{/if}
+
 	<SettingsChatFieldsInset
 		fields={SETTINGS_FEATURE_FIELDS}
 		localConfig={config}
@@ -349,32 +371,19 @@
 		title={SETTINGS_SHEET_TEXT.FEATURES}
 	/>
 
-	{#if !agenticMode.enabled}
-		<SettingsChatVoiceTab
-			fields={SETTINGS_VOICE_ESSENTIAL_FIELDS}
-			inset
-			localConfig={config}
-			onConfigChange={commit}
-		/>
-	{/if}
-
 	{@render sectionRows(mainSections)}
 
 	<SettingsHuggingFaceAccount inset />
 
-	{#if agenticMode.enabled}
-		{@render sectionRows(advancedSections, SETTINGS_SHEET_TEXT.SAVED_NOTE)}
-	{:else}
-		<InsetList caption={SETTINGS_SHEET_TEXT.SAVED_NOTE}>
-			<InsetListRow
-				chevron
-				icon={SlidersHorizontal}
-				onclick={() => openPage({ id: SettingsSheetPage.ADVANCED })}
-			>
-				<span class="flex-1">{SETTINGS_SHEET_TEXT.ADVANCED}</span>
-			</InsetListRow>
-		</InsetList>
-	{/if}
+	<InsetList caption={SETTINGS_SHEET_TEXT.SAVED_NOTE}>
+		<InsetListRow
+			chevron
+			icon={SlidersHorizontal}
+			onclick={() => openPage({ id: SettingsSheetPage.ADVANCED })}
+		>
+			<span class="flex-1">{SETTINGS_SHEET_TEXT.ADVANCED}</span>
+		</InsetListRow>
+	</InsetList>
 {/snippet}
 
 {#snippet sectionRows(entries: SettingsSection[], caption?: string)}
