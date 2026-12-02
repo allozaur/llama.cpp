@@ -163,6 +163,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 			{
 				defaultValue: false,
 				help: 'Show Models in the sidebar and "Manage models" in the model selector, to see, load and configure the models on the server.',
+				isEssential: true,
 				key: SETTINGS_KEYS.SHOW_MODELS_MANAGER,
 				label: 'Show Models',
 				type: SettingsFieldType.CHECKBOX
@@ -933,16 +934,6 @@ export const SETTINGS_CHAT_SECTIONS: SettingsSection[] = SETTINGS_REGISTRY.map(t
  * settings of every section and holds the data's import and export.
  */
 const ESSENTIAL_SECTION_SLUGS: readonly string[] = [SETTINGS_SECTION_SLUGS.GENERAL];
-/** The same, on a server that runs agents: its MCP servers are what the agent works with. */
-const ESSENTIAL_AGENT_SECTION_SLUGS: readonly string[] = [SETTINGS_SECTION_SLUGS.TOOLS];
-
-/** Whether a section shows without Advanced settings. */
-function isEssentialSection(section: SettingsSection, agentic: boolean): boolean {
-	if (ESSENTIAL_SECTION_SLUGS.includes(section.slug)) return true;
-
-	return agentic && ESSENTIAL_AGENT_SECTION_SLUGS.includes(section.slug);
-}
-
 /** General lists the essential settings by kind: the choices, the switches, then the texts. */
 const ESSENTIAL_TYPE_ORDER: readonly SettingsFieldType[] = [
 	SettingsFieldType.SELECT,
@@ -960,7 +951,9 @@ export const SETTINGS_ESSENTIAL_FIELDS: SettingsFieldConfig[] = SETTINGS_CHAT_SE
 /** The sections to show: without the agentic features there are no tools, no loop and no MCP to set up, which are all in Tools and Agentic. */
 export function settingsChatSections(agentic: boolean, showAdvanced = true): SettingsSection[] {
 	if (!showAdvanced) {
-		return SETTINGS_CHAT_SECTIONS.filter((section) => isEssentialSection(section, agentic));
+		return SETTINGS_CHAT_SECTIONS.filter((section) =>
+			ESSENTIAL_SECTION_SLUGS.includes(section.slug)
+		);
 	}
 
 	if (agentic) return SETTINGS_CHAT_SECTIONS;

@@ -9,6 +9,8 @@
 	import * as ToggleGroup from '@ggml-org/llama-ui/ui/toggle-group';
 	import { ICON_CLASS_DEFAULT, SETTINGS_KEYS } from '#lib/constants/index.ts';
 	import { SettingsFieldType } from '#lib/enums/settings.enums.ts';
+	import { extensions } from '#lib/extensions/index.ts';
+	import { useSettingsFieldDefaults } from '#lib/hooks/use-settings-field-defaults.svelte.ts';
 
 	interface Props {
 		fields: SettingsFieldConfig[];
@@ -19,6 +21,13 @@
 
 	let { fields, localConfig, onConfigChange, onThemeChange }: Props = $props();
 
+	const fieldDefaults = useSettingsFieldDefaults(() => localConfig);
+
+	// a field that belongs to an extension shows only while that extension is in the build
+	let visibleFields = $derived(
+		fields.filter((field) => !field.extension || extensions.isActive(field.extension))
+	);
+
 	function handleChoice(key: string, value: string) {
 		// a toggle group lets its pressed key be released; a setting keeps its value
 		if (!value) return;
@@ -28,8 +37,8 @@
 	}
 </script>
 
-<div class="flex flex-col gap-8">
-	{#each fields as field (field.key)}
+<div class="flex flex-col gap-6">
+	{#each visibleFields as field (field.key)}
 		{#if field.type === SettingsFieldType.SELECT}
 			<div class="flex items-center justify-between gap-6">
 				<Label class="text-label" for={field.key}>{field.label}</Label>
@@ -54,16 +63,17 @@
 			</div>
 		{:else if field.type === SettingsFieldType.CHECKBOX}
 			<div class="flex items-center justify-between gap-12">
-				<div class="grid gap-0.5">
+				<div class="grid gap-1.5">
 					<Label class="text-label" for={field.key}>{field.label}</Label>
 
-					{#if field.help}
-						<p class="text-caption text-muted-foreground">{field.help}</p>
+					{#if fieldDefaults.helpOf(field)}
+						<p class="text-caption text-muted-foreground">{fieldDefaults.helpOf(field)}</p>
 					{/if}
 				</div>
 
 				<Switch
 					checked={Boolean(localConfig[field.key])}
+					disabled={fieldDefaults.isLocked(field.key)}
 					id={field.key}
 					onCheckedChange={(checked) => onConfigChange(field.key, checked)}
 					size="md"
@@ -71,7 +81,7 @@
 			</div>
 		{:else if field.type === SettingsFieldType.TEXTAREA}
 			<div class="grid gap-2">
-				<div class="grid gap-0.5">
+				<div class="grid gap-1.5">
 					<Label class="text-label" for={field.key}>{field.label}</Label>
 
 					{#if field.help}
