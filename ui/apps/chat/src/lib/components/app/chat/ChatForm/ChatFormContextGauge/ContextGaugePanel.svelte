@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { colorLevelBgClass, colorLevelValueTextClass } from './context-gauge';
+	import { colorLevelValueTextClass } from './context-gauge';
 	import ContextGaugeBreakdown from './ContextGaugeBreakdown.svelte';
 	import ContextGaugeDetails from './ContextGaugeDetails.svelte';
 	import ContextGaugeLoadModel from './ContextGaugeLoadModel.svelte';
@@ -17,25 +17,22 @@
 	import { useContextBreakdown } from '#lib/hooks/use-context-breakdown.svelte.ts';
 	import { useContextGauge } from '#lib/hooks/use-context-gauge.svelte.ts';
 	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
-	import {
-		agenticStore,
-		chatStore,
-		conversationsStore,
-		deviceStore,
-		settingsStore
-	} from '#lib/stores/index.ts';
+	import { agenticStore, chatStore, conversationsStore, settingsStore } from '#lib/stores/index.ts';
 	import { formatParameters } from '#lib/utils/formatters.ts';
 	import type { Snippet } from 'svelte';
 
 	interface Props {
 		/** What the title row ends with: the grip that carries the panel off, or its way back. */
 		action?: Snippet;
-		/** The basics alone: how much is used of how much, its bar, and the average speeds. */
-		basic?: boolean;
 		/** The drawer brings its own title, so the panel drops the inline one there. */
 		inDrawer?: boolean;
 		/** The side panel's card draws the title and the usage in its own header. */
 		headless?: boolean;
+		/**
+		 * The basics alone, while the Context card shows the rest beside the chat: how much is used of
+		 * how much, its bar, and the average speeds.
+		 */
+		basic?: boolean;
 		/** The card kept beside the chat also holds the switch for compacting on its own. */
 		showAutoCompact?: boolean;
 	}
@@ -64,8 +61,6 @@
 			(gauge.activeModelId !== null || gauge.isActiveModelLoaded)
 	);
 
-	// a phone's drawer: a button a thumb finds
-	const isTouchSized = $derived(inDrawer || deviceStore.isMobile);
 	const showCompactButton = $derived(chatStore.canCompact(conversationsStore.activeMessages));
 
 	const activeConvId = $derived(conversationsStore.activeConversation?.id ?? null);
@@ -106,10 +101,10 @@
 {#snippet compactAction()}
 	{#if showCompactButton}
 		<Button
-			class="w-full gap-1.5"
+			class="my-1 mt-3 w-full gap-1.5"
 			disabled={isCompactDisabled}
 			onclick={handleCompact}
-			size={isTouchSized ? 'lg' : 'sm'}
+			size="sm"
 			variant="secondary"
 		>
 			{#if isCompacting}
@@ -145,26 +140,15 @@
 			</span>
 		</div>
 
+		<!-- what the context is made of, once something is in it: an empty one has nothing to break down -->
 		{#if basic}
-			<!-- the gauge's own meter: blue while the context is simply being used, the warning's and
-			     then the danger's colour as it runs short -->
-			<div class="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-				<div
-					style:width="{gauge.contextPercent}%"
-					class={[
-						'h-full rounded-full transition-[width] duration-300',
-						colorLevelBgClass(gauge.colorLevel)
-					]}
-				></div>
-			</div>
+			<!-- the basics: the bar always, empty or not; the rows are the card's -->
+			<ContextGaugeBreakdown barOnly parts={breakdown.parts} used={breakdown.used} />
 		{:else if gauge.contextUsed > 0}
-			<!-- what the context is made of, once something is in it: an empty one has nothing to break down -->
 			<ContextGaugeBreakdown parts={breakdown.parts} used={breakdown.used} />
 		{/if}
 	{:else}
-		<div class="text-caption text-muted-foreground max-md:text-body-sm">
-			No context info available
-		</div>
+		<div class="text-caption text-muted-foreground">No context info available</div>
 	{/if}
 
 	{#if gauge.hasAnyUsage}
@@ -226,10 +210,5 @@
 		</label>
 	{/if}
 
-	<!-- apart from the numbers above: the button compacts now -->
-	{#if showCompactButton}
-		<div class="mt-2 flex flex-col">
-			{@render compactAction()}
-		</div>
-	{/if}
+	{@render compactAction()}
 </div>

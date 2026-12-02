@@ -104,6 +104,7 @@ export {
 } from './settings.enums';
 
 export {
+	ChatFormMovePhase,
 	ChatSidePanel,
 	ColorLevel,
 	ColorMode,

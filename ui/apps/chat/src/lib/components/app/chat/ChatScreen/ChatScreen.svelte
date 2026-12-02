@@ -22,11 +22,14 @@
 		CHAT_FORM_MOVE_OUT_EASING,
 		CHAT_FORM_MOVE_OUT_FADE_END,
 		CHAT_FORM_MOVE_OUT_MS,
+		CHAT_FORM_MOVE_PAUSE_MS,
 		CHAT_FORM_MOVE_SHIFT_PX,
 		CHAT_FORM_MOVE_TO_BOTTOM_IN_MS,
 		CHAT_FORM_MOVE_TO_BOTTOM_OUT_MS,
+		CHAT_FORM_MOVE_WAIT_MAX_MS,
 		ROUTES
 	} from '#lib/constants/index.ts';
+	import { ChatFormMovePhase } from '#lib/enums/index.ts';
 	import { useChatScreenActiveModel } from '#lib/hooks/use-chat-screen-active-model.svelte.ts';
 	import { useChatScreenDragAndDrop } from '#lib/hooks/use-chat-screen-drag-and-drop.svelte.ts';
 	import { useChatScreenFileUpload } from '#lib/hooks/use-chat-screen-file-upload.svelte.ts';
@@ -41,6 +44,7 @@
 		settingsStore,
 		uiStore
 	} from '#lib/stores/index.ts';
+	import type { DatabaseMessage } from '#lib/types/index.ts';
 	import { parseFilesToMessageExtras } from '#lib/utils/browser-only.ts';
 	import { disableScrollHandling, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
@@ -64,6 +68,48 @@
 	let isFormLifted = $derived(isFormCentered && !isFormHeldAtBottom);
 	let formWrapper: HTMLElement | undefined = $state();
 	let chatScreenForm: ChatScreenForm | undefined = $state();
+	// leaving a session for the new-chat screen empties the messages at once; the last of them stay
+	// drawn while the chat form fades out, fading with it, and go once it is out of sight. A phone's
+	// form only switches, so there they go at once
+	let heldMessages = $state<DatabaseMessage[] | null>(null);
+	let heldConversationId = $state<string | undefined>(undefined);
+	let lastMessages: DatabaseMessage[] = [];
+	let lastConversationId: string | undefined;
+	let holdTimer: ReturnType<typeof setTimeout> | undefined;
+
+	$effect.pre(() => {
+		const messages = conversationsStore.activeMessages;
+
+		// the list empties a moment before the route changes, so the emptying is the sign itself
+		untrack(() => {
+			if (messages.length === 0 && lastMessages.length > 0 && !deviceStore.isMobile) {
+				heldMessages = lastMessages;
+				heldConversationId = lastConversationId;
+				clearTimeout(holdTimer);
+				// a form that does not move after all does not keep them
+				holdTimer = setTimeout(() => (heldMessages = null), CHAT_FORM_MOVE_WAIT_MAX_MS);
+			}
+
+			lastMessages = messages;
+			lastConversationId = conversationsStore.activeConversation?.id ?? lastConversationId;
+		});
+	});
+
+	$effect(() => {
+		const phase = uiStore.chatFormMove;
+
+		if (heldMessages && phase === ChatFormMovePhase.HIDDEN) {
+			clearTimeout(holdTimer);
+			heldMessages = null;
+		}
+	});
+
+	// the messages are out of sight while the chat form leaves its place and while the page changes
+	// its width; they fade back in with the form
+	const isMessagesHidden = $derived(
+		uiStore.chatFormMove === ChatFormMovePhase.LEAVING ||
+			uiStore.chatFormMove === ChatFormMovePhase.HIDDEN
+	);
 	// an agent session opened while llama-server runs without `--agent`: there to read only
 	const isSessionUnavailable = $derived(
 		conversationsStore.isUnavailable(conversationsStore.activeConversation)
@@ -209,6 +255,7 @@
 		}
 
 		isFormMoving = true;
+		uiStore.chatFormMove = ChatFormMovePhase.LEAVING;
 
 		while (formWrapper && isFormCentered !== isEmpty) {
 			const toCenter = isEmpty;
@@ -235,6 +282,16 @@
 
 			await leave.finished.catch(() => {});
 
+			// out of sight, the page may change its width (the side panel comes or goes); the form
+			// waits a moment for that to settle before it fades back in at its new place
+			uiStore.chatFormMove = ChatFormMovePhase.HIDDEN;
+
+			if (!reduceMotion) {
+				await new Promise((resolve) => setTimeout(resolve, CHAT_FORM_MOVE_PAUSE_MS));
+			}
+
+			uiStore.chatFormMove = ChatFormMovePhase.ENTERING;
+
 			isFormCentered = toCenter;
 			await tick();
 			// lay the new position out while the bottom transition is off, so it does not slide
@@ -250,6 +307,7 @@
 
 		isFormCentered = isEmpty;
 		isFormMoving = false;
+		uiStore.chatFormMove = null;
 		isFormHeldAtBottom = false;
 	}
 
@@ -329,16 +387,21 @@
 			</div>
 		{/if}
 
-		{#if !isEmpty}
+		{#if !isEmpty || heldMessages}
 			<!-- a session that cannot go on is there to read: dimmed, its actions out of reach. By a
 			     filter, not opacity: the messages fade in by animating their opacity, which would show
 			     them bright until the fade ended; a filter dims the fade itself, from its first frame -->
+			<!-- they also fade with the chat form when it moves (a new chat opened or left): out with
+			     it, hidden while the page changes its width, back in with it -->
 			<div
-				class={['contents', isSessionUnavailable && '*:[filter:opacity(50%)]']}
+				style:--messages-fade="{isMessagesHidden ? CHAT_FORM_MOVE_OUT_MS : CHAT_FORM_MOVE_IN_MS}ms"
+				style:--messages-opacity={isMessagesHidden ? 0 : isSessionUnavailable ? 0.5 : 1}
+				class="contents *:[filter:opacity(var(--messages-opacity))] *:transition-[filter] *:duration-(--messages-fade)"
 				inert={isSessionUnavailable}
 			>
 				<ChatMessages
-					messages={conversationsStore.activeMessages}
+					conversationId={heldMessages ? heldConversationId : undefined}
+					messages={heldMessages ?? conversationsStore.activeMessages}
 					onMessagesReady={handleMessagesReady}
 				/>
 			</div>

@@ -625,6 +625,9 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 	 * tool messages without a preceding tool call.
 	 */
 	async recordCwdChange(cwd: string | null): Promise<void> {
+		// the note is for an agent's tools, which a server without `--agent` does not run
+		if (!agenticMode.fromServer) return;
+
 		const content = cwd
 			? formatCwdMessage(cwd, await toolsStore.resolveServerHome())
 			: CWD_CLEARED_TEXT;
@@ -858,7 +861,8 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 				// chat history before the first user message, so the model sees
 				// it on its first turn. createConversation() has already threaded
 				// the pending pick onto the conversation.
-				if (currentConv.cwd) {
+				// only an agent session works in a folder: a chat without `--agent` is told of none
+				if (currentConv.cwd && agenticMode.fromServer) {
 					const cwdMessage = await this.addMessage(
 						MessageRole.USER,
 						formatCwdMessage(

@@ -15,7 +15,7 @@ import {
 	SIDEBAR_SECTION_ORDER_LOCALSTORAGE_KEY,
 	SIDEBAR_WIDTH_LOCALSTORAGE_KEY
 } from '#lib/constants/index.ts';
-import { SidebarAction } from '#lib/enums/index.ts';
+import { ChatFormMovePhase, SidebarAction } from '#lib/enums/index.ts';
 import { deviceStore } from '#lib/stores/device.svelte.ts';
 import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
 import type { Group } from '#lib/types/groups.js';
@@ -76,8 +76,15 @@ function loadSidebarSectionOrder(): string[] {
 }
 
 class UiStore {
+	/**
+	 * The chat form moving between the new-chat screen's middle and a chat's bottom, by phase. What
+	 * changes the page's width (the side panel) waits for it to be hidden, and the messages fade out
+	 * and in with it, so nothing is seen sliding sideways.
+	 */
+	chatFormMove = $state<ChatFormMovePhase | null>(null);
 	/** Sidebar conversation sections the user folded, kept across reloads. */
 	collapsedSidebarSections = loadCollapsedSidebarSections();
+
 	/** Set when a flow outside the chat wants the composer focused once it can take it. */
 	composerFocusRequested = $state(false);
 
@@ -95,9 +102,9 @@ class UiStore {
 
 	/** Repo the Discover dialog selects when it opens, set by a model row. */
 	discoverModelFocus = $state<string | null>(null);
-
 	/** Open state of the Discover dialog. */
 	discoverModelsOpen = $state(false);
+
 	/** Sidebar sections showing all their chats past the preview, for this session. */
 	expandedSidebarSections = new SvelteSet<string>();
 

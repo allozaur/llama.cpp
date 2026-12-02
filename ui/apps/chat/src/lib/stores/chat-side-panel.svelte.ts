@@ -6,8 +6,10 @@
  * there: the drop zone it is heading for and whether the pointer has reached it.
  */
 import {
+	CHAT_SIDE_PANEL_CLOSED_LOCALSTORAGE_KEY,
 	CHAT_SIDE_PANEL_COLLAPSED_LOCALSTORAGE_KEY,
 	CHAT_SIDE_PANEL_DEFAULT_ORDER,
+	CHAT_SIDE_PANEL_LAYOUTS_LOCALSTORAGE_KEY,
 	CHAT_SIDE_PANEL_LOCALSTORAGE_KEY,
 	CHAT_SIDE_PANEL_MIN_VIEWPORT_PX,
 	CHAT_SIDE_PANEL_WIDTH_LOCALSTORAGE_KEY,
@@ -24,15 +26,58 @@ import { MediaQuery } from 'svelte/reactivity';
 const KNOWN_PANELS = new Set<string>(Object.values(ChatSidePanel));
 
 /** The panels kept under a storage key, the ones this build no longer knows left out. */
-function loadPanels(key: string): ChatSidePanel[] {
-	if (!browser) return [];
+function loadPanels(key: string, fallback: ChatSidePanel[] = []): ChatSidePanel[] {
+	if (!browser) return [...fallback];
 
 	try {
-		const parsed = JSON.parse(localStorage.getItem(key) ?? '[]');
+		const stored = localStorage.getItem(key);
+
+		if (stored === null) return [...fallback];
+
+		const parsed = JSON.parse(stored);
 
 		if (!Array.isArray(parsed)) return [];
 
 		return parsed.filter((panel): panel is ChatSidePanel => KNOWN_PANELS.has(panel));
+	} catch {
+		return [];
+	}
+}
+
+/** The cards each session keeps in its side panel, by session id; those this build knows only. */
+function loadLayouts(): Record<string, ChatSidePanel[]> {
+	if (!browser) return {};
+
+	try {
+		const parsed = JSON.parse(
+			localStorage.getItem(CHAT_SIDE_PANEL_LAYOUTS_LOCALSTORAGE_KEY) ?? '{}'
+		);
+
+		if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+
+		return Object.fromEntries(
+			Object.entries(parsed)
+				.filter((entry): entry is [string, unknown[]] => Array.isArray(entry[1]))
+				.map(([id, panels]) => [
+					id,
+					panels.filter((panel): panel is ChatSidePanel => KNOWN_PANELS.has(panel as string))
+				])
+		);
+	} catch {
+		return {};
+	}
+}
+
+/** The sessions whose side panel is closed. */
+function loadClosed(): string[] {
+	if (!browser) return [];
+
+	try {
+		const parsed = JSON.parse(
+			localStorage.getItem(CHAT_SIDE_PANEL_CLOSED_LOCALSTORAGE_KEY) ?? '[]'
+		);
+
+		return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
 	} catch {
 		return [];
 	}
@@ -63,30 +108,73 @@ class ChatSidePanelStore {
 	flashed = $state<{ panel: ChatSidePanel } | null>(null);
 	/** The panel's edge is being dragged: its width follows the pointer with no transition. */
 	isResizing = $state(false);
+	/** A panel just dropped at the side, and where it was let go: its card glides in from there. */
+	landing = $state<{ from: DOMRect; panel: ChatSidePanel } | null>(null);
 	/** The panel's width in px once its edge was dragged, null for the default. */
 	width = $state<number | null>(loadWidth());
 
 	/** Where a dragged panel is dropped, set by the zone while it is on screen. */
 	zone: HTMLElement | null = null;
+	/** The sessions whose panel is closed: its cards are kept, and peek from the corner button. */
+	#closed = $state<string[]>(loadClosed());
+
 	/** The cards folded down to their title, kept across reloads. */
 	#collapsed = $state<ChatSidePanel[]>(loadPanels(CHAT_SIDE_PANEL_COLLAPSED_LOCALSTORAGE_KEY));
+	/**
+	 * Each session's cards, by its id: one may keep none, another every card, another a few. A
+	 * session not arranged yet shows every card; the new-chat screen's peek keeps its own, every card
+	 * too until it is arranged. The right-click menu switches them on and off.
+	 */
+	#layouts = $state<Record<string, ChatSidePanel[]>>(loadLayouts());
 
-	#docked = $state<ChatSidePanel[]>(loadPanels(CHAT_SIDE_PANEL_LOCALSTORAGE_KEY));
+	#newChatLayout = $state<ChatSidePanel[]>(
+		loadPanels(CHAT_SIDE_PANEL_LOCALSTORAGE_KEY, CHAT_SIDE_PANEL_DEFAULT_ORDER)
+	);
 
 	#wide = new MediaQuery(`min-width: ${CHAT_SIDE_PANEL_MIN_VIEWPORT_PX}px`);
 
-	/** A phone and a narrow window have no room beside the chat: their panels stay in popovers. */
+	/** The cards of the session on screen. */
+	get #docked(): ChatSidePanel[] {
+		const id = page.params.id;
+
+		if (!id) return this.#newChatLayout;
+
+		return this.#layouts[id] ?? CHAT_SIDE_PANEL_DEFAULT_ORDER;
+	}
+
 	/**
 	 * A panel can go to the side on a wide screen, beside a session: the new-chat screen has no side
 	 * panel, so there no popover offers its grip and the + menu keeps its own lists.
 	 */
 	get canDock(): boolean {
-		return this.#wide.current && !deviceStore.isMobile && !!page.params.id;
+		return this.hasRoom && !!page.params.id;
 	}
 
-	/** The docked panels, in the order they were docked. */
+	/** A phone and a narrow window have no room beside the chat: their panels stay in popovers. */
+	get hasRoom(): boolean {
+		return this.#wide.current && !deviceStore.isMobile;
+	}
+
+	/** The panel of the session on screen is open (it is unless closed); a page with none is. */
+	get isOpen(): boolean {
+		const id = page.params.id;
+
+		return !id || !this.#closed.includes(id);
+	}
+
+	/**
+	 * The docked panels, in the order they were docked. They do not follow the route: whether the
+	 * panel shows on a page is the chat layout's to say, at the moment it chooses.
+	 */
 	get panels(): ChatSidePanel[] {
-		return this.canDock ? this.#docked : [];
+		return this.hasRoom ? this.#docked : [];
+	}
+
+	set #docked(panels: ChatSidePanel[]) {
+		const id = page.params.id;
+
+		if (id) this.#layouts = { ...this.#layouts, [id]: panels };
+		else this.#newChatLayout = panels;
 	}
 
 	dock(panel: ChatSidePanel): void {
@@ -104,12 +192,15 @@ class ChatSidePanelStore {
 	}
 
 	/** Ends the drag, docking the panel when it was let go over the zone; returns whether it was. */
-	endDrag(): boolean {
+	endDrag(from?: DOMRect): boolean {
 		const drag = this.drag;
 
 		this.drag = null;
 
 		if (!drag?.isOverZone) return false;
+
+		// set with the dock, in one update: the panel mounts knowing its card lands from there
+		if (from) this.landing = { from, panel: drag.panel };
 
 		this.dock(drag.panel);
 
@@ -121,12 +212,24 @@ class ChatSidePanelStore {
 		this.flashed = { panel };
 	}
 
+	/** Lets the layouts of deleted sessions go. */
+	forget(ids: string[]): void {
+		if (!ids.some((id) => id in this.#layouts || this.#closed.includes(id))) return;
+
+		this.#layouts = Object.fromEntries(
+			Object.entries(this.#layouts).filter(([id]) => !ids.includes(id))
+		);
+		this.#closed = this.#closed.filter((id) => !ids.includes(id));
+		this.#save();
+	}
+
 	isCollapsed(panel: ChatSidePanel): boolean {
 		return this.#collapsed.includes(panel);
 	}
 
+	/** On screen beside the chat: docked, on a page with a side panel. */
 	isDocked(panel: ChatSidePanel): boolean {
-		return this.panels.includes(panel);
+		return this.canDock && this.#docked.includes(panel);
 	}
 
 	/** Follows the pointer: the zone is reached once the pointer is past its left edge. */
@@ -134,13 +237,6 @@ class ChatSidePanelStore {
 		if (!this.drag) return;
 
 		this.drag.isOverZone = this.zone !== null && pointerX >= this.zone.getBoundingClientRect().left;
-	}
-
-	/** Back to how the side panel starts out: nothing docked, at its default width. */
-	reset(): void {
-		this.#docked = [];
-		this.#save();
-		this.setWidth(null);
 	}
 
 	/** Follows the edge while it is dragged, inside the bounds; `setWidth` keeps the result. */
@@ -192,6 +288,29 @@ class ChatSidePanelStore {
 		this.#save();
 	}
 
+	/** Where the card of that panel lands from, once: null for a card that was not dropped. */
+	takeLanding(panel: ChatSidePanel): DOMRect | null {
+		if (this.landing?.panel !== panel) return null;
+
+		const { from } = this.landing;
+
+		this.landing = null;
+
+		return from;
+	}
+
+	/** Opens or closes the panel of the session on screen, keeping its cards either way. */
+	toggleOpen(): void {
+		const id = page.params.id;
+
+		if (!id) return;
+
+		this.#closed = this.isOpen
+			? [...this.#closed, id]
+			: this.#closed.filter((other) => other !== id);
+		this.#save();
+	}
+
 	undock(panel: ChatSidePanel): void {
 		this.#docked = this.#docked.filter((docked) => docked !== panel);
 		this.#save();
@@ -199,7 +318,9 @@ class ChatSidePanelStore {
 
 	#save(): void {
 		if (browser) {
-			localStorage.setItem(CHAT_SIDE_PANEL_LOCALSTORAGE_KEY, JSON.stringify(this.#docked));
+			localStorage.setItem(CHAT_SIDE_PANEL_LOCALSTORAGE_KEY, JSON.stringify(this.#newChatLayout));
+			localStorage.setItem(CHAT_SIDE_PANEL_LAYOUTS_LOCALSTORAGE_KEY, JSON.stringify(this.#layouts));
+			localStorage.setItem(CHAT_SIDE_PANEL_CLOSED_LOCALSTORAGE_KEY, JSON.stringify(this.#closed));
 		}
 	}
 }
