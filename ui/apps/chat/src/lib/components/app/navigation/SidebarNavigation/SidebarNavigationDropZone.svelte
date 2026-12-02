@@ -27,7 +27,8 @@
 
 <div
 	class={[
-		'rounded-lg transition-[background-color,box-shadow] duration-200 ease-out motion-reduce:transition-none',
+		// a group: its heading lights up while the pointer or the focus is anywhere in the section
+		'group/section rounded-lg transition-[background-color,box-shadow] duration-200 ease-out motion-reduce:transition-none',
 		className,
 		(isOver || isLifted) && SIDEBAR_DRAG_HIGHLIGHT_CLASS
 	]}

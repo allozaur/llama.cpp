@@ -59,3 +59,6 @@ export const SESSION_UNAVAILABLE_TEXT = {
 		'It was started in agent mode, which llama-server is not running in now. Restart it with --agent to go on with it, or start a chat.',
 	TITLE: 'This session is read-only'
 } as const;
+
+/** How faint the messages of such a session are: read-only, and still easy to read. */
+export const SESSION_UNAVAILABLE_MESSAGES_OPACITY = 0.65;

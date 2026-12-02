@@ -628,8 +628,8 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	}
 
 	/**
-	 * An agent session llama-server cannot run now, being without `--agent`: shown, read-only, its
-	 * title muted in the sidebar. Nothing is until the server has said what it offers.
+	 * An agent session llama-server cannot run now, being without `--agent`: shown, read-only.
+	 * Nothing is until the server has said what it offers.
 	 */
 	isUnavailable(session: DatabaseSession | null | undefined): boolean {
 		return !!session && agenticMode.settled && !agenticMode.fromServer && isAgentSession(session);
@@ -731,8 +731,7 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	 *   its own, like the tab bar's "+", so the open chat keeps its tab
 	 */
 	async openNewChat({ inNewTab = false } = {}): Promise<void> {
-		if (inNewTab && settingsStore.sessionTabs)
-			await tabsStore.openInNewTab(NEW_CHAT_TAB_ID);
+		if (inNewTab && settingsStore.sessionTabs) await tabsStore.openInNewTab(NEW_CHAT_TAB_ID);
 
 		this.clearActiveConversation();
 		this.preferences.pendingGroupId = null;

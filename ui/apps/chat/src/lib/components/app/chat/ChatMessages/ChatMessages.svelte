@@ -1,7 +1,7 @@
 <script lang="ts">
 	import LazyChatMessage from './LazyChatMessage.svelte';
 	import { ChatMessageUserPending } from '#lib/components/app/index.ts';
-	import { LANDING_EAGER_ROWS } from '#lib/constants/index.ts';
+	import { CHAT_MESSAGE_ROW_CLASS, LANDING_EAGER_ROWS } from '#lib/constants/index.ts';
 	import { MessageRole } from '#lib/enums/index.ts';
 	import { agenticStore, chatStore, conversationsStore, settingsStore } from '#lib/stores/index.ts';
 	import type { ChatMessageActions } from '#lib/types/index.ts';
@@ -249,7 +249,7 @@
 		{#each displayMessages as { isLastAssistantMessage, isLastUserMessage, message, nextAssistantMessage, siblingInfo, toolMessages }, index (message.id)}
 			<LazyChatMessage
 				{chatActions}
-				class="mx-auto mt-4 w-full max-w-3xl"
+				class={CHAT_MESSAGE_ROW_CLASS}
 				eager={index >= displayMessages.length - LANDING_EAGER_ROWS}
 				{isLastAssistantMessage}
 				{isLastUserMessage}
@@ -266,7 +266,7 @@
 
 			{#if pendingContent}
 				<ChatMessageUserPending
-					class="mx-auto mt-4 w-full max-w-3xl"
+					class={CHAT_MESSAGE_ROW_CLASS}
 					content={pendingContent}
 					extras={agenticStore.getPendingSteeringMessageExtras(convId)}
 					onDelete={() => agenticStore.clearSteeringMessage(convId)}
@@ -281,7 +281,7 @@
 
 			{#if pendingContent}
 				<ChatMessageUserPending
-					class="mx-auto mt-4 w-full max-w-3xl"
+					class={CHAT_MESSAGE_ROW_CLASS}
 					content={pendingContent}
 					extras={chatStore.getPendingMessageExtras(convId)}
 					onDelete={() => chatStore.clearPendingMessage(convId)}

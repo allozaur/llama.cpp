@@ -5,7 +5,7 @@
 	import * as DropdownMenu from '@ggml-org/llama-ui/ui/dropdown-menu';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
 	import { cn } from '@ggml-org/llama-ui/utils';
-	import { Blocks, MessageSquare, Paperclip, Plus } from '@lucide/svelte';
+	import { MessageSquare, Paperclip, Plus } from '@lucide/svelte';
 	import {
 		ATTACHMENT_FILE_ITEMS,
 		ATTACHMENT_MENU_TEXT,
@@ -23,6 +23,7 @@
 		ModelModality
 	} from '#lib/enums/index.ts';
 	import { useAttachmentMenu } from '#lib/hooks/use-attachment-menu.svelte.ts';
+	import { isChatSidePanelInSight } from '#lib/hooks/use-chat-side-panel-cards.svelte.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
 	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
 	import { toolsStore } from '#lib/stores/index.ts';
@@ -168,22 +169,27 @@
 				</span>
 			</DropdownMenu.Item>
 
-			<DropdownMenu.Item
-				class="flex cursor-pointer items-center gap-2"
-				onclick={() => {
-					suppressCloseAutoFocus = true;
-					chatFormActions.onSystemPromptClick?.();
-				}}
-			>
-				<MessageSquare class={ICON_CLASS_DEFAULT} />
+			<!-- a session whose side panel shows a card for it leaves the row out: the system message,
+			     the tools (the Environment card's) and the MCP servers are set there. Hide the card,
+			     fold it or close the panel, or leave it with nothing to show, and the row is back -->
+			{#if !isChatSidePanelInSight(ChatSidePanel.SYSTEM_MESSAGE)}
+				<DropdownMenu.Item
+					class="flex cursor-pointer items-center gap-2"
+					onclick={() => {
+						suppressCloseAutoFocus = true;
+						chatFormActions.onSystemPromptClick?.();
+					}}
+				>
+					<MessageSquare class={ICON_CLASS_DEFAULT} />
 
-				<span>{ATTACHMENT_MENU_TEXT.SYSTEM_MESSAGE}</span>
-			</DropdownMenu.Item>
+					<span>{ATTACHMENT_MENU_TEXT.SYSTEM_MESSAGE}</span>
+				</DropdownMenu.Item>
+			{/if}
 
 			<!-- what the chat can call, and last among what the menu offers: every tool, then the
 			     MCP servers a tool reaches through. The Computer is on with `--agent`; a chat switches
 			     its tools off in Tools -->
-			{#if agenticMode.enabled}
+			{#if agenticMode.enabled && !isChatSidePanelInSight(ChatSidePanel.ENVIRONMENT)}
 				<ChatFormActionAddToolsRow
 					onTools={() => {
 						// the panel takes the focus, not the menu's trigger
@@ -193,18 +199,7 @@
 				/>
 			{/if}
 
-			<!-- docked beside the chat, the MCP servers are switched there: the row only points at the
-			     card, which lights up, as the context dial does for its own -->
-			{#if mcpServersEnabled && chatSidePanelStore.isDocked(ChatSidePanel.MCP_SERVERS)}
-				<DropdownMenu.Item
-					class="flex cursor-pointer items-center gap-2"
-					onSelect={() => chatSidePanelStore.flash(ChatSidePanel.MCP_SERVERS)}
-				>
-					<Blocks class={ICON_CLASS_DEFAULT} />
-
-					<span>{ATTACHMENT_MENU_TEXT.MCP_SERVERS}</span>
-				</DropdownMenu.Item>
-			{:else if mcpServersEnabled}
+			{#if mcpServersEnabled && !isChatSidePanelInSight(ChatSidePanel.MCP_SERVERS)}
 				<ChatFormActionAddMcpServersSubmenu />
 			{/if}
 		</DropdownMenu.Content>

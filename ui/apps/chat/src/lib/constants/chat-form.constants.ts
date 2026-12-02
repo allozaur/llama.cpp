@@ -119,6 +119,9 @@ export const CHAT_FORM_ROW_HEIGHT_PX = 34;
 /** The room under the form with no agent controls in it: the form keeps this gap from below. */
 export const CHAT_FORM_PLAIN_GAP_PX = 8;
 
+/** How much lower the installed app's form rests on a phone with nothing under it. */
+export const CHAT_FORM_INSTALLED_APP_PLAIN_DROP_PX = 12;
+
 /** The phone's corner keys and header stepping aside for the expanded form, and back. */
 export const CHAT_FORM_CHROME_FADE_MS = 150;
 

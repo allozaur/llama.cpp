@@ -1,6 +1,7 @@
 <script lang="ts">
 	import ChatFormCurrentWorkingDirectoryChip from './ChatFormCurrentWorkingDirectoryChip.svelte';
 	import ChatFormCurrentWorkingDirectoryResultsList from './ChatFormCurrentWorkingDirectoryResultsList.svelte';
+	import ChatFormWorktreeToggle from './ChatFormWorktreeToggle.svelte';
 	import { SearchInput } from '@ggml-org/llama-ui/app/forms';
 	import { buttonVariants } from '@ggml-org/llama-ui/ui/button';
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
@@ -66,6 +67,8 @@
 		showChip?: boolean;
 		/** Draws the picker in place, as a page of the host's own sheet: no drawer or popover. */
 		embedded?: boolean;
+		/** Offers the Worktree switch in the picker's footer: a chat not started yet can still choose it. */
+		showWorktreeToggle?: boolean;
 	}
 
 	let {
@@ -81,6 +84,7 @@
 		onOpen,
 		query = $bindable(''),
 		showChip = true,
+		showWorktreeToggle = false,
 		worktree = null
 	}: Props = $props();
 
@@ -512,8 +516,9 @@
 			</button>
 		{/if}
 
-		<!-- the footer: where it searches -->
-		{#if showsScope}
+		<!-- the footer: where it searches, and the Worktree switch
+		     in the bottom right corner while the chat has not started -->
+		{#if showsScope || showWorktreeToggle}
 			<!-- a line only under something: an inline `/cwd` with nothing typed shows the footer alone -->
 			<!-- with the rows' gap, it stands as far under the last row as the rows are from the sides -->
 			{#if hasRowsAbove}
@@ -523,18 +528,26 @@
 				></div>
 			{/if}
 
-			<span
-				class={[
-					'min-w-0 truncate px-2 font-mono',
-					inDrawer ? 'py-2 text-caption' : 'py-1.5 text-caption-sm'
-				]}
-			>
-				Searching in:
+			<div class={['flex min-w-0 items-center gap-3 px-2', inDrawer ? 'py-2' : 'py-1.5']}>
+				{#if showsScope}
+					<span
+						class={['min-w-0 truncate font-mono', inDrawer ? 'text-caption' : 'text-caption-sm']}
+					>
+						Searching in:
 
-				<span class="text-muted-foreground/70" title={searchScope}
-					>{abbreviateHome(searchScope, homeBase)}</span
-				>
-			</span>
+						<span class="text-muted-foreground/70" title={searchScope}
+							>{abbreviateHome(searchScope, homeBase)}</span
+						>
+					</span>
+				{/if}
+
+				{#if showWorktreeToggle}
+					<ChatFormWorktreeToggle
+						class={['ml-auto shrink-0', inDrawer ? 'text-body' : 'text-body-sm']}
+						{disabled}
+					/>
+				{/if}
+			</div>
 		{/if}
 	</div>
 {/snippet}

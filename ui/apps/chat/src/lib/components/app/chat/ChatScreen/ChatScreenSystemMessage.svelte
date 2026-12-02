@@ -3,11 +3,11 @@
 	import { DialogSystemMessageEdit } from '#lib/components/app/index.ts';
 	import {
 		CHAT_SIDE_PANEL_ROW_CLASS,
-		SYSTEM_MESSAGE_PANEL_TEXT as TEXT,
-		SYSTEM_MESSAGE_PLACEHOLDER
+		CHAT_SIDE_PANEL_ROWS_CLASS,
+		SYSTEM_MESSAGE_PANEL_TEXT as TEXT
 	} from '#lib/constants/index.ts';
-	import { MessageRole } from '#lib/enums/index.ts';
-	import { chatStore, conversationsStore } from '#lib/stores/index.ts';
+	import { sessionSystemMessage } from '#lib/hooks/use-chat-side-panel-cards.svelte.ts';
+	import { chatStore } from '#lib/stores/index.ts';
 
 	const ICON_CLASS = 'size-icon-md shrink-0 text-muted-foreground';
 
@@ -19,21 +19,12 @@
 
 	let isEditing = $state(false);
 
-	// the session's own, or the one written for a chat not sent yet; a placeholder is one nobody
-	// has written
-	const content = $derived.by(() => {
-		const written = conversationsStore.activeConversation
-			? conversationsStore.activeMessages.find((message) => message.role === MessageRole.SYSTEM)
-					?.content
-			: chatStore.pendingSystemMessage;
-
-		return written && written !== SYSTEM_MESSAGE_PLACEHOLDER ? written.trim() : '';
-	});
+	const content = $derived(sessionSystemMessage());
 </script>
 
 <!-- the message itself, a few lines of it, opens the dialog it is written in; a session with none
      offers to write one -->
-<ul class="-mx-2 flex flex-col">
+<ul class={CHAT_SIDE_PANEL_ROWS_CLASS}>
 	<li>
 		{#if content}
 			<button

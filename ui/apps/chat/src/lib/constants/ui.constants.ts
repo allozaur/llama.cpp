@@ -81,8 +81,43 @@ export const SIDEBAR_SHOW_MORE_OVER_ROWS_CLASS = 'sidebar-show-more sticky botto
  */
 export const SIDEBAR_SHOW_MORE_ROW_CLASS = `${SIDEBAR_SHOW_MORE_OVER_ROWS_CLASS} max-md:-bottom-6 max-md:pb-6`;
 
+/**
+ * How far a sidebar row's content sits from the row's edges. The section headings and the "Show
+ * more" rows keep to it, so they start on one line with the rows.
+ */
+export const SIDEBAR_ROW_INSET_CLASS = 'px-2 max-md:px-3.5';
+
+/**
+ * A sidebar row's corners, the same for an action (New chat, Search, Settings, Models), a chat and
+ * "Show more": the row radius of app.css, a phone's rows rounder under a thumb.
+ */
+export const SIDEBAR_ROW_RADIUS_CLASS = 'rounded-(--surface-row-radius) max-md:rounded-2xl';
+
+/** That inset on the leading side alone, for a heading whose far end holds a menu. */
+export const SIDEBAR_ROW_INSET_START_CLASS = 'pl-2 max-md:pl-3.5';
+
+/** Characters of a session's last reply kept for its sidebar row, which shows what fits of them. */
+export const REPLY_PREVIEW_MAX_CHARS = 160;
+
+/** Characters of a reply read to make that preview: its markup is taken out before the cut. */
+export const REPLY_PREVIEW_SOURCE_CHARS = 480;
+
+/** Markdown that says nothing in one line of plain text: headings, quotes, list marks, emphasis, code. */
+export const REPLY_PREVIEW_MARKUP_REGEX = /^\s{0,3}(?:#{1,6}|>|[-+*]|\d+\.)\s+|[*`]+/gm;
+
+export const REPLY_PREVIEW_WHITESPACE_REGEX = /\s+/g;
+
+/** Messages looked at, back from a session's last one, for a reply with text. */
+export const LAST_REPLY_LOOKBACK = 24;
+
 /** Rows a section cut to the sidebar's room has past the ones that fit, to fade out at its end. */
 export const SIDEBAR_SECTION_CUT_ROWS = 1;
+
+/**
+ * Room such a section leaves under its "Show more" row, short of the sidebar's end: opened, it
+ * grows into it and on, so the row plainly has somewhere to go.
+ */
+export const SIDEBAR_SECTION_CUT_MARGIN_PX = 48;
 
 /** Ids of the sidebar's conversation sections, for their folded state. */
 export const SIDEBAR_SECTION_IDS = {
@@ -91,6 +126,9 @@ export const SIDEBAR_SECTION_IDS = {
 	PINNED: 'pinned',
 	RECENT: 'recent'
 } as const;
+
+/** The section of the chats in no group: the last one, whatever the others are. */
+export const SIDEBAR_RECENTS_LABEL = 'Recents';
 
 export const FORK_TREE_DEPTH_PADDING = 8;
 export const SYSTEM_MESSAGE_PLACEHOLDER = 'System message';

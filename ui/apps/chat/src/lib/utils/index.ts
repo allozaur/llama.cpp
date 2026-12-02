@@ -93,6 +93,9 @@ export {
 // Progress helpers
 export { modelLoadFraction, modelLoadProgressText } from './progress';
 
+// Sidebar previews of a session's last reply
+export { isReplyWithText, lastReplyPreview, toReplyPreview } from './reply-preview';
+
 // Conversation utilities
 export {
 	createMessageCountMap,

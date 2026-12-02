@@ -7,11 +7,17 @@
 	import { hapticTap, shouldTypeToFocus } from '#lib/utils/index.ts';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { onMount, tick } from 'svelte';
+	import { onMount, type Snippet, tick } from 'svelte';
 
 	interface Props {
+		/** Shown above the form's card and moving with it: the chat screen's alerts. */
+		above?: Snippet;
+		/** Shows the agent's controls under the card: an agent session's, read without them. */
+		agentControls?: boolean;
 		class?: string;
 		disabled?: boolean;
+		/** The form of a session that cannot go on takes nothing, none of its actions either. */
+		inert?: boolean;
 		isLoading?: boolean;
 		onFileRemove?: (fileId: string) => void;
 		onFileUpload?: (files: File[]) => void;
@@ -21,8 +27,11 @@
 	}
 
 	let {
+		above,
+		agentControls = false,
 		class: className,
 		disabled = false,
+		inert = false,
 		isLoading = false,
 		onFileRemove,
 		onFileUpload,
@@ -213,9 +222,12 @@
 		bind:this={chatFormRef}
 		bind:uploadedFiles
 		bind:value={message}
+		{above}
+		{agentControls}
 		class="mx-auto max-w-3xl {className}"
 		{disabled}
 		expandable
+		{inert}
 		{isLoading}
 		onFilesAdd={handleFilesAdd}
 		{onStop}

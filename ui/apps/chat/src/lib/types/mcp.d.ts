@@ -13,7 +13,12 @@ import type {
 	Transport
 } from '@modelcontextprotocol/client';
 import type { ColorMode } from '#lib/enums/index.ts';
-import type { HealthCheckStatus, MCPConnectionPhase, MCPLogLevel } from '#lib/enums/mcp.enums.ts';
+import type {
+	HealthCheckStatus,
+	MCPConnectionPhase,
+	MCPLogLevel,
+	MCPTransportType
+} from '#lib/enums/mcp.enums.ts';
 import type { ServerToolType } from '#lib/enums/tools.enums.ts';
 
 export type { Tool, CallToolResult, Prompt, GetPromptResult, PromptMessage };

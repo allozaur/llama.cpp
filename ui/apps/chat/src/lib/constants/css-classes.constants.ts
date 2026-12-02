@@ -87,6 +87,20 @@ export const MODEL_TRIGGER_CLEAR_CLASS = 'bg-transparent backdrop-blur-none';
 
 /** The icon of the form's add and send keys: 2px larger on a phone, where the keys are larger too. */
 /** A row of a card in the chat screen's side panel: an icon, then what it says. */
+/** A message in the chat's column, set apart from the one above it. */
+export const CHAT_MESSAGE_ROW_CLASS = 'mx-auto mt-6 w-full max-w-3xl';
+
+/**
+ * The rows of such a card: they reach out into its padding, so their icons stand under its title.
+ */
+export const CHAT_SIDE_PANEL_ROWS_CLASS = '-mx-2 flex flex-col';
+
+/**
+ * Takes back as much of a card's padding under rows that end it, so the last row's surface is as
+ * far from the card's end as from its sides.
+ */
+export const CHAT_SIDE_PANEL_ROWS_END_CLASS = '-mb-2';
+
 export const CHAT_SIDE_PANEL_ROW_CLASS =
 	'flex h-8 w-full min-w-0 items-center gap-2.5 rounded-md px-2 text-left';
 

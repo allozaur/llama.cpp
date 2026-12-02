@@ -107,9 +107,3 @@ export const SETTINGS_KEYS = {
 	XTC_PROBABILITY: 'xtc_probability',
 	XTC_THRESHOLD: 'xtc_threshold'
 } as const;
-
-/**
- * What `SESSION_TABS` was saved as while the setting was "Conversation tabs". It was off
- * unless turned on, so only a saved "on" was the user's choice and carries over.
- */
-export const LEGACY_CONVERSATION_TABS_SETTINGS_KEY = 'conversationTabs';

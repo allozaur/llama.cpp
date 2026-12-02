@@ -1,5 +1,6 @@
 <script lang="ts">
 	import SidebarNavigationDropZone from './SidebarNavigationDropZone.svelte';
+	import SidebarNavigationFoldedRow from './SidebarNavigationFoldedRow.svelte';
 	import SidebarNavigationSectionHeading from './SidebarNavigationSectionHeading.svelte';
 	import SidebarNavigationSectionRows from './SidebarNavigationSectionRows.svelte';
 	import * as Collapsible from '@ggml-org/llama-ui/ui/collapsible';
@@ -10,7 +11,11 @@
 		DialogConfirmation,
 		DropdownMenuActions
 	} from '#lib/components/app/index.ts';
-	import { SIDEBAR_SECTION_IDS } from '#lib/constants/index.ts';
+	import {
+		SIDEBAR_ROW_INSET_CLASS,
+		SIDEBAR_ROW_RADIUS_CLASS,
+		SIDEBAR_SECTION_IDS
+	} from '#lib/constants/index.ts';
 	import { conversationsStore, deviceStore, groupsStore, uiStore } from '#lib/stores/index.ts';
 	import type { DatabaseSession, Group, MenuAction } from '#lib/types/index.ts';
 	import type { ConversationTreeItem } from '#lib/utils/index.ts';
@@ -121,7 +126,11 @@
 				{#snippet empty()}
 					<li>
 						<button
-							class="w-full rounded-lg px-2 py-1.5 text-left text-caption text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+							class={[
+								'w-full py-1.5 text-left text-caption text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground',
+								SIDEBAR_ROW_INSET_CLASS,
+								SIDEBAR_ROW_RADIUS_CLASS
+							]}
 							onclick={() => void startChat()}
 							type="button"
 						>
@@ -132,6 +141,8 @@
 			</SidebarNavigationSectionRows>
 		</Collapsible.Content></Collapsible.Root
 	>
+
+	<SidebarNavigationFoldedRow class={className} {items} {open} row={conversationRow} />
 </SidebarNavigationDropZone>
 
 <DialogConfirmation

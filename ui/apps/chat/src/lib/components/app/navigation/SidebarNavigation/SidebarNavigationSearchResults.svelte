@@ -1,6 +1,6 @@
 <script lang="ts">
 	import SidebarNavigationConversationItem from './SidebarNavigationConversationItem.svelte';
-	import { buildConversationTree } from '#lib/utils/index.ts';
+	import { buildConversationTree, isAgentSession } from '#lib/utils/index.ts';
 
 	interface Props {
 		class?: string;
@@ -62,6 +62,7 @@
 						}}
 						{depth}
 						isActive={currentChatId === conversation.id}
+						isAgent={isAgentSession(conversation)}
 						isSelected={selectedIds.has(conversation.id)}
 						{isSelectionMode}
 						{onEnterSelectionMode}

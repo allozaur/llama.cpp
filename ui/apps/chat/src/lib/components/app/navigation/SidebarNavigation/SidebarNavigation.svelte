@@ -888,11 +888,7 @@
 	<SettingsSheet bind:open={settingsSheetOpen} target={settingsTarget} />
 {/if}
 
-<DialogSearch
-	bind:open={searchOpen}
-	onAction={handleSidebarAction}
-	onOpenSetting={openSettingsAt}
-/>
+<DialogSearch bind:open={searchOpen} onOpenSetting={openSettingsAt} />
 
 <DialogDiscoverModels bind:open={uiStore.discoverModelsOpen} />
 

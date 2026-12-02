@@ -146,7 +146,7 @@
 			style="translate: {carried.x}px {carried.y}px"
 		>
 			<!-- with the Context card beside the chat, the popover keeps to the basics: the card has the rest -->
-			<ContextGaugePanel basic={isDocked}>
+			<ContextGaugePanel basic={isDocked} showAutoCompact>
 				{#snippet action()}
 					{#if chatSidePanelStore.canDock && !isDocked}
 						<ChatScreenSidePanelGrip

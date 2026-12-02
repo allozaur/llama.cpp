@@ -11,13 +11,19 @@ import {
 	IDXDB_STORES_V1,
 	IDXDB_TABLES,
 	IDXDB_VERSION,
+	LAST_REPLY_LOOKBACK,
 	STORAGE_APP_NAME
 } from '#lib/constants/index.ts';
 import { MessageRole } from '#lib/enums/index.ts';
 import type { McpServerOverride } from '#lib/types/database.js';
 import type { DatabaseSession, ExportedSession } from '#lib/types/database.js';
 import type { Group } from '#lib/types/groups.js';
-import { filterByLeafNodeId, findDescendantMessages, uuid } from '#lib/utils/index.ts';
+import {
+	filterByLeafNodeId,
+	findDescendantMessages,
+	isReplyWithText,
+	uuid
+} from '#lib/utils/index.ts';
 import Dexie, { type DBCore, type EntityTable, type Middleware } from 'dexie';
 
 /**
@@ -612,6 +618,42 @@ export class DatabaseService {
 	 */
 	static async getAllSessions(): Promise<DatabaseSession[]> {
 		return await db[IDXDB_TABLES.sessions].orderBy('lastModified').reverse().toArray();
+	}
+
+	/**
+	 * Gets the text of each session's last reply: the nearest message from the model with text,
+	 * back from the session's current node. A session with none in reach is left out.
+	 *
+	 * @param sessions - Sessions to read, by id and current node
+	 * @returns Map of session id -> the reply as written
+	 */
+	static async getLastReplies(
+		sessions: Pick<DatabaseSession, 'currNode' | 'id'>[]
+	): Promise<Map<string, string>> {
+		const replies = new Map<string, string>();
+
+		let pending = sessions.flatMap(({ currNode, id }) =>
+			currNode ? [{ id, nodeId: currNode }] : []
+		);
+
+		// one bulk read per step back, for the sessions still looking
+		for (let step = 0; step < LAST_REPLY_LOOKBACK && pending.length > 0; step++) {
+			const messages = await db[IDXDB_TABLES.messages].bulkGet(pending.map(({ nodeId }) => nodeId));
+			const next: typeof pending = [];
+
+			pending.forEach(({ id }, index) => {
+				const message = messages[index];
+
+				if (!message) return;
+
+				if (isReplyWithText(message)) replies.set(id, message.content);
+				else if (message.parent) next.push({ id, nodeId: message.parent });
+			});
+
+			pending = next;
+		}
+
+		return replies;
 	}
 
 	/**

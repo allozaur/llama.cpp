@@ -2,6 +2,9 @@
 export const ENVIRONMENT_PANEL_TITLE = 'Environment';
 /** llama-server's own machine: the one place tools run so far. */
 export const ENVIRONMENT_THIS_COMPUTER_LABEL = 'This computer';
+
+/** The row that counts the computer's tools that are on, and opens their switches. */
+export const ENVIRONMENT_TOOLS_LABEL = 'Tools';
 /** The switch for an agent working in a git worktree of its own rather than in the folder itself. */
 export const ENVIRONMENT_WORKTREE_LABEL = 'Worktree';
 /** What a hover over the Worktree switch says it does, in one sentence. */

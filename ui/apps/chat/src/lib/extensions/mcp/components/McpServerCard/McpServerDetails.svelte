@@ -93,8 +93,14 @@
 		};
 	});
 
-	let facts = $derived(
-		[
+	/** One line of what is known of the connection; a fact with no value is left out. */
+	interface ConnectionFact {
+		label: string;
+		value: string | undefined;
+	}
+
+	let facts = $derived.by(() => {
+		const known: ConnectionFact[] = [
 			{
 				label: TEXT.CONNECTION_TYPE,
 				value: view.transportType ? MCP_TRANSPORT_LABELS[view.transportType] : undefined
@@ -105,8 +111,10 @@
 				label: TEXT.CONNECTED_IN,
 				value: view.connectionTimeMs === undefined ? undefined : `${view.connectionTimeMs} ms`
 			}
-		].filter((fact): fact is { label: string; value: string } => !!fact.value)
-	);
+		];
+
+		return known.filter((fact): fact is { label: string; value: string } => !!fact.value);
+	});
 
 	async function startEditing() {
 		isEditing = true;

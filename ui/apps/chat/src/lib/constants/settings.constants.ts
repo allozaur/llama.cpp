@@ -383,9 +383,9 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				type: SettingsFieldType.CHECKBOX
 			},
 			{
-				// unset until chosen: on where llama-server offers its agent features, off otherwise
-				defaultValue: undefined,
-				help: 'Show open chats as browser-style tabs above the conversation, one per open chat. When disabled, only one chat is shown at a time. On by default in agent mode.',
+				agentOnly: true,
+				defaultValue: true,
+				help: 'Show open chats as browser-style tabs above the conversation, one per open chat. When disabled, only one chat is shown at a time.',
 				key: SETTINGS_KEYS.SESSION_TABS,
 				label: 'Session tabs',
 				platform: SettingsPlatform.DESKTOP,
@@ -954,6 +954,7 @@ function toSettingsSection(section: SettingsSectionEntry): SettingsSection {
 		fields: section.settings
 			.filter((s) => s.standaloneField !== false)
 			.map((s) => ({
+				agentOnly: s.agentOnly,
 				dependsOn: s.dependsOn,
 				details: s.details,
 				extension: s.extension,

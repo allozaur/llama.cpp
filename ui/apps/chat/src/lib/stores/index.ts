@@ -40,6 +40,7 @@ export { backgroundTasksStore } from './background-tasks.svelte';
 // CONVERSATIONS
 export { sidebarDragStore } from './sidebar-drag.svelte';
 export { conversationsStore } from './conversations/index.svelte';
+export { replyPreviewsStore } from './reply-previews.svelte';
 
 // GROUPS (named sidebar sections for chats)
 export { groupsStore } from './groups.svelte';

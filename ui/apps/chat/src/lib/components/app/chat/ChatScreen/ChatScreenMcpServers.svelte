@@ -10,6 +10,7 @@
 	import {
 		ATTACHMENT_MENU_TEXT,
 		CHAT_SIDE_PANEL_ROW_CLASS,
+		CHAT_SIDE_PANEL_ROWS_CLASS,
 		SETTINGS_SECTION_SLUGS
 	} from '#lib/constants/index.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
@@ -34,7 +35,7 @@
 
 <div class="flex flex-col gap-2">
 	<!-- the rows reach out to the card's padding, so their icons stand under its title -->
-	<ul class="-mx-2 flex flex-col">
+	<ul class={CHAT_SIDE_PANEL_ROWS_CLASS}>
 		{#each mcpServers as group (group.key)}
 			{@const isDisabled = toolsPanel.isGroupDisabled(group)}
 
