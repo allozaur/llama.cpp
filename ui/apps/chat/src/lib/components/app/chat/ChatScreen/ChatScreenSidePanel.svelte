@@ -15,6 +15,7 @@
 	import ContextGaugeUsage from '../ChatForm/ChatFormContextGauge/ContextGaugeUsage.svelte';
 	import ChatScreenEnvironment from './ChatScreenEnvironment.svelte';
 	import ChatScreenMcpServers from './ChatScreenMcpServers.svelte';
+	import ChatScreenSystemMessage from './ChatScreenSystemMessage.svelte';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import { Checkbox } from '@ggml-org/llama-ui/ui/checkbox';
 	import * as Collapsible from '@ggml-org/llama-ui/ui/collapsible';
@@ -526,6 +527,8 @@
 												<ChatScreenMcpServers />
 											{:else if panel === ChatSidePanel.ENVIRONMENT}
 												<ChatScreenEnvironment />
+											{:else if panel === ChatSidePanel.SYSTEM_MESSAGE}
+												<ChatScreenSystemMessage />
 											{:else if panel === ChatSidePanel.CONTEXT}
 												<ContextGaugePanel headless showAutoCompact />
 											{/if}

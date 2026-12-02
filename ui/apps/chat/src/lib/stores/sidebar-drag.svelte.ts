@@ -8,6 +8,7 @@
  * copy of its row; either glides from where it was let go into its new place.
  */
 
+import { SIDEBAR_SECTION_SLOT_ATTRIBUTE } from '#lib/constants/index.ts';
 import { uiStore } from '#lib/stores/ui.svelte.ts';
 import { tick } from 'svelte';
 
@@ -27,7 +28,6 @@ const AUTO_SCROLL_EDGE_PX = 48;
 /** Fastest auto-scroll, in pixels per frame, right at the edge. */
 const AUTO_SCROLL_MAX_SPEED = 14;
 const SETTLE_EASING = 'cubic-bezier(0.23, 1, 0.32, 1)';
-const SECTION_SLOT_ATTR = 'data-sidebar-slot';
 const SECTION_ATTR = 'data-sidebar-section';
 const CONVERSATION_ROW_ATTR = 'data-conversation-row';
 
@@ -156,7 +156,7 @@ class SidebarDragStore {
 	/** Starts watching a press on a section heading; it becomes a drag once the pointer travels. */
 	pressSection(event: PointerEvent, sectionId: string): void {
 		const slot = (event.currentTarget as HTMLElement).closest<HTMLElement>(
-			`[${SECTION_SLOT_ATTR}]`
+			`[${SIDEBAR_SECTION_SLOT_ATTRIBUTE}]`
 		);
 
 		if (slot) this.#press(event, 'section', sectionId, slot);
@@ -329,8 +329,8 @@ class SidebarDragStore {
 		const list = gesture.element.parentElement;
 
 		return list
-			? [...list.querySelectorAll<HTMLElement>(`:scope > [${SECTION_SLOT_ATTR}]`)].map(
-					(slot) => slot.getAttribute(SECTION_SLOT_ATTR)!
+			? [...list.querySelectorAll<HTMLElement>(`:scope > [${SIDEBAR_SECTION_SLOT_ATTRIBUTE}]`)].map(
+					(slot) => slot.getAttribute(SIDEBAR_SECTION_SLOT_ATTRIBUTE)!
 				)
 			: [];
 	}
@@ -383,11 +383,13 @@ class SidebarDragStore {
 
 		if (list && this.sectionOrder) {
 			// the dragged section goes below every other section whose middle it passed
-			const others = [...list.querySelectorAll<HTMLElement>(`:scope > [${SECTION_SLOT_ATTR}]`)]
+			const others = [
+				...list.querySelectorAll<HTMLElement>(`:scope > [${SIDEBAR_SECTION_SLOT_ATTRIBUTE}]`)
+			]
 				.filter((slot) => slot !== gesture.element)
 				.sort((a, b) => a.offsetTop - b.offsetTop);
 			const index = others.filter((slot) => slot.offsetTop + slot.offsetHeight / 2 < center).length;
-			const next = others.map((slot) => slot.getAttribute(SECTION_SLOT_ATTR)!);
+			const next = others.map((slot) => slot.getAttribute(SIDEBAR_SECTION_SLOT_ATTRIBUTE)!);
 
 			next.splice(index, 0, gesture.id);
 

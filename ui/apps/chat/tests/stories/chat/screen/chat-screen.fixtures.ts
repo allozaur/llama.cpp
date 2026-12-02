@@ -160,7 +160,7 @@ export function seedNewChat(): () => void {
 	const restore = seedStores({
 		activeConversation: null,
 		activeMessages: [],
-		config: { conversationTabs: false, showMessageStats: true },
+		config: { sessionTabs: false, showMessageStats: true },
 		serverProps: modelServerProps(),
 		serverRole: ServerRole.MODEL
 	});

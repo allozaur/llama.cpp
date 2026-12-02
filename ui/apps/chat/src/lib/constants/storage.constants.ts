@@ -45,7 +45,7 @@ export const NEW_CHAT_CWD_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.newChatCwd`;
 /** Order the user gave the sidebar's sections by dragging their headings. */
 export const SIDEBAR_SECTION_ORDER_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.sidebarSectionOrder`;
 export const SIDEBAR_COLLAPSED_SECTIONS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.sidebarCollapsedSections`;
-export const CONVERSATION_TABS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.conversationTabs`;
+export const SESSION_TABS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.sessionTabs`;
 export const SIDEBAR_EXPANDED_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.sidebarExpanded`;
 export const SIDEBAR_WIDTH_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.sidebarWidth`;
 /** The panels the user docked in the chat screen's side panel. */

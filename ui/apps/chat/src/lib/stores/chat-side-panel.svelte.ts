@@ -17,6 +17,7 @@ import {
 	SIDEBAR_MIN_WIDTH
 } from '#lib/constants/index.ts';
 import { ChatSidePanel } from '#lib/enums/index.ts';
+import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
 import { deviceStore } from '#lib/stores/device.svelte.ts';
 import { remToPx } from '#lib/utils/css.ts';
 import { browser } from '$app/env';
@@ -156,9 +157,13 @@ class ChatSidePanelStore {
 		return this.hasRoom && !!page.params.id;
 	}
 
-	/** A phone and a narrow window have no room beside the chat: their panels stay in popovers. */
+	/**
+	 * A phone and a narrow window have no room beside the chat: their panels stay in popovers. The
+	 * side panel is agent mode's for now: without it (llama-server not run with `--agent`) there is
+	 * none either, and the chat keeps what it had under and in its form.
+	 */
 	get hasRoom(): boolean {
-		return this.#wide.current && !deviceStore.isMobile;
+		return this.#wide.current && !deviceStore.isMobile && agenticMode.presented;
 	}
 
 	/** A session's panel is kept drawn through a route change (see `hold`). */

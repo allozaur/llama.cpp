@@ -23,7 +23,8 @@ export enum ChatSidePanel {
 	BACKGROUND_TASKS = 'background-tasks',
 	CONTEXT = 'context',
 	ENVIRONMENT = 'environment',
-	MCP_SERVERS = 'mcp-servers'
+	MCP_SERVERS = 'mcp-servers',
+	SYSTEM_MESSAGE = 'system-message'
 }
 
 /**

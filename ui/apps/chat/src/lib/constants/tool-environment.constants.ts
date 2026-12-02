@@ -6,8 +6,13 @@ import type { Component } from 'svelte';
 /** The group that holds the tools Llama Chat comes with, wherever they run. */
 export const BUILT_IN_TOOLS_GROUP_KEY = 'built-in';
 export const BUILT_IN_TOOLS_LABEL = 'Built-in';
-/** The Llama logo's size beside the Built-in group, a group icon's size. */
+/** The Llama logo's size where the Built-in group has an icon's slot, a group icon's size. */
 export const BUILT_IN_TOOLS_LOGO_SIZE = 'var(--size-icon-md)';
+/**
+ * The Llama icon as a character of Llama Sans, the smaller of its two sizes (U+E000, at cap
+ * height): set before the Built-in group's label, it takes the label's size, colour and weight.
+ */
+export const BUILT_IN_TOOLS_LOGO_GLYPH = '\uE000';
 
 /**
  * Where the tools of a source run. A tool is built in when its source is here; the tools of

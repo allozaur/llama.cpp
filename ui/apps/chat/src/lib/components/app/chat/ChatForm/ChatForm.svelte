@@ -58,6 +58,7 @@
 	} from '#lib/hooks/use-chat-form-voice.svelte.ts';
 	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
 	import {
+		chatSidePanelStore,
 		chatStore,
 		contextStatsStore,
 		conversationsStore,
@@ -199,8 +200,12 @@
 
 		return content && content.trim() && content !== SYSTEM_MESSAGE_PLACEHOLDER ? content : null;
 	});
-	// only one written for this chat: the global one from Settings needs no reminder
+	// only one written for this chat: the global one from Settings needs no reminder. And only
+	// where there is no side panel (a phone, a narrow window, no agent mode): beside the chat,
+	// the System message card is where it is read and written
 	let systemMessageChip = $derived.by(() => {
+		if (chatSidePanelStore.hasRoom) return undefined;
+
 		const content = conversationsStore.activeConversation ? systemMessage?.content : undefined;
 		const globalContent = String(settingsStore.config[SETTINGS_KEYS.SYSTEM_MESSAGE] ?? '');
 

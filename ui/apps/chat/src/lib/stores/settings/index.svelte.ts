@@ -7,10 +7,15 @@
  * ParameterSyncService.
  */
 
-import { SETTING_CONFIG_DEFAULT, SETTINGS_KEYS } from '#lib/constants/index.ts';
+import {
+	LEGACY_CONVERSATION_TABS_SETTINGS_KEY,
+	SETTING_CONFIG_DEFAULT,
+	SETTINGS_KEYS
+} from '#lib/constants/index.ts';
 import { ColorMode } from '#lib/enums/index.ts';
 import { ParameterSyncService } from '#lib/services/parameter-sync.service.ts';
 import { SettingsService } from '#lib/services/settings.service.ts';
+import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
 import { deviceStore } from '#lib/stores/device.svelte.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { serverStore } from '#lib/stores/llama-server.svelte.ts';
@@ -61,6 +66,14 @@ class SettingsStore {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Open chats show as tabs above the chat: the user's choice, and until they make one, on
+	 * where llama-server offers its agent features.
+	 */
+	get sessionTabs(): boolean {
+		return Boolean(this.config[SETTINGS_KEYS.SESSION_TABS] ?? agenticMode.presented);
 	}
 
 	canSyncParameter(key: string): boolean {
@@ -137,6 +150,14 @@ class SettingsStore {
 		}
 
 		this.saveConfig();
+	}
+
+	/**
+	 * The config as a settings form shows it: a setting left to its default shows what that
+	 * default comes to here.
+	 */
+	getShownConfig(): SettingsConfigType {
+		return { ...this.config, [SETTINGS_KEYS.SESSION_TABS]: this.sessionTabs };
 	}
 
 	/**
@@ -491,6 +512,16 @@ class SettingsStore {
 			...SETTING_CONFIG_DEFAULT,
 			...savedVal
 		};
+
+		// saved as "Conversation tabs" before: turned on, it stays on
+		if (
+			savedVal[LEGACY_CONVERSATION_TABS_SETTINGS_KEY] === true &&
+			!(SETTINGS_KEYS.SESSION_TABS in savedVal)
+		) {
+			this.config[SETTINGS_KEYS.SESSION_TABS] = true;
+		}
+
+		delete this.config[LEGACY_CONVERSATION_TABS_SETTINGS_KEY];
 
 		// Default sendOnEnter to false on mobile when the user has no saved preference
 		if (!(SETTINGS_KEYS.SEND_ON_ENTER in savedVal)) {

@@ -145,6 +145,21 @@ export const CHAT_SIDE_PANEL_PEEK_DELAY_MS = 250;
  */
 export const SIDEBAR_PEEK_FULL_AREA_WIDTHS = 2;
 /**
+ * How long a hover does not peek the hidden sidebar after it was used and left (a chat opened
+ * from it, a dialog): the pointer is still where it was, and the sidebar stays out of the way.
+ */
+export const SIDEBAR_PEEK_QUIET_MS = 500;
+/**
+ * Marks what keeps the pointer for itself inside a hidden sidebar's area (the tab bar): over it
+ * the pointer is on its way to a tab, not resting at the edge, and no sidebar peeks.
+ */
+export const SIDEBAR_PEEK_BLOCK_ATTRIBUTE = 'data-sidebar-peek-block';
+/**
+ * How far above and under such an element a hidden sidebar's area stays quiet too: a pointer
+ * that leaves the tab bar toward a screen corner has not come to rest at the edge.
+ */
+export const SIDEBAR_PEEK_BLOCK_MARGIN_PX = 40;
+/**
  * The side panel's cards fading out and back in with the chat form when the route changes: out as
  * quickly as the form leaves its place, in as the form comes back at the other.
  */

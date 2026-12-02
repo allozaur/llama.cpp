@@ -25,9 +25,11 @@
 		SIDEBAR_CONTENT_FADE_MS,
 		SIDEBAR_DEFAULT_WIDTH,
 		SIDEBAR_KEYS_TEXT,
+		SIDEBAR_LIST_SCROLLER_ATTRIBUTE,
 		SIDEBAR_MAX_WIDTH,
 		SIDEBAR_MIN_WIDTH,
 		SIDEBAR_OVERSTRETCH_PX,
+		SIDEBAR_PEEK_QUIET_MS,
 		SIDEBAR_REVEAL_ACTION_DELAY_MS,
 		SIDEBAR_SETTLE_MS,
 		SIDEBAR_TOGGLE_MS
@@ -66,6 +68,8 @@
 	let isPeeking = $state(false);
 	/** Set after the toggle closes the sidebar under the pointer, until the pointer leaves the logo. */
 	let isPeekSuppressed = $state(false);
+	/** Until when a hover does not peek: a moment after the peeked sidebar was used and left. */
+	let peekQuietUntil = 0;
 	/** Keeps the collapsed sidebar in its strip-width slot while it slides closed or before it slides open. */
 	let isDocked = $state(false);
 	/** Drops the transitions for the frame the sidebar swaps between docked and floating, out of sight. */
@@ -143,15 +147,30 @@
 	}
 
 	function peek() {
-		if (!isPeekSuppressed) {
+		if (!isPeekSuppressed && performance.now() >= peekQuietUntil) {
 			isPeeking = true;
 		}
+	}
+
+	/**
+	 * The peeked sidebar did its job (a chat opened, a dialog): it goes at once, and the pointer
+	 * still resting where it was does not bring it straight back.
+	 */
+	function dismissPeek() {
+		if (!isPeeking) return;
+
+		isPeeking = false;
+		peekQuietUntil = performance.now() + SIDEBAR_PEEK_QUIET_MS;
 	}
 
 	// hidden, the sidebar also peeks from the part of the screen it covers when open, as the side
 	// panel does from the right: the pointer resting there a moment shows it
 	const peekArea = usePeekArea({
-		enabled: () => !uiStore.isSidebarExpanded && !isOnMobile && !isPeeking,
+		enabled: () =>
+			!uiStore.isSidebarExpanded &&
+			!isOnMobile &&
+			!isPeeking &&
+			performance.now() >= peekQuietUntil,
 		onPeek: peek,
 		side: 'left',
 		width: () => uiStore.sidebarWidth ?? remToPx(SIDEBAR_DEFAULT_WIDTH)
@@ -437,6 +456,8 @@
 	 * slides back. Anything else navigates at once.
 	 */
 	function navigateBehind(go: () => Promise<unknown>): void {
+		dismissPeek();
+
 		if (!deviceStore.isMobile || !uiStore.isSidebarExpanded) {
 			void go();
 
@@ -585,6 +606,8 @@
 
 	/** Runs a sidebar action, whether picked from the icon strip, the search dialog or a shortcut. */
 	function handleSidebarAction(action: SidebarAction): void {
+		dismissPeek();
+
 		switch (action) {
 			case SidebarAction.NEW_CHAT:
 				navigateBehind(() => conversationsStore.openNewChat({ inNewTab: true }));
@@ -721,7 +744,7 @@
 			<div
 				in:fade={{ duration: SIDEBAR_CONTENT_FADE_MS }}
 				out:fade={{ duration: SIDEBAR_CONTENT_FADE_MS }}
-				class="flex min-h-0 flex-1 flex-col gap-7 max-md:mt-6 md:mt-5 md:gap-3 md:transition-opacity md:duration-150 md:ease-out {isStripHidden
+				class="flex min-h-0 flex-1 flex-col gap-7 max-md:mt-6 md:mt-6 md:gap-5 md:transition-opacity md:duration-150 md:ease-out {isStripHidden
 					? 'md:opacity-0 md:invisible'
 					: ''}"
 				inert={isStripHidden}
@@ -740,6 +763,7 @@
 
 				<!-- on a phone only the conversations scroll, fading out above the pinned keys -->
 				<div
+					{...{ [SIDEBAR_LIST_SCROLLER_ATTRIBUTE]: '' }}
 					class="flex min-h-0 flex-1 flex-col overflow-y-auto opacity-(--sidebar-fade) max-md:pb-6 max-md:mask-[linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]"
 				>
 					<SidebarNavigationConversationList

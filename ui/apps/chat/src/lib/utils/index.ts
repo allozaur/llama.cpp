@@ -459,6 +459,7 @@ export {
 
 // Svelte actions
 export { nearViewport } from './near-viewport';
+export { fitSidebarSection, type SidebarSectionFit } from './sidebar-section-fit';
 export { smoothHeight } from './smooth-height';
 
 // Voice: what a recording becomes for the conversation's model
