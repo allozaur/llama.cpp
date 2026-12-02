@@ -1,8 +1,9 @@
 <!--
 	A phone's settings: a full-height sheet, laid out as the settings dialog is. Its first page has
-	the theme, the few settings most people change, and rows for the data and the advanced
-	settings; that last row pushes a page with a row per advanced section. A change applies
-	as it is made, the native way, so there is nothing to save.
+	the theme, the few settings most people change, the feature switches, and rows for the
+	MCP servers and the data. A plain chat keeps the other settings behind an Advanced settings row,
+	which pushes a page with a row per section; an agent has those rows on the first page. A change
+	applies as it is made, the native way, so there is nothing to save.
 -->
 <script lang="ts">
 	import {
@@ -28,6 +29,7 @@
 		POSITIVE_INTEGER_FIELDS,
 		SETTINGS_CHAT_SECTIONS,
 		SETTINGS_ESSENTIAL_FIELDS,
+		SETTINGS_FEATURE_FIELDS,
 		SETTINGS_KEYS,
 		SETTINGS_SECTION_SLUGS,
 		SETTINGS_SHEET_TEXT,
@@ -324,23 +326,35 @@
 		onThemeChange={setTheme}
 	/>
 
+	<SettingsChatFieldsInset
+		fields={SETTINGS_FEATURE_FIELDS}
+		localConfig={config}
+		onConfigChange={commit}
+		onManageMcpServers={() => openPage({ id: SettingsSheetPage.MCP_SERVERS })}
+		title={SETTINGS_SHEET_TEXT.FEATURES}
+	/>
+
 	{@render sectionRows(mainSections)}
 
 	<SettingsHuggingFaceAccount inset />
 
-	<InsetList caption={SETTINGS_SHEET_TEXT.SAVED_NOTE}>
-		<InsetListRow
-			chevron
-			icon={SlidersHorizontal}
-			onclick={() => openPage({ id: SettingsSheetPage.ADVANCED })}
-		>
-			<span class="flex-1">{SETTINGS_SHEET_TEXT.ADVANCED}</span>
-		</InsetListRow>
-	</InsetList>
+	{#if agenticMode.enabled}
+		{@render sectionRows(advancedSections, SETTINGS_SHEET_TEXT.SAVED_NOTE)}
+	{:else}
+		<InsetList caption={SETTINGS_SHEET_TEXT.SAVED_NOTE}>
+			<InsetListRow
+				chevron
+				icon={SlidersHorizontal}
+				onclick={() => openPage({ id: SettingsSheetPage.ADVANCED })}
+			>
+				<span class="flex-1">{SETTINGS_SHEET_TEXT.ADVANCED}</span>
+			</InsetListRow>
+		</InsetList>
+	{/if}
 {/snippet}
 
-{#snippet sectionRows(entries: SettingsSection[])}
-	<InsetList>
+{#snippet sectionRows(entries: SettingsSection[], caption?: string)}
+	<InsetList {caption}>
 		{#each entries as entry (entry.slug)}
 			<InsetListRow
 				chevron

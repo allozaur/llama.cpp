@@ -932,13 +932,25 @@ const ESSENTIAL_TYPE_ORDER: readonly SettingsFieldType[] = [
 	SettingsFieldType.CHECKBOX,
 	SettingsFieldType.TEXTAREA
 ];
+/** The switches that turn a whole feature of the app on, kept within easy reach. */
+const FEATURE_KEYS: readonly string[] = [
+	SETTINGS_KEYS.ENABLE_MCP,
+	SETTINGS_KEYS.SHOW_MODELS_MANAGER,
+	SETTINGS_KEYS.USE_HUGGING_FACE_HUB
+];
+const FIRST_LEVEL_FIELDS: SettingsFieldConfig[] = SETTINGS_CHAT_SECTIONS.flatMap(
+	(section) => section.fields ?? []
+).filter((field) => field.isEssential);
+
+/** The feature switches, as General lists them under the essential settings. */
+export const SETTINGS_FEATURE_FIELDS: SettingsFieldConfig[] = FIRST_LEVEL_FIELDS.filter((field) =>
+	FEATURE_KEYS.includes(field.key)
+);
 
 /** The few settings most people change, from every section, as General lists them. */
-export const SETTINGS_ESSENTIAL_FIELDS: SettingsFieldConfig[] = SETTINGS_CHAT_SECTIONS.flatMap(
-	(section) => section.fields ?? []
-)
-	.filter((field) => field.isEssential)
-	.sort((a, b) => ESSENTIAL_TYPE_ORDER.indexOf(a.type) - ESSENTIAL_TYPE_ORDER.indexOf(b.type));
+export const SETTINGS_ESSENTIAL_FIELDS: SettingsFieldConfig[] = FIRST_LEVEL_FIELDS.filter(
+	(field) => !FEATURE_KEYS.includes(field.key)
+).sort((a, b) => ESSENTIAL_TYPE_ORDER.indexOf(a.type) - ESSENTIAL_TYPE_ORDER.indexOf(b.type));
 
 /** The sections to show: without the agentic features there are no tools, no loop and no MCP to set up, which are all in Tools and Agentic. */
 export function settingsChatSections(agentic: boolean, showAdvanced = true): SettingsSection[] {
