@@ -25,6 +25,8 @@ import type { Component } from 'svelte';
 
 interface SettingsLayoutGroup {
 	title: string;
+	/** Rarely changed: where the sections show at once, it waits folded under Advanced. */
+	isAdvanced?: boolean;
 	keys?: string[];
 	/** Settings listed after them, only on a server that runs agents. */
 	agentKeys?: string[];
@@ -43,6 +45,7 @@ interface SettingsLayoutSection {
 
 export interface SettingsFieldGroup {
 	title: string;
+	isAdvanced?: boolean;
 	fields: SettingsFieldConfig[];
 }
 
@@ -75,6 +78,7 @@ const SETTINGS_ADVANCED_LAYOUT: SettingsLayoutSection[] = [
 			},
 			{
 				agentKeys: [SETTINGS_KEYS.MENTION_SEARCH_MAX_DEPTH],
+				isAdvanced: true,
 				keys: [SETTINGS_KEYS.SHOW_FULL_PATH_IN_MENTIONS],
 				title: 'File mentions'
 			}
@@ -111,10 +115,12 @@ const SETTINGS_ADVANCED_LAYOUT: SettingsLayoutSection[] = [
 				title: 'While generating'
 			},
 			{
+				isAdvanced: true,
 				keys: [SETTINGS_KEYS.SHOW_AGENTIC_TURN_STATS, SETTINGS_KEYS.ALWAYS_SHOW_MESSAGE_STATS],
 				title: 'Statistics'
 			},
 			{
+				isAdvanced: true,
 				keys: [
 					SETTINGS_KEYS.TITLE_GENERATION_USE_FIRST_LINE,
 					SETTINGS_KEYS.TITLE_GENERATION_PROMPT
@@ -150,6 +156,7 @@ const SETTINGS_ADVANCED_LAYOUT: SettingsLayoutSection[] = [
 		groups: [
 			{ keys: [SETTINGS_KEYS.AGENTIC_MAX_TURNS], title: 'Agent loop' },
 			{
+				isAdvanced: true,
 				keys: [
 					SETTINGS_KEYS.AGENTIC_AUTO_COMPACT,
 					SETTINGS_KEYS.AGENTIC_AUTO_COMPACT_BUDGET_PERCENT,
@@ -159,11 +166,16 @@ const SETTINGS_ADVANCED_LAYOUT: SettingsLayoutSection[] = [
 				title: 'Compaction'
 			},
 			{
+				isAdvanced: true,
 				keys: [SETTINGS_KEYS.ENABLE_MCP, SETTINGS_KEYS.MCP_REQUEST_TIMEOUT_SECONDS],
 				title: 'MCP servers'
 			},
 			{
-				keys: [SETTINGS_KEYS.TOOL_CALL_SHOWN_ARG, SETTINGS_KEYS.SYMBOLIC_MATH_ENABLED],
+				keys: [
+					SETTINGS_KEYS.TOOL_LOADING,
+					SETTINGS_KEYS.TOOL_CALL_SHOWN_ARG,
+					SETTINGS_KEYS.SYMBOLIC_MATH_ENABLED
+				],
 				title: 'Tool calls'
 			}
 		],
@@ -183,6 +195,7 @@ const SETTINGS_ADVANCED_LAYOUT: SettingsLayoutSection[] = [
 		groups: [
 			{ keys: [SETTINGS_KEYS.API_KEY], title: 'Server' },
 			{
+				isAdvanced: true,
 				keys: [
 					SETTINGS_KEYS.DISABLE_REASONING_PARSING,
 					SETTINGS_KEYS.EXCLUDE_REASONING_FROM_CONTEXT,
@@ -195,7 +208,7 @@ const SETTINGS_ADVANCED_LAYOUT: SettingsLayoutSection[] = [
 				keys: [SETTINGS_KEYS.SHOW_RAW_OUTPUT_SWITCH, SETTINGS_KEYS.SHOW_BUILD_VERSION],
 				title: 'Debugging'
 			},
-			{ keys: [SETTINGS_KEYS.CUSTOM_CSS], title: 'Styling' }
+			{ isAdvanced: true, keys: [SETTINGS_KEYS.CUSTOM_CSS], title: 'Styling' }
 		],
 		icon: Code,
 		slug: SETTINGS_SECTION_SLUGS.DEVELOPER,
@@ -214,7 +227,7 @@ export function settingsAdvancedSections(serverOffersTools: boolean): SettingsAd
 	);
 	const byKey = new Map(all.map((field) => [field.key, field]));
 	const placed = new Set<string>();
-	const resolve = (title: string, keys: string[] = []): SettingsFieldGroup => ({
+	const resolve = (title: string, keys: string[] = [], isAdvanced = false): SettingsFieldGroup => ({
 		fields: keys.flatMap((key) => {
 			const field = byKey.get(key);
 
@@ -224,6 +237,7 @@ export function settingsAdvancedSections(serverOffersTools: boolean): SettingsAd
 
 			return [field];
 		}),
+		isAdvanced,
 		title
 	});
 	const offersAgent = AGENTIC_ENABLED && serverOffersTools;
@@ -238,10 +252,11 @@ export function settingsAdvancedSections(serverOffersTools: boolean): SettingsAd
 			: [];
 		const groups = [
 			...section.groups.map((group) =>
-				resolve(group.title, [
-					...(group.keys ?? []),
-					...(offersAgent ? (group.agentKeys ?? []) : [])
-				])
+				resolve(
+					group.title,
+					[...(group.keys ?? []), ...(offersAgent ? (group.agentKeys ?? []) : [])],
+					group.isAdvanced
+				)
 			),
 			resolve(section.title, own)
 		].filter(hasFields);
