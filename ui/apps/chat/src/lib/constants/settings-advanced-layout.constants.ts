@@ -129,7 +129,7 @@ const SETTINGS_ADVANCED_LAYOUT: SettingsLayoutSection[] = [
 	{
 		groups: [
 			{
-				keys: [SETTINGS_KEYS.SHOW_MODELS_MANAGER, SETTINGS_KEYS.USE_HUGGING_FACE_HUB],
+				keys: [SETTINGS_KEYS.USE_HUGGING_FACE_HUB],
 				title: 'Features'
 			},
 			{
