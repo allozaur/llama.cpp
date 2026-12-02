@@ -65,6 +65,7 @@ export const SETTINGS_SHEET_TEXT = {
 	RESET_TITLE: 'Reset Settings to Default',
 	SAVED_NOTE: 'Settings are saved in this browser.',
 	SHOW_SYSTEM_MESSAGE: 'Show system message in conversations',
+	SYSTEM_MESSAGE: 'System message',
 	TITLE: 'Settings',
 	TOOL: 'Tool',
 	TOOLS: 'Tools'
