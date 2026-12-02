@@ -1,13 +1,20 @@
 <script lang="ts">
 	import { ModelCard, ModelOrgAvatar } from '#lib/components/app/models/index.ts';
+	import ModelCardStat from '#lib/components/app/models/ModelCardStat.svelte';
 	import { ModelCapabilityIcons } from '@ggml-org/llama-ui/models';
 	import { Badge } from '@ggml-org/llama-ui/ui/badge';
 	import { Database, Download, ScrollText } from '@lucide/svelte';
+	import {
+		MODEL_BADGE_CLASS,
+		MODEL_CARD_STATS_CLASS,
+		MODEL_VARIANT_BADGE_CLASS
+	} from '#lib/constants/index.ts';
 	import { useHubModelSummary } from '#lib/hooks/use-hub-model-summary.svelte.ts';
 	import { HuggingFaceService, ModelsService } from '#lib/services/index.ts';
 	import { modelsDiscoverStore, modelsStore } from '#lib/stores/index.ts';
 	import type { HfModelInfo } from '#lib/types/huggingface.js';
-	import { formatParameters, repoOf } from '#lib/utils/index.ts';
+	import { formatContextLength } from '#lib/utils/formatters.ts';
+	import { repoOf } from '#lib/utils/index.ts';
 
 	interface Props {
 		model: HfModelInfo;
@@ -28,17 +35,9 @@
 	let description = $derived(modelsDiscoverStore.descriptionFor(model.id));
 	let released = $derived(modelsDiscoverStore.releasedFor(model.id));
 
-	// one quiet line under the name: the size and the drafts the repo ships. A repo
-	// outside the curated catalog also names who quantized it, when not the model's own org
-	let subline = $derived(
-		[
-			parsed.params &&
-				`${parsed.params}${parsed.activatedParams ? `-${parsed.activatedParams}` : ''}`,
-			...summary.draftKinds.map((kind) => kind.toUpperCase()),
-			!released && summary.org !== summary.avatarOrg && summary.org
-		]
-			.filter(Boolean)
-			.join(' · ') || summary.org
+	// the tags a local model's card carries under its name: the size, then the drafts
+	let params = $derived(
+		parsed.params && `${parsed.params}${parsed.activatedParams ? `-${parsed.activatedParams}` : ''}`
 	);
 
 	// quants of this repo the server already has
@@ -61,46 +60,53 @@
 	{/snippet}
 
 	{#snippet title()}
-		<span class="flex min-w-0 flex-col gap-0.5">
+		<span class="flex min-w-0 flex-col gap-1">
 			<span class="truncate font-medium">{parsed.modelName ?? model.id}</span>
 
-			<span class="truncate font-mono text-xs text-muted-foreground tabular-nums">{subline}</span>
+			{#if params || summary.draftKinds.length > 0}
+				<span class="flex min-w-0 flex-wrap items-center gap-1">
+					{#if params}
+						<span class={MODEL_BADGE_CLASS}>{params}</span>
+					{/if}
+
+					{#each summary.draftKinds as kind (kind)}
+						<span class={MODEL_VARIANT_BADGE_CLASS} title="{kind.toUpperCase()} draft model">
+							{kind}
+						</span>
+					{/each}
+				</span>
+			{/if}
 		</span>
 	{/snippet}
 
-	<!-- above the card's button, so each icon's tooltip is a trigger of its own -->
-	{#snippet actions()}
-		<span class="flex h-9 items-center pr-1.5">
-			<ModelCapabilityIcons
-				modalities={summary.modalities}
-				supportsThinking={summary.supportsThinking}
-				supportsToolUse={summary.supportsToolUse}
-			/>
-		</span>
-	{/snippet}
+	<p class="truncate font-mono text-caption text-muted-foreground">{model.id}</p>
 
 	{#if description}
-		<p class="line-clamp-2 text-[13px] leading-snug text-pretty text-muted-foreground">
+		<p class="line-clamp-2 text-body-sm text-pretty text-muted-foreground">
 			{description}
 		</p>
 	{/if}
 
-	{#snippet footer()}
-		<span class="flex items-center gap-3 whitespace-nowrap tabular-nums">
-			{#if summary.sizeRange}
-				<span class="inline-flex items-center gap-1" title="Download size">
-					<Database class="size-3" />
+	<!-- what the model can do, each named beside its icon -->
+	<ModelCapabilityIcons
+		asLabels
+		modalities={summary.modalities}
+		supportsThinking={summary.supportsThinking}
+		supportsToolUse={summary.supportsToolUse}
+	/>
 
-					{HuggingFaceService.formatSizeRange(summary.sizeRange.min, summary.sizeRange.max)}
-				</span>
+	{#snippet footer()}
+		<span class={MODEL_CARD_STATS_CLASS}>
+			{#if summary.contextLength}
+				<ModelCardStat icon={ScrollText} label="Context length">
+					{formatContextLength([summary.contextLength], false)}
+				</ModelCardStat>
 			{/if}
 
-			{#if summary.contextLength}
-				<span class="inline-flex items-center gap-1" title="Context length">
-					<ScrollText class="size-3" />
-
-					{formatParameters(summary.contextLength)}
-				</span>
+			{#if summary.sizeRange}
+				<ModelCardStat icon={Database} label="Download size">
+					{HuggingFaceService.formatSizeRange(summary.sizeRange.min, summary.sizeRange.max)}
+				</ModelCardStat>
 			{/if}
 		</span>
 	{/snippet}
@@ -120,13 +126,10 @@
 		{:else if released}
 			<span class="text-muted-foreground tabular-nums" title="Released">{released}</span>
 		{:else}
-			<span
-				class="inline-flex items-center gap-1 text-muted-foreground tabular-nums"
-				title="Downloads"
-			>
-				<Download class="size-3" />
-
-				{HuggingFaceService.formatDownloads(model.downloads)}
+			<span class="text-muted-foreground">
+				<ModelCardStat icon={Download} label="Downloads">
+					{HuggingFaceService.formatDownloads(model.downloads)}
+				</ModelCardStat>
 			</span>
 		{/if}
 	{/snippet}
