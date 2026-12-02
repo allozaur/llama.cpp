@@ -31,6 +31,7 @@
 		SIDEBAR_OVERSTRETCH_PX,
 		SIDEBAR_PEEK_QUIET_MS,
 		SIDEBAR_REVEAL_ACTION_DELAY_MS,
+		SIDEBAR_REVEAL_DRAWN_WAIT_MAX_MS,
 		SIDEBAR_SETTLE_MS,
 		SIDEBAR_TOGGLE_MS
 	} from '#lib/constants/index.ts';
@@ -464,9 +465,38 @@
 			return;
 		}
 
+		const from = page.params.id;
+
+		uiStore.messagesDrawnFor = null;
+
 		void go()
 			.then(tick)
+			.then(() => messagesDrawn(from))
 			.finally(() => requestAnimationFrame(() => (uiStore.isSidebarExpanded = false)));
+	}
+
+	/**
+	 * Resolves once the session the route is on has drawn its messages, and the frame that drew
+	 * them is over. Drawing a long session takes a frame several times the usual: a sidebar that
+	 * slid shut meanwhile would stop midway and jump to its end.
+	 */
+	function messagesDrawn(from: string | undefined): Promise<void> {
+		const id = page.params.id === from ? undefined : page.params.id;
+		const startedAt = performance.now();
+
+		return new Promise((resolve) => {
+			const check = () => {
+				const waited = performance.now() - startedAt;
+
+				if (!id || uiStore.messagesDrawnFor === id || waited > SIDEBAR_REVEAL_DRAWN_WAIT_MAX_MS) {
+					requestAnimationFrame(() => resolve());
+				} else {
+					requestAnimationFrame(check);
+				}
+			};
+
+			check();
+		});
 	}
 
 	/**

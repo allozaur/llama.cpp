@@ -218,6 +218,16 @@ export const SIDEBAR_REVEAL_MAX_WIDTH = '20rem';
 export const SIDEBAR_REVEAL_MS = 300;
 /** Wait after a tap in the phone sidebar closes it, before the tap's page or dialog appears. */
 export const SIDEBAR_REVEAL_ACTION_DELAY_MS = 180;
+/**
+ * How long a phone's sidebar waits, at most, for the session a tap opened to draw its messages
+ * before it slides shut over it.
+ */
+export const SIDEBAR_REVEAL_DRAWN_WAIT_MAX_MS = 600;
+/**
+ * On the document while the installed iOS app's page is slid aside for the sidebar: what a
+ * session opened meanwhile shows waits with its fade (see ChatMessages).
+ */
+export const PAGE_SETTLING_ATTRIBUTE = 'data-page-settling';
 /** A swipe that starts this close to the left edge can open the phone sidebar. */
 export const SIDEBAR_REVEAL_EDGE_PX = 24;
 /** Movement before a reveal swipe locks to a horizontal drag. */

@@ -82,20 +82,12 @@ class UiStore {
 	 * and in with it, so nothing is seen sliding sideways.
 	 */
 	chatFormMove = $state<ChatFormMovePhase | null>(null);
-	/**
-	 * Asks the chat to fade out and back in where it stands, through the same phases: a switch
-	 * between two sessions whose side panels take different room changes the page's width too.
-	 */
-	isChatSwitchAsked = $state(false);
 	/** Sidebar conversation sections the user folded, kept across reloads. */
 	collapsedSidebarSections = loadCollapsedSidebarSections();
-
 	/** Set when a flow outside the chat wants the composer focused once it can take it. */
 	composerFocusRequested = $state(false);
-
 	/** Conversation the archive dialog asks about, `null` while closed. */
 	conversationArchiveId = $state<string | null>(null);
-
 	/** Conversation the delete dialog asks about, `null` while closed. */
 	conversationDeleteId = $state<string | null>(null);
 
@@ -107,23 +99,41 @@ class UiStore {
 
 	/** Repo the Discover dialog selects when it opens, set by a model row. */
 	discoverModelFocus = $state<string | null>(null);
+
 	/** Open state of the Discover dialog. */
 	discoverModelsOpen = $state(false);
 
 	/** Sidebar sections showing all their chats past the preview, for this session. */
 	expandedSidebarSections = new SvelteSet<string>();
-
 	/** Open state of the group dialog, `null` while closed. */
 	groupDialog = $state<GroupDialogOptions | null>(null);
 
 	/** Open state of the group picker, a phone's stand-in for the group submenus. */
 	groupPicker = $state<GroupPickerOptions | null>(null);
 
+	/**
+	 * Asks the chat to fade out and back in where it stands, through the same phases: a switch
+	 * between two sessions whose side panels take different room changes the page's width too.
+	 */
+	isChatSwitchAsked = $state(false);
+
 	/** Whether the main chat form is expanded into its large editor. */
 	isComposerExpanded = $state(false);
 
+	/**
+	 * The installed iOS app's page is slid aside for the sidebar (see useSidebarReveal): a
+	 * session opened meanwhile holds its fade until it is back, and lands again then.
+	 */
+	isPageSettling = $state(false);
+
 	/** Set while the user drags the sidebar edge, so width transitions can step aside. */
 	isSidebarResizing = $state(false);
+
+	/**
+	 * The session whose messages the chat screen has drawn last. Not reactive: a phone's sidebar
+	 * reads it frame by frame while it waits to slide shut over that session (see navigateBehind).
+	 */
+	messagesDrawnFor: string | null = null;
 
 	/** Model the details drawer shows, a qualified id or a raw model name. */
 	modelDetailsFocus = $state<string | null>(null);

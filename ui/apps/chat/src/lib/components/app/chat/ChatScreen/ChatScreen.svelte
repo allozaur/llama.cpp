@@ -276,11 +276,13 @@
 
 		const id = conversationsStore.activeConversation?.id ?? null;
 
+		uiStore.messagesDrawnFor = id;
+
 		if (!id || id === lastScrolledConversationId) return;
 
 		lastScrolledConversationId = id;
 		await tick();
-		stick.scrollToBottom();
+		stick.landAtBottom();
 	}
 
 	/**
@@ -381,6 +383,12 @@
 		stick.attach(document.documentElement, document.body, stickPin);
 
 		return () => stick.detach();
+	});
+
+	// a session opened behind a phone's open sidebar landed in the locked page: once the page is
+	// back and final it lands again, before its messages fade in
+	$effect(() => {
+		if (!uiStore.isPageSettling) untrack(() => stick.reland());
 	});
 
 	// the form growing (the editor expanding, more lines) keeps the latest message

@@ -296,9 +296,17 @@
 
 <style>
 	/* Compositor-friendly opacity fade; the keyed block re-creates the list per
-	 * conversation, so the animation plays on every navigation into a chat. */
+	 * conversation, so the animation plays on every navigation into a chat. It waits a few
+	 * frames, unseen: the rows take their text and the page lands at its bottom first, so what
+	 * fades in is already in its place, on a phone as well. */
 	.chat-messages {
-		animation: chat-messages-fade-in 150ms ease-out;
+		animation: chat-messages-fade-in 220ms ease-out 80ms both;
+	}
+
+	/* behind the open sidebar the installed iOS app can draw the locked page a frame off its
+	 * place (see useSidebarReveal): the fade waits until the page is back */
+	:global(html[data-page-settling]) .chat-messages {
+		animation-play-state: paused;
 	}
 
 	@keyframes chat-messages-fade-in {
