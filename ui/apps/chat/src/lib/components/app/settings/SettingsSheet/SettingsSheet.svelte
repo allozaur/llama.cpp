@@ -27,6 +27,7 @@
 	import {
 		NUMERIC_FIELDS,
 		POSITIVE_INTEGER_FIELDS,
+		SETTINGS_API_KEY_FIELDS,
 		SETTINGS_CHAT_SECTIONS,
 		SETTINGS_ESSENTIAL_FIELDS,
 		SETTINGS_FEATURE_FIELDS,
@@ -80,9 +81,13 @@
 		(entry) => entry.slug === SETTINGS_SECTION_SLUGS.IMPORT_EXPORT
 	);
 
+	// a server that asks for an API key lets nobody in without one, so a saved key says it asks:
+	// its field then sits with the essential settings
+	const apiKeyRequired = $derived(Boolean(settingsStore.config[SETTINGS_KEYS.API_KEY]));
+
 	// every other setting, in sections by topic; a setting for another kind of device is left out
 	const advancedSections = $derived(
-		settingsAdvancedSections(agenticMode.enabled)
+		settingsAdvancedSections(agenticMode.enabled, apiKeyRequired)
 			.map((entry) => ({
 				...entry,
 				groups: entry.groups
@@ -326,6 +331,15 @@
 		onManageMcpServers={() => openPage({ id: SettingsSheetPage.MCP_SERVERS })}
 		onThemeChange={setTheme}
 	/>
+
+	{#if apiKeyRequired}
+		<SettingsChatFieldsInset
+			fields={SETTINGS_API_KEY_FIELDS}
+			localConfig={config}
+			onConfigChange={commit}
+			onManageMcpServers={() => openPage({ id: SettingsSheetPage.MCP_SERVERS })}
+		/>
+	{/if}
 
 	<SettingsChatFieldsInset
 		fields={SETTINGS_FEATURE_FIELDS}

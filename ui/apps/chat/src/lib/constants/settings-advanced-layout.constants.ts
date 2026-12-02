@@ -13,6 +13,7 @@ import { SETTINGS_KEYS } from './settings-keys.constants';
 import Bot from '@lucide/svelte/icons/bot';
 import Box from '@lucide/svelte/icons/box';
 import Code from '@lucide/svelte/icons/code';
+import Funnel from '@lucide/svelte/icons/funnel';
 import MessageSquare from '@lucide/svelte/icons/message-square';
 import Mic from '@lucide/svelte/icons/mic';
 import SquarePen from '@lucide/svelte/icons/square-pen';
@@ -92,7 +93,7 @@ const SETTINGS_ADVANCED_LAYOUT: SettingsLayoutSection[] = [
 			{
 				keys: [
 					SETTINGS_KEYS.ALWAYS_SHOW_SIDEBAR_ON_DESKTOP,
-					SETTINGS_KEYS.SESSION_TABS,
+					SETTINGS_KEYS.CONVERSATION_TABS,
 					SETTINGS_KEYS.SINGLE_ROW_CHAT_FORM
 				],
 				title: 'Layout'
@@ -136,13 +137,20 @@ const SETTINGS_ADVANCED_LAYOUT: SettingsLayoutSection[] = [
 		groups: [
 			{
 				keys: [
+					SETTINGS_KEYS.SHOW_MODELS_MANAGER,
+					SETTINGS_KEYS.ENABLE_DISCOVER_MODELS,
+					SETTINGS_KEYS.USE_HUGGING_FACE_HUB
+				],
+				title: 'Models manager'
+			},
+			{
+				keys: [
+					SETTINGS_KEYS.SHOW_MODEL_ORG_NAME,
+					SETTINGS_KEYS.SHOW_MODEL_ORG_NAME_ON_MOBILE,
 					SETTINGS_KEYS.SHOW_RAW_MODEL_NAMES,
 					SETTINGS_KEYS.SHOW_MODEL_QUANTIZATION,
 					SETTINGS_KEYS.SHOW_MODEL_TAGS,
 					SETTINGS_KEYS.SHOW_MODEL_CAPABILITIES_IN_SELECTOR,
-					SETTINGS_KEYS.SHOW_MODEL_BADGES_IN_SELECTOR,
-					SETTINGS_KEYS.SHOW_MODEL_ORG_NAME,
-					SETTINGS_KEYS.SHOW_MODEL_ORG_NAME_ON_MOBILE,
 					SETTINGS_KEYS.GROUP_MODELS_BY_FAMILY
 				],
 				title: 'Names'
@@ -153,29 +161,27 @@ const SETTINGS_ADVANCED_LAYOUT: SettingsLayoutSection[] = [
 		title: SETTINGS_SECTION_TITLES.MODELS
 	},
 	{
+		groups: [],
+		icon: Funnel,
+		registrySlug: SETTINGS_SECTION_SLUGS.SAMPLING_PENALTIES,
+		slug: SETTINGS_SECTION_SLUGS.SAMPLING_PENALTIES,
+		title: SETTINGS_SECTION_TITLES.SAMPLING_PENALTIES
+	},
+	{
 		groups: [
 			{ keys: [SETTINGS_KEYS.AGENTIC_MAX_TURNS], title: 'Agent loop' },
 			{
 				isAdvanced: true,
-				keys: [
-					SETTINGS_KEYS.AGENTIC_AUTO_COMPACT,
-					SETTINGS_KEYS.AGENTIC_AUTO_COMPACT_BUDGET_PERCENT,
-					SETTINGS_KEYS.COMPACTION_PROMPT,
-					SETTINGS_KEYS.COMPACTION_PRESERVED_STEPS
-				],
+				keys: [SETTINGS_KEYS.COMPACTION_PROMPT, SETTINGS_KEYS.COMPACTION_PRESERVED_STEPS],
 				title: 'Compaction'
 			},
 			{
 				isAdvanced: true,
-				keys: [SETTINGS_KEYS.ENABLE_MCP, SETTINGS_KEYS.MCP_REQUEST_TIMEOUT_SECONDS],
-				title: 'MCP servers'
+				keys: [SETTINGS_KEYS.MCP_REQUEST_TIMEOUT_SECONDS],
+				title: 'MCP'
 			},
 			{
-				keys: [
-					SETTINGS_KEYS.TOOL_LOADING,
-					SETTINGS_KEYS.TOOL_CALL_SHOWN_ARG,
-					SETTINGS_KEYS.SYMBOLIC_MATH_ENABLED
-				],
+				keys: [SETTINGS_KEYS.TOOL_CALL_SHOWN_ARG, SETTINGS_KEYS.SYMBOLIC_MATH_ENABLED],
 				title: 'Tool calls'
 			}
 		],
@@ -193,49 +199,46 @@ const SETTINGS_ADVANCED_LAYOUT: SettingsLayoutSection[] = [
 	},
 	{
 		groups: [
-			{ keys: [SETTINGS_KEYS.API_KEY], title: 'Server' },
-			{
-				isAdvanced: true,
-				keys: [
-					SETTINGS_KEYS.DISABLE_REASONING_PARSING,
-					SETTINGS_KEYS.EXCLUDE_REASONING_FROM_CONTEXT,
-					SETTINGS_KEYS.PRE_ENCODE_CONVERSATION,
-					SETTINGS_KEYS.CUSTOM_JSON
-				],
-				title: 'Requests'
-			},
 			{
 				keys: [SETTINGS_KEYS.SHOW_RAW_OUTPUT_SWITCH, SETTINGS_KEYS.SHOW_BUILD_VERSION],
 				title: 'Debugging'
 			},
-			{ isAdvanced: true, keys: [SETTINGS_KEYS.CUSTOM_CSS], title: 'Styling' }
+			{
+				isAdvanced: true,
+				keys: [
+					SETTINGS_KEYS.PRE_ENCODE_CONVERSATION,
+					SETTINGS_KEYS.DISABLE_REASONING_PARSING,
+					SETTINGS_KEYS.EXCLUDE_REASONING_FROM_CONTEXT
+				],
+				title: 'Requests'
+			},
+			{
+				isAdvanced: true,
+				keys: [SETTINGS_KEYS.CUSTOM_JSON, SETTINGS_KEYS.CUSTOM_CSS],
+				title: 'Custom JSON and CSS'
+			}
 		],
 		icon: Code,
 		slug: SETTINGS_SECTION_SLUGS.DEVELOPER,
 		title: SETTINGS_SECTION_TITLES.DEVELOPER
 	}
 ];
-/**
- * The voice settings a plain chat has on its one short page, with the microphone and the
- * transcription model beside them. An agent's settings keep them in the Voice section.
- */
-const VOICE_ESSENTIAL_KEYS: readonly string[] = [SETTINGS_KEYS.VOICE_INPUT_MODE];
-
-export const SETTINGS_VOICE_ESSENTIAL_FIELDS: SettingsFieldConfig[] = (
-	SETTINGS_CHAT_SECTIONS.find((section) => section.slug === SETTINGS_SECTION_SLUGS.VOICE)?.fields ??
-	[]
-).filter((field) => VOICE_ESSENTIAL_KEYS.includes(field.key));
+/** The API key's field, which General lists for a server that asks for a key, and nothing else does. */
+export const SETTINGS_API_KEY_FIELDS: SettingsFieldConfig[] = SETTINGS_CHAT_SECTIONS.flatMap(
+	(section) => section.fields ?? []
+).filter((field) => field.key === SETTINGS_KEYS.API_KEY);
 
 /**
  * The advanced settings' sections with their fields, for a server that does or does not run
- * agents. A section or group left with no field is dropped; a registry setting no group
- * names is listed under Other in the first section.
+ * agents. A section or group left with no field is dropped; a registry setting no group names is
+ * listed under Other in the first section. The API key is never here: General lists it for a
+ * server that asks for one.
  */
 export function settingsAdvancedSections(serverOffersTools: boolean): SettingsAdvancedSection[] {
 	const offersAgent = AGENTIC_ENABLED && serverOffersTools;
 	// what the first page already has is left out here
 	const isOnFirstPage = (field: SettingsFieldConfig) =>
-		Boolean(field.isEssential) || (!offersAgent && VOICE_ESSENTIAL_KEYS.includes(field.key));
+		Boolean(field.isEssential) || field.key === SETTINGS_KEYS.API_KEY;
 	const all = SETTINGS_CHAT_SECTIONS.flatMap((section) => section.fields ?? []).filter(
 		(field) => !isOnFirstPage(field)
 	);
