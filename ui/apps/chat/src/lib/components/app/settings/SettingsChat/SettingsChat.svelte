@@ -19,6 +19,7 @@
 	import {
 		NUMERIC_FIELDS,
 		POSITIVE_INTEGER_FIELDS,
+		SETTINGS_API_KEY_FIELDS,
 		SETTINGS_CHAT_SECTIONS,
 		SETTINGS_ESSENTIAL_FIELDS,
 		SETTINGS_FEATURE_FIELDS,
@@ -91,9 +92,13 @@
 	// saved elsewhere meanwhile (an MCP server added, say) are not written back over
 	let baseline: SettingsConfigType = { ...settingsStore.config };
 
+	// a server that asks for an API key lets nobody in without one, so a saved key says it asks:
+	// its field then sits with the essential settings
+	const apiKeyRequired = $derived(Boolean(settingsStore.config[SETTINGS_KEYS.API_KEY]));
+
 	// every other setting, in sections by topic with a menu beside them
 	const advancedSections = $derived(
-		settingsAdvancedSections(agenticMode.enabled).map((section) => ({
+		settingsAdvancedSections(agenticMode.enabled, apiKeyRequired).map((section) => ({
 			...section,
 			groups: section.groups.map(shownOnThisDevice).filter(hasFields)
 		}))
@@ -380,6 +385,14 @@
 		onConfigChange={handleConfigChange}
 		onThemeChange={handleThemeChange}
 	/>
+
+	{#if apiKeyRequired}
+		<SettingsChatFields
+			fields={SETTINGS_API_KEY_FIELDS}
+			{localConfig}
+			onConfigChange={handleConfigChange}
+		/>
+	{/if}
 {/snippet}
 
 {#snippet features()}
