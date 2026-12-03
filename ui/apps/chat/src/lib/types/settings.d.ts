@@ -47,6 +47,8 @@ export interface SettingsEntry {
 	dependsOn?: string;
 	/** Another checkbox setting that, while on, makes this one read-only: it has no effect then. */
 	lockedBy?: string;
+	/** The extension the setting belongs to: its field shows only while that extension is on. The value and its default are kept either way. */
+	extension?: string;
 	sync?: {
 		serverKey: string;
 		paramType: SyncableParameterType;
@@ -76,6 +78,8 @@ export interface SettingsFieldConfig {
 	/** Read-only while this other checkbox setting is on. */
 	lockedBy?: string;
 	platform?: SettingsPlatform;
+	/** The extension the field belongs to; hidden while that extension is off. */
+	extension?: string;
 	help?: string;
 	/** The longer explanation, in a tooltip beside the title. */
 	details?: string;

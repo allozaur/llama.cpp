@@ -12,6 +12,7 @@
 	import { Check, FlaskConical, RotateCcw } from '@lucide/svelte';
 	import { NUMERIC_FIELDS, SETTINGS_KEYS, SETTINGS_SHEET_TEXT } from '#lib/constants/index.ts';
 	import { SettingsFieldBlock, SettingsFieldType } from '#lib/enums/settings.enums.ts';
+	import { extensions } from '#lib/extensions/index.ts';
 	import { useSettingsFieldDefaults } from '#lib/hooks/use-settings-field-defaults.svelte.ts';
 	import { settingsStore } from '#lib/stores/index.ts';
 	import { normalizeFloatingPoint } from '#lib/utils/precision.ts';
@@ -38,8 +39,13 @@
 
 	const fieldDefaults = useSettingsFieldDefaults(() => localConfig);
 
+	// a field that belongs to an extension shows only while that extension is on
 	let visibleFields = $derived(
-		fields.filter((field) => !field.dependsOn || Boolean(localConfig[field.dependsOn]))
+		fields.filter(
+			(field) =>
+				(!field.extension || extensions.isActive(field.extension)) &&
+				(!field.dependsOn || Boolean(localConfig[field.dependsOn]))
+		)
 	);
 
 	let blocks = $derived.by(() => {
@@ -258,7 +264,7 @@
 		{@render rowLabel(field)}
 
 		<Switch
-			checked={Boolean(localConfig[field.key])}
+			checked={fieldDefaults.isForcedOn(field) || Boolean(localConfig[field.key])}
 			disabled={locked}
 			onCheckedChange={(checked) => onConfigChange(field.key, checked)}
 			size="lg"
