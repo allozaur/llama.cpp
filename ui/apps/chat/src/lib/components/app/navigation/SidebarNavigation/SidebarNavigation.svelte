@@ -10,7 +10,6 @@
 		DialogDiscoverModels,
 		DialogGroup,
 		DialogGroupPicker,
-		DialogMcpServers,
 		DialogSearch,
 		DialogSettingsChat,
 		Logo,
@@ -844,8 +843,6 @@
 	onAction={handleSidebarAction}
 	onOpenSetting={openSettingsAt}
 />
-
-<DialogMcpServers bind:open={uiStore.mcpServersOpen} />
 
 <DialogDiscoverModels bind:open={uiStore.discoverModelsOpen} />
 
