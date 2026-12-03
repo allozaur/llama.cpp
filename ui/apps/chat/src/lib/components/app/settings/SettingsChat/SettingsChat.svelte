@@ -322,14 +322,13 @@
 <div in:fade={{ duration: FADE_MS }} class="mx-auto flex size-full flex-col">
 	<div class="flex flex-1 flex-col md:flex-row md:gap-4">
 		<SettingsChatDesktopSidebar
+			back={isAdvancedLevel
+				? { label: TEXT.BACK, onclick: () => showLevel(SettingsLevel.MAIN) }
+				: undefined}
 			isActive={(section) => section.slug === activeSection?.slug}
 			onSectionChange={showSection}
 			sections={menuSections}
-		>
-			{#if isAdvancedLevel}
-				{@render backToSettings()}
-			{/if}
-		</SettingsChatDesktopSidebar>
+		/>
 
 		{#if isAdvancedLevel}
 			<div class="px-4 md:hidden">
