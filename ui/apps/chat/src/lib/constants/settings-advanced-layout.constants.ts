@@ -136,10 +136,7 @@ const SETTINGS_ADVANCED_LAYOUT: SettingsLayoutSection[] = [
 	{
 		groups: [
 			{
-				keys: [
-					SETTINGS_KEYS.SHOW_MODELS_MANAGER,
-					SETTINGS_KEYS.USE_HUGGING_FACE_HUB
-				],
+				keys: [SETTINGS_KEYS.SHOW_MODELS_MANAGER, SETTINGS_KEYS.USE_HUGGING_FACE_HUB],
 				title: 'Models manager'
 			},
 			{
@@ -228,13 +225,13 @@ export const SETTINGS_API_KEY_FIELDS: SettingsFieldConfig[] = SETTINGS_CHAT_SECT
 ).filter((field) => field.key === SETTINGS_KEYS.API_KEY);
 
 /**
- * The advanced settings' sections with their fields, for a server that does or does not run
- * agents. A section or group left with no field is dropped; a registry setting no group names is
- * listed under Other in the first section. The API key is never here: General lists it for a
- * server that asks for one.
+ * The advanced settings' sections with their fields, for chats that do or do not get tools (from
+ * a server that runs agents, or from the MCP servers). A section or group left with no field is
+ * dropped; a registry setting no group names is listed under Other in the first section. The API
+ * key is never here: General lists it for a server that asks for one.
  */
-export function settingsAdvancedSections(serverOffersTools: boolean): SettingsAdvancedSection[] {
-	const offersAgent = AGENTIC_ENABLED && serverOffersTools;
+export function settingsAdvancedSections(chatsGetTools: boolean): SettingsAdvancedSection[] {
+	const offersAgent = AGENTIC_ENABLED && chatsGetTools;
 	// what the first page already has is left out here
 	const isOnFirstPage = (field: SettingsFieldConfig) =>
 		Boolean(field.isEssential) || field.key === SETTINGS_KEYS.API_KEY;

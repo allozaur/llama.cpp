@@ -16,7 +16,7 @@
 	import { getChatFormActionsContext } from '#lib/contexts/index.ts';
 	import { AttachmentAction, AttachmentItemEnabledWhen, ModelModality } from '#lib/enums/index.ts';
 	import { useAttachmentMenu } from '#lib/hooks/use-attachment-menu.svelte.ts';
-	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
+	import { toolsStore } from '#lib/stores/index.ts';
 	import type { Component } from 'svelte';
 
 	interface Props {
@@ -85,7 +85,7 @@
 						)}
 						disabled={chatFormActions.disabled}
 					>
-						<span class="sr-only">{attachmentTooltipText(agenticMode.enabled)}</span>
+						<span class="sr-only">{attachmentTooltipText(toolsStore.isAvailable)}</span>
 
 						<Plus class={ICON_CLASS_DEFAULT} />
 					</DropdownMenu.Trigger>
@@ -93,7 +93,7 @@
 			</Tooltip.Trigger>
 
 			<Tooltip.Content>
-				<p>{attachmentTooltipText(agenticMode.enabled)}</p>
+				<p>{attachmentTooltipText(toolsStore.isAvailable)}</p>
 			</Tooltip.Content>
 		</Tooltip.Root>
 
@@ -161,7 +161,7 @@
 				</DropdownMenu.Item>
 			{/if}
 
-			{#if agenticMode.enabled}
+			{#if toolsStore.isAvailable}
 				<ChatFormActionAddToolsSubmenu />
 			{/if}
 		</DropdownMenu.Content>

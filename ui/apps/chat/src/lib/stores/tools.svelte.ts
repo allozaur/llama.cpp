@@ -59,9 +59,22 @@ class ToolsStore {
 		return this.allTools.map((t) => t.definition);
 	}
 
-	/** Canonical flat list of tool entries with source metadata and stable keys, deduped by key */
+	/**
+	 * Whether chats get tools: from llama-server's agentic features, or from the MCP servers while
+	 * Enable MCP is on, which a plain chat uses too.
+	 */
+	get isAvailable(): boolean {
+		return agenticMode.enabled || (AGENTIC_ENABLED && mcpStore.isFeatureEnabled);
+	}
+
+	/**
+	 * Canonical flat list of tool entries with source metadata and stable keys, deduped by key. A
+	 * plain chat gets only the MCP servers' tools.
+	 */
 	get allTools(): ToolEntry[] {
-		if (!agenticMode.enabled) return [];
+		if (!this.isAvailable) return [];
+
+		const agentic = agenticMode.enabled;
 
 		const entries: ToolEntry[] = [];
 		const seen = new SvelteSet<string>();
@@ -72,7 +85,7 @@ class ToolsStore {
 			entries.push(entry);
 		};
 
-		for (const def of this._serverTools) {
+		for (const def of agentic ? this._serverTools : []) {
 			const name = def.function.name;
 
 			push({
@@ -82,7 +95,7 @@ class ToolsStore {
 			});
 		}
 
-		for (const def of this.browserTools) {
+		for (const def of agentic ? this.browserTools : []) {
 			const name = def.function.name;
 
 			push({
@@ -104,7 +117,7 @@ class ToolsStore {
 			});
 		}
 
-		for (const def of this.customTools) {
+		for (const def of agentic ? this.customTools : []) {
 			const name = def.function.name;
 
 			push({

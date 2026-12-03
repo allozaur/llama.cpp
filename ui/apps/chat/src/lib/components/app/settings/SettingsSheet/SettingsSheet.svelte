@@ -24,6 +24,7 @@
 		SettingsChatVoiceTab
 	} from '#lib/components/app/settings/index.ts';
 	import {
+		AGENTIC_ENABLED,
 		NUMERIC_FIELDS,
 		POSITIVE_INTEGER_FIELDS,
 		SETTINGS_API_KEY_FIELDS,
@@ -47,7 +48,8 @@
 		mcpStore,
 		modelsStore,
 		serverStore,
-		settingsStore
+		settingsStore,
+		toolsStore
 	} from '#lib/stores/index.ts';
 	import type { SettingsSection } from '#lib/types/index.ts';
 	import { isSettingShownOn } from '#lib/utils/index.ts';
@@ -104,7 +106,7 @@
 
 	// every other setting, in sections by topic; a setting for another kind of device is left out
 	const advancedSections = $derived(
-		settingsAdvancedSections(agenticMode.enabled)
+		settingsAdvancedSections(toolsStore.isAvailable)
 			.map((entry) => ({
 				...entry,
 				groups: entry.groups
@@ -352,7 +354,7 @@
 		/>
 	{/if}
 
-	{#if agenticMode.enabled}
+	{#if AGENTIC_ENABLED}
 		<SettingsChatFieldsInset
 			fields={SETTINGS_FEATURE_FIELDS}
 			localConfig={config}

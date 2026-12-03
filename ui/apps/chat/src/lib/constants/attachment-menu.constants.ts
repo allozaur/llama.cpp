@@ -56,7 +56,7 @@ export const ATTACHMENT_FILE_ITEMS: AttachmentMenuItem[] = [
 	}
 ];
 
-/** What the add button offers: tools and MCP servers only with the agentic features on. */
+/** What the add button offers: tools and MCP servers only while chats get tools. */
 export function attachmentTooltipText(agentic: boolean): string {
 	return agentic ? 'Add files, prompts, tools or MCP Servers' : 'Add files or prompts';
 }

@@ -15,6 +15,7 @@
 	import SettingsGroup from '#lib/components/app/settings/SettingsGroup.svelte';
 	import type { SettingsFieldGroup } from '#lib/constants/index.ts';
 	import {
+		AGENTIC_ENABLED,
 		NUMERIC_FIELDS,
 		POSITIVE_INTEGER_FIELDS,
 		SETTINGS_API_KEY_FIELDS,
@@ -30,12 +31,7 @@
 	import { SettingsFieldType } from '#lib/enums/settings.enums.ts';
 	import { ColorMode } from '#lib/enums/ui.enums.ts';
 	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
-	import {
-		deviceStore,
-		modelsStore,
-		serverStore,
-		settingsStore
-	} from '#lib/stores/index.ts';
+	import { deviceStore, modelsStore, serverStore, settingsStore } from '#lib/stores/index.ts';
 	import type { SettingsSection, SettingsSectionTitle } from '#lib/types/index.ts';
 	import { isSettingShownOn } from '#lib/utils/index.ts';
 	import { setMode } from 'mode-watcher';
@@ -103,13 +99,12 @@
 	// saved elsewhere meanwhile (an MCP server added, say) are not written back over
 	let baseline: SettingsConfigType = { ...settingsStore.config };
 
-	// the MCP servers show while Enable MCP is on, on a server that runs agents
+	// the MCP servers show while Enable MCP is on, for a plain chat too
+	const mcpEnabled = $derived(localConfig[SETTINGS_KEYS.ENABLE_MCP] !== false);
 	const showMcpServers = $derived(
-		settingsChatSections(
-			agenticMode.enabled,
-			localConfig[SETTINGS_KEYS.ENABLE_MCP] !== false,
-			false
-		).some((section) => section.slug === SETTINGS_SECTION_SLUGS.EXTENSIONS)
+		settingsChatSections(agenticMode.enabled, mcpEnabled, false).some(
+			(section) => section.slug === SETTINGS_SECTION_SLUGS.EXTENSIONS
+		)
 	);
 
 	// the API key's field shows only for a server started with --api-key
@@ -117,10 +112,12 @@
 
 	// every other setting, in sections by topic with a menu beside them
 	const advancedSections = $derived(
-		settingsAdvancedSections(agenticMode.enabled).map((section) => ({
-			...section,
-			groups: section.groups.map(shownOnThisDevice).filter(hasFields)
-		}))
+		settingsAdvancedSections(agenticMode.enabled || (AGENTIC_ENABLED && mcpEnabled)).map(
+			(section) => ({
+				...section,
+				groups: section.groups.map(shownOnThisDevice).filter(hasFields)
+			})
+		)
 	);
 
 	// one short menu for a plain chat and an agent alike: the basics, then Advanced, with the
@@ -167,9 +164,7 @@
 	function shownOnThisDevice(group: SettingsFieldGroup): SettingsFieldGroup {
 		return {
 			...group,
-			fields: group.fields.filter((field) =>
-				isSettingShownOn(field, deviceStore.isMobile)
-			)
+			fields: group.fields.filter((field) => isSettingShownOn(field, deviceStore.isMobile))
 		};
 	}
 
@@ -196,9 +191,7 @@
 
 	// a setting for another kind of device is left out
 	let sectionFields = $derived(
-		SETTINGS_ESSENTIAL_FIELDS.filter((field) =>
-			isSettingShownOn(field, deviceStore.isMobile)
-		)
+		SETTINGS_ESSENTIAL_FIELDS.filter((field) => isSettingShownOn(field, deviceStore.isMobile))
 	);
 	// General shows the look first, then the texts, and the features last
 	let displayFields = $derived(
@@ -207,9 +200,9 @@
 	let textFields = $derived(
 		sectionFields.filter((field) => field.type === SettingsFieldType.TEXTAREA)
 	);
-	// the feature switches turn on what a server that runs agents offers
+	// the feature switches, for any server: MCP works in a plain chat too
 	let featureFields = $derived(
-		agenticMode.enabled
+		AGENTIC_ENABLED
 			? SETTINGS_FEATURE_FIELDS.filter((field) => isSettingShownOn(field, deviceStore.isMobile))
 			: []
 	);
@@ -414,7 +407,6 @@
 				{/if}
 			{:else if activeSection.slug === SETTINGS_SECTION_SLUGS.EXTENSIONS}
 				<SettingsChatMcpServersTab />
-
 			{:else if activeSection.slug === SETTINGS_SECTION_SLUGS.IMPORT_EXPORT}
 				<SettingsChatImportExportTab />
 			{:else}

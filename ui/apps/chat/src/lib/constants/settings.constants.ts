@@ -977,8 +977,8 @@ export const SETTINGS_ESSENTIAL_FIELDS: SettingsFieldConfig[] = FIRST_LEVEL_FIEL
 ).sort((a, b) => ESSENTIAL_TYPE_ORDER.indexOf(a.type) - ESSENTIAL_TYPE_ORDER.indexOf(b.type));
 
 /**
- * The sections to show: without the agentic features there are no tools, no loop and no MCP to
- * set up, which are all in Tools, Agent and MCP. MCP shows while Enable MCP is on.
+ * The sections to show: without the agentic features there are no server tools and no agent to
+ * set up, which are in Tools and Agent. MCP shows while Enable MCP is on, for a plain chat too.
  */
 export function settingsChatSections(
 	agentic: boolean,
@@ -989,7 +989,7 @@ export function settingsChatSections(
 		if (!showAdvanced && !ESSENTIAL_SECTION_SLUGS.includes(section.slug)) return false;
 
 		if (section.slug === SETTINGS_SECTION_SLUGS.EXTENSIONS) {
-			return AGENTIC_ENABLED && agentic && mcpServersEnabled;
+			return AGENTIC_ENABLED && mcpServersEnabled;
 		}
 
 		if (
