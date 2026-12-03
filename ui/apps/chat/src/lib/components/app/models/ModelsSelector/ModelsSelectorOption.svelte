@@ -2,7 +2,6 @@
 	import ModelLoadHighlight from '../ModelLoadHighlight.svelte';
 	import {
 		ModelAvatar,
-		ModelCapabilities,
 		ModelId,
 		ModelLoadControl,
 		ModelRowActions,

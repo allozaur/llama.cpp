@@ -1,6 +1,6 @@
 import { SETTINGS_KEYS } from '#lib/constants/index.ts';
 import { SettingsFieldType } from '#lib/enums/settings.enums.ts';
-import { modelsStore, serverStore } from '#lib/stores/index.ts';
+import { modelsStore, serverStore, toolsStore } from '#lib/stores/index.ts';
 import { normalizeFloatingPoint } from '#lib/utils/precision.ts';
 
 /**
