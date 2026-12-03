@@ -13,7 +13,6 @@
 	import {
 		MANAGE_MCP_SERVERS_LABEL,
 		NUMERIC_FIELDS,
-		SETTING_CONFIG_INFO,
 		SETTINGS_KEYS,
 		SETTINGS_SHEET_TEXT
 	} from '#lib/constants/index.ts';
@@ -81,9 +80,7 @@
 		return title && field.label.toLowerCase() === title.toLowerCase() ? null : field.label;
 	}
 
-	function helpOf(field: SettingsFieldConfig): string | undefined {
-		return field.help || SETTING_CONFIG_INFO[field.key] || undefined;
-	}
+	const helpOf = fieldDefaults.helpOf;
 
 	function valueOf(key: string): string {
 		return String(localConfig[key] ?? '');
@@ -261,7 +258,7 @@
 {/snippet}
 
 {#snippet switchRow(field: SettingsFieldConfig)}
-	{@const locked = fieldDefaults.isLocked(field.key)}
+	{@const locked = fieldDefaults.isLocked(field)}
 
 	<InsetListRow
 		as="label"
