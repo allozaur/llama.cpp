@@ -129,7 +129,7 @@
 				{#if field.key === SETTINGS_KEYS.SYSTEM_MESSAGE}
 					<div class="mt-3 flex items-center justify-between gap-12">
 						<Label class="cursor-pointer text-body-sm font-normal" for="showSystemMessage">
-							Show system message in conversations
+							Show in conversations
 						</Label>
 
 						<Switch

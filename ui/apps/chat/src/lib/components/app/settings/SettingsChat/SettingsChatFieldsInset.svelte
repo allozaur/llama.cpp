@@ -155,7 +155,7 @@
 								/>
 
 								{#if field.key === SETTINGS_KEYS.SYSTEM_MESSAGE}
-									<InsetListRow as="label" bodyClass="gap-4 py-3">
+									<InsetListRow as="label" bodyClass="gap-8 py-3">
 										<span class="flex-1">{SETTINGS_SHEET_TEXT.SHOW_SYSTEM_MESSAGE}</span>
 
 										<Switch
@@ -250,7 +250,7 @@
 
 	<InsetListRow
 		as="label"
-		bodyClass={['gap-4', field.dependsOn && 'pl-4']}
+		bodyClass={['gap-8', field.dependsOn && 'pl-4']}
 		class={locked ? 'cursor-default opacity-60' : undefined}
 	>
 		{@render rowLabel(field)}
