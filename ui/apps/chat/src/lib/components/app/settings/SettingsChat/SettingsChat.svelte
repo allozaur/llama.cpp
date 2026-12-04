@@ -10,6 +10,7 @@
 		SettingsChatMobileHeader,
 		SettingsChatVoiceTab,
 		SettingsFooter,
+		SettingsHuggingFaceAccount,
 		SettingsResetButton
 	} from '#lib/components/app/settings/index.ts';
 	import SettingsGroup from '#lib/components/app/settings/SettingsGroup.svelte';
@@ -409,6 +410,8 @@
 						{@render features()}
 					</SettingsGroup>
 				{/if}
+
+				<SettingsHuggingFaceAccount />
 			{:else if activeSection.slug === SETTINGS_SECTION_SLUGS.EXTENSIONS}
 				<SettingsChatMcpServersTab enabled={mcpEnabled} />
 			{:else if activeSection.slug === SETTINGS_SECTION_SLUGS.IMPORT_EXPORT}

@@ -21,7 +21,8 @@
 		SettingsChatFieldsInset,
 		SettingsChatImportExportTab,
 		SettingsChatMcpServersTab,
-		SettingsChatVoiceTab
+		SettingsChatVoiceTab,
+		SettingsHuggingFaceAccount
 	} from '#lib/components/app/settings/index.ts';
 	import {
 		AGENTIC_ENABLED,
@@ -80,7 +81,7 @@
 			(field) => field.key !== SETTINGS_KEYS.THEME && isSettingShownOn(field, deviceStore.isMobile)
 		)
 	);
-	// as in the settings dialog's General: the look first, the features, then the texts
+	// as in the settings dialog's General: the look first, the texts, then the features
 	const displayFields = $derived(
 		essentialFields.filter((field) => field.type !== SettingsFieldType.TEXTAREA)
 	);
@@ -366,6 +367,8 @@
 			{/each}
 		</SettingsChatFieldsInset>
 	{/if}
+
+	<SettingsHuggingFaceAccount inset />
 
 	{@render sectionRows(dataSections)}
 
