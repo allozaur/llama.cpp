@@ -1,6 +1,6 @@
 <script lang="ts">
 	import * as Dialog from '@ggml-org/llama-ui/ui/dialog';
-	import { Settings, X } from '@lucide/svelte';
+	import { X } from '@lucide/svelte';
 	import { SettingsChat } from '#lib/components/app/settings/index.ts';
 	import { PANEL_CLOSE_MOBILE_CLASS } from '#lib/constants/index.ts';
 	import { deviceStore } from '#lib/stores/index.ts';
@@ -25,11 +25,7 @@
 		onOpenAutoFocus={(event) => deviceStore.isMobile && event.preventDefault()}
 	>
 		<Dialog.Header class="md:p-0 p-4" showCloseButton={false}>
-			<Dialog.Title class="flex items-center gap-2">
-				<Settings class="size-icon-lg" />
-
-				<span>Settings</span>
-			</Dialog.Title>
+			<Dialog.Title>Settings</Dialog.Title>
 
 			<!-- the body is flush with the dialog, so the corner close needs its own inset -->
 			<Dialog.Close
