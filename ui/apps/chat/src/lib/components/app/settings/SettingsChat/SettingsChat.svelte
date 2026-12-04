@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button } from '@ggml-org/llama-ui/ui/button';
-	import { ChevronLeft, RefreshCw, SlidersHorizontal } from '@lucide/svelte';
+	import { ChevronLeft, ChevronRight, RefreshCw, SlidersHorizontal } from '@lucide/svelte';
+	import { SearchInput } from '#lib/components/app/index.ts';
 	import {
 		SettingsChatDesktopSidebar,
 		SettingsChatEssentials,
@@ -18,6 +19,7 @@
 	import type { SettingsFieldGroup } from '#lib/constants/index.ts';
 	import {
 		AGENTIC_ENABLED,
+		ICON_CLASS_SM,
 		NUMERIC_FIELDS,
 		POSITIVE_INTEGER_FIELDS,
 		SETTINGS_API_KEY_FIELDS,
@@ -25,10 +27,12 @@
 		SETTINGS_ESSENTIAL_FIELDS,
 		SETTINGS_FEATURE_FIELDS,
 		SETTINGS_KEYS,
+		SETTINGS_SEARCH_TEXT,
 		SETTINGS_SECTION_SLUGS,
 		SETTINGS_SECTION_TITLES,
 		settingsAdvancedSections,
-		settingsChatSections
+		settingsChatSections,
+		settingsSearchSections
 	} from '#lib/constants/index.ts';
 	import { SettingsFieldType } from '#lib/enums/settings.enums.ts';
 	import { ColorMode } from '#lib/enums/ui.enums.ts';
@@ -41,7 +45,7 @@
 		toolsStore
 	} from '#lib/stores/index.ts';
 	import type { SettingsSection, SettingsSectionTitle } from '#lib/types/index.ts';
-	import { isSettingShownOn } from '#lib/utils/index.ts';
+	import { isSettingShownOn, revealSetting, searchSettingsSections } from '#lib/utils/index.ts';
 	import { setMode } from 'mode-watcher';
 	import { tick, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
@@ -68,13 +72,15 @@
 
 	interface Props {
 		initialSection?: string;
+		/** The setting to bring into view in that section, e.g. one picked in the app's search. */
+		initialKey?: string;
 		/** Where the phone's section tabs pin, see SettingsChatMobileHeader */
 		mobileHeaderClass?: string;
 		onSectionChange?: (section: SettingsSectionTitle) => void;
 		onClose?: () => void;
 	}
 
-	let { initialSection, mobileHeaderClass, onClose, onSectionChange }: Props = $props();
+	let { initialKey, initialSection, mobileHeaderClass, onClose, onSectionChange }: Props = $props();
 
 	let level = $state<SettingsLevel>(SettingsLevel.MAIN);
 	let contentEl = $state<HTMLDivElement>();
@@ -157,9 +163,45 @@
 			if (advancedSections.some((section) => section.slug === slug)) level = SettingsLevel.ADVANCED;
 		});
 	});
+	// the opening setting comes into view once its section is drawn
+	$effect(() => {
+		const key = initialKey;
+
+		untrack(() => {
+			if (key) void tick().then(() => revealSetting(key));
+		});
+	});
 	let activeSection = $derived(
 		menuSections.find((section) => section.slug === activeSlug) ?? menuSections[0]
 	);
+
+	// a search shows the settings it finds in place of a section, ready to change there
+	let searchQuery = $state('');
+	const isSearching = $derived(searchQuery.trim() !== '');
+	const searchResults = $derived(
+		searchSettingsSections(
+			settingsSearchSections({
+				apiKeyRequired,
+				chatsGetTools: toolsStore.isAvailable,
+				mcpServersShown: showMcpServers,
+				serverRunsAgents: agenticMode.enabled
+			}),
+			searchQuery,
+			deviceStore.isMobile
+		)
+	);
+
+	/** Opens a section found by the search, and brings a setting of it into view. */
+	function openFound(slug: string, key?: string) {
+		searchQuery = '';
+
+		const inMain = simpleSections.some((section) => section.slug === slug);
+
+		level = inMain ? SettingsLevel.MAIN : SettingsLevel.ADVANCED;
+		activeSlug = slug;
+		void tick().then(() => (key ? revealSetting(key) : scrollToTop()));
+	}
+
 	let activeGroups = $derived(
 		advancedSections.find((section) => section.slug === activeSection?.slug)?.groups ?? []
 	);
@@ -180,6 +222,8 @@
 	}
 
 	function showSection(title: SettingsSectionTitle) {
+		searchQuery = '';
+
 		if (isSimpleMenu && title === ADVANCED_ENTRY.title) {
 			showLevel(SettingsLevel.ADVANCED);
 
@@ -325,10 +369,18 @@
 			back={isAdvancedLevel
 				? { label: TEXT.BACK, onclick: () => showLevel(SettingsLevel.MAIN) }
 				: undefined}
-			isActive={(section) => section.slug === activeSection?.slug}
+			isActive={(section) => !isSearching && section.slug === activeSection?.slug}
 			onSectionChange={showSection}
 			sections={menuSections}
-		/>
+		>
+			{#snippet header()}
+				{@render search()}
+			{/snippet}
+		</SettingsChatDesktopSidebar>
+
+		<div class="px-4 pb-2 md:hidden">
+			{@render search()}
+		</div>
 
 		{#if isAdvancedLevel}
 			<div class="px-4 md:hidden">
@@ -339,14 +391,18 @@
 		<SettingsChatMobileHeader
 			bind:this={mobileHeader}
 			class={mobileHeaderClass}
-			isActive={(section) => section.slug === activeSection?.slug}
+			isActive={(section) => !isSearching && section.slug === activeSection?.slug}
 			onSectionChange={showSection}
 			sections={menuSections}
 		/>
 
 		<div bind:this={contentEl} class="mx-auto max-w-2xl flex-1 px-4 md:mt-4">
 			<div class="space-y-6 pt-3">
-				{@render sectionContent()}
+				{#if isSearching}
+					{@render searchResultsContent()}
+				{:else}
+					{@render sectionContent()}
+				{/if}
 
 				<div class="mt-8 border-t border-border/30 pt-6 pb-6">
 					<p class="text-caption text-muted-foreground">
@@ -359,6 +415,60 @@
 		</div>
 	</div>
 </div>
+
+{#snippet search()}
+	<SearchInput bind:value={searchQuery} placeholder={SETTINGS_SEARCH_TEXT.PLACEHOLDER} size="sm" />
+{/snippet}
+
+{#snippet searchResultsContent()}
+	<div class="min-w-0 space-y-10">
+		{#each searchResults as section (section.slug)}
+			<div class="space-y-4">
+				<!-- the section's name leads to the section itself -->
+				<button
+					class="flex cursor-pointer items-center gap-2 text-label text-muted-foreground transition-colors hover:text-foreground"
+					onclick={() => openFound(section.slug)}
+					type="button"
+				>
+					<section.icon class={ICON_CLASS_SM} />
+
+					{section.title}
+
+					<ChevronRight class={ICON_CLASS_SM} />
+				</button>
+
+				{#each section.groups as group (group.title)}
+					<SettingsGroup sub title={group.title}>
+						{@render foundFields(group.fields, section.slug)}
+					</SettingsGroup>
+				{/each}
+			</div>
+		{:else}
+			<p class="py-12 text-center text-body-sm text-muted-foreground">
+				{SETTINGS_SEARCH_TEXT.NO_RESULTS}
+			</p>
+		{/each}
+	</div>
+{/snippet}
+
+<!-- a found setting is drawn as its section draws it: the first page's look, the voice tab's
+     pickers, or a plain field -->
+{#snippet foundFields(fields: SettingsFieldConfig[], slug: string)}
+	{@const firstPage = fields.filter((field) => field.isEssential)}
+	{@const others = fields.filter((field) => !field.isEssential)}
+
+	{#if firstPage.length > 0}
+		{@render essentials(firstPage)}
+	{/if}
+
+	{#if others.length > 0}
+		{#if slug === SETTINGS_SECTION_SLUGS.VOICE}
+			<SettingsChatVoiceTab fields={others} {localConfig} onConfigChange={handleConfigChange} />
+		{:else}
+			<SettingsChatFields fields={others} {localConfig} onConfigChange={handleConfigChange} />
+		{/if}
+	{/if}
+{/snippet}
 
 {#snippet backToSettings()}
 	<Button class="mb-2 justify-start" onclick={() => showLevel(SettingsLevel.MAIN)} variant="ghost">

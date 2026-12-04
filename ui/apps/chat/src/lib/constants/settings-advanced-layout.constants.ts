@@ -6,6 +6,8 @@
 import { AGENTIC_ENABLED } from './app.constants';
 import {
 	SETTINGS_CHAT_SECTIONS,
+	SETTINGS_ESSENTIAL_FIELDS,
+	SETTINGS_FEATURE_FIELDS,
 	SETTINGS_SECTION_SLUGS,
 	SETTINGS_SECTION_TITLES
 } from './settings.constants';
@@ -18,6 +20,7 @@ import MessageSquare from '@lucide/svelte/icons/message-square';
 import Mic from '@lucide/svelte/icons/mic';
 import PencilRuler from '@lucide/svelte/icons/pencil-ruler';
 import SquarePen from '@lucide/svelte/icons/square-pen';
+import { SettingsFieldType } from '#lib/enums/settings.enums.ts';
 import type {
 	SettingsFieldConfig,
 	SettingsSection,
@@ -322,4 +325,82 @@ export function settingsAdvancedSections(
 	}
 
 	return sections.filter((section) => section.hasOwnPage || section.groups.length > 0);
+}
+
+/** General's groups, in the order it shows them: the look, the system message, the features. */
+export const SETTINGS_GENERAL_GROUP_TITLES = {
+	DISPLAY: SETTINGS_SECTION_TITLES.DISPLAY,
+	FEATURES: 'Features',
+	SYSTEM_MESSAGE: 'System message'
+} as const;
+
+/** The texts of the search for settings, in the settings, the phone sheet and the app's search. */
+export const SETTINGS_SEARCH_TEXT = {
+	NO_RESULTS: 'No settings match your search',
+	PLACEHOLDER: 'Search settings',
+	SECTION: 'Settings'
+} as const;
+
+/** What the settings show for this server, and so what a search for settings looks through. */
+export interface SettingsSearchScope {
+	/** The API key's field shows: the server is not known to answer without one. */
+	apiKeyRequired: boolean;
+	/** Chats get tools, the browser's at least. */
+	chatsGetTools: boolean;
+	/** The MCP servers have their section. */
+	mcpServersShown: boolean;
+	/** The server offers the agentic features. */
+	serverRunsAgents: boolean;
+}
+
+/**
+ * Every section a search for settings looks through, in the order the settings show them: General
+ * with its groups, the MCP servers and the data, which draw pages of their own, then the advanced
+ * sections. A setting for another kind of device is still here: the search leaves it out.
+ */
+export function settingsSearchSections(scope: SettingsSearchScope): SettingsAdvancedSection[] {
+	const { DISPLAY, FEATURES, SYSTEM_MESSAGE } = SETTINGS_GENERAL_GROUP_TITLES;
+	const isText = (field: SettingsFieldConfig) => field.type === SettingsFieldType.TEXTAREA;
+	const display = SETTINGS_ESSENTIAL_FIELDS.filter((field) => !isText(field));
+	const generalGroups: SettingsFieldGroup[] = [
+		{
+			fields: scope.apiKeyRequired ? [...display, ...SETTINGS_API_KEY_FIELDS] : display,
+			title: DISPLAY
+		},
+		{ fields: SETTINGS_ESSENTIAL_FIELDS.filter(isText), title: SYSTEM_MESSAGE },
+		{ fields: AGENTIC_ENABLED ? SETTINGS_FEATURE_FIELDS : [], title: FEATURES }
+	].filter((group) => group.fields.length > 0);
+	const general = SETTINGS_CHAT_SECTIONS.find(
+		(section) => section.slug === SETTINGS_SECTION_SLUGS.GENERAL
+	);
+	const ownPages = SETTINGS_CHAT_SECTIONS.filter(
+		(section) =>
+			section.slug === SETTINGS_SECTION_SLUGS.IMPORT_EXPORT ||
+			(section.slug === SETTINGS_SECTION_SLUGS.EXTENSIONS && scope.mcpServersShown)
+	).map(
+		(section): SettingsAdvancedSection => ({
+			fields: [],
+			groups: [],
+			hasOwnPage: true,
+			icon: section.icon,
+			slug: section.slug,
+			title: section.title
+		})
+	);
+
+	return [
+		...(general
+			? [
+					{
+						fields: generalGroups.flatMap((group) => group.fields),
+						groups: generalGroups,
+						icon: general.icon,
+						slug: general.slug,
+						title: general.title
+					}
+				]
+			: []),
+		...ownPages,
+		...settingsAdvancedSections(scope.serverRunsAgents, scope.chatsGetTools)
+	];
 }

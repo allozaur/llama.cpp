@@ -15,6 +15,7 @@
 	import { useSettingsFieldDefaults } from '#lib/hooks/use-settings-field-defaults.svelte.ts';
 	import { settingsStore } from '#lib/stores/index.ts';
 	import { normalizeFloatingPoint } from '#lib/utils/precision.ts';
+	import { SETTING_ROW_ATTRIBUTE } from '#lib/utils/settings-search.ts';
 	import { tick, type Snippet } from 'svelte';
 
 	interface Props {
@@ -127,7 +128,7 @@
 					{@const help = helpOf(field)}
 					{@const showCaption = index > 0 || ownCaption(field) !== null}
 
-					<div class="flex flex-col gap-1.5">
+					<div class="flex flex-col gap-1.5" {...{ [SETTING_ROW_ATTRIBUTE]: field.key }}>
 						{#if showCaption}
 							<h3
 								class={[
@@ -249,6 +250,7 @@
 	{@const locked = fieldDefaults.isLocked(field)}
 
 	<InsetListRow
+		{...{ [SETTING_ROW_ATTRIBUTE]: field.key }}
 		as="label"
 		bodyClass={['gap-8', field.dependsOn && 'pl-4']}
 		class={locked ? 'cursor-default opacity-60' : undefined}
@@ -265,7 +267,7 @@
 {/snippet}
 
 {#snippet selectRow(field: SettingsFieldConfig)}
-	<InsetListRow as="div" bodyClass="gap-4">
+	<InsetListRow {...{ [SETTING_ROW_ATTRIBUTE]: field.key }} as="div" bodyClass="gap-4">
 		{@render rowLabel(field)}
 
 		<NativeSelect
@@ -288,7 +290,7 @@
 	{@const custom = fieldDefaults.isCustom(field)}
 	{@const serverDefault = fieldDefaults.serverDefaults[field.key]}
 
-	<InsetListRow as="div" bodyClass="gap-3">
+	<InsetListRow {...{ [SETTING_ROW_ATTRIBUTE]: field.key }} as="div" bodyClass="gap-3">
 		{@render rowLabel(field)}
 
 		{#if custom}

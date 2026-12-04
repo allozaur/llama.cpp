@@ -9,9 +9,11 @@
 		open?: boolean;
 		onOpenChange?: (open: boolean) => void;
 		initialSection?: string;
+		/** The setting to bring into view in that section. */
+		initialKey?: string;
 	}
 
-	let { initialSection, onOpenChange, open = $bindable(false) }: Props = $props();
+	let { initialKey, initialSection, onOpenChange, open = $bindable(false) }: Props = $props();
 
 	function handleOpenChange(value: boolean) {
 		open = value;
@@ -22,7 +24,10 @@
 <Dialog.Root onOpenChange={handleOpenChange} {open}>
 	<Dialog.Content
 		class="md:h-[calc(100vh-4rem)]! md:max-h-240! md:w-[calc(100vw-4rem)]! md:max-w-6xl! flex flex-col p-0 md:p-6 gap-0"
-		onOpenAutoFocus={(event) => deviceStore.isMobile && event.preventDefault()}
+		onOpenAutoFocus={(event) => {
+			// a phone keeps its keyboard down; a setting picked in the search takes the focus itself
+			if (deviceStore.isMobile || initialKey) event.preventDefault();
+		}}
 	>
 		<Dialog.Header class="md:p-0 p-4" showCloseButton={false}>
 			<Dialog.Title>Settings</Dialog.Title>
@@ -37,6 +42,11 @@
 			</Dialog.Close>
 		</Dialog.Header>
 
-		<SettingsChat {initialSection} onClose={() => (open = false)} onSectionChange={() => {}} />
+		<SettingsChat
+			{initialKey}
+			{initialSection}
+			onClose={() => (open = false)}
+			onSectionChange={() => {}}
+		/>
 	</Dialog.Content>
 </Dialog.Root>

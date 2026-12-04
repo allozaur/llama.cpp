@@ -278,13 +278,13 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				help: 'Speed and token counts under each reply.',
 				isEssential: true,
 				key: SETTINGS_KEYS.SHOW_MESSAGE_STATS,
-				label: 'Show message generation statistics',
+				label: 'Show statistics',
 				type: SettingsFieldType.CHECKBOX
 			},
 			{
 				defaultValue: false,
 				dependsOn: SETTINGS_KEYS.SHOW_MESSAGE_STATS,
-				help: 'Display per-turn statistics (tokens, duration) under each turn in agentic responses. Shown only when "Show message generation statistics" is enabled.',
+				help: 'Display per-turn statistics (tokens, duration) under each turn in agentic responses. Shown only when "Show statistics" is on.',
 				key: SETTINGS_KEYS.SHOW_AGENTIC_TURN_STATS,
 				label: 'Show statistics for individual agentic turns',
 				type: SettingsFieldType.CHECKBOX

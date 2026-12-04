@@ -42,6 +42,7 @@
 		settingsStore,
 		uiStore
 	} from '#lib/stores/index.ts';
+	import type { SettingsTarget } from '#lib/types/index.ts';
 	import { buildConversationTree, hapticTap, remToPx } from '#lib/utils/index.ts';
 	import { goto } from '#lib/utils/navigation.ts';
 	import { resolve } from '$app/paths';
@@ -174,6 +175,8 @@
 	let selectedIds = new SvelteSet<string>();
 
 	let settingsDialogOpen = $state(false);
+	// where the settings open: a setting picked in the search, or their first page
+	let settingsTarget = $state<SettingsTarget | null>(null);
 	// a phone's settings: a sheet over the page, where a desktop or tablet opens the dialog
 	let settingsSheetOpen = $state(false);
 	let renameDraft = $state('');
@@ -537,12 +540,19 @@
 				break;
 			// a dialog on a desktop or tablet; on a phone, a sheet
 			case SidebarAction.SETTINGS:
-				// the sheet rises over the sidebar, which stays open behind it
-				if (isOnMobile) settingsSheetOpen = true;
-				else openDialog(() => (settingsDialogOpen = true));
+				openSettingsAt(null);
 
 				break;
 		}
+	}
+
+	/** Opens the settings on a section and a setting in it, or on their first page. */
+	function openSettingsAt(target: SettingsTarget | null): void {
+		settingsTarget = target;
+
+		// the sheet rises over the sidebar, which stays open behind it
+		if (isOnMobile) settingsSheetOpen = true;
+		else openDialog(() => (settingsDialogOpen = true));
 	}
 </script>
 
@@ -773,13 +783,21 @@
 	onConfirm={handleDeleteConfirm}
 />
 
-<DialogSettingsChat bind:open={settingsDialogOpen} />
+<DialogSettingsChat
+	bind:open={settingsDialogOpen}
+	initialKey={settingsTarget?.key}
+	initialSection={settingsTarget?.slug}
+/>
 
 {#if isOnMobile}
-	<SettingsSheet bind:open={settingsSheetOpen} />
+	<SettingsSheet bind:open={settingsSheetOpen} target={settingsTarget} />
 {/if}
 
-<DialogSearch bind:open={searchOpen} onAction={handleSidebarAction} />
+<DialogSearch
+	bind:open={searchOpen}
+	onAction={handleSidebarAction}
+	onOpenSetting={openSettingsAt}
+/>
 
 <DialogMcpServers bind:open={uiStore.mcpServersOpen} />
 

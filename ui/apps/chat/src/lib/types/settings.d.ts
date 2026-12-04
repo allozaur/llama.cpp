@@ -84,6 +84,12 @@ export interface SettingsFieldConfig {
 	radioOptions?: Array<{ value: string; label: string; key: string; isExperimental?: boolean }>;
 }
 
+/** Where to open the settings: a section, and the setting in it to bring into view. */
+export interface SettingsTarget {
+	key?: string;
+	slug: string;
+}
+
 /** Re-exported for backward compatibility. */
 export interface SettingsSection {
 	fields?: SettingsFieldConfig[];

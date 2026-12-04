@@ -25,7 +25,12 @@
 		ICON_CLASS_DEFAULT,
 		ICON_CLASS_SM,
 		ICON_CLASS_XS,
-		SIDEBAR_ACTIONS_ITEMS
+		SETTINGS_KEYS,
+		SETTINGS_SEARCH_TEXT,
+		SETTINGS_SECTION_SLUGS,
+		SIDEBAR_ACTIONS_ITEMS,
+		settingsChatSections,
+		settingsSearchSections
 	} from '#lib/constants/index.ts';
 	import { KeyboardKey, SidebarAction } from '#lib/enums/index.ts';
 	import { useDebouncedSearch } from '#lib/hooks/use-debounced-search.svelte.ts';
@@ -35,16 +40,26 @@
 		HuggingFaceService
 	} from '#lib/services/index.ts';
 	import { RouterService } from '#lib/services/router.service.ts';
+	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
 	import {
 		conversationsStore,
 		deviceStore,
 		modelsDiscoverStore,
+		serverStore,
+		settingsStore,
+		toolsStore,
 		uiStore
 	} from '#lib/stores/index.ts';
 	import type { DatabaseConversation } from '#lib/types/database.js';
 	import type { HfModelInfo } from '#lib/types/huggingface.js';
+	import type { SettingsTarget } from '#lib/types/index.ts';
 	import type { ConversationSearchSnippet } from '#lib/utils/conversation-search.ts';
-	import { formatRelativeTime, isIMEComposing, orgOf } from '#lib/utils/index.ts';
+	import {
+		formatRelativeTime,
+		isIMEComposing,
+		orgOf,
+		searchSettingsSections
+	} from '#lib/utils/index.ts';
 	import { goto } from '#lib/utils/navigation.ts';
 	import { type Component, untrack } from 'svelte';
 
@@ -52,9 +67,11 @@
 		open: boolean;
 		/** Runs a sidebar action picked from the actions section. */
 		onAction?: (action: SidebarAction) => void;
+		/** Opens the settings on a setting picked from the settings section. */
+		onOpenSetting?: (target: SettingsTarget) => void;
 	}
 
-	let { onAction, open = $bindable() }: Props = $props();
+	let { onAction, onOpenSetting, open = $bindable() }: Props = $props();
 
 	interface SearchEntry {
 		icon: Component;
@@ -300,6 +317,48 @@
 			.filter((entry) => matches(entry.label))
 	);
 
+	// the settings a query finds, as the settings show them for this server: those named by it
+	// first, then those it finds in their help or their section
+	const settingEntries = $derived.by((): SearchEntry[] => {
+		if (!needle) return [];
+
+		const found = searchSettingsSections(
+			settingsSearchSections({
+				apiKeyRequired: serverStore.asksForApiKey !== false,
+				chatsGetTools: toolsStore.isAvailable,
+				mcpServersShown: settingsChatSections(
+					agenticMode.enabled,
+					settingsStore.config[SETTINGS_KEYS.ENABLE_MCP] !== false,
+					false
+				).some((section) => section.slug === SETTINGS_SECTION_SLUGS.EXTENSIONS),
+				serverRunsAgents: agenticMode.enabled
+			}),
+			query,
+			deviceStore.isMobile
+		).flatMap((section) =>
+			section.hasOwnPage
+				? [{ label: section.title, section, target: { slug: section.slug } }]
+				: (section.fields ?? []).map((field) => ({
+						label: field.label,
+						section,
+						target: { key: field.key, slug: section.slug }
+					}))
+		);
+		const named = found.filter((entry) => matches(entry.label));
+		const rest = found.filter((entry) => !matches(entry.label));
+		const entries = [...named, ...rest];
+
+		return entries
+			.slice(0, expandedSection === 'settings' ? entries.length : limit)
+			.map(({ label, section, target }) => ({
+				icon: section.icon,
+				id: `setting-${target.key ?? target.slug}`,
+				label,
+				meta: section.title,
+				run: () => close(() => onOpenSetting?.(target))
+			}));
+	});
+
 	// your own chats first; the Hub answers last, so it comes last and never moves a row above it
 	const sections = $derived<SearchSection[]>(
 		[
@@ -312,6 +371,7 @@
 			},
 			{ entries: suggestedEntries, id: 'suggested', title: 'Suggested models' },
 			{ entries: actionEntries, id: 'actions', title: 'Actions' },
+			{ entries: settingEntries, id: 'settings', title: SETTINGS_SEARCH_TEXT.SECTION },
 			{
 				entries: hubEntries,
 				id: 'hub',

@@ -3,7 +3,8 @@
 	the theme, the few settings most people change, the feature switches with a row for the MCP
 	servers under Enable MCP, and a row for the data. The other settings sit behind an Advanced
 	settings row, which pushes a page with a row per topic; the Tools row pushes the tools' own
-	pages. A change applies as it is made, the native way, so there is nothing to save.
+	pages. A search on the first page shows the settings it finds in place of it. A change applies
+	as it is made, the native way, so there is nothing to save.
 -->
 <script lang="ts">
 	import SettingsSheetTools, { type SettingsToolsView } from './SettingsSheetTools.svelte';
@@ -18,6 +19,7 @@
 	import * as AlertDialog from '@ggml-org/llama-ui/ui/alert-dialog';
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import { RefreshCw, RotateCcw, SlidersHorizontal } from '@lucide/svelte';
+	import { SearchInput } from '#lib/components/app/index.ts';
 	import {
 		SettingsChatFieldsInset,
 		SettingsChatImportExportTab,
@@ -34,11 +36,13 @@
 		SETTINGS_ESSENTIAL_FIELDS,
 		SETTINGS_FEATURE_FIELDS,
 		SETTINGS_KEYS,
+		SETTINGS_SEARCH_TEXT,
 		SETTINGS_SECTION_SLUGS,
 		SETTINGS_SHEET_TEXT,
 		SETTINGS_SHEET_THEMES,
 		settingsAdvancedSections,
 		settingsChatSections,
+		settingsSearchSections,
 		SHEET_FULL_HEIGHT_CLASS
 	} from '#lib/constants/index.ts';
 	import { SettingsSheetPage } from '#lib/enums/index.ts';
@@ -54,17 +58,24 @@
 		settingsStore,
 		toolsStore
 	} from '#lib/stores/index.ts';
-	import type { SettingsSection } from '#lib/types/index.ts';
-	import { getToolDisplay, isSettingShownOn } from '#lib/utils/index.ts';
+	import type { SettingsSection, SettingsTarget } from '#lib/types/index.ts';
+	import {
+		getToolDisplay,
+		isSettingShownOn,
+		revealSetting,
+		searchSettingsSections
+	} from '#lib/utils/index.ts';
 	import { setMode } from 'mode-watcher';
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
 	interface Props {
 		open?: boolean;
+		/** Where it opens, e.g. on a setting picked in the app's search; its first page if not set. */
+		target?: SettingsTarget | null;
 	}
 
-	let { open = $bindable(false) }: Props = $props();
+	let { open = $bindable(false), target = null }: Props = $props();
 
 	type Page =
 		| { id: SettingsSheetPage.ROOT }
@@ -179,13 +190,50 @@
 	// where each page below the top one was scrolled, to come back to it
 	let scrollStack: number[] = [];
 
-	// each opening starts on the first page
+	// each opening starts on the first page, or on the setting it was opened for
 	$effect(() => {
 		if (open) {
-			pages.reset();
-			scrollStack = [];
+			untrack(() => {
+				pages.reset();
+				scrollStack = [];
+				searchQuery = '';
+
+				if (target) openFound(target.slug, target.key);
+			});
 		}
 	});
+
+	// a search shows the settings it finds in place of the first page, ready to change there
+	let searchQuery = $state('');
+	const searchResults = $derived(
+		searchSettingsSections(
+			settingsSearchSections({
+				apiKeyRequired,
+				chatsGetTools: toolsStore.isAvailable,
+				mcpServersShown: mcpSections.length > 0,
+				serverRunsAgents: agenticMode.enabled
+			}),
+			searchQuery,
+			deviceStore.isMobile
+		)
+	);
+
+	/** Opens the page a section found by the search draws on, and brings a setting into view. */
+	function openFound(slug: string, key?: string) {
+		searchQuery = '';
+
+		if (slug === SETTINGS_SECTION_SLUGS.TOOLS) {
+			openPage({ id: SettingsSheetPage.ADVANCED });
+			openPage({ id: SettingsSheetPage.TOOLS });
+		} else if (advancedSections.some((entry) => entry.slug === slug)) {
+			openPage({ id: SettingsSheetPage.ADVANCED });
+			openPage({ id: SettingsSheetPage.SECTION, slug });
+		} else if (mainSections.some((entry) => entry.slug === slug)) {
+			openPage({ id: SettingsSheetPage.SECTION, slug });
+		}
+
+		if (key) void tick().then(() => revealSetting(key, false));
+	}
 
 	function scrollTo(top: number) {
 		void tick().then(() => scrollEl?.scrollTo({ top }));
@@ -329,6 +377,50 @@
 {/snippet}
 
 {#snippet rootPage()}
+	<SearchInput bind:value={searchQuery} placeholder={SETTINGS_SEARCH_TEXT.PLACEHOLDER} />
+
+	{#if searchQuery.trim()}
+		{@render searchResultsPage()}
+	{:else}
+		{@render firstPage()}
+	{/if}
+{/snippet}
+
+{#snippet searchResultsPage()}
+	{#each searchResults as entry (entry.slug)}
+		{#if entry.hasOwnPage}
+			{@render sectionRows([entry])}
+		{:else}
+			{#each entry.groups as group (group.title)}
+				{@const title =
+					group.title === entry.title ? entry.title : `${entry.title} · ${group.title}`}
+
+				{#if entry.slug === SETTINGS_SECTION_SLUGS.VOICE}
+					<SettingsChatVoiceTab
+						fields={group.fields}
+						inset
+						localConfig={config}
+						onConfigChange={commit}
+					/>
+				{:else}
+					<SettingsChatFieldsInset
+						fields={group.fields}
+						localConfig={config}
+						onConfigChange={commit}
+						onThemeChange={setTheme}
+						{title}
+					/>
+				{/if}
+			{/each}
+		{/if}
+	{:else}
+		<p class="py-12 text-center text-body-sm text-muted-foreground">
+			{SETTINGS_SEARCH_TEXT.NO_RESULTS}
+		</p>
+	{/each}
+{/snippet}
+
+{#snippet firstPage()}
 	<InsetList class="grid grid-cols-3 gap-3 p-3" title={SETTINGS_SHEET_TEXT.APPEARANCE}>
 		{#each SETTINGS_SHEET_THEMES as theme (theme.value)}
 			{@const selected = config.theme === theme.value}
