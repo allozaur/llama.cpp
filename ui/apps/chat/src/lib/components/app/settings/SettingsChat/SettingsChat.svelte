@@ -8,6 +8,7 @@
 		SettingsChatImportExportTab,
 		SettingsChatMcpServersTab,
 		SettingsChatMobileHeader,
+		SettingsChatToolsTab,
 		SettingsChatVoiceTab,
 		SettingsFooter,
 		SettingsHuggingFaceAccount,
@@ -117,9 +118,10 @@
 	// the API key's field shows but for a server known to answer without one
 	const apiKeyRequired = $derived(serverStore.asksForApiKey !== false);
 
-	// every other setting, in sections by topic with a menu beside them
+	// every other setting, in sections by topic with a menu beside them; the agent's only on a
+	// server that runs agents, the tools' in a plain chat too
 	const advancedSections = $derived(
-		settingsAdvancedSections(toolsStore.isAvailable).map((section) => ({
+		settingsAdvancedSections(agenticMode.enabled, toolsStore.isAvailable).map((section) => ({
 			...section,
 			groups: section.groups.map(shownOnThisDevice).filter(hasFields)
 		}))
@@ -416,6 +418,8 @@
 				<SettingsChatMcpServersTab enabled={mcpEnabled} />
 			{:else if activeSection.slug === SETTINGS_SECTION_SLUGS.IMPORT_EXPORT}
 				<SettingsChatImportExportTab />
+			{:else if activeSection.slug === SETTINGS_SECTION_SLUGS.TOOLS}
+				<SettingsChatToolsTab />
 			{:else}
 				{@render groups(activeGroups, activeSection.slug)}
 

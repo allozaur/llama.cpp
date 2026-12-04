@@ -16,6 +16,7 @@ import Code from '@lucide/svelte/icons/code';
 import Funnel from '@lucide/svelte/icons/funnel';
 import MessageSquare from '@lucide/svelte/icons/message-square';
 import Mic from '@lucide/svelte/icons/mic';
+import PencilRuler from '@lucide/svelte/icons/pencil-ruler';
 import SquarePen from '@lucide/svelte/icons/square-pen';
 import type {
 	SettingsFieldConfig,
@@ -39,6 +40,10 @@ interface SettingsLayoutSection {
 	title: SettingsSectionTitle;
 	/** Only on a server that runs agents. */
 	requiresAgent?: boolean;
+	/** Only while chats get tools. */
+	requiresTools?: boolean;
+	/** Drawn by its own tab rather than from settings fields, so it is kept without any. */
+	hasOwnPage?: boolean;
 	/** Every setting of this registry section, drawn by that section's own tab. */
 	registrySlug?: string;
 	groups: SettingsLayoutGroup[];
@@ -53,6 +58,8 @@ export interface SettingsFieldGroup {
 /** A section of the advanced settings, with its fields resolved from the registry. */
 export interface SettingsAdvancedSection extends SettingsSection {
 	groups: SettingsFieldGroup[];
+	/** Drawn by its own tab, the tools' for one, with no groups of fields. */
+	hasOwnPage?: boolean;
 }
 
 /** Where a registry setting that no group names ends up, so none is lost. */
@@ -164,6 +171,14 @@ const SETTINGS_ADVANCED_LAYOUT: SettingsLayoutSection[] = [
 		title: SETTINGS_SECTION_TITLES.SAMPLING_PENALTIES
 	},
 	{
+		groups: [],
+		hasOwnPage: true,
+		icon: PencilRuler,
+		requiresTools: true,
+		slug: SETTINGS_SECTION_SLUGS.TOOLS,
+		title: SETTINGS_SECTION_TITLES.TOOLS
+	},
+	{
 		groups: [
 			{ keys: [SETTINGS_KEYS.AGENTIC_MAX_TURNS], title: 'Agent loop' },
 			{
@@ -225,13 +240,20 @@ export const SETTINGS_API_KEY_FIELDS: SettingsFieldConfig[] = SETTINGS_CHAT_SECT
 ).filter((field) => field.key === SETTINGS_KEYS.API_KEY);
 
 /**
- * The advanced settings' sections with their fields, for chats that do or do not get tools (from
- * a server that runs agents, or from the MCP servers). A section or group left with no field is
- * dropped; a registry setting no group names is listed under Other in the first section. The API
- * key is never here: General lists it for a server that asks for one.
+ * The advanced settings' sections with their fields: the agent's only on a server that runs
+ * agents, the tools' while chats get tools (in a plain chat too, the browser's and the MCP
+ * servers'). A section or group left with no field is dropped, unless the section draws its own
+ * page; a registry setting no group names is listed under Other in the first section. The API key
+ * is never here: General lists it for a server that asks for one.
+ * @param serverRunsAgents - The server offers the agentic features
+ * @param chatsGetTools - Chats get tools, the browser's at least
  */
-export function settingsAdvancedSections(chatsGetTools: boolean): SettingsAdvancedSection[] {
-	const offersAgent = AGENTIC_ENABLED && chatsGetTools;
+export function settingsAdvancedSections(
+	serverRunsAgents: boolean,
+	chatsGetTools = serverRunsAgents
+): SettingsAdvancedSection[] {
+	const offersAgent = AGENTIC_ENABLED && serverRunsAgents;
+	const offersTools = AGENTIC_ENABLED && chatsGetTools;
 	// what the first page already has is left out here
 	const isOnFirstPage = (field: SettingsFieldConfig) =>
 		Boolean(field.isEssential) || field.key === SETTINGS_KEYS.API_KEY;
@@ -255,7 +277,7 @@ export function settingsAdvancedSections(chatsGetTools: boolean): SettingsAdvanc
 	});
 	const hasFields = (group: SettingsFieldGroup) => group.fields.length > 0;
 	const sections = SETTINGS_ADVANCED_LAYOUT.filter(
-		(section) => !section.requiresAgent || offersAgent
+		(section) => (!section.requiresAgent || offersAgent) && (!section.requiresTools || offersTools)
 	).map((section): SettingsAdvancedSection => {
 		const own = section.registrySlug
 			? (SETTINGS_CHAT_SECTIONS.find((entry) => entry.slug === section.registrySlug)?.fields ?? [])
@@ -276,6 +298,7 @@ export function settingsAdvancedSections(chatsGetTools: boolean): SettingsAdvanc
 		return {
 			fields: groups.flatMap((group) => group.fields),
 			groups,
+			hasOwnPage: section.hasOwnPage,
 			icon: section.icon,
 			slug: section.slug,
 			title: section.title
@@ -298,5 +321,5 @@ export function settingsAdvancedSections(chatsGetTools: boolean): SettingsAdvanc
 		sections[0].groups.push({ fields: others, title: OTHER_GROUP_TITLE });
 	}
 
-	return sections.filter((section) => section.groups.length > 0);
+	return sections.filter((section) => section.hasOwnPage || section.groups.length > 0);
 }
