@@ -111,6 +111,13 @@
 		);
 	}
 
+	// a phone's logo, with the sidebar open, goes to the start and steps the sidebar aside once the
+	// start is drawn behind it, as a chat picked from the list does
+	function goToStart(event?: MouseEvent) {
+		event?.preventDefault();
+		navigateBehind(() => goto(resolve(ROUTES.START)));
+	}
+
 	function toggleExpandedMode() {
 		clearTimeout(dockTimeout);
 
@@ -744,7 +751,7 @@
 								: PanelLeftOpen
 							: Logo}
 						iconSize="size-4.5 md:size-4"
-						onclick={!uiStore.isSidebarExpanded || isLogoToggle ? toggleExpandedMode : undefined}
+						onclick={!uiStore.isSidebarExpanded || isLogoToggle ? toggleExpandedMode : goToStart}
 						size="lg"
 						tooltip={!uiStore.isSidebarExpanded
 							? 'Open Sidebar'
