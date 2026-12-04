@@ -16,7 +16,7 @@
 	import { settingsStore } from '#lib/stores/index.ts';
 	import { normalizeFloatingPoint } from '#lib/utils/precision.ts';
 	import { SETTING_ROW_ATTRIBUTE } from '#lib/utils/settings-search.ts';
-	import { tick, type Snippet } from 'svelte';
+	import { type Snippet, tick } from 'svelte';
 
 	interface Props {
 		/** Rows of the caller's, at the end of the last group, or in one of their own after a prompt. */

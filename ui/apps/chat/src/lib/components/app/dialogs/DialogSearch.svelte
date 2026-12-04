@@ -13,6 +13,7 @@
 	} from '@lucide/svelte';
 	import { ActionIcon, KeyboardShortcutInfo, ModelOrgAvatar } from '#lib/components/app/index.ts';
 	import { ModelsDiscoverDetailsContainer } from '#lib/components/app/models/discover/index.ts';
+	import type { SettingsAdvancedSection } from '#lib/constants/index.ts';
 	import {
 		CONVERSATION_SEARCH_CONTENT_DEBOUNCE_MS,
 		CONVERSATION_SEARCH_CONTENT_LIMIT,
@@ -28,9 +29,9 @@
 		SETTINGS_KEYS,
 		SETTINGS_SEARCH_TEXT,
 		SETTINGS_SECTION_SLUGS,
-		SIDEBAR_ACTIONS_ITEMS,
 		settingsChatSections,
-		settingsSearchSections
+		settingsSearchSections,
+		SIDEBAR_ACTIONS_ITEMS
 	} from '#lib/constants/index.ts';
 	import { KeyboardKey, SidebarAction } from '#lib/enums/index.ts';
 	import { useDebouncedSearch } from '#lib/hooks/use-debounced-search.svelte.ts';
@@ -72,6 +73,13 @@
 	}
 
 	let { onAction, onOpenSetting, open = $bindable() }: Props = $props();
+
+	/** A setting the search found, the section it sits in and where it opens. */
+	interface SettingHit {
+		label: string;
+		section: SettingsAdvancedSection;
+		target: SettingsTarget;
+	}
 
 	interface SearchEntry {
 		icon: Component;
@@ -335,7 +343,7 @@
 			}),
 			query,
 			deviceStore.isMobile
-		).flatMap((section) =>
+		).flatMap((section): SettingHit[] =>
 			section.hasOwnPage
 				? [{ label: section.title, section, target: { slug: section.slug } }]
 				: (section.fields ?? []).map((field) => ({

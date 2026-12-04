@@ -60,14 +60,6 @@ class ToolsStore {
 	}
 
 	/**
-	 * Whether chats get tools: in a build with the agentic features every chat has the tools that
-	 * run in the browser, a plain one too, and the MCP servers' while Enable MCP is on.
-	 */
-	get isAvailable(): boolean {
-		return AGENTIC_ENABLED;
-	}
-
-	/**
 	 * Canonical flat list of tool entries with source metadata and stable keys, deduped by key. A
 	 * plain chat gets the browser's tools and the MCP servers'.
 	 */
@@ -75,7 +67,6 @@ class ToolsStore {
 		if (!this.isAvailable) return [];
 
 		const agentic = agenticMode.enabled;
-
 		const entries: ToolEntry[] = [];
 		const seen = new SvelteSet<string>();
 		const push = (entry: ToolEntry) => {
@@ -183,6 +174,14 @@ class ToolsStore {
 
 	get error(): string | null {
 		return this._error;
+	}
+
+	/**
+	 * Whether chats get tools: in a build with the agentic features every chat has the tools that
+	 * run in the browser, a plain one too, and the MCP servers' while Enable MCP is on.
+	 */
+	get isAvailable(): boolean {
+		return AGENTIC_ENABLED;
 	}
 
 	get isToolsEndpointUnreachable(): boolean {

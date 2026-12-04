@@ -499,7 +499,7 @@
 	</InsetList>
 {/snippet}
 
-{#snippet sectionRow(entry: SettingsSection, label = entry.title)}
+{#snippet sectionRow(entry: SettingsSection, label: string = entry.title)}
 	<InsetListRow
 		chevron
 		icon={entry.icon}

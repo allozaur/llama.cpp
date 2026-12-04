@@ -66,7 +66,9 @@ export function revealSetting(key: string, focus = true): void {
 	const row = document.querySelector<HTMLElement>(`[${SETTING_ROW_ATTRIBUTE}="${escaped}"]`);
 
 	(control ?? row)?.scrollIntoView({ block: 'center' });
+
 	if (focus) control?.focus({ preventScroll: true });
+
 	(document.querySelector(`label[for="${escaped}"]`) ?? row)?.animate(
 		[{ color: 'var(--action-primary)' }, {}],
 		{ duration: SETTING_REVEAL_TINT_MS, easing: 'ease-out' }

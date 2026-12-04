@@ -237,6 +237,7 @@ const SETTINGS_ADVANCED_LAYOUT: SettingsLayoutSection[] = [
 		title: SETTINGS_SECTION_TITLES.DEVELOPER
 	}
 ];
+
 /** The API key's field, which General lists for a server that asks for a key, and nothing else does. */
 export const SETTINGS_API_KEY_FIELDS: SettingsFieldConfig[] = SETTINGS_CHAT_SECTIONS.flatMap(
 	(section) => section.fields ?? []

@@ -127,7 +127,6 @@ export async function parseFilesToMessageExtras(
 				const hasVisionSupport = activeModelId
 					? modelsStore.props.modelSupportsVision(activeModelId)
 					: false;
-
 				// a model without vision gets the text instead, and the setting stays as it is
 				const shouldProcessAsImages = Boolean(currentConfig.pdfAsImage) && hasVisionSupport;
 

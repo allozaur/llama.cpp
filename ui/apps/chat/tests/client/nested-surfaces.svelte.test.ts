@@ -20,10 +20,12 @@ function px(value: string): number {
 /** The pixels the browser makes of a CSS length: a token, a rem, a calc() of either. */
 function resolvePx(value: string): number {
 	const probe = document.createElement('div');
+
 	probe.style.position = 'absolute';
 	probe.style.width = value;
 	document.body.append(probe);
 	const width = probe.getBoundingClientRect().width;
+
 	probe.remove();
 
 	return width;

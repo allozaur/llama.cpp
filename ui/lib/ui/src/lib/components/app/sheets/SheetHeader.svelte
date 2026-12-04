@@ -31,6 +31,10 @@
 		onBack,
 		title
 	}: Props = $props();
+
+	// the title fades as the page it names does, without the slide
+	const titleIn = (_node: Element) => sheetPageFadeIn();
+	const titleOut = (_node: Element) => sheetPageFadeOut();
 </script>
 
 <header
@@ -64,7 +68,7 @@
 		class="col-start-2 grid grid-cols-[minmax(0,1fr)] text-center text-body font-semibold"
 	>
 		{#key title}
-			<span in:sheetPageFadeIn out:sheetPageFadeOut class="col-start-1 row-start-1 truncate">
+			<span in:titleIn out:titleOut class="col-start-1 row-start-1 truncate">
 				{title}
 			</span>
 		{/key}

@@ -36,6 +36,7 @@ export async function validateApiKey(fetch: typeof globalThis.fetch): Promise<vo
 		if (!response.ok) {
 			if (HTTP_UNAUTHORIZED_STATUSES.includes(response.status)) {
 				serverStore.asksForApiKey = true;
+
 				throw error(401, 'Access denied');
 			}
 
