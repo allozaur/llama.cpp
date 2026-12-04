@@ -25,6 +25,7 @@
 		SIDEBAR_CONTENT_FADE_MS,
 		SIDEBAR_DEFAULT_WIDTH,
 		SIDEBAR_KEYS_TEXT,
+		SIDEBAR_LIST_END_GAP_PHONE_PX,
 		SIDEBAR_LIST_SCROLLER_ATTRIBUTE,
 		SIDEBAR_MAX_WIDTH,
 		SIDEBAR_MIN_WIDTH,
@@ -795,6 +796,7 @@
 				in:fade={{ duration: SIDEBAR_CONTENT_FADE_MS }}
 				out:fade={{ duration: SIDEBAR_CONTENT_FADE_MS }}
 				style:--sidebar-keys-height="{keysHeight}px"
+				style:--sidebar-list-end-gap="{SIDEBAR_LIST_END_GAP_PHONE_PX}px"
 				class="flex min-h-0 flex-1 flex-col gap-7 max-md:relative max-md:mt-6 md:mt-6 md:gap-5 md:transition-opacity md:duration-150 md:ease-out {isStripHidden
 					? 'md:opacity-0 md:invisible'
 					: ''}"
@@ -816,7 +818,7 @@
 				     under the floating keys, and end a gap above them -->
 				<div
 					{...{ [SIDEBAR_LIST_SCROLLER_ATTRIBUTE]: '' }}
-					class="flex min-h-0 flex-1 flex-col overflow-y-auto opacity-(--sidebar-fade) max-md:pb-[calc(var(--sidebar-keys-height)+0.5rem)] max-md:mask-[linear-gradient(to_bottom,black_calc(100%-var(--sidebar-keys-height)),transparent)]"
+					class="flex min-h-0 flex-1 flex-col overflow-y-auto opacity-(--sidebar-fade) max-md:pb-[calc(var(--sidebar-keys-height)+var(--sidebar-list-end-gap))] max-md:mask-[linear-gradient(to_bottom,black_calc(100%-var(--sidebar-keys-height)),transparent)]"
 				>
 					<SidebarNavigationConversationList
 						{allSelectedArePinned}

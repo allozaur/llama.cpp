@@ -75,11 +75,11 @@ export const SIDEBAR_SHOW_MORE_OVER_ROWS_CLASS = 'sidebar-show-more sticky botto
 
 /**
  * The "Show less" row of an opened section stays at the bottom of the sidebar while the section
- * scrolls under it. A phone's list ends a small gap above the floating keys
+ * scrolls under it. A phone's list ends a gap (--sidebar-list-end-gap) above the floating keys
  * (--sidebar-keys-height): there the row's surface also fills the room under it to the screen's
  * foot, so no row shows through behind the keys. Any other "Show more" is a plain row.
  */
-export const SIDEBAR_SHOW_MORE_ROW_CLASS = `${SIDEBAR_SHOW_MORE_OVER_ROWS_CLASS} max-md:after:pointer-events-none max-md:after:absolute max-md:after:inset-x-0 max-md:after:top-full max-md:after:h-[calc(var(--sidebar-keys-height)+0.5rem)] max-md:after:bg-(--sidebar-surface) max-md:after:content-['']`;
+export const SIDEBAR_SHOW_MORE_ROW_CLASS = `${SIDEBAR_SHOW_MORE_OVER_ROWS_CLASS} max-md:after:pointer-events-none max-md:after:absolute max-md:after:inset-x-0 max-md:after:top-full max-md:after:h-[calc(var(--sidebar-keys-height)+var(--sidebar-list-end-gap))] max-md:after:bg-(--sidebar-surface) max-md:after:content-['']`;
 
 /**
  * How far a sidebar row's content sits from the row's edges. The section headings and the "Show
@@ -118,6 +118,12 @@ export const SIDEBAR_SECTION_CUT_ROWS = 1;
  * grows into it and on, so the row plainly has somewhere to go.
  */
 export const SIDEBAR_SECTION_CUT_MARGIN_PX = 48;
+
+/**
+ * Room a phone's sidebar list keeps between its end and the floating keys, so the last group's
+ * "Show more" scrolls clear of them and of the fade the list takes under them.
+ */
+export const SIDEBAR_LIST_END_GAP_PHONE_PX = 24;
 
 /** The same room on a phone, whose list ends above the floating keys: the row sits nearer it. */
 export const SIDEBAR_SECTION_CUT_MARGIN_PHONE_PX = 16;
