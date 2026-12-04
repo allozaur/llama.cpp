@@ -400,10 +400,9 @@
 
 {#snippet sectionPage(slug: string)}
 	{#if slug === SETTINGS_SECTION_SLUGS.EXTENSIONS}
-		<!-- the list comes from the extension registry, not from settings fields -->
-		<InsetList class="px-4 py-4">
-			<SettingsChatMcpServersTab />
-		</InsetList>
+		<!-- the list comes from the extension registry, not from settings fields; its cards are the
+		     sheet's groups themselves, so no group surface wraps them -->
+		<SettingsChatMcpServersTab />
 	{:else if slug === SETTINGS_SECTION_SLUGS.IMPORT_EXPORT}
 		<SettingsChatImportExportTab inset />
 	{:else if slug === SETTINGS_SECTION_SLUGS.VOICE}
