@@ -359,10 +359,10 @@
 			fields={SETTINGS_FEATURE_FIELDS}
 			localConfig={config}
 			onConfigChange={commit}
-			title={SETTINGS_SHEET_TEXT.FEATURES}
+			title={SETTINGS_SHEET_TEXT.MCP}
 		>
 			{#each mcpSections as entry (entry.slug)}
-				{@render sectionRow(entry)}
+				{@render sectionRow(entry, SETTINGS_SHEET_TEXT.MANAGE_MCP_SERVERS)}
 			{/each}
 		</SettingsChatFieldsInset>
 	{/if}
@@ -380,13 +380,13 @@
 	</InsetList>
 {/snippet}
 
-{#snippet sectionRow(entry: SettingsSection)}
+{#snippet sectionRow(entry: SettingsSection, label = entry.title)}
 	<InsetListRow
 		chevron
 		icon={entry.icon}
 		onclick={() => openPage({ id: SettingsSheetPage.SECTION, slug: entry.slug })}
 	>
-		<span class="flex-1">{entry.title}</span>
+		<span class="flex-1">{label}</span>
 	</InsetListRow>
 {/snippet}
 

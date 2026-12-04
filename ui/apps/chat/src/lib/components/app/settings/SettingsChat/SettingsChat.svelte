@@ -406,7 +406,7 @@
 					</SettingsGroup>
 				{/if}
 			{:else if activeSection.slug === SETTINGS_SECTION_SLUGS.EXTENSIONS}
-				<SettingsChatMcpServersTab />
+				<SettingsChatMcpServersTab enabled={mcpEnabled} />
 			{:else if activeSection.slug === SETTINGS_SECTION_SLUGS.IMPORT_EXPORT}
 				<SettingsChatImportExportTab />
 			{:else}

@@ -570,7 +570,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 		settings: [
 			{
 				defaultValue: true,
-				help: 'Let chats use the tools, prompts and resources of your MCP servers. While it is off, no server is connected.',
+				help: 'Use your MCP servers in chats.',
 				isEssential: true,
 				key: SETTINGS_KEYS.ENABLE_MCP,
 				label: 'Enable MCP',
