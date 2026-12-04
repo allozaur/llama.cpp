@@ -20,13 +20,13 @@ export const CONTEXT_TOOLS_LABEL = (group: string) => `${group} tools`;
 
 /**
  * The fill of each part's swatch and of its stretch of the bar, all from the design system: the
- * Llama brand's own colours for what the conversation is (its messages in cinder, the one accent
- * orange; its system prompt in sand) and the status colours, light and dark, for its tools. Mixes of
- * them give the MCP servers theirs.
+ * status blue, lightened, for the conversation's messages and sand for its system prompt; the
+ * status colours, light and dark, for its tools, the computer's in cinder, the Llama brand's one
+ * accent orange. Mixes of them give the MCP servers theirs.
  */
 export const CONTEXT_PART_COLOR_CLASSES = {
 	[CONTEXT_PART.FREE]: 'bg-muted',
-	[CONTEXT_PART.MESSAGES]: 'bg-(--art-cinder)',
+	[CONTEXT_PART.MESSAGES]: 'bg-[color-mix(in_oklch,var(--fill-info)_70%,white)]',
 	[CONTEXT_PART.SYSTEM_PROMPT]: 'bg-(--sand-400)'
 } as const;
 
@@ -37,7 +37,7 @@ export const CONTEXT_TOOL_CATALOG_COLOR_CLASS = 'bg-(--art-day-sky)';
 export const CONTEXT_TOOL_SOURCE_COLOR_CLASSES: Partial<Record<ToolSource, string>> = {
 	[ToolSource.BROWSER]: 'bg-(--fill-success)',
 	[ToolSource.CUSTOM]: 'bg-(--fill-warning)',
-	[ToolSource.SERVER]: 'bg-(--fill-info)'
+	[ToolSource.SERVER]: 'bg-(--art-cinder)'
 };
 
 /** MCP servers in turn: cinder's light tint, then a teal and a violet mixed from the status colours. */
