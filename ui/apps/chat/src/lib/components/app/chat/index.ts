@@ -270,6 +270,9 @@ export { default as ChatFormInput } from './ChatForm/ChatFormInput/ChatFormInput
 export { default as ChatFormBackgroundTasks } from './ChatForm/ChatFormBackgroundTasks/ChatFormBackgroundTasks.svelte';
 export { default as ChatFormCurrentWorkingDirectory } from './ChatForm/ChatFormCurrentWorkingDirectory/ChatFormCurrentWorkingDirectory.svelte';
 
+/** The tools panel the + menu's Tools row opens under the chat form, as wide as it. */
+export { default as ChatFormToolsPopover } from './ChatForm/ChatFormTools/ChatFormToolsPopover.svelte';
+
 /**
  * **ChatFormPickerMcpPrompts** - MCP prompt selection interface
  *

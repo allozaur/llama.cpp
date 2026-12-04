@@ -166,7 +166,13 @@
 
 			<!-- every chat has the browser's tools, a plain one too -->
 			{#if toolsStore.isAvailable}
-				<ChatFormActionAddToolsSubmenu />
+				<ChatFormActionAddToolsSubmenu
+					onTools={() => {
+						// the panel takes the focus, not the menu's trigger
+						suppressCloseAutoFocus = true;
+						chatFormActions.onToolsClick?.();
+					}}
+				/>
 			{/if}
 
 			<!-- the MCP servers while Enable MCP is on, with or without llama-server's agentic features -->

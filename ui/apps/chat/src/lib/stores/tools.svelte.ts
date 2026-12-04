@@ -575,6 +575,9 @@ class ToolsStore {
 		serverName: string;
 		definition: OpenAIToolDefinition;
 	}[] {
+		// with Enable MCP off, no server's tools count, not even those a health check listed
+		if (!mcpStore.isFeatureEnabled) return [];
+
 		const out: { serverId: string; serverName: string; definition: OpenAIToolDefinition }[] = [];
 		const connections = mcpStore.getConnections();
 

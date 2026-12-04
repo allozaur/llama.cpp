@@ -56,6 +56,7 @@
 		onMicClick?: () => void;
 		onStop?: () => void;
 		onSystemPromptClick?: () => void;
+		onToolsClick?: () => void;
 		onWorkingDirectoryClick?: () => void;
 	}
 
@@ -74,6 +75,7 @@
 		onMicClick,
 		onStop,
 		onSystemPromptClick,
+		onToolsClick,
 		onWorkingDirectoryClick,
 		showAddButton = true,
 		showModelControls = true,
@@ -145,6 +147,9 @@
 		},
 		get onSystemPromptClick() {
 			return onSystemPromptClick;
+		},
+		get onToolsClick() {
+			return onToolsClick;
 		},
 		get onWorkingDirectoryClick() {
 			return onWorkingDirectoryClick;
