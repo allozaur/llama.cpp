@@ -74,6 +74,8 @@ export const ATTACHMENT_MENU_TEXT = {
 	ENABLE_GROUP: (group: string) => `Enable ${group}`,
 	LOADING_TOOLS: 'Loading tools...',
 	MCP_SERVERS: 'MCP Servers',
+	NO_MCP_SERVERS: (hasServers: boolean) =>
+		`${hasServers ? 'Enable' : 'Add'} MCP Servers in Settings to use their tools`,
 	NO_TOOLS: 'No tools available',
 	NONE: 'None',
 	SYSTEM_MESSAGE: 'System Message',

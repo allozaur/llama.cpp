@@ -1,6 +1,7 @@
 // A chat-only build (VITE_PUBLIC_AGENTIC=false) offers no tools, no MCP and no
-// agentic settings, and a full build offers them only for a server that has
-// them, but for MCP, which a plain chat keeps. The flag is read when the
+// agentic settings. A full build gives every chat the browser's tools, and the
+// MCP servers' while Enable MCP is on; llama-server's own tools and the agent
+// settings come only from a server that offers them. The flag is read when the
 // constants load, so each case loads them fresh.
 
 // loaded once up front, so the first case's fresh load is not the cold one
@@ -49,11 +50,12 @@ describe('agentic mode', () => {
 		vi.resetModules();
 
 		const { agenticMode } = await import('#lib/stores/agentic-mode.svelte.ts');
+		const { ToolSource } = await import('#lib/enums/index.ts');
 		const { serverStore } = await import('#lib/stores/llama-server.svelte.ts');
 		const { toolsStore } = await import('#lib/stores/tools.svelte.ts');
 
 		expect(agenticMode.enabled).toBe(false);
-		expect(toolsStore.allTools).toEqual([]);
+		expect(toolsStore.allTools.every((tool) => tool.source === ToolSource.BROWSER)).toBe(true);
 
 		agenticMode.serverHasTools = true;
 
@@ -66,24 +68,24 @@ describe('agentic mode', () => {
 		expect(agenticMode.enabled).toBe(true);
 	});
 
-	it('leaves a plain chat its MCP servers while Enable MCP is on', async () => {
+	it("gives a plain chat the browser's tools, with Enable MCP on or off", async () => {
 		vi.resetModules();
 
 		const { agenticMode } = await import('#lib/stores/agentic-mode.svelte.ts');
 		const { SETTINGS_KEYS } = await import('#lib/constants/index.ts');
+		const { ToolSource } = await import('#lib/enums/index.ts');
 		const { settingsStore } = await import('#lib/stores/settings/index.svelte.ts');
 		const { toolsStore } = await import('#lib/stores/tools.svelte.ts');
 
-		settingsStore.config[SETTINGS_KEYS.ENABLE_MCP] = true;
+		for (const enableMcp of [true, false]) {
+			settingsStore.config[SETTINGS_KEYS.ENABLE_MCP] = enableMcp;
 
-		expect(agenticMode.enabled).toBe(false);
-		expect(toolsStore.isAvailable).toBe(true);
-		// no server is saved, and the browser's tools stay with agent mode
-		expect(toolsStore.allTools).toEqual([]);
-
-		settingsStore.config[SETTINGS_KEYS.ENABLE_MCP] = false;
-
-		expect(toolsStore.isAvailable).toBe(false);
+			expect(agenticMode.enabled).toBe(false);
+			expect(toolsStore.isAvailable).toBe(true);
+			// no MCP server is saved: only the browser's tools
+			expect(toolsStore.allTools.length).toBeGreaterThan(0);
+			expect(toolsStore.allTools.every((tool) => tool.source === ToolSource.BROWSER)).toBe(true);
+		}
 	});
 
 	it('is on with the browser tools alone for a server started with --ui-agent', async () => {

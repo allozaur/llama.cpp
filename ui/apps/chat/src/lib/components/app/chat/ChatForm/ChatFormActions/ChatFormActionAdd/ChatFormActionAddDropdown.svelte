@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ChatFormActionAddMcpServersSubmenu from './ChatFormActionAddMcpServersSubmenu.svelte';
 	import { buttonVariants } from '@ggml-org/llama-ui/ui/button';
 	import * as DropdownMenu from '@ggml-org/llama-ui/ui/dropdown-menu';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
@@ -16,7 +17,7 @@
 	import { getChatFormActionsContext } from '#lib/contexts/index.ts';
 	import { AttachmentAction, AttachmentItemEnabledWhen, ModelModality } from '#lib/enums/index.ts';
 	import { useAttachmentMenu } from '#lib/hooks/use-attachment-menu.svelte.ts';
-	import { toolsStore } from '#lib/stores/index.ts';
+	import { mcpStore, toolsStore } from '#lib/stores/index.ts';
 	import type { Component } from 'svelte';
 
 	interface Props {
@@ -161,8 +162,14 @@
 				</DropdownMenu.Item>
 			{/if}
 
+			<!-- every chat has the browser's tools, a plain one too -->
 			{#if toolsStore.isAvailable}
 				<ChatFormActionAddToolsSubmenu />
+			{/if}
+
+			<!-- the MCP servers while Enable MCP is on, with or without llama-server's agentic features -->
+			{#if toolsStore.isAvailable && mcpStore.isFeatureEnabled}
+				<ChatFormActionAddMcpServersSubmenu />
 			{/if}
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>

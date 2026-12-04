@@ -60,16 +60,16 @@ class ToolsStore {
 	}
 
 	/**
-	 * Whether chats get tools: from llama-server's agentic features, or from the MCP servers while
-	 * Enable MCP is on, which a plain chat uses too.
+	 * Whether chats get tools: in a build with the agentic features every chat has the tools that
+	 * run in the browser, a plain one too, and the MCP servers' while Enable MCP is on.
 	 */
 	get isAvailable(): boolean {
-		return agenticMode.enabled || (AGENTIC_ENABLED && mcpStore.isFeatureEnabled);
+		return AGENTIC_ENABLED;
 	}
 
 	/**
 	 * Canonical flat list of tool entries with source metadata and stable keys, deduped by key. A
-	 * plain chat gets only the MCP servers' tools.
+	 * plain chat gets the browser's tools and the MCP servers'.
 	 */
 	get allTools(): ToolEntry[] {
 		if (!this.isAvailable) return [];
@@ -95,7 +95,7 @@ class ToolsStore {
 			});
 		}
 
-		for (const def of agentic ? this.browserTools : []) {
+		for (const def of this.browserTools) {
 			const name = def.function.name;
 
 			push({

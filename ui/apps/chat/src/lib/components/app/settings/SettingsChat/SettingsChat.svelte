@@ -31,7 +31,13 @@
 	import { SettingsFieldType } from '#lib/enums/settings.enums.ts';
 	import { ColorMode } from '#lib/enums/ui.enums.ts';
 	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
-	import { deviceStore, modelsStore, serverStore, settingsStore } from '#lib/stores/index.ts';
+	import {
+		deviceStore,
+		modelsStore,
+		serverStore,
+		settingsStore,
+		toolsStore
+	} from '#lib/stores/index.ts';
 	import type { SettingsSection, SettingsSectionTitle } from '#lib/types/index.ts';
 	import { isSettingShownOn } from '#lib/utils/index.ts';
 	import { setMode } from 'mode-watcher';
@@ -112,12 +118,10 @@
 
 	// every other setting, in sections by topic with a menu beside them
 	const advancedSections = $derived(
-		settingsAdvancedSections(agenticMode.enabled || (AGENTIC_ENABLED && mcpEnabled)).map(
-			(section) => ({
-				...section,
-				groups: section.groups.map(shownOnThisDevice).filter(hasFields)
-			})
-		)
+		settingsAdvancedSections(toolsStore.isAvailable).map((section) => ({
+			...section,
+			groups: section.groups.map(shownOnThisDevice).filter(hasFields)
+		}))
 	);
 
 	// one short menu for a plain chat and an agent alike: the basics, then Advanced, with the
