@@ -6,9 +6,15 @@
  * jumps from where it started once dropped. Here the real section follows the
  * pointer while the others slide around it, and a dragged chat is a lifted
  * copy of its row; either glides from where it was let go into its new place.
+ *
+ * A mouse drags as soon as it travels. A finger scrolls the sidebar, so it
+ * drags only what it held first: the hold lifts the row or heading, and moving
+ * on drags it, while letting go without moving hands the hold back (a row's
+ * menu opens then).
  */
 
 import { SIDEBAR_SECTION_SLOT_ATTRIBUTE } from '#lib/constants/index.ts';
+import type { LongPressPoint } from '#lib/hooks/use-long-press.svelte.ts';
 import { uiStore } from '#lib/stores/ui.svelte.ts';
 import { tick } from 'svelte';
 
@@ -46,6 +52,10 @@ interface Gesture {
 	y: number;
 	active: boolean;
 	overlay: HTMLElement | null;
+	/** The finger whose hold lifted it; a mouse's press has none. */
+	pointerId: number | null;
+	/** What a hold let go without moving does instead, such as opening the row's menu. */
+	onRelease?: () => void;
 }
 
 function findScroller(element: HTMLElement): HTMLElement | null {
@@ -61,6 +71,8 @@ function findScroller(element: HTMLElement): HTMLElement | null {
 class SidebarDragStore {
 	/** Chat being dragged, out of its section while a copy of its row follows the pointer. */
 	convId = $state<string | null>(null);
+	/** Chat or section a finger holds, lifted, before it moves to drag it. */
+	heldId = $state<string | null>(null);
 	/** Chat whose row is hidden while its copy glides into it. */
 	landingConvId = $state<string | null>(null);
 	/** Section being dragged, or gliding into its slot after the drop. */
@@ -119,7 +131,7 @@ class SidebarDragStore {
 	#handleMove = (event: PointerEvent) => {
 		const gesture = this.#gesture;
 
-		if (!gesture) return;
+		if (!gesture || (gesture.pointerId !== null && event.pointerId !== gesture.pointerId)) return;
 
 		gesture.x = event.clientX;
 		gesture.y = event.clientY;
@@ -138,7 +150,17 @@ class SidebarDragStore {
 		this.#update();
 	};
 
-	#handleUp = () => {
+	// a held finger drags instead of scrolling the sidebar: a pointer cannot stop a scroll, its
+	// touch can, as long as the scroll has not started (and it has not, the finger held still)
+	#handleTouchMove = (event: TouchEvent) => {
+		if (this.#gesture && event.cancelable) event.preventDefault();
+	};
+
+	#handleUp = (event: PointerEvent) => {
+		const gesture = this.#gesture;
+
+		if (gesture && gesture.pointerId !== null && event.pointerId !== gesture.pointerId) return;
+
 		void this.#finish(true);
 	};
 
@@ -162,6 +184,28 @@ class SidebarDragStore {
 		if (slot) this.#press(event, 'section', sectionId, slot);
 	}
 
+	/**
+	 * Lifts the row a finger held: moving on drags the chat, letting go without moving calls
+	 * onRelease.
+	 */
+	holdConversation(
+		point: LongPressPoint,
+		convId: string,
+		element: HTMLElement,
+		onRelease?: () => void
+	): void {
+		const row = element.closest<HTMLElement>(`[${CONVERSATION_ROW_ATTR}]`);
+
+		if (row) this.#hold(point, 'conversation', convId, row, onRelease);
+	}
+
+	/** Lifts the section whose heading a finger held: moving on drags it among the others. */
+	holdSection(point: LongPressPoint, sectionId: string, element: HTMLElement): void {
+		const slot = element.closest<HTMLElement>(`[${SIDEBAR_SECTION_SLOT_ATTRIBUTE}]`);
+
+		if (slot) this.#hold(point, 'section', sectionId, slot);
+	}
+
 	registerZone(sectionId: string, zone: SidebarDropZone): () => void {
 		this.#zones[sectionId] = zone;
 
@@ -172,6 +216,7 @@ class SidebarDragStore {
 
 	#activate(gesture: Gesture): void {
 		gesture.active = true;
+		this.heldId = null;
 		window.getSelection()?.removeAllRanges();
 		document.body.style.userSelect = 'none';
 		document.body.style.cursor = 'grabbing';
@@ -217,8 +262,17 @@ class SidebarDragStore {
 		window.removeEventListener('pointerup', this.#handleUp);
 		window.removeEventListener('pointercancel', this.#handleCancel);
 		window.removeEventListener('keydown', this.#handleKeydown, { capture: true });
+		window.removeEventListener('touchmove', this.#handleTouchMove);
+		this.heldId = null;
 
-		if (!gesture?.active) return;
+		if (!gesture) return;
+
+		if (!gesture.active) {
+			// a hold let go where it was lifted: no drag, the row takes it back
+			if (drop) gesture.onRelease?.();
+
+			return;
+		}
 
 		document.body.style.userSelect = '';
 		document.body.style.cursor = '';
@@ -232,26 +286,17 @@ class SidebarDragStore {
 		}
 	}
 
-	#press(event: PointerEvent, kind: Gesture['kind'], id: string, element: HTMLElement): void {
-		// a mouse or a pen: a finger keeps scrolling the sidebar
-		if (event.button !== 0 || event.pointerType === 'touch' || this.#gesture) return;
-
-		const scroller = findScroller(element);
+	#begin(
+		gesture: Omit<Gesture, 'scroller' | 'startOffsetTop' | 'startRect' | 'startScroll'>
+	): void {
+		const scroller = findScroller(gesture.element);
 
 		this.#gesture = {
-			active: false,
-			element,
-			id,
-			kind,
-			overlay: null,
+			...gesture,
 			scroller,
-			startOffsetTop: element.offsetTop,
-			startRect: element.getBoundingClientRect(),
-			startScroll: scroller?.scrollTop ?? 0,
-			startX: event.clientX,
-			startY: event.clientY,
-			x: event.clientX,
-			y: event.clientY
+			startOffsetTop: gesture.element.offsetTop,
+			startRect: gesture.element.getBoundingClientRect(),
+			startScroll: scroller?.scrollTop ?? 0
 		};
 
 		window.addEventListener('pointermove', this.#handleMove);
@@ -259,6 +304,50 @@ class SidebarDragStore {
 		window.addEventListener('pointercancel', this.#handleCancel);
 		// capture: a drag takes Escape before the listeners that would act on it too
 		window.addEventListener('keydown', this.#handleKeydown, { capture: true });
+	}
+
+	#hold(
+		point: LongPressPoint,
+		kind: Gesture['kind'],
+		id: string,
+		element: HTMLElement,
+		onRelease?: () => void
+	): void {
+		if (this.#gesture) return;
+
+		this.#begin({
+			active: false,
+			element,
+			id,
+			kind,
+			onRelease,
+			overlay: null,
+			pointerId: point.pointerId,
+			startX: point.x,
+			startY: point.y,
+			x: point.x,
+			y: point.y
+		});
+		window.addEventListener('touchmove', this.#handleTouchMove, { passive: false });
+		this.heldId = id;
+	}
+
+	#press(event: PointerEvent, kind: Gesture['kind'], id: string, element: HTMLElement): void {
+		// a mouse or a pen: a finger keeps scrolling the sidebar, and drags only what it held
+		if (event.button !== 0 || event.pointerType === 'touch' || this.#gesture) return;
+
+		this.#begin({
+			active: false,
+			element,
+			id,
+			kind,
+			overlay: null,
+			pointerId: null,
+			startX: event.clientX,
+			startY: event.clientY,
+			x: event.clientX,
+			y: event.clientY
+		});
 	}
 
 	#scrollDelta(gesture: Gesture): number {

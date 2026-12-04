@@ -83,11 +83,17 @@
 	let contextMenuOpen = $state(false);
 	let rowElement = $state<HTMLButtonElement | null>(null);
 
-	// a phone has no three-dot trigger: holding the row opens its menu, anchored to the row
+	// a phone has no three-dot trigger and no mouse to drag with: holding the row lifts it, so
+	// moving on drags the chat into another section, and letting go opens its menu, anchored to
+	// the row
 	const longPress = useLongPress({
 		enabled: () => deviceStore.isMobile && !isSelectionMode,
-		onLongPress: openHoldMenu
+		onLongPress: (point) => {
+			if (rowElement)
+				sidebarDragStore.holdConversation(point, conversation.id, rowElement, openHoldMenu);
+		}
 	});
+	let isHeld = $derived(sidebarDragStore.heldId === conversation.id);
 
 	// the hold itself taps the haptic engine
 	async function openHoldMenu() {
@@ -242,8 +248,10 @@
 				contextMenuOpen && 'bg-foreground/10',
 				isSelected && 'bg-primary/10 hover:bg-primary/15',
 				isSelectionMode && 'is-selection-mode',
-				// the row sinks while a finger holds it, and stays lit while its menu is open
+				// the row sinks while a finger holds it, rises once the hold lifts it, and stays lit
+				// while its menu is open
 				longPress.isPressing && 'scale-97 bg-foreground/10 duration-(--row-hold-ms) ease-out',
+				isHeld && 'bg-foreground/10 shadow-lg',
 				deviceStore.isMobile && dropdownOpen && 'bg-foreground/10'
 			]}
 			{...{ [UI_DATA_ATTRS.CONVERSATION_ROW]: conversation.id }}
@@ -263,7 +271,7 @@
 			onmouseover={handleMouseOver}
 			onpointercancel={longPress.handlePointerEnd}
 			onpointerdown={(e) => {
-				// a mouse drags the row, a finger holds it for its menu
+				// a mouse drags the row, a finger holds it first (to drag it, or for its menu)
 				handlePointerDown(e);
 				longPress.handlePointerDown(e);
 			}}

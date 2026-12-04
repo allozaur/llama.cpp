@@ -21,8 +21,11 @@
 	$effect(() => sidebarDragStore.registerZone(sectionId, { holds, onDrop }));
 
 	let isOver = $derived(sidebarDragStore.targetSectionId === sectionId);
-	// the section being moved follows the pointer, marked like a section a chat is dragged over
-	let isLifted = $derived(sidebarDragStore.sectionId === sectionId);
+	// the section being moved follows the pointer, marked like a section a chat is dragged over,
+	// as is one a finger holds before it moves
+	let isLifted = $derived(
+		sidebarDragStore.sectionId === sectionId || sidebarDragStore.heldId === sectionId
+	);
 </script>
 
 <div

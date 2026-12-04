@@ -2,7 +2,8 @@
 	import { ChevronDown } from '@lucide/svelte';
 	import { TruncatedText } from '#lib/components/app/index.ts';
 	import { SIDEBAR_ROW_INSET_START_CLASS } from '#lib/constants/index.ts';
-	import { sidebarDragStore } from '#lib/stores/index.ts';
+	import { useLongPress } from '#lib/hooks/use-long-press.svelte.ts';
+	import { deviceStore, sidebarDragStore } from '#lib/stores/index.ts';
 	import type { Component, Snippet } from 'svelte';
 
 	interface Props {
@@ -29,13 +30,23 @@
 		open,
 		trailing
 	}: Props = $props();
+
+	let button = $state<HTMLButtonElement | null>(null);
+
+	// a finger scrolls the sidebar: holding the title lifts the section, so moving on drags it
+	const longPress = useLongPress({
+		enabled: () => deviceStore.isMobile && dragId !== undefined,
+		onLongPress: (point) => {
+			if (button && dragId) sidebarDragStore.holdSection(point, dragId, button);
+		}
+	});
 </script>
 
 <!-- the whole row folds the section, all but its trailing menu; the chevron
      follows the title, not the far end, as it folds what the title names. It
      shows on hover, and stays while the section is folded so a folded
      section still reads as one -->
-<!-- dragging the title moves the whole section among the others -->
+<!-- dragging the title moves the whole section among the others; a finger holds it first -->
 <!-- quiet until its section is under the pointer or holds the focus (see the drop zone's group) -->
 <div
 	class={[
@@ -47,13 +58,24 @@
 	]}
 >
 	<button
+		bind:this={button}
 		aria-expanded={open}
 		class={[
-			'flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-md text-left transition-colors hover:text-foreground',
+			// a held title lifts the section rather than selecting its text
+			'flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-md text-left transition-colors select-none [-webkit-touch-callout:none] hover:text-foreground',
 			SIDEBAR_ROW_INSET_START_CLASS
 		]}
 		onclick={onToggle}
-		onpointerdown={(event) => dragId && sidebarDragStore.pressSection(event, dragId)}
+		onclickcapture={longPress.handleClickCapture}
+		oncontextmenu={longPress.handleContextMenu}
+		onpointercancel={longPress.handlePointerEnd}
+		onpointerdown={(event) => {
+			if (dragId) sidebarDragStore.pressSection(event, dragId);
+
+			longPress.handlePointerDown(event);
+		}}
+		onpointermove={longPress.handlePointerMove}
+		onpointerup={longPress.handlePointerEnd}
 		type="button"
 	>
 		{#if Icon}
