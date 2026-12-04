@@ -120,7 +120,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 			},
 			{
 				defaultValue: false,
-				help: 'Fetch model details (avatars, context length, chat template) from the Hugging Face Hub API, and let the search find models on the Hub to view and download.',
+				help: 'Fetch model details (avatars, context length, chat template) from the Hugging Face Hub API, and with the models manager on, let the search find models on the Hub to view and download.',
 				key: SETTINGS_KEYS.USE_HUGGING_FACE_HUB,
 				label: 'Use the Hugging Face Hub API',
 				type: SettingsFieldType.CHECKBOX
