@@ -9,9 +9,8 @@
  * MCPService for the protocol layer.
  */
 
+import { mcpOAuthStorage, MCPService } from '../client';
 import { mcpOAuthFlow } from '../oauth/flow.svelte';
-import { mcpOAuthStorage } from '../oauth/storage.svelte';
-import { MCPService } from '../services/mcp.service';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { MCPHealthCheckManager, type McpHealthHost } from './health.svelte';
 import { mcpResourceStore } from './resources.svelte';
@@ -41,8 +40,10 @@ import type {
 	MCPClientConfig,
 	MCPConnection,
 	MCPPromptInfo,
+	MCPResource,
 	MCPResourceAttachment,
 	MCPResourceContent,
+	MCPResourceTemplate,
 	MCPServerConfig,
 	MCPServerDisplayInfo,
 	MCPServerSettingsEntry,
@@ -508,7 +509,12 @@ class MCPStore implements McpHealthHost {
 				MCPService.listAllResourceTemplates(connection)
 			]);
 
-			mcpResourceStore.setServerResources(serverName, resources, templates);
+			// the server's MIME types, read as the ones the app knows
+			mcpResourceStore.setServerResources(
+				serverName,
+				resources as MCPResource[],
+				templates as MCPResourceTemplate[]
+			);
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
 
@@ -942,13 +948,14 @@ class MCPStore implements McpHealthHost {
 
 		try {
 			const result = await MCPService.readResource(connection, uri);
+			const contents = result.contents as MCPResourceContent[];
 			const resourceInfo = mcpResourceStore.findResourceByUri(uri);
 
 			if (resourceInfo) {
-				mcpResourceStore.cacheResourceContent(resourceInfo, result.contents);
+				mcpResourceStore.cacheResourceContent(resourceInfo, contents);
 			}
 
-			return result.contents;
+			return contents;
 		} catch (error) {
 			console.error(`[MCPStore] Failed to read resource ${uri}:`, error);
 
@@ -972,7 +979,7 @@ class MCPStore implements McpHealthHost {
 		try {
 			const result = await MCPService.readResource(connection, uri);
 
-			return result.contents;
+			return result.contents as MCPResourceContent[];
 		} catch (error) {
 			console.error(`[MCPStore] Failed to read resource ${uri}:`, error);
 
