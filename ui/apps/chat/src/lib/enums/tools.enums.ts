@@ -43,6 +43,9 @@ export enum GlobSearchType {
  */
 export enum BuiltInTool {
 	BROWSER_GET_DATETIME = 'get_datetime',
+	BROWSER_MEMORY_DROP = 'memory_drop',
+	BROWSER_MEMORY_OPEN = 'memory_open',
+	BROWSER_MEMORY_WRITE = 'memory_write',
 	BROWSER_READ_MEDIA = 'read_media',
 	BROWSER_RUN_JAVASCRIPT = 'run_javascript',
 	BROWSER_SEARCH_CHATS = 'search_chats',
