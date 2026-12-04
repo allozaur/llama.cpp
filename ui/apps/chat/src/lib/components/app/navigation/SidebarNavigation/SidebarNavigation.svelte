@@ -64,6 +64,8 @@
 	});
 
 	let innerWidth = $state(0);
+	/** A phone's floating keys: the list scrolls under them and keeps their height clear at its end. */
+	let keysHeight = $state(0);
 	let logoHovered = $state(false);
 	/** Set while the collapsed sidebar is revealed by hovering its logo, until the pointer leaves it. */
 	let isPeeking = $state(false);
@@ -782,7 +784,8 @@
 			<div
 				in:fade={{ duration: SIDEBAR_CONTENT_FADE_MS }}
 				out:fade={{ duration: SIDEBAR_CONTENT_FADE_MS }}
-				class="flex min-h-0 flex-1 flex-col gap-7 max-md:mt-6 md:mt-6 md:gap-5 md:transition-opacity md:duration-150 md:ease-out {isStripHidden
+				style:--sidebar-keys-height="{keysHeight}px"
+				class="flex min-h-0 flex-1 flex-col gap-7 max-md:relative max-md:mt-6 md:mt-6 md:gap-5 md:transition-opacity md:duration-150 md:ease-out {isStripHidden
 					? 'md:opacity-0 md:invisible'
 					: ''}"
 				inert={isStripHidden}
@@ -799,10 +802,11 @@
 					/>
 				{/if}
 
-				<!-- on a phone only the conversations scroll, fading out above the pinned keys -->
+				<!-- on a phone only the conversations scroll, down to the screen's foot: they fade out
+				     under the floating keys, and end a gap above them -->
 				<div
 					{...{ [SIDEBAR_LIST_SCROLLER_ATTRIBUTE]: '' }}
-					class="flex min-h-0 flex-1 flex-col overflow-y-auto opacity-(--sidebar-fade) max-md:pb-6 max-md:mask-[linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]"
+					class="flex min-h-0 flex-1 flex-col overflow-y-auto opacity-(--sidebar-fade) max-md:pb-[calc(var(--sidebar-keys-height)+0.5rem)] max-md:mask-[linear-gradient(to_bottom,black_calc(100%-var(--sidebar-keys-height)),transparent)]"
 				>
 					<SidebarNavigationConversationList
 						{allSelectedArePinned}
@@ -836,7 +840,10 @@
 				     corner, New chat to the right; on a wider screen those actions sit at the top of the
 				     sidebar with the rest -->
 				{#if isOnMobile}
-					<div class="flex shrink-0 items-center justify-between px-2 pb-safe-3">
+					<div
+						bind:clientHeight={keysHeight}
+						class="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between px-2 pb-safe-3 *:pointer-events-auto"
+					>
 						<ActionIcon
 							ariaLabel={SIDEBAR_KEYS_TEXT.SETTINGS}
 							class="matte-key size-12 rounded-full! bg-card! hover:bg-card! dark:bg-muted-foreground/15! dark:hover:bg-muted-foreground/15!"

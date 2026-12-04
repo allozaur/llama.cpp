@@ -6,12 +6,14 @@
 		SIDEBAR_SECTION_PREVIEW_COUNT,
 		SIDEBAR_SECTION_REVEAL_EASING,
 		SIDEBAR_SECTION_REVEAL_MS,
+		SIDEBAR_LIST_SCROLLER_ATTRIBUTE,
 		SIDEBAR_SECTION_ROWS_ATTRIBUTE,
+		SIDEBAR_SECTION_SLOT_ATTRIBUTE,
 		SIDEBAR_SHOW_MORE_ATTRIBUTE,
 		SIDEBAR_SHOW_MORE_OVER_ROWS_CLASS,
 		SIDEBAR_SHOW_MORE_ROW_CLASS
 	} from '#lib/constants/index.ts';
-	import { sidebarDragStore, uiStore } from '#lib/stores/index.ts';
+	import { deviceStore, sidebarDragStore, uiStore } from '#lib/stores/index.ts';
 	import type { DatabaseSession } from '#lib/types/index.ts';
 	import type { ConversationTreeItem } from '#lib/utils/index.ts';
 	import { type Snippet, tick } from 'svelte';
@@ -47,6 +49,13 @@
 
 	let mask: HTMLElement | undefined = $state();
 	let list: HTMLElement | undefined = $state();
+	let showMoreRow: HTMLElement | undefined = $state();
+
+	/**
+	 * How far a phone's "Show less" comes down from the last row: an opened section that ends the
+	 * list short of its end puts the row there, where it would stick under a longer one.
+	 */
+	let lowerBy = $state(0);
 
 	/** "Show less" was asked: the rows stay until the mask has covered them. */
 	let isClosing = $state(false);
@@ -104,6 +113,42 @@
 		);
 	}
 
+	// measured again whenever the list or the room it has changes size, also while the mask moves,
+	// so the row stays at the end as the rows are uncovered or covered
+	$effect(() => {
+		const row = showMoreRow;
+		const rows = mask;
+		const scroller = row?.closest<HTMLElement>(`[${SIDEBAR_LIST_SCROLLER_ATTRIBUTE}]`);
+		const slot = row?.closest<HTMLElement>(`[${SIDEBAR_SECTION_SLOT_ATTRIBUTE}]`);
+		const isLast = slot && slot.parentElement?.lastElementChild === slot;
+
+		if (!expanded || !deviceStore.isMobile || !row || !rows || !scroller || !isLast) {
+			lowerBy = 0;
+
+			return;
+		}
+
+		const measure = () => {
+			const end = scroller.clientHeight - parseFloat(getComputedStyle(scroller).paddingBottom);
+			// where the row would end without being lowered, from the top of the list: under the
+			// rows' mask, since a row that sticks reads where it is stuck
+			const natural =
+				rows.getBoundingClientRect().bottom -
+				scroller.getBoundingClientRect().top +
+				scroller.scrollTop +
+				row.offsetHeight;
+
+			lowerBy = Math.max(0, end - natural);
+		};
+		const observer = new ResizeObserver(measure);
+
+		observer.observe(scroller);
+		observer.observe(rows);
+		measure();
+
+		return () => observer.disconnect();
+	});
+
 	/** The rows stay where they are: a mask uncovers the ones "Show more" adds, or covers them. */
 	async function toggle() {
 		if (!mask || isClosing) return;
@@ -157,6 +202,8 @@
 	<!-- outside the mask, so it follows the edge that covers or uncovers the rows; only an
 	     opened section is long enough for its row to need to stick -->
 	<div
+		bind:this={showMoreRow}
+		style:margin-top={lowerBy ? `${lowerBy}px` : undefined}
 		class={[
 			className,
 			expanded ? SIDEBAR_SHOW_MORE_ROW_CLASS : isCut && SIDEBAR_SHOW_MORE_OVER_ROWS_CLASS

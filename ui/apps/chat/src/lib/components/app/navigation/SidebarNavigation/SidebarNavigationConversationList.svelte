@@ -14,6 +14,8 @@
 		SIDEBAR_LIST_SCROLLER_ATTRIBUTE,
 		SIDEBAR_RECENTS_LABEL,
 		SIDEBAR_SECTION_IDS,
+		SIDEBAR_SECTION_CUT_MARGIN_PHONE_PX,
+		SIDEBAR_SECTION_CUT_MARGIN_PX,
 		SIDEBAR_SECTION_PREVIEW_COUNT,
 		SIDEBAR_SECTION_SLOT_ATTRIBUTE
 	} from '#lib/constants/index.ts';
@@ -212,7 +214,11 @@
 		// a dragged section is off its place in the list
 		if (!slot || sidebarDragStore.sectionId) return;
 
-		const fit = fitSidebarSection(slot, unpinnedConversations.length);
+		const fit = fitSidebarSection(
+			slot,
+			unpinnedConversations.length,
+			deviceStore.isMobile ? SIDEBAR_SECTION_CUT_MARGIN_PHONE_PX : SIDEBAR_SECTION_CUT_MARGIN_PX
+		);
 
 		if (fit && (fit.count !== recentFit?.count || fit.height !== recentFit?.height)) {
 			recentFit = fit;

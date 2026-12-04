@@ -19,8 +19,13 @@ export interface SidebarSectionFit {
  * Nothing when the section cannot be measured (folded, or without a row yet).
  * @param slot - The section's slot in the list
  * @param total - Rows the section has
+ * @param cutMargin - Room left under the "Show more" row of a section cut short
  */
-export function fitSidebarSection(slot: HTMLElement, total: number): SidebarSectionFit | null {
+export function fitSidebarSection(
+	slot: HTMLElement,
+	total: number,
+	cutMargin = SIDEBAR_SECTION_CUT_MARGIN_PX
+): SidebarSectionFit | null {
 	const scroller = slot.closest<HTMLElement>(`[${SIDEBAR_LIST_SCROLLER_ATTRIBUTE}]`);
 	const rows = slot.querySelector<HTMLElement>(`[${SIDEBAR_SECTION_ROWS_ATTRIBUTE}]`);
 	const list = rows?.firstElementChild;
@@ -54,7 +59,7 @@ export function fitSidebarSection(slot: HTMLElement, total: number): SidebarSect
 	if (total * (rowHeight + rowGap) - rowGap <= roomWithout) return { count: total, height: 0 };
 
 	// cut short of the sidebar's end, so "Show more" has room to open into
-	const height = Math.max(0, roomWithout - showMoreHeight - SIDEBAR_SECTION_CUT_MARGIN_PX);
+	const height = Math.max(0, roomWithout - showMoreHeight - cutMargin);
 
 	return { count: Math.floor((height + rowGap) / (rowHeight + rowGap)), height };
 }
