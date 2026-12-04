@@ -198,9 +198,10 @@
 	let currentChatId = $derived(page.params.id);
 	let searchOpen = $state(false);
 
-	// a phone shows the search as a full-height sheet, once the sidebar has stepped aside
+	// a phone's search sheet rises over the sidebar, which stays open behind it, as under the
+	// settings sheet; a chat picked there opens as one picked from the list does
 	function openSearch() {
-		afterMobileClose(() => (searchOpen = true));
+		searchOpen = true;
 	}
 
 	let isSelectionMode = $state(false);
@@ -918,7 +919,7 @@
 	<SettingsSheet bind:open={settingsSheetOpen} target={settingsTarget} />
 {/if}
 
-<DialogSearch bind:open={searchOpen} onOpenSetting={openSettingsAt} />
+<DialogSearch bind:open={searchOpen} navigate={navigateBehind} onOpenSetting={openSettingsAt} />
 
 <DialogDiscoverModels bind:open={uiStore.discoverModelsOpen} />
 

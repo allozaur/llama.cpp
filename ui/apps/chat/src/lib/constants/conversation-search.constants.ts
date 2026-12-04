@@ -30,6 +30,12 @@ export const CONVERSATION_SEARCH_SNIPPET_MAX_CHARS = 120;
 /** What the X of the search does: back from a picked repo to the results, or out of the search. */
 export const SEARCH_CLOSE_TEXT = { BACK: 'Back to results', CLOSE: 'Close search' } as const;
 
+/** A phone's search sheet: its title, and what it is for, read out to a screen reader. */
+export const SEARCH_SHEET_TEXT = {
+	DESCRIPTION: 'Search your chats, MCP servers and models',
+	TITLE: 'Search'
+} as const;
+
 /** The search's sections that list models of Hugging Face. */
 export const SEARCH_SECTION_IDS = { HUB: 'hub', SUGGESTED: 'suggested' } as const;
 

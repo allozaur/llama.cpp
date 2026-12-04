@@ -1,5 +1,8 @@
 <script lang="ts">
+	import { SheetHeader } from '@ggml-org/llama-ui/app/sheets';
+	import { SHEET_CONTENT_CLASS } from '@ggml-org/llama-ui/constants';
 	import * as Dialog from '@ggml-org/llama-ui/ui/dialog';
+	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import {
 		Archive,
 		ArrowDown,
@@ -11,6 +14,7 @@
 		Loader2,
 		MessageSquare,
 		Pin,
+		Search,
 		X
 	} from '@lucide/svelte';
 	import { ActionIcon, ModelOrgAvatar } from '#lib/components/app/index.ts';
@@ -33,12 +37,13 @@
 		SEARCH_HUB_SECTION_IDS,
 		SEARCH_MCP_SERVER_STATE_TEXT,
 		SEARCH_SECTION_IDS,
+		SEARCH_SHEET_TEXT,
 		SETTINGS_KEYS,
 		SETTINGS_SEARCH_TEXT,
 		SETTINGS_SECTION_SLUGS,
 		settingsChatSections,
 		settingsSearchSections,
-		SIDEBAR_ACTIONS_ITEMS
+		SHEET_FULL_HEIGHT_CLASS
 	} from '#lib/constants/index.ts';
 	import { KeyboardKey } from '#lib/enums/index.ts';
 	import { useDebouncedSearch } from '#lib/hooks/use-debounced-search.svelte.ts';
@@ -74,12 +79,14 @@
 	import { SvelteMap } from 'svelte/reactivity';
 
 	interface Props {
+		/** Goes to a picked chat; the sidebar passes its own, which steps it aside on a phone. */
+		navigate?: (go: () => Promise<unknown>) => void;
 		open: boolean;
 		/** Opens the settings on a setting picked from the settings section. */
 		onOpenSetting?: (target: SettingsTarget) => void;
 	}
 
-	let { onOpenSetting, open = $bindable() }: Props = $props();
+	let { navigate = (go) => void go(), onOpenSetting, open = $bindable() }: Props = $props();
 
 	/** A setting the search found, the section it sits in and where it opens. */
 	interface SettingHit {
@@ -182,7 +189,7 @@
 			label: conversation.title,
 			meta: formatRelativeTime(conversation.lastModified),
 			pinned: conversation.pinned,
-			run: () => close(() => goto(RouterService.session(conversation.id))),
+			run: () => close(() => navigate(() => goto(RouterService.session(conversation.id)))),
 			snippet
 		};
 	}
@@ -307,10 +314,15 @@
 		return entry;
 	}
 
+	/** Back to the field, for the keys; a phone's keyboard stays down until the field is tapped. */
+	function focusField() {
+		if (!deviceStore.isMobile) inputRef?.focus();
+	}
+
 	/** Back from a picked repo to the results it was picked from. */
 	function clearSelectedModel() {
 		selectedModel = null;
-		inputRef?.focus();
+		focusField();
 	}
 
 	/** One category on its own, to read past the few it shows beside the others. */
@@ -323,7 +335,13 @@
 	function collapseSection() {
 		expandedSection = null;
 		highlighted = 0;
-		inputRef?.focus();
+		focusField();
+	}
+
+	/** A phone sheet's back key: from a picked repo, then from a single category. */
+	function stepBack() {
+		if (selectedModel) clearSelectedModel();
+		else collapseSection();
 	}
 
 	const suggestedEntries = $derived.by((): SearchEntry[] => {
@@ -717,70 +735,67 @@
 	</button>
 {/snippet}
 
-{#snippet search()}
-	<div class="border-b border-border/30 px-4 py-3 dark:border-border/20">
-		<div class="flex items-center gap-2">
-			{#if hasFilterChip}
-				<!-- the filter, set apart from the words it narrows; they start right at its edge, the
-				     row's gap and the field's own inset taken back -->
-				<span
-					class="-mr-2.5 shrink-0 rounded-md bg-surface-info px-1.5 py-0.5 text-title font-normal text-fg-info"
-				>
-					{SEARCH_HUB_FILTER_PREFIX}
-				</span>
-			{/if}
+{#snippet field()}
+	{#if hasFilterChip}
+		<!-- the filter, set apart from the words it narrows; they start right at its edge, the
+		     row's gap and the field's own inset taken back -->
+		<span
+			class="-mr-2.5 shrink-0 rounded-md bg-surface-info px-1.5 py-0.5 text-title font-normal text-fg-info"
+		>
+			{SEARCH_HUB_FILTER_PREFIX}
+		</span>
+	{/if}
 
-			<input
-				bind:this={inputRef}
-				aria-activedescendant={entries.length > 0 && !selectedModel
-					? `search-result-${activeIndex}`
-					: undefined}
-				aria-controls="search-results"
-				aria-expanded="true"
-				autocomplete="off"
-				class="h-10 min-w-0 flex-1 border-0 bg-transparent px-1 text-title font-normal outline-none placeholder:text-muted-foreground focus:outline-none focus-visible:ring-0"
-				oninput={(event) => {
-					// typing over a picked repo's name searches again, still among the models
-					query = `${hasFilterChip ? SEARCH_HUB_FILTER_PREFIX : ''}${event.currentTarget.value}`;
-					highlighted = 0;
-					selectedModel = null;
-					expandedSection = null;
-				}}
-				onkeydown={handleKeydown}
-				placeholder="Search"
-				role="combobox"
-				spellcheck={false}
-				value={fieldText}
-			/>
+	<input
+		bind:this={inputRef}
+		aria-activedescendant={entries.length > 0 && !selectedModel
+			? `search-result-${activeIndex}`
+			: undefined}
+		aria-controls="search-results"
+		aria-expanded="true"
+		autocomplete="off"
+		class="h-10 min-w-0 flex-1 border-0 bg-transparent px-1 text-title font-normal outline-none placeholder:text-muted-foreground focus:outline-none focus-visible:ring-0"
+		oninput={(event) => {
+			// typing over a picked repo's name searches again, still among the models
+			query = `${hasFilterChip ? SEARCH_HUB_FILTER_PREFIX : ''}${event.currentTarget.value}`;
+			highlighted = 0;
+			selectedModel = null;
+			expandedSection = null;
+		}}
+		onkeydown={handleKeydown}
+		placeholder="Search"
+		role="combobox"
+		spellcheck={false}
+		value={fieldText}
+	/>
+{/snippet}
 
-			<!-- from a picked repo it leads back to the results, and from them out of the search -->
-			<ActionIcon
-				ariaLabel={selectedModel ? SEARCH_CLOSE_TEXT.BACK : SEARCH_CLOSE_TEXT.CLOSE}
-				class="size-8 shrink-0 text-muted-foreground"
-				icon={X}
-				iconSize={ICON_CLASS_DEFAULT}
-				onclick={() => (selectedModel ? clearSelectedModel() : handleOpenChange(false))}
-			/>
-		</div>
-	</div>
-
+{#snippet results()}
 	{#if selectedModel}
 		<!-- the details pane leaves its right edge to its host, as Discover pads it -->
-		<div class="min-h-0 flex-1 overflow-y-auto pr-6">
+		<div
+			class={[
+				'min-h-0 flex-1 overflow-y-auto',
+				deviceStore.isMobile ? 'px-4 pb-[max(1rem,var(--safe-area-bottom))]' : 'pr-6'
+			]}
+		>
 			<ModelsDiscoverDetailsContainer compact modelId={selectedModel.label} />
 		</div>
 	{:else}
 		<div
 			bind:clientHeight={resultsHeight}
 			bind:this={resultsRef}
-			class="flex min-h-0 flex-1 flex-col overflow-y-auto p-2"
+			class={[
+				'flex min-h-0 flex-1 flex-col overflow-y-auto',
+				deviceStore.isMobile ? 'px-2 pb-[max(1rem,var(--safe-area-bottom))]' : 'p-2'
+			]}
 			id="search-results"
 			role="listbox"
 		>
 			{#if expandedSection}
-				<!-- the other categories are a click away again -->
+				<!-- the other categories are a click away again; a phone sheet's back key leads there -->
 				<button
-					class="mb-1 flex w-full shrink-0 cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-body-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground max-md:rounded-xl max-md:py-3 max-md:text-body"
+					class="mb-1 flex w-full shrink-0 cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-body-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground max-md:hidden"
 					onclick={collapseSection}
 					type="button"
 				>
@@ -865,9 +880,11 @@
 			{/each}
 		</div>
 	{/if}
+{/snippet}
 
+{#snippet hints()}
 	<div
-		class="flex items-center gap-5 border-t border-border/30 px-4 py-2.5 text-caption text-muted-foreground max-md:hidden dark:border-border/20"
+		class="flex items-center gap-5 border-t border-border/30 px-4 py-2.5 text-caption text-muted-foreground dark:border-border/20"
 	>
 		{#if selectedModel}
 			{@render hint('Back', ['Esc'])}
@@ -881,26 +898,77 @@
 	</div>
 {/snippet}
 
-<!-- like every dialog, a phone shows it full screen -->
-<Dialog.Root onOpenChange={handleOpenChange} {open}>
-	<Dialog.Content
-		class="top-[12%] flex h-[min(36rem,76dvh)]! w-full max-w-3xl! md:w-[calc(100%-2rem)] translate-y-0 flex-col gap-0 overflow-hidden rounded-xl p-0"
-		onEscapeKeydown={(event) => {
-			// Esc steps back from a picked repo, then from a single category, before it closes
-			if (!selectedModel && !expandedSection) return;
-
-			event.preventDefault();
-
-			if (selectedModel) clearSelectedModel();
-			else collapseSection();
-		}}
-		onOpenAutoFocus={(event) => {
-			event.preventDefault();
-			inputRef?.focus();
-		}}
+<!-- a phone lists the results in a sheet with the field on top, under its title: at the foot,
+     iOS Safari scrolls the page to keep the focused field above the keyboard; elsewhere a dialog
+     with the field over the results -->
+{#if deviceStore.isMobile}
+	<Drawer.Root
+		bind:open={() => open, (next) => handleOpenChange(next)}
+		shouldScaleBackground={false}
 	>
-		<Dialog.Title class="sr-only">Search</Dialog.Title>
+		<Drawer.Content
+			class={['gap-0 overflow-hidden', SHEET_FULL_HEIGHT_CLASS, SHEET_CONTENT_CLASS]}
+			onOpenAutoFocus={(event) => event.preventDefault()}
+		>
+			<SheetHeader
+				canGoBack={Boolean(selectedModel || expandedSection)}
+				class="pb-5"
+				onBack={stepBack}
+				title={SEARCH_SHEET_TEXT.TITLE}
+			/>
 
-		{@render search()}
-	</Dialog.Content>
-</Dialog.Root>
+			<Drawer.Description class="sr-only">{SEARCH_SHEET_TEXT.DESCRIPTION}</Drawer.Description>
+
+			<!-- as far from the results' first heading (its own top inset counted) as from the title -->
+			<div class="shrink-0 px-4 pb-4">
+				<div
+					class="flex h-12 items-center gap-2 rounded-(--chat-form-single-row-radius) bg-(--surface-glass) px-4"
+				>
+					<Search class="{ICON_CLASS_DEFAULT} shrink-0 text-muted-foreground" />
+
+					{@render field()}
+				</div>
+			</div>
+
+			{@render results()}
+		</Drawer.Content>
+	</Drawer.Root>
+{:else}
+	<Dialog.Root onOpenChange={handleOpenChange} {open}>
+		<Dialog.Content
+			class="top-[12%] flex h-[min(36rem,76dvh)]! w-[calc(100%-2rem)] max-w-3xl! translate-y-0 flex-col gap-0 overflow-hidden rounded-xl p-0"
+			onEscapeKeydown={(event) => {
+				// Esc steps back from a picked repo, then from a single category, before it closes
+				if (!selectedModel && !expandedSection) return;
+
+				event.preventDefault();
+				stepBack();
+			}}
+			onOpenAutoFocus={(event) => {
+				event.preventDefault();
+				inputRef?.focus();
+			}}
+		>
+			<Dialog.Title class="sr-only">Search</Dialog.Title>
+
+			<div class="border-b border-border/30 px-4 py-3 dark:border-border/20">
+				<div class="flex items-center gap-2">
+					{@render field()}
+
+					<!-- from a picked repo it leads back to the results, and from them out of the search -->
+					<ActionIcon
+						ariaLabel={selectedModel ? SEARCH_CLOSE_TEXT.BACK : SEARCH_CLOSE_TEXT.CLOSE}
+						class="size-8 shrink-0 text-muted-foreground"
+						icon={X}
+						iconSize={ICON_CLASS_DEFAULT}
+						onclick={() => (selectedModel ? clearSelectedModel() : handleOpenChange(false))}
+					/>
+				</div>
+			</div>
+
+			{@render results()}
+
+			{@render hints()}
+		</Dialog.Content>
+	</Dialog.Root>
+{/if}
