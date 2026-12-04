@@ -246,6 +246,13 @@ export const SIDEBAR_REVEAL_FLING_PX_PER_MS = 0.3;
 export const ROW_LONG_PRESS_MS = 450;
 /** Drift that cancels a row hold, so scrolling still works. */
 export const ROW_LONG_PRESS_SLOP_PX = 8;
+/**
+ * How long a finger rests on a row before the row shows the press: a quick tap opens the row
+ * without a flash of it, as a native list's does, and only a hold sinks it.
+ */
+export const ROW_PRESS_FEEDBACK_DELAY_MS = 120;
+/** How long a held row takes to sink: from when it shows the press until the hold fires. */
+export const ROW_PRESS_SINK_MS = ROW_LONG_PRESS_MS - ROW_PRESS_FEEDBACK_DELAY_MS;
 
 /** Max height for tool-result code blocks (json / source / diff / streaming code). */
 export const MAX_HEIGHT_CODE_BLOCK = '22rem';

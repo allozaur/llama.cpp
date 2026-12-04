@@ -39,7 +39,7 @@
 	import {
 		MODELS_SHEET_GROUP_KEYS,
 		MODELS_SHEET_TEXT,
-		ROW_LONG_PRESS_MS,
+		ROW_PRESS_SINK_MS,
 		SETTINGS_KEYS,
 		SHEET_AUTO_HEIGHT_CLASS,
 		SHEET_FULL_HEIGHT_CLASS
@@ -434,7 +434,7 @@
 			isHeld && 'bg-(--surface-pressed) duration-(--row-hold-ms) ease-out',
 			isLit && 'bg-(--surface-pressed)'
 		]}
-		style="--row-hold-ms: {ROW_LONG_PRESS_MS}ms"
+		style="--row-hold-ms: {ROW_PRESS_SINK_MS}ms"
 		{...{ [MODEL_ID_ATTR]: item.option.id }}
 		onclick={() => onSelect?.(item.option.id)}
 		onclickcapture={longPress.handleClickCapture}

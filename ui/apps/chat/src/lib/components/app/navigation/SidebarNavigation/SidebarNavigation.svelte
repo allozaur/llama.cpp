@@ -204,7 +204,10 @@
 		}
 	});
 
-	let currentChatId = $derived(page.params.id);
+	// on a phone the sidebar stays open until the chat a tap picked has drawn: the tapped row takes
+	// the highlight at once and keeps it, so the list changes once, not again when the route does
+	let chosenChatId = $state<string | undefined>();
+	let currentChatId = $derived(chosenChatId ?? page.params.id);
 	let searchOpen = $state(false);
 
 	// a phone's search sheet rises over the sidebar, which stays open behind it, as under the
@@ -388,6 +391,8 @@
 	}
 
 	function selectConversation(id: string) {
+		if (deviceStore.isMobile && uiStore.isSidebarExpanded) chosenChatId = id;
+
 		navigateBehind(() => goto(RouterService.session(id)));
 	}
 
@@ -482,7 +487,12 @@
 		void go()
 			.then(tick)
 			.then(() => messagesDrawn(from))
-			.finally(() => requestAnimationFrame(() => (uiStore.isSidebarExpanded = false)));
+			.finally(() =>
+				requestAnimationFrame(() => {
+					uiStore.isSidebarExpanded = false;
+					chosenChatId = undefined;
+				})
+			);
 	}
 
 	/**

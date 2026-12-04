@@ -1,4 +1,8 @@
-import { ROW_LONG_PRESS_MS, ROW_LONG_PRESS_SLOP_PX } from '#lib/constants/index.ts';
+import {
+	ROW_LONG_PRESS_MS,
+	ROW_LONG_PRESS_SLOP_PX,
+	ROW_PRESS_FEEDBACK_DELAY_MS
+} from '#lib/constants/index.ts';
 import { hapticTap } from '#lib/utils/index.ts';
 
 /** Where the finger rests when its hold fires. */
@@ -22,6 +26,8 @@ interface Press {
 	x: number;
 	y: number;
 	timer: ReturnType<typeof setTimeout>;
+	/** Shows the press once the finger has outlasted a tap. */
+	feedbackTimer: ReturnType<typeof setTimeout>;
 }
 
 /**
@@ -29,7 +35,10 @@ interface Press {
  * that follows the release is swallowed. A drift past the slop is a scroll and cancels it.
  */
 export function useLongPress({ enabled, onLongPress }: LongPressOptions) {
-	/** True while a finger holds the element and the hold has not fired yet. */
+	/**
+	 * True while a finger holds the element and the hold has not fired yet, once it has rested
+	 * there longer than a tap: a tap shows no press.
+	 */
 	let isPressing = $state(false);
 	let press: Press | null = null;
 	let suppressClick = false;
@@ -38,6 +47,7 @@ export function useLongPress({ enabled, onLongPress }: LongPressOptions) {
 		if (!press) return;
 
 		clearTimeout(press.timer);
+		clearTimeout(press.feedbackTimer);
 		press = null;
 		isPressing = false;
 	}
@@ -47,6 +57,7 @@ export function useLongPress({ enabled, onLongPress }: LongPressOptions) {
 
 		const point = { pointerId: press.pointerId, x: press.x, y: press.y };
 
+		clearTimeout(press.feedbackTimer);
 		press = null;
 		isPressing = false;
 		suppressClick = true;
@@ -63,6 +74,7 @@ export function useLongPress({ enabled, onLongPress }: LongPressOptions) {
 		if (event.pointerType === 'mouse' || !event.isPrimary || !enabled()) return;
 
 		press = {
+			feedbackTimer: setTimeout(() => (isPressing = true), ROW_PRESS_FEEDBACK_DELAY_MS),
 			pointerId: event.pointerId,
 			startX: event.clientX,
 			startY: event.clientY,
@@ -70,7 +82,6 @@ export function useLongPress({ enabled, onLongPress }: LongPressOptions) {
 			x: event.clientX,
 			y: event.clientY
 		};
-		isPressing = true;
 	}
 
 	function handlePointerMove(event: PointerEvent) {

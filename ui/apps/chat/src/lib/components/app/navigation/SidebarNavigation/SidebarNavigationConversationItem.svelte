@@ -11,7 +11,7 @@
 	import {
 		FORK_TREE_DEPTH_PADDING,
 		ICON_CLASS_DEFAULT,
-		ROW_LONG_PRESS_MS,
+		ROW_PRESS_SINK_MS,
 		SESSION_UNAVAILABLE_MESSAGES_OPACITY,
 		SIDEBAR_ROW_INSET_CLASS,
 		SIDEBAR_ROW_RADIUS_CLASS,
@@ -234,7 +234,7 @@
 	<ContextMenuActions bind:open={contextMenuOpen} {actions} disabled={isSelectionMode}>
 		<button
 			bind:this={rowElement}
-			style:--row-hold-ms="{ROW_LONG_PRESS_MS}ms"
+			style:--row-hold-ms="{ROW_PRESS_SINK_MS}ms"
 			style:opacity={isUnavailable ? SESSION_UNAVAILABLE_MESSAGES_OPACITY : undefined}
 			class={[
 				// the highlight follows the pointer at once, however fast it moves: only a held row eases
