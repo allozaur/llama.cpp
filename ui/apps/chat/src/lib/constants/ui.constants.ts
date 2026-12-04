@@ -280,3 +280,9 @@ export const SIDEBAR_ACTIONS_ITEMS: DesktopIconStripItem[] = [
 
 /** A light haptic tap's length where the browser vibrates (Android): a click, not a buzz. */
 export const HAPTIC_TAP_MS = 8;
+
+/**
+ * A switch's size where it sits in a dense row (a side panel card, an MCP server card) and where a
+ * finger works it: a phone draws those same rows in its sheets, where switches are touch-sized.
+ */
+export const SWITCH_SIZE = { DENSE: 'sm', TOUCH: 'lg' } as const;

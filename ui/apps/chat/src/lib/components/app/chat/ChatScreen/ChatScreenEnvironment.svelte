@@ -27,12 +27,19 @@
 		ENVIRONMENT_WORKTREE_LABEL,
 		ENVIRONMENT_WORKTREE_TOOLTIP,
 		SET_WORKING_DIRECTORY_LABEL,
+		SWITCH_SIZE,
 		TOOL_UI
 	} from '#lib/constants/index.ts';
 	import { BuiltInTool } from '#lib/enums/index.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
 	import { GitService } from '#lib/services/git.service.ts';
-	import { agenticStore, chatStore, conversationsStore, toolsStore } from '#lib/stores/index.ts';
+	import {
+		agenticStore,
+		chatStore,
+		conversationsStore,
+		deviceStore,
+		toolsStore
+	} from '#lib/stores/index.ts';
 	import type { GitHead } from '#lib/utils/git-head.ts';
 	import { abbreviateHome, abbreviateWorkingDir } from '#lib/utils/index.ts';
 	import { page } from '$app/state';
@@ -175,6 +182,7 @@
 									<Switch
 										checked={toolsPanel.isToolEnabled(entry)}
 										onCheckedChange={() => toolsPanel.toggleTool(entry)}
+										size={deviceStore.isMobile ? SWITCH_SIZE.TOUCH : SWITCH_SIZE.DENSE}
 									/>
 								</label>
 							</li>

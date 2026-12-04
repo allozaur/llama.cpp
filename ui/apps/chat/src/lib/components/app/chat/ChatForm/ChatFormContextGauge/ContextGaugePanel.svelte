@@ -14,7 +14,8 @@
 		COMPACTION,
 		compactionSubject,
 		CONTEXT_PANEL_TITLE,
-		SETTINGS_KEYS
+		SETTINGS_KEYS,
+		SWITCH_SIZE
 	} from '#lib/constants/index.ts';
 	import { useContextBreakdown } from '#lib/hooks/use-context-breakdown.svelte.ts';
 	import { useContextGauge } from '#lib/hooks/use-context-gauge.svelte.ts';
@@ -258,6 +259,7 @@
 						class="ml-auto"
 						onCheckedChange={(checked) =>
 							settingsStore.updateConfig(SETTINGS_KEYS.AGENTIC_AUTO_COMPACT, checked)}
+						size={isTouchSized ? SWITCH_SIZE.TOUCH : SWITCH_SIZE.DENSE}
 					/>
 				</label>
 			{/if}
