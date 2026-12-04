@@ -114,8 +114,8 @@
 		)
 	);
 
-	// the API key's field shows only for a server started with --api-key
-	const apiKeyRequired = $derived(serverStore.asksForApiKey === true);
+	// the API key's field shows but for a server known to answer without one
+	const apiKeyRequired = $derived(serverStore.asksForApiKey !== false);
 
 	// every other setting, in sections by topic with a menu beside them
 	const advancedSections = $derived(

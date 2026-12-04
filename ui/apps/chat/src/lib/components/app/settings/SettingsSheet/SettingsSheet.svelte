@@ -102,8 +102,8 @@
 	);
 	const mainSections = $derived([...mcpSections, ...dataSections]);
 
-	// the API key's field shows only for a server started with --api-key
-	const apiKeyRequired = $derived(serverStore.asksForApiKey === true);
+	// the API key's field shows but for a server known to answer without one
+	const apiKeyRequired = $derived(serverStore.asksForApiKey !== false);
 
 	// every other setting, in sections by topic; a setting for another kind of device is left out
 	const advancedSections = $derived(
