@@ -1,11 +1,13 @@
 <script lang="ts">
-	import ChatFormActionAddMcpServersSubmenu from './ChatFormActionAddMcpServersSubmenu.svelte';
 	import { buttonVariants } from '@ggml-org/llama-ui/ui/button';
 	import * as DropdownMenu from '@ggml-org/llama-ui/ui/dropdown-menu';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
 	import { cn } from '@ggml-org/llama-ui/utils';
 	import { File, Folder, MessageSquare, Plus } from '@lucide/svelte';
-	import { ChatFormActionAddToolsSubmenu } from '#lib/components/app/index.ts';
+	import {
+		ChatFormActionAddMcpServersSubmenu,
+		ChatFormActionAddToolsSubmenu
+	} from '#lib/components/app/index.ts';
 	import {
 		ATTACHMENT_FILE_ITEMS,
 		ATTACHMENT_MENU_TEXT,
