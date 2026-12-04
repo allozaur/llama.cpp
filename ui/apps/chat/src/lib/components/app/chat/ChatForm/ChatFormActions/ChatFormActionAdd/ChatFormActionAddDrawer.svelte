@@ -11,14 +11,7 @@
 	import { SHEET_CONTENT_CLASS } from '@ggml-org/llama-ui/constants';
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
-	import {
-		Camera,
-		Folder,
-		MessageSquare,
-		Paperclip,
-		PencilRuler,
-		Settings2
-	} from '@lucide/svelte';
+	import { Camera, Folder, MessageSquare, Paperclip, PencilRuler, Settings2 } from '@lucide/svelte';
 	import { McpLogo } from '#lib/components/app/misc/index.ts';
 	import SettingsSheetTools, {
 		type SettingsToolsView
@@ -138,13 +131,11 @@
 			: undefined
 	);
 
-	const hasMcpServers = $derived(
-		toolsPanel.otherGroups.length > 0 || toolsPanel.offGroups.length > 0
-	);
 	// the Enable MCP setting, on by default, as for the desktop menu's row
-	const mcpServersEnabled = $derived(
-		agenticMode.enabled && toolsStore.areMcpServersEnabled
-	);
+	const mcpServersEnabled = $derived(agenticMode.enabled && toolsStore.areMcpServersEnabled);
+	// MCP servers set up but switched off: listed only while Enable MCP is on, as on a desktop
+	const offMcpServers = $derived(mcpServersEnabled ? toolsPanel.offGroups : []);
+	const hasMcpServers = $derived(toolsPanel.otherGroups.length > 0 || offMcpServers.length > 0);
 
 	function manageMcpServers() {
 		drawerOpen = false;
@@ -312,7 +303,7 @@
 			{/each}
 
 			<!-- MCP servers set up but switched off: their switch turns them on -->
-			{#each toolsPanel.offGroups as group (group.key)}
+			{#each offMcpServers as group (group.key)}
 				<InsetListRow as="label" icon={McpLogo}>
 					<span class="min-w-0 flex-1 truncate">{group.label}</span>
 
