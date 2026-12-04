@@ -86,7 +86,9 @@
 						)}
 						disabled={chatFormActions.disabled}
 					>
-						<span class="sr-only">{attachmentTooltipText(toolsStore.isAvailable)}</span>
+						<span class="sr-only"
+							>{attachmentTooltipText(toolsStore.isAvailable, mcpStore.isFeatureEnabled)}</span
+						>
 
 						<Plus class={ICON_CLASS_DEFAULT} />
 					</DropdownMenu.Trigger>
@@ -94,7 +96,7 @@
 			</Tooltip.Trigger>
 
 			<Tooltip.Content>
-				<p>{attachmentTooltipText(toolsStore.isAvailable)}</p>
+				<p>{attachmentTooltipText(toolsStore.isAvailable, mcpStore.isFeatureEnabled)}</p>
 			</Tooltip.Content>
 		</Tooltip.Root>
 

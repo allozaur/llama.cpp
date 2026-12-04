@@ -12,7 +12,16 @@
 	import { mcpStore } from '#lib/stores/index.ts';
 
 	const toolsPanel = useToolsPanel();
-	const hasMcpServers = $derived(mcpStore.getServers().length > 0);
+	const servers = $derived(mcpStore.getServers());
+	// with no row to show: none added, none switched on, or the ones on still without tools
+	// (connecting, failed, or offering none)
+	const emptyHint = $derived(
+		servers.length === 0
+			? ATTACHMENT_MENU_TEXT.NO_MCP_SERVERS
+			: servers.some((server) => server.enabled)
+				? ATTACHMENT_MENU_TEXT.NO_MCP_TOOLS
+				: ATTACHMENT_MENU_TEXT.NO_ENABLED_MCP_SERVERS
+	);
 </script>
 
 <DropdownMenu.Sub onOpenChange={(open) => open && toolsPanel.handleOpen()}>
@@ -56,11 +65,11 @@
 				/>
 			</DropdownMenu.Item>
 		{:else}
-			<!-- none connected yet: they are added and switched on in Settings -->
+			<!-- none with tools yet: they are added and switched on in Settings -->
 			<div class="flex gap-2 px-2 py-1.5 text-body-sm text-muted-foreground">
 				<Info class="mt-0.5 {ICON_CLASS_DEFAULT} shrink-0" />
 
-				<span>{ATTACHMENT_MENU_TEXT.NO_MCP_SERVERS(hasMcpServers)}</span>
+				<span>{emptyHint}</span>
 			</div>
 		{/each}
 	</DropdownMenu.SubContent>
