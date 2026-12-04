@@ -5,13 +5,13 @@
 -->
 <script lang="ts">
 	import ChatScreenEnvironment from '../ChatScreen/ChatScreenEnvironment.svelte';
-	import ChatScreenMcpServers from '../ChatScreen/ChatScreenMcpServers.svelte';
 	import ChatScreenSystemMessage from '../ChatScreen/ChatScreenSystemMessage.svelte';
 	import ChatFormBackgroundTasksList from './ChatFormBackgroundTasks/ChatFormBackgroundTasksList.svelte';
 	import ContextGaugePanel from './ChatFormContextGauge/ContextGaugePanel.svelte';
 	import ContextGaugeUsage from './ChatFormContextGauge/ContextGaugeUsage.svelte';
 	import { gaugePopup } from './ChatFormContextGauge/gauge-popup.svelte';
 	import ChatFormPermissionMode from './ChatFormPermissionMode/ChatFormPermissionMode.svelte';
+	import ChatFormSessionDrawerMcpServers from './ChatFormSessionDrawerMcpServers.svelte';
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import {
 		CHAT_SIDE_PANEL_ROW_ENDED_PANELS,
@@ -80,25 +80,28 @@
 							{/if}
 						</h3>
 
-						<!-- rows carry their own height, so a card that holds them pads only their sides -->
-						<div
-							class={[
-								CARD_CLASS,
-								CHAT_SIDE_PANEL_ROW_ENDED_PANELS.has(panel) ? 'px-4 py-2' : 'p-4'
-							]}
-						>
-							{#if panel === ChatSidePanel.BACKGROUND_TASKS}
-								<ChatFormBackgroundTasksList compact />
-							{:else if panel === ChatSidePanel.MCP_SERVERS}
-								<ChatScreenMcpServers />
-							{:else if panel === ChatSidePanel.ENVIRONMENT}
-								<ChatScreenEnvironment />
-							{:else if panel === ChatSidePanel.SYSTEM_MESSAGE}
-								<ChatScreenSystemMessage {disabled} />
-							{:else if panel === ChatSidePanel.CONTEXT}
-								<ContextGaugePanel headless showAutoCompact />
-							{/if}
-						</div>
+						{#if panel === ChatSidePanel.MCP_SERVERS}
+							<!-- the add to chat sheet's rows, a group surface of their own -->
+							<ChatFormSessionDrawerMcpServers />
+						{:else}
+							<!-- rows carry their own height, so a card that holds them pads only their sides -->
+							<div
+								class={[
+									CARD_CLASS,
+									CHAT_SIDE_PANEL_ROW_ENDED_PANELS.has(panel) ? 'px-4 py-2' : 'p-4'
+								]}
+							>
+								{#if panel === ChatSidePanel.BACKGROUND_TASKS}
+									<ChatFormBackgroundTasksList compact />
+								{:else if panel === ChatSidePanel.ENVIRONMENT}
+									<ChatScreenEnvironment />
+								{:else if panel === ChatSidePanel.SYSTEM_MESSAGE}
+									<ChatScreenSystemMessage {disabled} />
+								{:else if panel === ChatSidePanel.CONTEXT}
+									<ContextGaugePanel headless showAutoCompact />
+								{/if}
+							</div>
+						{/if}
 					</section>
 				{/each}
 			</div>

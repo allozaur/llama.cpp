@@ -76,5 +76,6 @@ export const SESSION_DRAWER_TEXT = {
 	CONTEXT_DESCRIPTION: 'Context window usage of the model the chat runs',
 	DESCRIPTION:
 		'What the session works with: its environment, MCP servers, system message and context',
+	MCP_SERVERS_DESCRIPTION: 'Add, set up and remove the MCP servers chats can use',
 	TITLE: 'Session'
 } as const;

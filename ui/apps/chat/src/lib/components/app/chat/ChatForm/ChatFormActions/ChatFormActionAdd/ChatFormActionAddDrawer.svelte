@@ -3,16 +3,13 @@
 	import {
 		InsetList,
 		InsetListRow,
-		InsetListSplitRow,
 		SheetHeader,
 		SheetPages,
 		useSheetPages
 	} from '@ggml-org/llama-ui/app/sheets';
 	import { SHEET_CONTENT_CLASS } from '@ggml-org/llama-ui/constants';
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
-	import { Switch } from '@ggml-org/llama-ui/ui/switch';
-	import { Camera, Folder, MessageSquare, Paperclip, PencilRuler, Settings2 } from '@lucide/svelte';
-	import { McpLogo } from '#lib/components/app/misc/index.ts';
+	import { Camera, Folder, MessageSquare, Paperclip, PencilRuler } from '@lucide/svelte';
 	import SettingsSheetTools, {
 		type SettingsToolsView
 	} from '#lib/components/app/settings/SettingsSheet/SettingsSheetTools.svelte';
@@ -22,9 +19,7 @@
 		ATTACHMENT_MODALITY_TEXT,
 		BUILT_IN_TOOLS_GROUP_KEY,
 		BUILT_IN_TOOLS_LABEL,
-		ICON_CLASS_DEFAULT,
 		MODALITY_ICONS,
-		SETTINGS_SECTION_SLUGS,
 		SHEET_SHORT_HEIGHT_CLASS
 	} from '#lib/constants/index.ts';
 	import { getChatFormActionsContext } from '#lib/contexts/index.ts';
@@ -37,9 +32,7 @@
 	} from '#lib/enums/index.ts';
 	import { useAttachmentMenu } from '#lib/hooks/use-attachment-menu.svelte.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
-	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
-	import { toolsStore, uiStore } from '#lib/stores/index.ts';
-	import type { ToolGroup } from '#lib/types/index.ts';
+	import { toolsStore } from '#lib/stores/index.ts';
 	import { getToolDisplay } from '#lib/utils/index.ts';
 	import { page as appPage } from '$app/state';
 	import type { Component, Snippet } from 'svelte';
@@ -74,12 +67,11 @@
 	const chatFormActions = getChatFormActionsContext();
 
 	/**
-	 * The sheet's pages: the root menu, one MCP server group's tools, the tools settings (their
-	 * own pages, a level down each) and the working directory picker.
+	 * The sheet's pages: the root menu, the tools settings (their own pages, a level down each) and
+	 * the working directory picker.
 	 */
 	type Page =
 		| { id: AddSheetPage.ROOT }
-		| { groupKey: string; id: AddSheetPage.TOOL_GROUP }
 		| { id: AddSheetPage.TOOLS; view: SettingsToolsView }
 		| { id: AddSheetPage.WORKING_DIRECTORY };
 
@@ -121,31 +113,8 @@
 	const computerOn = $derived(!!computerGroup && toolsPanel.isGroupChecked(computerGroup));
 	// every tool the Tools pages list, the built-in ones and the MCP servers' too
 	const toolCounts = $derived(toolsPanel.allToolCounts);
-	const allGroups = $derived([
-		...(computerGroup ? [computerGroup] : []),
-		...toolsPanel.otherGroups
-	]);
-	const currentGroup = $derived(
-		page.id === AddSheetPage.TOOL_GROUP
-			? allGroups.find((group) => group.key === page.groupKey)
-			: undefined
-	);
-
-	// the Enable MCP setting, on by default, as for the desktop menu's row
-	const mcpServersEnabled = $derived(agenticMode.enabled && toolsStore.areMcpServersEnabled);
-	// MCP servers set up but switched off: listed only while Enable MCP is on, as on a desktop
-	const offMcpServers = $derived(mcpServersEnabled ? toolsPanel.offGroups : []);
-	const hasMcpServers = $derived(toolsPanel.otherGroups.length > 0 || offMcpServers.length > 0);
-
-	function manageMcpServers() {
-		drawerOpen = false;
-		uiStore.openSettingsSection(SETTINGS_SECTION_SLUGS.EXTENSIONS);
-	}
 
 	const title = $derived.by(() => {
-		if (page.id === AddSheetPage.TOOL_GROUP)
-			return currentGroup?.label ?? ATTACHMENT_MENU_TEXT.TOOLS;
-
 		if (page.id === AddSheetPage.WORKING_DIRECTORY) return ATTACHMENT_MENU_TEXT.WORKING_DIRECTORY;
 
 		if (page.id === AddSheetPage.TOOLS) return toolsTitle(page.view);
@@ -257,8 +226,6 @@
 						showChip={false}
 						showWorktreeToggle={!appPage.params.id}
 					/>
-				{:else if currentGroup}
-					{@render groupPage(currentGroup)}
 				{/if}
 			</SheetPages>
 		</Drawer.Content>
@@ -295,35 +262,6 @@
 		</InsetListRow>
 	</InsetList>
 
-	<!-- the MCP servers, each with its switch -->
-	{#if hasMcpServers || mcpServersEnabled}
-		<InsetList>
-			{#each toolsPanel.otherGroups as group (group.key)}
-				{@render groupRow(group)}
-			{/each}
-
-			<!-- MCP servers set up but switched off: their switch turns them on -->
-			{#each offMcpServers as group (group.key)}
-				<InsetListRow as="label" icon={McpLogo}>
-					<span class="min-w-0 flex-1 truncate">{group.label}</span>
-
-					<Switch checked={false} onCheckedChange={() => void group.enable()} size="lg" />
-				</InsetListRow>
-			{/each}
-
-			<!-- where MCP servers are added and set up, as the last row of their group -->
-			{#if mcpServersEnabled}
-				<InsetListRow chevron icon={Settings2} onclick={manageMcpServers}>
-					<span class="flex-1">
-						{hasMcpServers
-							? ATTACHMENT_MENU_TEXT.MANAGE_MCP_SERVERS
-							: ATTACHMENT_MENU_TEXT.ADD_MCP_SERVERS}
-					</span>
-				</InsetListRow>
-			{/if}
-		</InsetList>
-	{/if}
-
 	<!-- the folder the Computer works in while it is on: a phone has no folder chip under the
 	     composer. The Computer itself is on with `--agent`, and switched off in Tools -->
 	{#if computerOn && chatFormActions.onWorkingDirectoryClick}
@@ -355,75 +293,4 @@
 			</InsetListRow>
 		</InsetList>
 	{/if}
-{/snippet}
-
-{#snippet groupSwitch(group: ToolGroup, label?: string)}
-	<Switch
-		aria-label={label}
-		checked={toolsPanel.getGroupCheckState(group).checked}
-		disabled={toolsPanel.isGroupDisabled(group)}
-		onCheckedChange={() => toolsPanel.toggleGroupByKey(group.key)}
-		size="lg"
-	/>
-{/snippet}
-
-{#snippet groupRow(group: ToolGroup)}
-	{@const isChecked = toolsPanel.getGroupCheckState(group).checked}
-	{@const favicon = toolsStore.getGroupIcon(group)}
-
-	<!-- an MCP server's own logo, where it has one; the MCP servers icon otherwise -->
-	{#snippet groupLogo()}
-		<img alt="" class="{ICON_CLASS_DEFAULT} shrink-0 rounded-sm" src={favicon} />
-	{/snippet}
-
-	<InsetListSplitRow
-		dimmed={toolsPanel.isGroupDisabled(group)}
-		icon={McpLogo}
-		leading={favicon ? groupLogo : undefined}
-		onclick={() => push({ groupKey: group.key, id: AddSheetPage.TOOL_GROUP })}
-	>
-		<span class="min-w-0 flex-1 truncate">{group.label}</span>
-
-		<span class="text-body-sm text-muted-foreground tabular-nums">
-			{toolsPanel.getEnabledToolCount(group)}/{group.tools.length}
-		</span>
-
-		{#snippet trailing()}
-			{@render groupSwitch(
-				group,
-				isChecked
-					? ATTACHMENT_MENU_TEXT.DISABLE_GROUP(group.label)
-					: ATTACHMENT_MENU_TEXT.ENABLE_GROUP(group.label)
-			)}
-		{/snippet}
-	</InsetListSplitRow>
-{/snippet}
-
-{#snippet groupPage(group: ToolGroup)}
-	<InsetList class={toolsPanel.isGroupDisabled(group) ? 'opacity-50' : undefined}>
-		<InsetListRow as="label">
-			<span class="flex-1">{ATTACHMENT_MENU_TEXT.ALL_TOOLS}</span>
-
-			{@render groupSwitch(group)}
-		</InsetListRow>
-	</InsetList>
-
-	<InsetList>
-		{#each group.tools as entry (entry.key)}
-			<InsetListRow
-				as="label"
-				class={toolsPanel.isToolParentDisabled(entry) ? 'opacity-50' : undefined}
-			>
-				<span class="min-w-0 flex-1 truncate font-mono text-body-sm">
-					{entry.definition.function.name}
-				</span>
-
-				<Switch
-					checked={toolsPanel.isToolEnabled(entry)}
-					onCheckedChange={() => toolsPanel.toggleTool(entry)}
-					size="lg"
-				/>
-			</InsetListRow>
-		{/each}
-	</InsetList>
 {/snippet}

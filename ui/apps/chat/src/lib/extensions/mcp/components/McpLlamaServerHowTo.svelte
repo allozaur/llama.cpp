@@ -43,10 +43,7 @@
 <!-- how to use an MCP server that runs as a local command: a page cannot start one, so
      llama-server does, from its config file -->
 <!-- the MCP server cards' surface, corners and padding, so it sits with them -->
-<Collapsible.Root
-	bind:open
-	class={['card-surface rounded-xl bg-muted/30', MCP_SERVER_CARD_SURFACE_CLASS, className]}
->
+<Collapsible.Root bind:open class={['card-surface rounded-xl bg-muted/30', MCP_SERVER_CARD_SURFACE_CLASS, className]}>
 	<Collapsible.Trigger class="flex w-full cursor-pointer items-center gap-3 p-4 text-left">
 		<SquareTerminal class="size-icon-lg shrink-0 text-muted-foreground" />
 
