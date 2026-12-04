@@ -35,6 +35,7 @@
 		CHAT_SIDE_PANEL_ROUTE_FADE_IN_MS,
 		CHAT_SIDE_PANEL_ROUTE_FADE_OUT_MS,
 		CHAT_SIDE_PANEL_ROWS_CLASS,
+		CHAT_SIDE_PANEL_ROW_ENDED_PANELS,
 		CHAT_SIDE_PANEL_ROWS_END_CLASS,
 		CHAT_SIDE_PANEL_SLIDE_MS,
 		CHAT_SIDE_PANEL_TITLES,
@@ -91,12 +92,6 @@
 	const GHOST_SLOT = 'side-panel-ghost';
 	const CORNER_CLASS = 'rounded-(--surface-sidebar-radius)';
 
-	/** The cards whose last thing is a row with a surface of its own. */
-	const ROW_ENDED_PANELS: ReadonlySet<ChatSidePanel> = new Set([
-		ChatSidePanel.MCP_SERVERS,
-		ChatSidePanel.ENVIRONMENT,
-		ChatSidePanel.SYSTEM_MESSAGE
-	]);
 	// a card's own controls stay out of sight until the pointer is on it, or the keyboard on them
 	const REVEAL_ON_CARD_HOVER_CLASS =
 		'opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100';
@@ -528,7 +523,7 @@
 								<Collapsible.Content
 									class={[
 										'-mx-2 px-2',
-										ROW_ENDED_PANELS.has(panel) && CHAT_SIDE_PANEL_ROWS_END_CLASS
+										CHAT_SIDE_PANEL_ROW_ENDED_PANELS.has(panel) && CHAT_SIDE_PANEL_ROWS_END_CLASS
 									]}
 								>
 									<!-- the body eases to its height when what it shows changes (another session's

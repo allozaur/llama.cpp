@@ -101,8 +101,9 @@ export const CHAT_SIDE_PANEL_ROWS_CLASS = '-mx-2 flex flex-col';
  */
 export const CHAT_SIDE_PANEL_ROWS_END_CLASS = '-mb-2';
 
+/** A side panel card's row; taller on a phone, where the session drawer shows it, for a finger. */
 export const CHAT_SIDE_PANEL_ROW_CLASS =
-	'flex h-8 w-full min-w-0 items-center gap-2.5 rounded-md px-2 text-left';
+	'flex h-8 w-full min-w-0 items-center gap-2.5 rounded-md px-2 text-left max-md:h-10';
 
 export const CHAT_FORM_KEY_ICON_CLASS = 'size-icon-md max-md:size-4.5';
 

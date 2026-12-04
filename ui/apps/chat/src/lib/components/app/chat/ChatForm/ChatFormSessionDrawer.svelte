@@ -14,6 +14,7 @@
 	import ChatFormPermissionMode from './ChatFormPermissionMode/ChatFormPermissionMode.svelte';
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import {
+		CHAT_SIDE_PANEL_ROW_ENDED_PANELS,
 		CHAT_SIDE_PANEL_TITLES,
 		CONTEXT_PANEL_TITLE,
 		SESSION_DRAWER_TEXT as TEXT
@@ -39,6 +40,8 @@
 	}: Props = $props();
 
 	const panels = $derived(availableChatSidePanels(readOnly));
+	// a card: the inset group surface a phone sheet's settings sit in, its text in the body's size
+	const CARD_CLASS = 'inset-group-surface text-body';
 </script>
 
 <Drawer.Root bind:open={gaugePopup.open}>
@@ -52,38 +55,50 @@
 		</Drawer.Header>
 
 		{#if agent}
+			<!-- every card is a rounded surface of its own under a quiet title, as a phone's settings group
+			     their rows: the titles smaller and muted, what the cards hold in the body's size -->
 			<div
-				class="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-4 pb-[max(1rem,var(--safe-area-bottom))]"
+				class="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-4 pt-2 pb-[max(1.5rem,var(--safe-area-bottom))]"
 			>
 				{#if showPermissionMode}
-					<div class="flex flex-wrap items-center gap-2">
-						<span class="font-medium">{TEXT.APPROVALS}</span>
+					<div class="{CARD_CLASS} flex min-h-12 items-center gap-2 px-4 py-2">
+						<span>{TEXT.APPROVALS}</span>
 
 						<span class="ml-auto flex"><ChatFormPermissionMode {disabled} /></span>
 					</div>
 				{/if}
 
 				{#each panels as panel (panel)}
-					<section class="flex flex-col gap-3">
-						<h3 class="flex items-center gap-2 font-medium">
+					<section class="flex flex-col gap-2">
+						<h3 class="flex items-center gap-2 px-4 text-label text-muted-foreground">
 							{CHAT_SIDE_PANEL_TITLES[panel]}
 
 							{#if panel === ChatSidePanel.CONTEXT}
-								<span class="min-w-0 truncate font-normal"><ContextGaugeUsage /></span>
+								<span class="ml-auto min-w-0 truncate text-caption font-normal">
+									<ContextGaugeUsage />
+								</span>
 							{/if}
 						</h3>
 
-						{#if panel === ChatSidePanel.BACKGROUND_TASKS}
-							<ChatFormBackgroundTasksList compact />
-						{:else if panel === ChatSidePanel.MCP_SERVERS}
-							<ChatScreenMcpServers />
-						{:else if panel === ChatSidePanel.ENVIRONMENT}
-							<ChatScreenEnvironment />
-						{:else if panel === ChatSidePanel.SYSTEM_MESSAGE}
-							<ChatScreenSystemMessage {disabled} />
-						{:else if panel === ChatSidePanel.CONTEXT}
-							<ContextGaugePanel headless showAutoCompact />
-						{/if}
+						<!-- rows carry their own height, so a card that holds them pads only their sides -->
+						<div
+							class={[
+								CARD_CLASS,
+								CHAT_SIDE_PANEL_ROW_ENDED_PANELS.has(panel) ? 'px-4 py-2' : 'p-4'
+							]}
+						>
+							{#if panel === ChatSidePanel.BACKGROUND_TASKS}
+								<ChatFormBackgroundTasksList compact />
+							{:else if panel === ChatSidePanel.MCP_SERVERS}
+								<ChatScreenMcpServers />
+							{:else if panel === ChatSidePanel.ENVIRONMENT}
+								<ChatScreenEnvironment />
+							{:else if panel === ChatSidePanel.SYSTEM_MESSAGE}
+								<ChatScreenSystemMessage {disabled} />
+							{:else if panel === ChatSidePanel.CONTEXT}
+								<ContextGaugePanel headless showAutoCompact />
+							{/if}
+						</div>
 					</section>
 				{/each}
 			</div>

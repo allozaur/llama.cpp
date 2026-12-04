@@ -192,7 +192,9 @@
 			{/if}
 		{/if}
 	{:else}
-		<div class="text-caption text-muted-foreground">No context info available</div>
+		<div class="text-caption text-muted-foreground max-md:text-body-sm">
+			No context info available
+		</div>
 	{/if}
 
 	{#if gauge.hasAnyUsage}

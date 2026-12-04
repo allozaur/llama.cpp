@@ -15,6 +15,13 @@ export const SYSTEM_MESSAGE_PANEL_TEXT = {
 	EDIT: 'Edit the system message'
 } as const;
 
+/** The cards whose last thing is a row with a surface of its own. */
+export const CHAT_SIDE_PANEL_ROW_ENDED_PANELS: ReadonlySet<ChatSidePanel> = new Set([
+	ChatSidePanel.MCP_SERVERS,
+	ChatSidePanel.ENVIRONMENT,
+	ChatSidePanel.SYSTEM_MESSAGE
+]);
+
 /** What each of the side panel's cards is called. */
 export const CHAT_SIDE_PANEL_TITLES: Record<ChatSidePanel, string> = {
 	[ChatSidePanel.BACKGROUND_TASKS]: BACKGROUND_TASKS_DIALOG_TITLE,
