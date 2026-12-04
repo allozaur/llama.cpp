@@ -120,23 +120,37 @@
 	<InsetList caption={toolSettings.scopeNote}>
 		{#each group.tools as entry (entry.key)}
 			{@const display = getToolDisplay(entry)}
+			{@const blockedBy = toolSettings.blockedBy(entry)}
 
-			<InsetListSplitRow
-				icon={display.icon ?? undefined}
-				onclick={() => onOpen({ id: SettingsSheetPage.TOOL, toolKey: entry.key })}
-			>
-				<span class="min-w-0 flex-1 truncate">{display.label}</span>
+			{#if blockedBy}
+				<!-- held off by the switch above it: it says which, and opens nothing until that is on -->
+				<InsetListRow as="div" icon={display.icon ?? undefined}>
+					<span class="min-w-0 flex-1 truncate">{display.label}</span>
 
-				{#if permissionsStore.hasTool(entry.key)}
-					<span class="text-body-sm text-muted-foreground">
-						{TOOL_SETTINGS_TEXT.ALWAYS_ALLOWED}
+					<span class="shrink-0 text-body-sm text-muted-foreground">
+						{TOOL_SETTINGS_TEXT.OFF_WITH(blockedBy)}
 					</span>
-				{/if}
 
-				{#snippet trailing()}
 					{@render toolSwitch(entry, display.label)}
-				{/snippet}
-			</InsetListSplitRow>
+				</InsetListRow>
+			{:else}
+				<InsetListSplitRow
+					icon={display.icon ?? undefined}
+					onclick={() => onOpen({ id: SettingsSheetPage.TOOL, toolKey: entry.key })}
+				>
+					<span class="min-w-0 flex-1 truncate">{display.label}</span>
+
+					{#if permissionsStore.hasTool(entry.key)}
+						<span class="text-body-sm text-muted-foreground">
+							{TOOL_SETTINGS_TEXT.ALWAYS_ALLOWED}
+						</span>
+					{/if}
+
+					{#snippet trailing()}
+						{@render toolSwitch(entry, display.label)}
+					{/snippet}
+				</InsetListSplitRow>
+			{/if}
 		{/each}
 	</InsetList>
 {:else if view.id === SettingsSheetPage.TOOL && currentTool}

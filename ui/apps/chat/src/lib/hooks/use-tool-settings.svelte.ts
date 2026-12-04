@@ -4,6 +4,7 @@ import {
 	SETTINGS_KEYS,
 	TOOL_CALL_SHOWN_ARG_NONE,
 	TOOL_ENVIRONMENT_UI,
+	TOOL_GROUP_LABELS,
 	TOOL_SETTINGS_TEXT,
 	TOOL_SHOWN_ARG_PICK,
 	TOOL_SOURCE_ENVIRONMENT
@@ -81,11 +82,30 @@ export function useToolSettings() {
 		];
 	});
 
+	// on only while every group it stands for is: the Built-in tools read off while the Computer
+	// is, so their switch turns it back on rather than off
 	function isGroupChecked(group: ToolSettingsGroup): boolean {
-		return group.members.some((member) => conversationsStore.preferences.isGroupChecked(member));
+		return group.members.every((member) => conversationsStore.preferences.isGroupChecked(member));
+	}
+
+	/**
+	 * What holds a tool off, when a switch above its own does: its category (the Computer, the
+	 * browser) or its MCP server. Undefined while nothing does.
+	 */
+	function blockedBy(entry: ToolEntry): string | undefined {
+		const preferences = conversationsStore.preferences;
+
+		if (!preferences.isToolParentDisabled(entry)) return undefined;
+
+		const category = (TOOL_GROUP_LABELS as Partial<Record<string, string>>)[entry.source];
+
+		if (!preferences.isCategoryEnabled(entry.source) && category) return category;
+
+		return entry.serverName ?? category;
 	}
 
 	return {
+		blockedBy,
 		get groups() {
 			return groups;
 		},
