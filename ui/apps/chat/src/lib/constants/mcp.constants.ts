@@ -21,18 +21,10 @@ export const MCP_ALLOWED_ICON_MIME_TYPES = new Set([
 	MimeTypeImage.ICO_MICROSOFT
 ]);
 
-/**
- * MCP specification version this client targets.
- * Update when the upstream MCP spec introduces a new stable version:
- * https://spec.modelcontextprotocol.io/
- */
-export const MCP_PROTOCOL_VERSION = '2025-06-18';
-
 export const DEFAULT_MCP_CONFIG = {
 	capabilities: { tools: { listChanged: true } } as ClientCapabilities,
 	clientInfo: { name: MCP_CLIENT_NAME, version: DEFAULT_CLIENT_VERSION } as Implementation,
 	connectionTimeoutMs: 10_000, // 10 seconds for connection establishment
-	protocolVersion: MCP_PROTOCOL_VERSION,
 	requestTimeoutSeconds: 300 // 5 minutes for long-running tools
 } as const;
 
@@ -81,6 +73,10 @@ export const MCP_TRANSPORT_ICONS: Record<MCPTransportType, Component> = {
 	[MCPTransportType.STREAMABLE_HTTP]: Globe,
 	[MCPTransportType.WEBSOCKET]: Zap
 };
+
+/** Why Enable MCP is on and read-only: llama-server runs MCP servers of its own. */
+export const ENABLE_MCP_SERVER_RUNS_NOTE =
+	'On while llama-server runs MCP servers from its --mcp-servers-config.';
 
 /**
  * The surface an MCP server's card sits on: a card of its own in Settings, and on a phone, where

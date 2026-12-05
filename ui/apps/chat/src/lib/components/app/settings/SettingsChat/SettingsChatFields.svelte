@@ -17,6 +17,7 @@
 		SETTINGS_KEYS
 	} from '#lib/constants/index.ts';
 	import { SettingsFieldType } from '#lib/enums/settings.enums.ts';
+	import { extensions } from '#lib/extensions/index.ts';
 	import { useSettingsFieldDefaults } from '#lib/hooks/use-settings-field-defaults.svelte.ts';
 	import { settingsStore } from '#lib/stores/index.ts';
 	import { normalizeFloatingPoint } from '#lib/utils/precision.ts';
@@ -33,9 +34,14 @@
 
 	const fieldDefaults = useSettingsFieldDefaults(() => localConfig);
 	let currentModelParams = $derived(fieldDefaults.serverDefaults);
+
+	// a field that belongs to an extension shows only while that extension is on
+	let visibleFields = $derived(
+		fields.filter((field) => !field.extension || extensions.isActive(field.extension))
+	);
 </script>
 
-{#each fields as field (field.key)}
+{#each visibleFields as field (field.key)}
 	{#if !field.dependsOn || Boolean(localConfig[field.dependsOn])}
 		<div class={field.dependsOn ? 'space-y-2 pl-6' : 'space-y-2'}>
 			{#if field.type === SettingsFieldType.INPUT}
@@ -301,7 +307,7 @@
 					</div>
 
 					<Switch
-						checked={Boolean(localConfig[field.key])}
+						checked={fieldDefaults.isForcedOn(field) || Boolean(localConfig[field.key])}
 						disabled={fieldDefaults.isLocked(field)}
 						id={field.key}
 						onCheckedChange={(checked) => onConfigChange(field.key, checked)}
