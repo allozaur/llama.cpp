@@ -85,7 +85,8 @@ export {
 	ModelGroupKind,
 	ModelRowDownloadState,
 	ModelsTableGroupKind,
-	ModelsTableSortKey
+	ModelsTableSortKey,
+	ModelsViewMode
 } from './model.enums';
 
 export {

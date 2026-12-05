@@ -766,7 +766,7 @@ export class HuggingFaceService {
 	 * server's /v1/models reports and the org avatars stay hidden.
 	 */
 	static isEnabled(): boolean {
-		return settingsStore.config[SETTINGS_KEYS.USE_HUGGING_FACE_HUB] ?? false;
+		return isHuggingFaceHubOn();
 	}
 
 	/**

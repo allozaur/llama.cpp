@@ -25,14 +25,6 @@
 
 <Story args={{ initialSection: SETTINGS_SECTIONS.EXTENSIONS.slug, open: true }} name="Extensions" />
 
-<Story
-	args={{ initialSection: SETTINGS_SECTIONS.IMPORT_EXPORT.slug, open: true }}
-	name="Import/Export"
-/>
-
-<Story
-	args={{ initialSection: SETTINGS_SECTIONS.SAMPLING_PENALTIES.slug, open: true }}
-	name="Sampling & Penalties"
-/>
+<Story args={{ initialSection: SETTINGS_SECTIONS.IMPORT_EXPORT.slug, open: true }} name="Data" />
 
 <Story args={{ initialSection: SETTINGS_SECTIONS.DEVELOPER.slug, open: true }} name="Developer" />

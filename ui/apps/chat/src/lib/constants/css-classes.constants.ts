@@ -61,6 +61,15 @@ export const MODELS_SELECTOR_FAMILY_HEADING_CLASS =
 /** Column grid shared by every row of the models manager table. Below md the context,
  *  status and actions columns are dropped, so a phone gives the whole width to the
  *  model id and floats the row's last cell at the row's end. */
+/** Grid of model cards: three columns on a wide screen, two on a tablet, one on a phone. */
+export const MODEL_CARD_GRID_CLASS = 'grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3';
+
+/** Row of facts in a model card's footer. */
+export const MODEL_CARD_STATS_CLASS = 'flex min-w-0 items-center gap-3';
+
+/** Width of a model card in a horizontal carousel. */
+export const MODEL_CARD_CAROUSEL_CLASS = 'w-80 shrink-0 snap-start';
+
 export const MODEL_ROW_GRID_CLASS =
 	'grid grid-cols-[minmax(0,1fr)] items-center gap-3 md:grid-cols-[minmax(0,1fr)_11rem_3rem_4.5rem] md:gap-4';
 
