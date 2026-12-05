@@ -193,8 +193,16 @@
 	<span class="flex min-w-0 items-center gap-1.5 max-md:gap-2 {wrap || stackId ? 'flex-wrap' : ''}">
 		{#if tooltip}
 			<Tooltip.Root>
-				<Tooltip.Trigger class="flex min-w-0 items-center gap-1.5">
-					{@render nameAndBadges()}
+				<!-- a span, not a button: the id sits in rows that are already one control (a selector
+				     option), where a button would nest and add a stop to the tab order -->
+				<Tooltip.Trigger>
+					{#snippet child({ props })}
+						<!-- the trigger's props carry a tab stop; the -1 after them takes it back out -->
+						<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+						<span {...props} class="flex min-w-0 items-center gap-1.5" tabindex={-1}>
+							{@render nameAndBadges()}
+						</span>
+					{/snippet}
 				</Tooltip.Trigger>
 
 				<Tooltip.Content>

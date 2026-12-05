@@ -863,7 +863,13 @@ export class ModelStatusManager {
 	}
 
 	private async runStatusReader(signal: AbortSignal): Promise<void> {
-		await ModelsService.watchModelEvents(signal, (event) => this.applyStatusEvent(event));
+		// the feed drops when the server goes down: ask it at once rather than at the next tick of
+		// the server watch, so a restart shows as soon as it is back
+		await ModelsService.watchModelEvents(
+			signal,
+			(event) => this.applyStatusEvent(event),
+			() => void serverStore.check()
+		);
 	}
 
 	private setPausedDownload(repoWithTag: string, progress: ModelDownloadProgress | null): void {

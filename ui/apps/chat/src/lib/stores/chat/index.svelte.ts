@@ -13,6 +13,7 @@ import {
 	COMPACTION,
 	CWD_CLEARED_TEXT,
 	REASONING_EFFORT_TOKENS,
+	SETTINGS_KEYS,
 	SYSTEM_MESSAGE_PLACEHOLDER,
 	TITLE_GENERATION
 } from '#lib/constants/index.ts';
@@ -49,9 +50,11 @@ import type {
 	DatabaseMessageExtra,
 	ErrorDialogState
 } from '#lib/types/index.ts';
+import { worktreeBranch } from '#lib/utils/git-worktree.ts';
 import {
 	canCompactMessages,
 	compactionCut,
+	contextPercentOf,
 	filterByLeafNodeId,
 	findMessageById,
 	formatCwdMessage,
@@ -59,7 +62,9 @@ import {
 	getConversationModel,
 	isAbortError,
 	normalizeModelName,
-	sliceAtLastCompaction
+	shouldAutoCompact,
+	sliceAtLastCompaction,
+	toolCwdOf
 } from '#lib/utils/index.ts';
 import { SvelteMap } from 'svelte/reactivity';
 
@@ -175,74 +180,16 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 		return message;
 	}
 	async addSystemPrompt(draft?: { message: string; files: ChatUploadedFile[] }): Promise<void> {
-		let activeConv = conversationsStore.activeConversation;
-
-		if (!activeConv) {
+		if (!conversationsStore.activeConversation) {
 			await conversationsStore.createConversation(undefined, draft);
-			activeConv = conversationsStore.activeConversation;
 		}
 
-		if (!activeConv) return;
+		const id = await this.ensureSystemMessage(SYSTEM_MESSAGE_PLACEHOLDER);
 
-		try {
-			const allMessages = await conversationsStore.getConversationMessages(activeConv.id);
-			const rootMessage = allMessages.find((m) => m.type === 'root' && m.parent === null);
-			const rootId = rootMessage
-				? rootMessage.id
-				: await DatabaseService.createRootMessage(activeConv.id);
-			const existingSystemMessage = allMessages.find(
-				(m) => m.role === MessageRole.SYSTEM && m.parent === rootId
-			);
-
-			if (existingSystemMessage) {
-				this.pendingEditMessageId = existingSystemMessage.id;
-
-				if (!conversationsStore.activeMessages.some((m) => m.id === existingSystemMessage.id))
-					conversationsStore.activeMessages.unshift(existingSystemMessage);
-
-				return;
-			}
-
-			const am = conversationsStore.activeMessages;
-			const firstActiveMessage = am.find((m) => m.parent === rootId);
-			const systemMessage = await DatabaseService.createSystemMessage(
-				activeConv.id,
-				SYSTEM_MESSAGE_PLACEHOLDER,
-				rootId
-			);
-
-			if (firstActiveMessage) {
-				await DatabaseService.updateMessage(firstActiveMessage.id, {
-					parent: systemMessage.id
-				});
-				await DatabaseService.updateMessage(systemMessage.id, {
-					children: [firstActiveMessage.id]
-				});
-				const updatedRootChildren = rootMessage
-					? rootMessage.children.filter((id: string) => id !== firstActiveMessage.id)
-					: [];
-
-				await DatabaseService.updateMessage(rootId, {
-					children: [
-						...updatedRootChildren.filter((id: string) => id !== systemMessage.id),
-						systemMessage.id
-					]
-				});
-				const firstMsgIndex = conversationsStore.findMessageIndex(firstActiveMessage.id);
-
-				if (firstMsgIndex !== -1)
-					conversationsStore.updateMessageAtIndex(firstMsgIndex, {
-						parent: systemMessage.id
-					});
-			}
-
-			conversationsStore.activeMessages.unshift(systemMessage);
-			this.pendingEditMessageId = systemMessage.id;
-			conversationsStore.updateConversationTimestamp();
-		} catch (error) {
-			console.error('Failed to add system prompt:', error);
-		}
+		// the message opens in its editor in the chat
+		if (id) this.pendingEditMessageId = id;
 	}
+
 	cancelPreEncode(): void {
 		if (this.preEncodeAbortController) {
 			this.preEncodeAbortController.abort();
@@ -256,7 +203,6 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 	canCompact(messages: DatabaseMessage[]): boolean {
 		return canCompactMessages(messages, this.compactionPreserve());
 	}
-
 	/**
 	 * Resets the loading, streaming and processing state for a conversation
 	 * after a generation ends or errors. Shared by the flows' exit paths.
@@ -278,6 +224,7 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 
 		this.chatStreamingStates.delete(convId);
 	}
+
 	clearEditMode(): void {
 		this.isEditModeActive = false;
 		this.addFilesHandler = null;
@@ -285,7 +232,6 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 	clearPendingEditMessageId(): void {
 		this.pendingEditMessageId = null;
 	}
-
 	clearPendingMessage(convId: string): void {
 		this.pendingMessages.delete(convId);
 	}
@@ -620,6 +566,9 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 	 * tool messages without a preceding tool call.
 	 */
 	async recordCwdChange(cwd: string | null): Promise<void> {
+		// the note is for an agent's tools, which a server without `--agent` does not run
+		if (!agenticMode.fromServer) return;
+
 		const content = cwd
 			? formatCwdMessage(cwd, await toolsStore.resolveServerHome())
 			: CWD_CLEARED_TEXT;
@@ -763,11 +712,8 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 			return;
 		}
 
-		await this.addSystemPrompt();
-
-		const id = this.pendingEditMessageId;
-
-		this.pendingEditMessageId = null;
+		// written here, not in the chat: the message does not open in its editor there
+		const id = await this.ensureSystemMessage(content);
 
 		if (!id) return;
 
@@ -853,10 +799,18 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 				// chat history before the first user message, so the model sees
 				// it on its first turn. createConversation() has already threaded
 				// the pending pick onto the conversation.
-				if (currentConv.cwd) {
+				// only an agent session works in a folder: a chat without `--agent` is told of none
+				if (currentConv.cwd && agenticMode.fromServer) {
 					const cwdMessage = await this.addMessage(
 						MessageRole.USER,
-						formatCwdMessage(currentConv.cwd, await toolsStore.resolveServerHome()),
+						formatCwdMessage(
+							toolCwdOf(currentConv) ?? currentConv.cwd,
+							await toolsStore.resolveServerHome(),
+							// in a worktree of its own, the model is told whose it is and on which branch
+							currentConv.worktree
+								? { branch: worktreeBranch(currentConv.id), repo: currentConv.cwd }
+								: undefined
+						),
 						MessageType.TEXT,
 						sysOrRootId,
 						undefined,
@@ -915,6 +869,7 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 			});
 		}
 	}
+
 	setChatLoading(convId: string, loading: boolean): void {
 		if (loading) {
 			this.activity.markLocal(convId);
@@ -923,7 +878,6 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 			this.setChatReasoning(convId, false);
 		}
 	}
-
 	setChatReasoning(convId: string, reasoning: boolean): void {
 		if (reasoning) this.chatReasoningStates.set(convId, true);
 		else this.chatReasoningStates.delete(convId);
@@ -1320,6 +1274,9 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 					await this.generateTitleWithLLM(firstUserMessageContent, streamedContent, convId);
 				}
 
+				// the run filled its budget of the context: summarize it before the next turn reads it
+				if (!agenticResult.error) await this.autoCompactAfterRun(convId);
+
 				// Check if there's a pending steering message to re-send
 				const pending = agenticStore.consumePendingSteeringMessage(convId);
 
@@ -1450,9 +1407,106 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 		}
 	}
 
+	/**
+	 * What the end of an agentic run does about the context: with auto-compact on and the
+	 * conversation past its budget of the model's window, what the run just answered is summarized
+	 * into a compaction node, so the next turn starts from the summary. Only a run that ended on
+	 * its own terms is compacted - a stopped or failed one leaves the branch as it was shown - and
+	 * only the conversation on screen, which is the one compaction works on.
+	 */
+	private async autoCompactAfterRun(convId: string): Promise<void> {
+		if (settingsStore.config[SETTINGS_KEYS.AGENTIC_AUTO_COMPACT] !== true) return;
+
+		if (conversationsStore.activeConversation?.id !== convId) return;
+
+		const messages = [...conversationsStore.activeMessages];
+		const model = modelsStore.activeModelId;
+		const percent = contextPercentOf(
+			messages,
+			model ? modelsStore.props.getModelContextSize(model) : null
+		);
+		const budget = Number(settingsStore.config[SETTINGS_KEYS.AGENTIC_AUTO_COMPACT_BUDGET_PERCENT]);
+
+		if (!shouldAutoCompact(percent, budget)) return;
+
+		if (!this.canCompact(messages)) return;
+
+		await this.compactConversation();
+	}
+
 	/** The steps a compaction keeps as written, as the settings set them. */
 	private compactionPreserve(): number {
 		return Number(settingsStore.config.compactionPreservedSteps);
+	}
+
+	/**
+	 * The id of the active conversation's system message, written with that content first when it
+	 * has none: put between the root and the first message, which becomes its child.
+	 */
+	private async ensureSystemMessage(content: string): Promise<string | null> {
+		const activeConv = conversationsStore.activeConversation;
+
+		if (!activeConv) return null;
+
+		try {
+			const allMessages = await conversationsStore.getConversationMessages(activeConv.id);
+			const rootMessage = allMessages.find((m) => m.type === 'root' && m.parent === null);
+			const rootId = rootMessage
+				? rootMessage.id
+				: await DatabaseService.createRootMessage(activeConv.id);
+			const existingSystemMessage = allMessages.find(
+				(m) => m.role === MessageRole.SYSTEM && m.parent === rootId
+			);
+
+			if (existingSystemMessage) {
+				if (!conversationsStore.activeMessages.some((m) => m.id === existingSystemMessage.id))
+					conversationsStore.activeMessages.unshift(existingSystemMessage);
+
+				return existingSystemMessage.id;
+			}
+
+			const am = conversationsStore.activeMessages;
+			const firstActiveMessage = am.find((m) => m.parent === rootId);
+			const systemMessage = await DatabaseService.createSystemMessage(
+				activeConv.id,
+				content,
+				rootId
+			);
+
+			if (firstActiveMessage) {
+				await DatabaseService.updateMessage(firstActiveMessage.id, {
+					parent: systemMessage.id
+				});
+				await DatabaseService.updateMessage(systemMessage.id, {
+					children: [firstActiveMessage.id]
+				});
+				const updatedRootChildren = rootMessage
+					? rootMessage.children.filter((id: string) => id !== firstActiveMessage.id)
+					: [];
+
+				await DatabaseService.updateMessage(rootId, {
+					children: [
+						...updatedRootChildren.filter((id: string) => id !== systemMessage.id),
+						systemMessage.id
+					]
+				});
+				const firstMsgIndex = conversationsStore.findMessageIndex(firstActiveMessage.id);
+
+				if (firstMsgIndex !== -1)
+					conversationsStore.updateMessageAtIndex(firstMsgIndex, {
+						parent: systemMessage.id
+					});
+			}
+
+			conversationsStore.activeMessages.unshift(systemMessage);
+			conversationsStore.updateConversationTimestamp();
+
+			return systemMessage.id;
+		} catch (error) {
+			console.error('Failed to add system prompt:', error);
+
+			return null;
+		}
 	}
 
 	private async generateTitleWithLLM(
@@ -1524,7 +1578,8 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 		const branchPath = [...filterByLeafNodeId(allMessages, leafId, false)];
 		const request = await agenticStore.requestFor(
 			await ChatService.normalizeMessagesForApi(sliceAtLastCompaction(branchPath), model),
-			this.toolPolicy()
+			this.toolPolicy(),
+			model
 		);
 
 		return ChatService.preEncode(
@@ -1690,7 +1745,8 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 			// reuses the prefix it cached and only the instruction is new.
 			const request = await agenticStore.requestFor(
 				await ChatService.normalizeMessagesForApi(source.slice(0, cut), effectiveModel),
-				this.toolPolicy()
+				this.toolPolicy(),
+				effectiveModel
 			);
 			const configValue = settingsStore.config;
 			const compactionPrompt =

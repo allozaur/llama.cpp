@@ -18,12 +18,20 @@ import ListRestart from '@lucide/svelte/icons/list-restart';
 import Mic from '@lucide/svelte/icons/mic';
 import Monitor from '@lucide/svelte/icons/monitor';
 import Moon from '@lucide/svelte/icons/moon';
+import Package from '@lucide/svelte/icons/package';
+import PackageSearch from '@lucide/svelte/icons/package-search';
 import PencilRuler from '@lucide/svelte/icons/pencil-ruler';
 import SlidersVertical from '@lucide/svelte/icons/sliders-vertical';
+import Sparkles from '@lucide/svelte/icons/sparkles';
 import Sun from '@lucide/svelte/icons/sun';
 import TextCursorInput from '@lucide/svelte/icons/text-cursor-input';
 import McpLogo from '#lib/components/app/misc/McpLogo.svelte';
-import { SettingsPlatform, SyncableParameterType, VoiceInputMode } from '#lib/enums/index.ts';
+import {
+	SettingsPlatform,
+	SyncableParameterType,
+	ToolLoadingMode,
+	VoiceInputMode
+} from '#lib/enums/index.ts';
 import { SettingsFieldType } from '#lib/enums/settings.enums.ts';
 import { ColorMode } from '#lib/enums/ui.enums.ts';
 import type {
@@ -368,26 +376,18 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				type: SettingsFieldType.CHECKBOX
 			},
 			{
-				defaultValue: true,
-				help: 'On desktop, keep a one-line message on the same row as the + button, the model selector and the send button. A second line, or a line too long for the row, brings back the two-row form.',
-				key: SETTINGS_KEYS.SINGLE_ROW_CHAT_FORM,
-				label: 'Single-row chat form for short messages',
-				platform: SettingsPlatform.DESKTOP,
+				defaultValue: false,
+				help: 'Show a second line under each chat in the sidebar: the beginning of its last reply, and the folder it works in.',
+				key: SETTINGS_KEYS.SHOW_SIDEBAR_ROW_DETAILS,
+				label: 'Show last reply and folder in the sidebar',
 				type: SettingsFieldType.CHECKBOX
 			},
 			{
-				defaultValue: false,
-				help: 'Always keep the sidebar visible on desktop instead of auto-hiding it.',
-				key: SETTINGS_KEYS.ALWAYS_SHOW_SIDEBAR_ON_DESKTOP,
-				label: 'Always show sidebar on desktop',
-				platform: SettingsPlatform.DESKTOP,
-				type: SettingsFieldType.CHECKBOX
-			},
-			{
-				defaultValue: false,
-				help: 'Show open chats as browser-style tabs above the conversation, one per open chat. When disabled, only one chat is shown at a time.',
-				key: SETTINGS_KEYS.CONVERSATION_TABS,
-				label: 'Conversation tabs',
+				// unset until chosen: on where llama-server offers its agent features, off otherwise
+				defaultValue: undefined,
+				help: 'Show open chats as browser-style tabs above the conversation, one per open chat. When disabled, only one chat is shown at a time. On by default in agent mode.',
+				key: SETTINGS_KEYS.SESSION_TABS,
+				label: 'Session tabs',
 				platform: SettingsPlatform.DESKTOP,
 				type: SettingsFieldType.CHECKBOX
 			},
@@ -416,14 +416,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 			},
 			{
 				defaultValue: false,
-				help: 'Show the modality and capability icons (vision, audio, reasoning, tools) on the models selector rows.',
-				key: SETTINGS_KEYS.SHOW_MODEL_CAPABILITIES_IN_SELECTOR,
-				label: 'Show model modalities & capabilities in models selector',
-				type: SettingsFieldType.CHECKBOX
-			},
-			{
-				defaultValue: false,
-				help: 'Keep the quantization and draft badges (e.g. Q8_0, MTP) on the model shown in the selector button. Off keeps the button to the model name alone; the badges stay in the list.',
+				help: 'Keep the draft badges (e.g. MTP) on the model shown in the selector button. Off keeps them to the list.',
 				key: SETTINGS_KEYS.SHOW_MODEL_BADGES_IN_SELECTOR,
 				label: 'Show draft badges in the models selector button',
 				lockedBy: SETTINGS_KEYS.SHOW_RAW_MODEL_NAMES,
@@ -589,6 +582,36 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 	{
 		icon: ListRestart,
 		settings: [
+			{
+				defaultValue: false,
+				help: 'When an agentic run ends with the conversation past the budget below, summarize what it just answered, so the next turn reads a summary rather than the whole exchange.',
+				key: SETTINGS_KEYS.AGENTIC_AUTO_COMPACT,
+				label: 'Compact automatically after a run',
+				type: SettingsFieldType.CHECKBOX
+			},
+			{
+				defaultValue: COMPACTION.DEFAULT_BUDGET_PERCENT,
+				help: 'The percentage of the model context the conversation may hold when an agentic run ends. Past it the run is compacted; below it nothing is summarized.',
+				isPositiveInteger: true,
+				key: SETTINGS_KEYS.AGENTIC_AUTO_COMPACT_BUDGET_PERCENT,
+				label: 'Auto-compact context budget (%)',
+				max: 100,
+				min: 1,
+				placeholder: `${COMPACTION.DEFAULT_BUDGET_PERCENT}`,
+				type: SettingsFieldType.INPUT
+			},
+			{
+				defaultValue: ToolLoadingMode.AUTO,
+				help: 'When the model gets the definitions of its tools. On demand, it starts with a short catalog of every tool and loads the ones it needs, which keeps the context for the conversation. Automatic does so once the definitions would take a tenth of the context, and sends them all otherwise.',
+				key: SETTINGS_KEYS.TOOL_LOADING,
+				label: 'Tool loading',
+				options: [
+					{ icon: Sparkles, label: 'Automatic', value: ToolLoadingMode.AUTO },
+					{ icon: PackageSearch, label: 'On demand', value: ToolLoadingMode.ON_DEMAND },
+					{ icon: Package, label: 'All up front', value: ToolLoadingMode.UP_FRONT }
+				],
+				type: SettingsFieldType.SELECT
+			},
 			{
 				defaultValue: DEFAULT_AGENTIC_CONFIG.maxTurns,
 				help: 'Maximum number of tool execution cycles before stopping (prevents infinite loops).',

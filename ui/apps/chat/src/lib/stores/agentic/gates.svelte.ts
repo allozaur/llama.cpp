@@ -9,6 +9,7 @@
 
 import { ToolPermissionDecision } from '#lib/enums/index.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
+import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
 import { permissionsStore } from '#lib/stores/permissions.svelte.ts';
 import { toolsStore } from '#lib/stores/tools.svelte.ts';
 import type {
@@ -137,7 +138,12 @@ export class AgenticGates {
 	): Promise<ToolPermissionDecision> {
 		const permissionKey = toolsStore.getPermissionKey(toolName);
 
-		if (permissionKey && permissionsStore.hasTool(permissionKey)) {
+		if (
+			permissionsStore.runsWithoutAsking(
+				permissionKey,
+				conversationsStore.preferences.permissionMode()
+			)
+		) {
 			return ToolPermissionDecision.ONCE;
 		}
 

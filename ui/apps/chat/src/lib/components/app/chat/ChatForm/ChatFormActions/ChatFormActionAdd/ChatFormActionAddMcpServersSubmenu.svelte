@@ -1,4 +1,9 @@
+<!--
+	The + menu's MCP servers row and the list it opens: a switch per MCP server. It is put in the side
+	panel from the panel's own right-click menu, not dragged out of here.
+-->
 <script lang="ts">
+	import ChatFormActionAddMcpServerLabel from './ChatFormActionAddMcpServerLabel.svelte';
 	import * as DropdownMenu from '@ggml-org/llama-ui/ui/dropdown-menu';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
 	import { McpLogo } from '#lib/components/app/misc/index.ts';
@@ -8,7 +13,7 @@
 		SETTINGS_SECTION_SLUGS
 	} from '#lib/constants/index.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
-	import { toolsStore, uiStore } from '#lib/stores/index.ts';
+	import { uiStore } from '#lib/stores/index.ts';
 
 	const toolsPanel = useToolsPanel();
 
@@ -46,23 +51,7 @@
 						toolsPanel.toggleGroupByKey(group.key);
 					}}
 				>
-					{@const GroupIdentity = toolsStore.getGroupIdentity(group)}
-					{@const favicon = toolsStore.getGroupIcon(group)}
-
-					{#if GroupIdentity && group.serverId}
-						<!-- the identity draws the logo and the name itself -->
-						<span class="flex min-w-0 flex-1">
-							<GroupIdentity groupId={group.serverId} label={group.label} />
-						</span>
-					{:else}
-						{#if favicon}
-							<img alt="" class="{ICON_CLASS_DEFAULT} shrink-0 rounded-sm" src={favicon} />
-						{:else}
-							<Blocks class="{ICON_CLASS_DEFAULT} shrink-0" />
-						{/if}
-
-						<span class="min-w-0 flex-1 truncate">{group.label}</span>
-					{/if}
+					<ChatFormActionAddMcpServerLabel {group} label={group.label} />
 
 					<Switch
 						checked={toolsPanel.isGroupChecked(group)}
@@ -80,13 +69,7 @@
 						void group.enable();
 					}}
 				>
-					{#if group.icon}
-						<img alt="" class="{ICON_CLASS_DEFAULT} shrink-0 rounded-sm" src={group.icon} />
-					{:else}
-						<Blocks class="{ICON_CLASS_DEFAULT} shrink-0" />
-					{/if}
-
-					<span class="min-w-0 flex-1 truncate">{group.label}</span>
+					<ChatFormActionAddMcpServerLabel icon={group.icon} label={group.label} />
 
 					<Switch checked={false} class="pointer-events-none" tabindex={-1} />
 				</DropdownMenu.Item>

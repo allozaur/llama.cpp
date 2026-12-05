@@ -14,6 +14,7 @@ export const STORAGE_APP_NAME_DEPRECATED = 'LlamaCppWebui';
 /** @deprecated Deprecated IndexedDB name — will be removed after all users have migrated */
 export const DB_APP_NAME_DEPRECATED = 'LlamacppWebui';
 
+export const TOOL_PERMISSION_MODE_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.toolPermissionMode`;
 export const ALWAYS_ALLOWED_TOOLS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.alwaysAllowedTools`;
 
 export const CONFIG_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.config`;
@@ -38,13 +39,23 @@ export const RECENT_MODELS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.recentModels`
 /** Model ids kept out of the selector, backend-qualified. */
 export const HIDDEN_MODELS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.hiddenModels`;
 export const REASONING_EFFORT_DEFAULT_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.reasoningEffortDefault`;
+/** The working directory last picked on the new-chat screen, which the next new chat starts in. */
+export const NEW_CHAT_CWD_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.newChatCwd`;
 /** Sidebar conversation sections the user folded. */
 /** Order the user gave the sidebar's sections by dragging their headings. */
 export const SIDEBAR_SECTION_ORDER_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.sidebarSectionOrder`;
 export const SIDEBAR_COLLAPSED_SECTIONS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.sidebarCollapsedSections`;
-export const CONVERSATION_TABS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.conversationTabs`;
+export const SESSION_TABS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.sessionTabs`;
 export const SIDEBAR_EXPANDED_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.sidebarExpanded`;
 export const SIDEBAR_WIDTH_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.sidebarWidth`;
+/** The panels the user docked in the chat screen's side panel. */
+export const CHAT_SIDE_PANEL_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.chatSidePanel`;
+export const CHAT_SIDE_PANEL_WIDTH_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.chatSidePanelWidth`;
+/** The side panel's cards of each session, by its id. */
+export const CHAT_SIDE_PANEL_LAYOUTS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.chatSidePanelLayouts`;
+/** The sessions whose side panel is closed, its cards kept for when it opens again. */
+export const CHAT_SIDE_PANEL_CLOSED_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.chatSidePanelClosed`;
+export const CHAT_SIDE_PANEL_COLLAPSED_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.chatSidePanelCollapsed`;
 export const USER_OVERRIDES_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.userOverrides`;
 export const DISMISSED_RECOMMENDED_MCP_SERVERS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.dismissedRecommendedMcpServers`;
 

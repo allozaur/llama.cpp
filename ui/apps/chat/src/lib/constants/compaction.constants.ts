@@ -5,6 +5,9 @@ const SUMMARY_PLACEHOLDER = '{{SUMMARY}}';
 
 export const COMPACTION = {
 	CONTEXT_TEMPLATE: `This conversation was compacted. Summary of the earlier exchange:\n\n${SUMMARY_PLACEHOLDER}`,
+	// Share of the model's context an agentic run may leave filled before the run is
+	// compacted on its own. A setting, this is where its default lives.
+	DEFAULT_BUDGET_PERCENT: 80,
 	// Steps a compaction keeps as written: a user message, or an assistant
 	// message with its tool results.
 	DEFAULT_PRESERVED_STEPS: 10,
@@ -19,3 +22,9 @@ export const COMPACTION = {
 	STREAM_ID_PREFIX: `compact${CONVERSATION_ID_SEPARATOR}`,
 	SUMMARY_PLACEHOLDER
 } as const;
+
+/** The switch on the docked context card for the Compact automatically after a run setting. */
+export const AUTO_COMPACT_LABEL = 'Auto-compact';
+/** When it acts, beside the switch: the budget the setting next to it holds. */
+export const AUTO_COMPACT_HINT = (budgetPercent: number): string =>
+	`after a run past ${budgetPercent}%`;

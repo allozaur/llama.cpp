@@ -104,6 +104,8 @@ export {
 } from './settings.enums';
 
 export {
+	ChatFormMovePhase,
+	ChatSidePanel,
 	ColorLevel,
 	ColorMode,
 	HtmlInputType,
@@ -131,7 +133,10 @@ export {
 	ToolEnvironment,
 	ToolSource,
 	ToolPermissionDecision,
-	ToolResponseField
+	ToolLoadingMode,
+	ToolPermissionMode,
+	ToolResponseField,
+	WorktreeRemoval
 } from './tools.enums';
 
 export { SplashOrientation } from './splash.enums';

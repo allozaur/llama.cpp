@@ -9,6 +9,7 @@
 		ChatScreenDragOverlay,
 		ChatScreenForm,
 		ChatScreenServerError,
+		ChatScreenSessionUnavailable,
 		ChatScreenStreamResumeStatus,
 		ServerLoadingSplash
 	} from '#lib/components/app/index.ts';
@@ -21,11 +22,15 @@
 		CHAT_FORM_MOVE_OUT_EASING,
 		CHAT_FORM_MOVE_OUT_FADE_END,
 		CHAT_FORM_MOVE_OUT_MS,
+		CHAT_MESSAGES_ENTER_DELAY_MS,
+		CHAT_FORM_MOVE_PAUSE_MS,
 		CHAT_FORM_MOVE_SHIFT_PX,
 		CHAT_FORM_MOVE_TO_BOTTOM_IN_MS,
 		CHAT_FORM_MOVE_TO_BOTTOM_OUT_MS,
+		CHAT_FORM_MOVE_WAIT_MAX_MS,
 		ROUTES
 	} from '#lib/constants/index.ts';
+	import { ChatFormMovePhase } from '#lib/enums/index.ts';
 	import { useChatScreenActiveModel } from '#lib/hooks/use-chat-screen-active-model.svelte.ts';
 	import { useChatScreenDragAndDrop } from '#lib/hooks/use-chat-screen-drag-and-drop.svelte.ts';
 	import { useChatScreenFileUpload } from '#lib/hooks/use-chat-screen-file-upload.svelte.ts';
@@ -40,6 +45,7 @@
 		settingsStore,
 		uiStore
 	} from '#lib/stores/index.ts';
+	import type { DatabaseMessage } from '#lib/types/index.ts';
 	import { parseFilesToMessageExtras } from '#lib/utils/browser-only.ts';
 	import { disableScrollHandling, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
@@ -63,6 +69,68 @@
 	let isFormLifted = $derived(isFormCentered && !isFormHeldAtBottom);
 	let formWrapper: HTMLElement | undefined = $state();
 	let chatScreenForm: ChatScreenForm | undefined = $state();
+	// leaving a session for the new-chat screen empties the messages at once; the last of them stay
+	// drawn while the chat form fades out, fading with it, and go once it is out of sight. A phone's
+	// form only switches, so there they go at once
+	let heldMessages = $state<DatabaseMessage[] | null>(null);
+	let heldConversationId = $state<string | undefined>(undefined);
+	let lastMessages: DatabaseMessage[] = [];
+	let lastConversationId: string | undefined;
+	let holdTimer: ReturnType<typeof setTimeout> | undefined;
+
+	// the session the messages drawn belong to. Leaving one by the browser's history lets the
+	// session go a moment before its messages: they keep its id meanwhile, so the list is not
+	// drawn anew (fading in again) on its way out
+	let shownConversationId = $state<string | undefined>(undefined);
+
+	$effect.pre(() => {
+		const id = conversationsStore.activeConversation?.id;
+		const hasMessages = conversationsStore.activeMessages.length > 0;
+
+		if (id || !hasMessages) shownConversationId = id;
+	});
+
+	$effect.pre(() => {
+		const messages = conversationsStore.activeMessages;
+
+		// the list empties a moment before the route changes, so the emptying is the sign itself
+		untrack(() => {
+			// a switch to a session whose side panel takes other room swaps them instead: the same
+			const isLeft = messages.length === 0 || (uiStore.isChatSwitchAsked && !heldMessages);
+
+			if (isLeft && messages !== lastMessages && lastMessages.length > 0 && !deviceStore.isMobile) {
+				heldMessages = lastMessages;
+				heldConversationId = lastConversationId;
+				clearTimeout(holdTimer);
+				// a form that does not move after all does not keep them
+				holdTimer = setTimeout(() => (heldMessages = null), CHAT_FORM_MOVE_WAIT_MAX_MS);
+			}
+
+			lastMessages = messages;
+			lastConversationId = conversationsStore.activeConversation?.id ?? lastConversationId;
+		});
+	});
+
+	$effect(() => {
+		const phase = uiStore.chatFormMove;
+
+		if (heldMessages && phase === ChatFormMovePhase.HIDDEN) {
+			clearTimeout(holdTimer);
+			heldMessages = null;
+		}
+	});
+
+	// the messages are out of sight while the chat form leaves its place and while the page changes
+	// its width; they fade back in with the form
+	const isMessagesHidden = $derived(
+		uiStore.isChatSwitchAsked ||
+			uiStore.chatFormMove === ChatFormMovePhase.LEAVING ||
+			uiStore.chatFormMove === ChatFormMovePhase.HIDDEN
+	);
+	// an agent session opened while llama-server runs without `--agent`: there to read only
+	const isSessionUnavailable = $derived(
+		conversationsStore.isUnavailable(conversationsStore.activeConversation)
+	);
 	let activeErrorDialog = $derived(chatStore.errorDialogState);
 	let isServerLoading = $derived(serverStore.loading);
 	let hasPropsError = $derived(!!serverStore.error);
@@ -167,7 +235,12 @@
 	onNavigate((navigation) => {
 		lastScrolledConversationId = null;
 
-		if (navigation.to?.params?.id) disableScrollHandling();
+		// a session scrolls itself once its messages are drawn; one left for the new-chat screen
+		// fades out where it is, not scrolled to the top under the eye, and that screen has nothing
+		// to scroll
+		if (navigation.to?.params?.id || navigation.to?.route.id === ROUTES.START) {
+			disableScrollHandling();
+		}
 	});
 
 	// Lands at the bottom of a conversation the first time its messages render.
@@ -199,16 +272,20 @@
 		if (deviceStore.isMobile) {
 			isFormCentered = isEmpty;
 			isFormHeldAtBottom = false;
+			uiStore.isChatSwitchAsked = false;
 
 			return;
 		}
 
 		isFormMoving = true;
+		uiStore.chatFormMove = ChatFormMovePhase.LEAVING;
 
-		while (formWrapper && isFormCentered !== isEmpty) {
+		while (formWrapper && (isFormCentered !== isEmpty || uiStore.isChatSwitchAsked)) {
 			const toCenter = isEmpty;
 			const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-			const shift = reduceMotion ? 0 : (toCenter ? -1 : 1) * CHAT_FORM_MOVE_SHIFT_PX;
+			// a form that stays where it is (a switch between two sessions) only fades
+			const drifts = !reduceMotion && isFormCentered !== isEmpty;
+			const shift = drifts ? (toCenter ? -1 : 1) * CHAT_FORM_MOVE_SHIFT_PX : 0;
 			const shown = { opacity: 1, transform: 'translateY(0)' };
 			// `transform` moves the form on top of the offset that centers it
 			const leave = formWrapper.animate(
@@ -230,6 +307,17 @@
 
 			await leave.finished.catch(() => {});
 
+			// out of sight, the page may change its width (the side panel comes or goes); the form
+			// waits a moment for that to settle before it fades back in at its new place
+			uiStore.chatFormMove = ChatFormMovePhase.HIDDEN;
+			uiStore.isChatSwitchAsked = false;
+
+			if (!reduceMotion) {
+				await new Promise((resolve) => setTimeout(resolve, CHAT_FORM_MOVE_PAUSE_MS));
+			}
+
+			uiStore.chatFormMove = ChatFormMovePhase.ENTERING;
+
 			isFormCentered = toCenter;
 			await tick();
 			// lay the new position out while the bottom transition is off, so it does not slide
@@ -245,11 +333,13 @@
 
 		isFormCentered = isEmpty;
 		isFormMoving = false;
+		uiStore.chatFormMove = null;
+		uiStore.isChatSwitchAsked = false;
 		isFormHeldAtBottom = false;
 	}
 
 	$effect(() => {
-		if (isEmpty !== isFormCentered) untrack(() => void moveForm());
+		if (isEmpty !== isFormCentered || uiStore.isChatSwitchAsked) untrack(() => void moveForm());
 	});
 
 	function handleErrorDialogOpenChange(open: boolean) {
@@ -324,11 +414,29 @@
 			</div>
 		{/if}
 
-		{#if !isEmpty}
-			<ChatMessages
-				messages={conversationsStore.activeMessages}
-				onMessagesReady={handleMessagesReady}
-			/>
+		{#if !isEmpty || heldMessages}
+			<!-- a session that cannot go on is there to read: dimmed, its actions out of reach. By a
+			     filter, not opacity: the messages fade in by animating their opacity, which would show
+			     them bright until the fade ended; a filter dims the fade itself, from its first frame -->
+			<!-- they also fade with the chat form when it moves (a new chat opened or left): out with
+			     it, hidden while the page changes its width, back in a beat after it -->
+			<div
+				style:--messages-delay="{isMessagesHidden ? 0 : CHAT_MESSAGES_ENTER_DELAY_MS}ms"
+				style:--messages-fade="{isMessagesHidden ? CHAT_FORM_MOVE_OUT_MS : CHAT_FORM_MOVE_IN_MS}ms"
+				style:--messages-opacity={isMessagesHidden ? 0 : isSessionUnavailable ? 0.5 : 1}
+				class={[
+					'contents *:[filter:opacity(var(--messages-opacity))] *:transition-[filter] *:delay-(--messages-delay) *:duration-(--messages-fade)',
+					// the last of the fade is cut where the page changes its width, so no trace of them moves
+					uiStore.chatFormMove === ChatFormMovePhase.HIDDEN && '*:invisible'
+				]}
+				inert={isSessionUnavailable}
+			>
+				<ChatMessages
+					conversationId={heldMessages ? heldConversationId : shownConversationId}
+					messages={heldMessages ?? conversationsStore.activeMessages}
+					onMessagesReady={handleMessagesReady}
+				/>
+			</div>
 		{/if}
 
 		<!-- the scroll anchor that keeps the page at its bottom, see createStickToBottom -->
@@ -373,27 +481,36 @@
 
 			<ChatScreenServerError />
 
+			{#if isSessionUnavailable}
+				<ChatScreenSessionUnavailable />
+			{/if}
+
 			{#if page.params.id}
 				<ChatScreenStreamResumeStatus />
 			{/if}
 
 			<div class="pointer-events-none flex flex-col gap-6 items-center w-full">
-				{#if stick.farFromBottom && page.route.id === ROUTES.CHAT && page.params.id}
+				{#if stick.farFromBottom && (page.route.id === ROUTES.CHAT || page.route.id === ROUTES.SESSION) && page.params.id}
 					<ChatScreenActionScrollDown onclick={() => stick.scrollToBottom('smooth')} />
 				{/if}
 			</div>
 
-			<ChatScreenForm
-				bind:this={chatScreenForm}
-				bind:uploadedFiles={fileUpload.uploadedFiles}
-				class="pointer-events-auto conversation-chat-form"
-				disabled={hasPropsError || chatStore.isEditing()}
-				isLoading={isCurrentConversationLoading}
-				onFileRemove={fileUpload.handleFileRemove}
-				onFileUpload={fileUpload.handleFileUpload}
-				onSend={handleSendMessage}
-				onStop={() => chatStore.stopGeneration()}
-			/>
+			<!-- the form of a session that cannot go on takes nothing, none of its actions either -->
+			<div class="contents" inert={isSessionUnavailable}>
+				<ChatScreenForm
+					bind:this={chatScreenForm}
+					bind:uploadedFiles={fileUpload.uploadedFiles}
+					class="pointer-events-auto conversation-chat-form{isSessionUnavailable
+						? ' opacity-60'
+						: ''}"
+					disabled={hasPropsError || chatStore.isEditing() || isSessionUnavailable}
+					isLoading={isCurrentConversationLoading}
+					onFileRemove={fileUpload.handleFileRemove}
+					onFileUpload={fileUpload.handleFileUpload}
+					onSend={handleSendMessage}
+					onStop={() => chatStore.stopGeneration()}
+				/>
+			</div>
 		</div>
 	</div>
 {/if}

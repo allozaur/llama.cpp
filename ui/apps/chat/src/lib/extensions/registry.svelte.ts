@@ -106,6 +106,11 @@ class ExtensionRegistry {
 		return this._choices.get(id) ?? !manifest.disabledByDefault;
 	}
 
+	/** Whether an extension of that id is known. */
+	isRegistered(id: string): boolean {
+		return this._manifests.some((m) => m.id === id);
+	}
+
 	/** Make an extension known. Its code is not loaded until it is activated. */
 	register(manifest: ExtensionManifest): void {
 		if (this._manifests.some((m) => m.id === manifest.id)) {

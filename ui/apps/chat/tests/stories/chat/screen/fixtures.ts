@@ -255,7 +255,7 @@ export const uploadedMcpPromptError = createUploadedFile(
 
 // Conversations for the tab strip
 
-export const tabConversations: DatabaseConversation[] = [
+export const tabConversations: DatabaseSession[] = [
 	{ currNode: 'm-1', id: 'conv-1', lastModified: Date.now() - 60_000, name: 'Rust borrow checker' },
 	{ currNode: 'm-2', id: 'conv-2', lastModified: Date.now() - 120_000, name: 'Trip to Kyoto' },
 	{ currNode: 'm-3', id: 'conv-3', lastModified: Date.now() - 180_000, name: 'GGUF quantization' },

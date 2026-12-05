@@ -23,8 +23,7 @@
 		BUILT_IN_TOOLS_LABEL,
 		ICON_CLASS_DEFAULT,
 		MODALITY_ICONS,
-		SHEET_SHORT_HEIGHT_CLASS,
-		TOOL_ENVIRONMENT_UI
+		SHEET_SHORT_HEIGHT_CLASS
 	} from '#lib/constants/index.ts';
 	import { getChatFormActionsContext } from '#lib/contexts/index.ts';
 	import {
@@ -32,8 +31,7 @@
 		AttachmentAction,
 		AttachmentItemEnabledWhen,
 		ModelModality,
-		SettingsSheetPage,
-		ToolEnvironment
+		SettingsSheetPage
 	} from '#lib/enums/index.ts';
 	import { useAttachmentMenu } from '#lib/hooks/use-attachment-menu.svelte.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
@@ -71,8 +69,6 @@
 	);
 
 	const chatFormActions = getChatFormActionsContext();
-
-	const ComputerIcon = TOOL_ENVIRONMENT_UI[ToolEnvironment.COMPUTER].icon;
 
 	/**
 	 * The sheet's pages: the root menu, one MCP server group's tools, the tools settings (their
@@ -302,25 +298,17 @@
 		</InsetList>
 	{/if}
 
-	<!-- the machine llama-server runs on, and the folder it works in while it is on: a phone has
-	     no folder chip under the composer -->
-	{#if computerGroup}
+	<!-- the folder the Computer works in while it is on: a phone has no folder chip under the
+	     composer. The Computer itself is on with `--agent`, and switched off in Tools -->
+	{#if computerOn && chatFormActions.onWorkingDirectoryClick}
 		<InsetList>
-			<InsetListRow as="label" icon={ComputerIcon}>
-				<span class="flex-1">{computerGroup.label}</span>
+			<InsetListRow chevron icon={Folder} onclick={openWorkingDirectory}>
+				<span class="shrink-0">{ATTACHMENT_MENU_TEXT.WORKING_DIRECTORY}</span>
 
-				{@render groupSwitch(computerGroup)}
+				<span class="min-w-0 flex-1 truncate text-right text-body-sm text-muted-foreground">
+					{chatFormActions.workingDirectory ?? ATTACHMENT_MENU_TEXT.NONE}
+				</span>
 			</InsetListRow>
-
-			{#if computerOn && chatFormActions.onWorkingDirectoryClick}
-				<InsetListRow chevron icon={Folder} onclick={openWorkingDirectory}>
-					<span class="shrink-0">{ATTACHMENT_MENU_TEXT.WORKING_DIRECTORY}</span>
-
-					<span class="min-w-0 flex-1 truncate text-right text-body-sm text-muted-foreground">
-						{chatFormActions.workingDirectory ?? ATTACHMENT_MENU_TEXT.NONE}
-					</span>
-				</InsetListRow>
-			{/if}
 		</InsetList>
 	{/if}
 

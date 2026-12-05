@@ -9,24 +9,14 @@
 
 	import { parseExecShellCommandMeta } from './parsers/exec-shell-command';
 	import ToolCallBlock from './ToolCallBlock.svelte';
-	import { Button } from '@ggml-org/llama-ui/ui/button';
-	import {
-		AlertTriangle,
-		Check,
-		CircleStop,
-		Loader2,
-		SquareArrowDown,
-		XCircle
-	} from '@lucide/svelte';
+	import { AlertTriangle, Check, CircleStop, Loader2, XCircle } from '@lucide/svelte';
 	import { ChatAttachmentsGalleryImage, ShellPromptLine } from '#lib/components/app/index.ts';
 	import {
-		BACKGROUND_TASK_DETACH_LABEL,
-		BACKGROUND_TASK_DETACH_TITLE,
 		SETTINGS_KEYS,
 		TOOL_RUNTIME_SCROLL_AT_BOTTOM_THRESHOLD_PX
 	} from '#lib/constants/index.ts';
 	import { AgenticSectionType, AttachmentType } from '#lib/enums/index.ts';
-	import { backgroundTasksStore, settingsStore } from '#lib/stores/index.ts';
+	import { settingsStore } from '#lib/stores/index.ts';
 	import type { AgenticSection, DatabaseMessageExtra, ToolResultLine } from '#lib/types/index.ts';
 	import {
 		type ExecShellExitStatus,
@@ -67,27 +57,6 @@
 	// streaming itself. Frozen output (tool done while agent continues)
 	// is not live.
 	const isLive = $derived(isExecuting);
-
-	// a running command can move to the background: its call returns, the command goes on as a
-	// task of the conversation, listed under the chat form
-	const canDetach = $derived(
-		isLive && backgroundTasksStore.execIdOf(section.toolCallId) !== undefined
-	);
-	let detaching = $state(false);
-
-	async function detach(event: MouseEvent) {
-		event.stopPropagation();
-
-		if (!section.toolCallId) return;
-
-		detaching = true;
-
-		try {
-			await backgroundTasksStore.detach(section.toolCallId);
-		} finally {
-			detaching = false;
-		}
-	}
 
 	const isPreResult = $derived(
 		section.type === AgenticSectionType.TOOL_CALL_PENDING ||
@@ -347,23 +316,6 @@
 		</div>
 	{/snippet}
 </ToolCallBlock>
-
-<!-- outside the block, so it shows whether or not the block is open -->
-{#if canDetach}
-	<div class="-mt-1 mb-2 flex">
-		<Button
-			data-detach-command
-			disabled={detaching}
-			onclick={detach}
-			size="xs"
-			title={BACKGROUND_TASK_DETACH_TITLE}
-			variant="secondary"
-		>
-			<SquareArrowDown />
-			{BACKGROUND_TASK_DETACH_LABEL}
-		</Button>
-	</div>
-{/if}
 
 <style>
 	.exec-title-command {

@@ -3,16 +3,17 @@
 	import SidebarNavigationDropZone from './SidebarNavigationDropZone.svelte';
 	import SidebarNavigationGroupSection from './SidebarNavigationGroupSection.svelte';
 	import SidebarNavigationSectionHeading from './SidebarNavigationSectionHeading.svelte';
+	import SidebarNavigationSectionRows from './SidebarNavigationSectionRows.svelte';
 	import SidebarNavigationSelectionBar from './SidebarNavigationSelectionBar.svelte';
-	import SidebarNavigationShowMore from './SidebarNavigationShowMore.svelte';
 	import * as Collapsible from '@ggml-org/llama-ui/ui/collapsible';
 	import { FolderPlus, MoreHorizontal, Pin } from '@lucide/svelte';
 	import { ContextMenuActions, DropdownMenuActions } from '#lib/components/app/index.ts';
 	import {
-		SIDEBAR_ROW_SLIDE_MS,
+		SETTINGS_KEYS,
+		SIDEBAR_LIST_SCROLLER_ATTRIBUTE,
 		SIDEBAR_SECTION_IDS,
 		SIDEBAR_SECTION_PREVIEW_COUNT,
-		SIDEBAR_SHOW_MORE_ROW_CLASS
+		SIDEBAR_SECTION_SLOT_ATTRIBUTE
 	} from '#lib/constants/index.ts';
 	import { SidebarSectionKind } from '#lib/enums/index.ts';
 	import {
@@ -23,13 +24,17 @@
 		uiStore
 	} from '#lib/stores/index.ts';
 	import type { MenuAction } from '#lib/types/index.ts';
-	import { buildConversationTree } from '#lib/utils/index.ts';
+	import {
+		buildConversationTree,
+		fitSidebarSection,
+		type SidebarSectionFit
+	} from '#lib/utils/index.ts';
+	import { untrack } from 'svelte';
 	import { flip } from 'svelte/animate';
-	import { slide } from 'svelte/transition';
 
 	interface Props {
 		class: string;
-		conversations: DatabaseConversation[];
+		conversations: DatabaseSession[];
 		currentChatId: string | undefined;
 		isSelectionMode?: boolean;
 		selectedIds?: Set<string>;
@@ -144,18 +149,55 @@
 		return [...savedSections].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
 	});
 
-	// a section lists its first chats until its "Show more" row opens all of it
-	function previewOf<T extends { conversation: DatabaseConversation }>(
-		sectionId: string,
-		items: T[]
-	): T[] {
-		// a dragged chat leaves its section until it is dropped somewhere
-		const shown = items.filter(({ conversation }) => conversation.id !== sidebarDragStore.convId);
+	let listRoot: HTMLElement | undefined = $state();
 
-		return uiStore.isSidebarSectionExpanded(sectionId)
-			? shown
-			: shown.slice(0, SIDEBAR_SECTION_PREVIEW_COUNT);
+	// The chats in no group take the room the sidebar has left: as many rows as fit above what
+	// follows them, and never fewer than any section's preview. Measured again whenever the
+	// list or a section changes size.
+	let recentFit = $state<SidebarSectionFit | null>(null);
+	let recentPreviewCount = $derived(Math.max(SIDEBAR_SECTION_PREVIEW_COUNT, recentFit?.count ?? 0));
+
+	// with less room than any section's preview takes, it is a section like the others
+	let recentCutHeight = $derived(
+		recentFit && recentFit.count >= SIDEBAR_SECTION_PREVIEW_COUNT ? recentFit.height : 0
+	);
+
+	function fitRecent() {
+		const slot = listRoot?.querySelector<HTMLElement>(
+			`[${SIDEBAR_SECTION_SLOT_ATTRIBUTE}="${SIDEBAR_SECTION_IDS.RECENT}"]`
+		);
+
+		// a dragged section is off its place in the list
+		if (!slot || sidebarDragStore.sectionId) return;
+
+		const fit = fitSidebarSection(slot, unpinnedConversations.length);
+
+		if (fit && (fit.count !== recentFit?.count || fit.height !== recentFit?.height)) {
+			recentFit = fit;
+		}
 	}
+
+	$effect(() => {
+		const scroller = listRoot?.closest(`[${SIDEBAR_LIST_SCROLLER_ATTRIBUTE}]`);
+
+		if (!listRoot || !scroller || typeof ResizeObserver === 'undefined') return;
+
+		// the sections come and go with pins and groups
+		void sections;
+
+		const observer = new ResizeObserver(fitRecent);
+
+		observer.observe(scroller);
+
+		for (const child of listRoot.children) observer.observe(child);
+
+		return () => observer.disconnect();
+	});
+
+	$effect(() => {
+		void unpinnedConversations.length;
+		untrack(fitRecent);
+	});
 
 	function findConversation(convId: string) {
 		return conversationsStore.conversations.find((item) => item.id === convId);
@@ -209,7 +251,7 @@
      space under the last section, offers the same actions as the Recent heading -->
 <ContextMenuActions bind:open={listMenuOpen} actions={recentActions} disabled={isSelectionMode}>
 	<!-- a phone spaces its sections a little wider than the rows inside them -->
-	<div class="flex flex-1 flex-col gap-7 md:gap-4">
+	<div bind:this={listRoot} class="flex flex-1 flex-col gap-7 md:gap-6">
 		{#each sections as section (section.id)}
 			{@const isDragged = section.id === sidebarDragStore.sectionId}
 
@@ -225,7 +267,7 @@
 						sidebarDragStore.settling &&
 						'transition-transform duration-200 ease-out-quint'
 				]}
-				data-sidebar-slot={section.id}
+				{...{ [SIDEBAR_SECTION_SLOT_ATTRIBUTE]: section.id }}
 			>
 				{#if section.kind === SidebarSectionKind.PINNED}
 					{@render pinnedSection()}
@@ -262,19 +304,7 @@
 	</div>
 </ContextMenuActions>
 
-{#snippet showMore(sectionId: string, total: number)}
-	{#if total > SIDEBAR_SECTION_PREVIEW_COUNT}
-		<!-- only an opened section is long enough for its row to need to stick -->
-		<li class={uiStore.isSidebarSectionExpanded(sectionId) ? SIDEBAR_SHOW_MORE_ROW_CLASS : 'p-0'}>
-			<SidebarNavigationShowMore
-				expanded={uiStore.isSidebarSectionExpanded(sectionId)}
-				onToggle={() => uiStore.toggleSidebarSectionExpanded(sectionId)}
-			/>
-		</li>
-	{/if}
-{/snippet}
-
-{#snippet conversationItem(conversation: DatabaseConversation, depth = 0)}
+{#snippet conversationItem(conversation: DatabaseSession, depth = 0)}
 	<SidebarNavigationConversationItem
 		conversation={{
 			archived: conversation.archived,
@@ -283,13 +313,14 @@
 			groupId: conversation.groupId,
 			id: conversation.id,
 			lastModified: conversation.lastModified,
-			name: conversation.name,
-			pinned: conversation.pinned
+			pinned: conversation.pinned,
+			title: conversation.title
 		}}
 		{depth}
 		isActive={currentChatId === conversation.id}
 		isSelected={selectedIds.has(conversation.id)}
 		{isSelectionMode}
+		isUnavailable={conversationsStore.isUnavailable(conversation)}
 		{onEnterSelectionMode}
 		{onRowMouseDown}
 		{onSelect}
@@ -320,18 +351,12 @@
 
 		<Collapsible.Root open={uiStore.isSidebarSectionOpen(SIDEBAR_SECTION_IDS.PINNED)}
 			><Collapsible.Content>
-				<ul class="flex w-full min-w-0 flex-col md:gap-0.5 {className}">
-					{#each previewOf(SIDEBAR_SECTION_IDS.PINNED, pinnedConversations) as { conversation, depth } (conversation.id)}
-						<li
-							transition:slide={{ duration: SIDEBAR_ROW_SLIDE_MS }}
-							class="group/item relative p-0"
-						>
-							{@render conversationItem(conversation, depth)}
-						</li>
-					{/each}
-
-					{@render showMore(SIDEBAR_SECTION_IDS.PINNED, pinnedConversations.length)}
-				</ul>
+				<SidebarNavigationSectionRows
+					class={className}
+					items={pinnedConversations}
+					row={conversationItem}
+					sectionId={SIDEBAR_SECTION_IDS.PINNED}
+				/>
 			</Collapsible.Content></Collapsible.Root
 		>
 	</SidebarNavigationDropZone>
@@ -376,24 +401,21 @@
 
 		<Collapsible.Root open={uiStore.isSidebarSectionOpen(SIDEBAR_SECTION_IDS.RECENT)}
 			><Collapsible.Content>
-				<ul class="flex w-full min-w-0 flex-col md:gap-0.5">
-					{#each previewOf(SIDEBAR_SECTION_IDS.RECENT, unpinnedConversations) as { conversation, depth } (conversation.id)}
-						<li
-							transition:slide={{ duration: SIDEBAR_ROW_SLIDE_MS }}
-							class="group/item relative p-0"
-						>
-							{@render conversationItem(conversation, depth)}
-						</li>
-					{/each}
-
-					{#if conversations.length === 0}
-						<li class="px-2 py-4 text-center">
-							<p class="mb-4 p-4 text-body-sm text-muted-foreground">No conversations yet</p>
-						</li>
-					{/if}
-
-					{@render showMore(SIDEBAR_SECTION_IDS.RECENT, unpinnedConversations.length)}
-				</ul>
+				<SidebarNavigationSectionRows
+					items={unpinnedConversations}
+					cutHeight={recentCutHeight}
+					previewCount={recentPreviewCount}
+					row={conversationItem}
+					sectionId={SIDEBAR_SECTION_IDS.RECENT}
+				>
+					{#snippet empty()}
+						{#if conversations.length === 0}
+							<li class="px-2 py-4 text-center">
+								<p class="mb-4 p-4 text-body-sm text-muted-foreground">No conversations yet</p>
+							</li>
+						{/if}
+					{/snippet}
+				</SidebarNavigationSectionRows>
 			</Collapsible.Content></Collapsible.Root
 		>
 	</SidebarNavigationDropZone>

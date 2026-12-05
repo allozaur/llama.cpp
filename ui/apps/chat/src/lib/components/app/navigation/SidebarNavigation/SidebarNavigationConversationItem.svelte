@@ -31,9 +31,11 @@
 	interface Props {
 		isActive?: boolean;
 		depth?: number;
-		conversation: DatabaseConversation;
+		conversation: DatabaseSession;
 		isSelectionMode?: boolean;
 		isSelected?: boolean;
+		/** An agent session llama-server cannot run now: its title is muted. */
+		isUnavailable?: boolean;
 		onSelect?: (id: string) => void;
 		onStop?: (id: string) => void;
 		onToggleSelect?: (id: string) => void;
@@ -48,6 +50,7 @@
 		isActive = false,
 		isSelected = false,
 		isSelectionMode = false,
+		isUnavailable = false,
 		onEnterSelectionMode,
 		onRowMouseDown,
 		onSelect,
@@ -95,7 +98,7 @@
 		onStop?.(conversation.id);
 	}
 
-	let canOpenInNewTab = $derived(Boolean(settingsStore.config.conversationTabs));
+	let canOpenInNewTab = $derived(settingsStore.sessionTabs);
 
 	function openInNewTab() {
 		void tabsStore.openInNewTab(conversation.id);
@@ -248,8 +251,8 @@
 					<div
 						aria-checked={isSelected}
 						aria-label={isSelected
-							? `Deselect ${conversation.name}`
-							: `Select ${conversation.name}`}
+							? `Deselect ${conversation.title}`
+							: `Select ${conversation.title}`}
 						class="shrink-0"
 						onclick={(e) => handleCheckboxClick(e)}
 						onkeydown={handleCheckboxKeydown}
@@ -258,8 +261,8 @@
 					>
 						<Checkbox
 							aria-label={isSelected
-								? `Deselect ${conversation.name}`
-								: `Select ${conversation.name}`}
+								? `Deselect ${conversation.title}`
+								: `Select ${conversation.title}`}
 							checked={isSelected}
 						/>
 					</div>
@@ -273,7 +276,7 @@
 								<a
 									{...props}
 									class="flex shrink-0 items-center text-muted-foreground transition-colors hover:text-foreground"
-									href={RouterService.chat(conversation.forkedFromConversationId)}
+									href={RouterService.session(conversation.forkedFromConversationId)}
 								>
 									<GitBranch class="h-3.5 w-3.5" />
 								</a>
@@ -310,9 +313,9 @@
 				{/if}
 
 				<TruncatedText
-					class="text-body-sm max-md:text-body"
+					class="text-body-sm max-md:text-body {isUnavailable ? 'text-muted-foreground' : ''}"
 					showTooltip={false}
-					text={conversation.name}
+					text={conversation.title}
 				/>
 			</div>
 

@@ -1,24 +1,52 @@
 <script lang="ts">
-	import { colorLevelBgClass, colorLevelValueTextClass } from './context-gauge';
+	import { colorLevelValueTextClass } from './context-gauge';
+	import ContextGaugeBreakdown from './ContextGaugeBreakdown.svelte';
 	import ContextGaugeDetails from './ContextGaugeDetails.svelte';
 	import ContextGaugeLoadModel from './ContextGaugeLoadModel.svelte';
 	import { gaugePopupClose } from './gauge-popup.svelte';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
+	import { Switch } from '@ggml-org/llama-ui/ui/switch';
 	import { FoldVertical, Loader2 } from '@lucide/svelte';
+	import {
+		AUTO_COMPACT_HINT,
+		AUTO_COMPACT_LABEL,
+		COMPACTION,
+		CONTEXT_PANEL_TITLE,
+		SETTINGS_KEYS
+	} from '#lib/constants/index.ts';
+	import { useContextBreakdown } from '#lib/hooks/use-context-breakdown.svelte.ts';
 	import { useContextGauge } from '#lib/hooks/use-context-gauge.svelte.ts';
-	import { agenticStore, chatStore, conversationsStore, deviceStore } from '#lib/stores/index.ts';
+	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
+	import { agenticStore, chatStore, conversationsStore, settingsStore } from '#lib/stores/index.ts';
 	import { formatParameters } from '#lib/utils/formatters.ts';
+	import type { Snippet } from 'svelte';
 
 	interface Props {
+		/** What the title row ends with: the grip that carries the panel off, or its way back. */
+		action?: Snippet;
 		/** The drawer brings its own title, so the panel drops the inline one there. */
 		inDrawer?: boolean;
-		/** The basics alone: how much is used of how much, its bar, and the average speeds. */
+		/** The side panel's card draws the title and the usage in its own header. */
+		headless?: boolean;
+		/**
+		 * The basics alone, while the Context card shows the rest beside the chat: how much is used of
+		 * how much, its bar, and the average speeds.
+		 */
 		basic?: boolean;
+		/** The card kept beside the chat also holds the switch for compacting on its own. */
+		showAutoCompact?: boolean;
 	}
 
-	let { basic = false, inDrawer = false }: Props = $props();
+	let {
+		action,
+		basic = false,
+		headless = false,
+		inDrawer = false,
+		showAutoCompact = false
+	}: Props = $props();
 
 	const gauge = useContextGauge();
+	const breakdown = useContextBreakdown();
 
 	// The gauge hook wraps a processing state instance that only follows the
 	// live stream while its own monitoring flag is set, so the panel instance
@@ -33,8 +61,6 @@
 			(gauge.activeModelId !== null || gauge.isActiveModelLoaded)
 	);
 
-	// a phone's drawer: a button a thumb finds
-	const isTouchSized = $derived(inDrawer || deviceStore.isMobile);
 	const showCompactButton = $derived(chatStore.canCompact(conversationsStore.activeMessages));
 
 	const activeConvId = $derived(conversationsStore.activeConversation?.id ?? null);
@@ -48,6 +74,16 @@
 
 		return chatStore.isChatLoading(activeConvId) || agenticStore.isRunning(activeConvId);
 	});
+
+	// compacting on its own follows an agentic run, so the switch is the agent's
+	const hasAutoCompact = $derived(showAutoCompact && agenticMode.fromServer);
+	const isAutoCompactOn = $derived(
+		settingsStore.config[SETTINGS_KEYS.AGENTIC_AUTO_COMPACT] === true
+	);
+	const autoCompactBudget = $derived(
+		Number(settingsStore.config[SETTINGS_KEYS.AGENTIC_AUTO_COMPACT_BUDGET_PERCENT]) ||
+			COMPACTION.DEFAULT_BUDGET_PERCENT
+	);
 
 	function handleCompact() {
 		gaugePopupClose();
@@ -65,10 +101,10 @@
 {#snippet compactAction()}
 	{#if showCompactButton}
 		<Button
-			class="w-full gap-1.5"
+			class="my-1 mt-3 w-full gap-1.5"
 			disabled={isCompactDisabled}
 			onclick={handleCompact}
-			size={isTouchSized ? 'lg' : 'sm'}
+			size="sm"
 			variant="secondary"
 		>
 			{#if isCompacting}
@@ -104,21 +140,15 @@
 			</span>
 		</div>
 
-		<!-- the gauge's own meter: blue while the context is simply being used, the warning's and
-		     then the danger's colour as it runs short -->
-		<div class="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-			<div
-				style:width="{gauge.contextPercent}%"
-				class={[
-					'h-full rounded-full transition-[width] duration-300',
-					colorLevelBgClass(gauge.colorLevel)
-				]}
-			></div>
-		</div>
+		<!-- what the context is made of, once something is in it: an empty one has nothing to break down -->
+		{#if basic}
+			<!-- the basics: the bar always, empty or not; the rows are the card's -->
+			<ContextGaugeBreakdown barOnly parts={breakdown.parts} used={breakdown.used} />
+		{:else if gauge.contextUsed > 0}
+			<ContextGaugeBreakdown parts={breakdown.parts} used={breakdown.used} />
+		{/if}
 	{:else}
-		<div class="text-caption text-muted-foreground max-md:text-body-sm">
-			No context info available
-		</div>
+		<div class="text-caption text-muted-foreground">No context info available</div>
 	{/if}
 
 	{#if gauge.hasAnyUsage}
@@ -142,24 +172,43 @@
 <!-- the shell's padding is the panel's only margin, as in the form's other panels, rather than the
      two stacking; a drawer brings its own frame and so asks the panel for a wider one -->
 <div class={['flex flex-col gap-3', inDrawer && 'px-4 pb-4 max-md:gap-4']}>
-	{#if inDrawer}
+	{#if headless}
+		<!-- the header beside it says it all -->
+	{:else if inDrawer}
 		{@render usage()}
 	{:else}
 		<div class="flex items-center gap-2">
-			<span class="font-medium">Context</span>
+			<span class="font-medium">{CONTEXT_PANEL_TITLE}</span>
 
 			<span class="text-muted-foreground">·</span>
 
 			{@render usage()}
+
+			{#if action}
+				<span class="ml-auto flex shrink-0">{@render action()}</span>
+			{/if}
 		</div>
 	{/if}
 
 	{@render body()}
 
-	<!-- apart from the numbers above: the button compacts now -->
-	{#if showCompactButton}
-		<div class="mt-2 flex flex-col">
-			{@render compactAction()}
-		</div>
+	{#if hasAutoCompact}
+		<!-- the whole row is the switch's label, so a click anywhere on it flips the switch -->
+		<label class="flex cursor-pointer items-center gap-2">
+			<span>{AUTO_COMPACT_LABEL}</span>
+
+			<span class="min-w-0 truncate text-caption text-muted-foreground">
+				{AUTO_COMPACT_HINT(autoCompactBudget)}
+			</span>
+
+			<Switch
+				checked={isAutoCompactOn}
+				class="ml-auto"
+				onCheckedChange={(checked) =>
+					settingsStore.updateConfig(SETTINGS_KEYS.AGENTIC_AUTO_COMPACT, checked)}
+			/>
+		</label>
 	{/if}
+
+	{@render compactAction()}
 </div>

@@ -6,8 +6,8 @@
 	import { ChevronDown, ShieldQuestion } from '@lucide/svelte';
 	import { ChatMessageActionCard } from '#lib/components/app/index.ts';
 	import { TOOL_SERVER_LABELS } from '#lib/constants/index.ts';
-	import { ToolPermissionDecision, ToolSource } from '#lib/enums/index.ts';
-	import { toolsStore } from '#lib/stores/index.ts';
+	import { ToolPermissionDecision, ToolPermissionMode, ToolSource } from '#lib/enums/index.ts';
+	import { conversationsStore, toolsStore } from '#lib/stores/index.ts';
 
 	interface Props {
 		toolName: string;
@@ -37,49 +37,60 @@
 	{/snippet}
 
 	{#snippet actions()}
-		<DropdownMenu.Root>
-			<ButtonGroup.Root>
-				<Button onclick={() => onDecision(ToolPermissionDecision.ONCE)} size="sm" variant="outline">
-					Allow once
-				</Button>
+		<!-- Always ask keeps no approvals: there is only this call to allow -->
+		{#if conversationsStore.preferences.permissionMode() === ToolPermissionMode.ASK}
+			<Button onclick={() => onDecision(ToolPermissionDecision.ONCE)} size="sm" variant="outline">
+				Allow once
+			</Button>
+		{:else}
+			<DropdownMenu.Root>
+				<ButtonGroup.Root>
+					<Button
+						onclick={() => onDecision(ToolPermissionDecision.ONCE)}
+						size="sm"
+						variant="outline"
+					>
+						Allow once
+					</Button>
 
-				<ButtonGroup.Separator />
+					<ButtonGroup.Separator />
 
-				<DropdownMenu.Trigger
-					aria-label="More allow options"
-					class={cn(
-						buttonVariants({ size: 'sm', variant: 'outline' }),
-						'inline-flex cursor-pointer items-center !px-2'
-					)}
-				>
-					<ChevronDown class="size-icon-sm" />
-				</DropdownMenu.Trigger>
-			</ButtonGroup.Root>
+					<DropdownMenu.Trigger
+						aria-label="More allow options"
+						class={cn(
+							buttonVariants({ size: 'sm', variant: 'outline' }),
+							'inline-flex cursor-pointer items-center !px-2'
+						)}
+					>
+						<ChevronDown class="size-icon-sm" />
+					</DropdownMenu.Trigger>
+				</ButtonGroup.Root>
 
-			<DropdownMenu.Content align="start" class="min-w-32">
-				<DropdownMenu.Item onclick={() => onDecision(ToolPermissionDecision.ALWAYS)}>
-					Always allow <pre>{toolName}</pre>
-					tool
-				</DropdownMenu.Item>
-
-				{#if serverLabel}
-					<DropdownMenu.Item onclick={() => onDecision(ToolPermissionDecision.ALWAYS_SERVER)}>
-						Always allow all tools from {serverLabel}
+				<DropdownMenu.Content align="start" class="min-w-32">
+					<DropdownMenu.Item onclick={() => onDecision(ToolPermissionDecision.ALWAYS)}>
+						Always allow <pre>{toolName}</pre>
+						tool
 					</DropdownMenu.Item>
-				{:else}
-					{@const source = toolsStore.getToolSource(toolName)}
-					{@const providerName =
-						source === ToolSource.SERVER
-							? TOOL_SERVER_LABELS[ToolSource.SERVER]
-							: source === ToolSource.CUSTOM
-								? TOOL_SERVER_LABELS[ToolSource.CUSTOM]
-								: 'MCP Tools'}
-					<DropdownMenu.Item onclick={() => onDecision(ToolPermissionDecision.ALWAYS_SERVER)}>
-						Approve all tools from {providerName}
-					</DropdownMenu.Item>
-				{/if}
-			</DropdownMenu.Content>
-		</DropdownMenu.Root>
+
+					{#if serverLabel}
+						<DropdownMenu.Item onclick={() => onDecision(ToolPermissionDecision.ALWAYS_SERVER)}>
+							Always allow all tools from {serverLabel}
+						</DropdownMenu.Item>
+					{:else}
+						{@const source = toolsStore.getToolSource(toolName)}
+						{@const providerName =
+							source === ToolSource.SERVER
+								? TOOL_SERVER_LABELS[ToolSource.SERVER]
+								: source === ToolSource.CUSTOM
+									? TOOL_SERVER_LABELS[ToolSource.CUSTOM]
+									: 'MCP Tools'}
+						<DropdownMenu.Item onclick={() => onDecision(ToolPermissionDecision.ALWAYS_SERVER)}>
+							Approve all tools from {providerName}
+						</DropdownMenu.Item>
+					{/if}
+				</DropdownMenu.Content>
+			</DropdownMenu.Root>
+		{/if}
 
 		<Button onclick={() => onDecision(ToolPermissionDecision.DENY)} size="sm" variant="destructive">
 			Deny

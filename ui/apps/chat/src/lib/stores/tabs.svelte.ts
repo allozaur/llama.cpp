@@ -1,26 +1,22 @@
 /**
- * tabsStore - Reactive State Store for Browser-Style Conversation Tabs
+ * tabsStore - Reactive State Store for Browser-Style Session Tabs
  *
  * Tracks which conversations and the new-chat screen are open as tabs in the
- * chat layout, in order. Conversation tabs hold the conversation id; the
+ * chat layout, in order. Session tabs hold the conversation id; the
  * new-chat tab of the bare `#/` route is the `NEW_CHAT_TAB_ID` sentinel.
  *
  * Tabs open like in a browser: a plain navigation shows the new target in
  * the current tab, and only `openInNewTab()` adds a tab.
  *
  * **Architecture & Relationships:**
- * - **conversationsStore**: owns conversation data; calls `removeTabs()` /
- *   `closeConversation()` when conversations are deleted. This store never
+ * - **conversationsStore**: owns conversation data; calls `removeTabs()` when
+ *   conversations are deleted. This store never
  *   imports it, so there is no circular dependency - tab names are resolved
  *   by the ChatTabs component from conversationsStore.
  * - Tab order persists to localStorage and is pruned against the loaded
  *   conversation list on init. The new-chat tab is kept across reloads.
  */
-import {
-	CONVERSATION_TABS_LOCALSTORAGE_KEY,
-	NEW_CHAT_TAB_ID,
-	ROUTES
-} from '#lib/constants/index.ts';
+import { NEW_CHAT_TAB_ID, ROUTES, SESSION_TABS_LOCALSTORAGE_KEY } from '#lib/constants/index.ts';
 import { RouterService } from '#lib/services/router.service.ts';
 import type { TabView } from '#lib/utils/chat-tabs.ts';
 import { goto } from '#lib/utils/navigation.ts';
@@ -74,7 +70,7 @@ export class TabsStore {
 		const idx = view.ids.indexOf(id);
 
 		if (!this.openTabs.includes(id)) {
-			// tab not tracked (e.g. Conversation tabs are off); still leave the
+			// tab not tracked (e.g. Session tabs are off); still leave the
 			// closed route for the view's start
 			if (isActive) await goto(view.fallbackHref);
 
@@ -90,11 +86,6 @@ export class TabsStore {
 		const next = (idx > 0 ? visible[idx - 1] : visible[0]) ?? null;
 
 		await goto(next ? view.hrefFor(next) : view.fallbackHref);
-	}
-
-	/** Close the tab of the conversation open in the route, e.g. after deleting it */
-	async closeConversation(id: string): Promise<void> {
-		await this.close(id, true);
 	}
 
 	/**
@@ -118,7 +109,7 @@ export class TabsStore {
 	}
 
 	hrefFor(id: string): ResolvedPathname {
-		return id === NEW_CHAT_TAB_ID ? resolve(ROUTES.START) : RouterService.chat(id);
+		return id === NEW_CHAT_TAB_ID ? resolve(ROUTES.START) : RouterService.session(id);
 	}
 
 	/**
@@ -207,7 +198,7 @@ export class TabsStore {
 
 	private load(): string[] {
 		try {
-			const raw = localStorage.getItem(CONVERSATION_TABS_LOCALSTORAGE_KEY);
+			const raw = localStorage.getItem(SESSION_TABS_LOCALSTORAGE_KEY);
 			const parsed: unknown = raw ? JSON.parse(raw) : [];
 
 			return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : [];
@@ -221,7 +212,7 @@ export class TabsStore {
 		// write would clobber them
 		if (!browser || !this.initialized) return;
 
-		localStorage.setItem(CONVERSATION_TABS_LOCALSTORAGE_KEY, JSON.stringify(this.openTabs));
+		localStorage.setItem(SESSION_TABS_LOCALSTORAGE_KEY, JSON.stringify(this.openTabs));
 	}
 }
 

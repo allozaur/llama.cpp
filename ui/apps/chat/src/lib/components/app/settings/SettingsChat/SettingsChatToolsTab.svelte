@@ -6,6 +6,8 @@
 	import { ChevronDown, ChevronRight } from '@lucide/svelte';
 	import { TruncatedText } from '#lib/components/app/index.ts';
 	import {
+		BUILT_IN_TOOLS_GROUP_KEY,
+		BUILT_IN_TOOLS_LOGO_GLYPH,
 		ICON_CLASS_DEFAULT,
 		TOOL_ENVIRONMENT_UI,
 		TOOL_SETTINGS_TEXT,
@@ -36,10 +38,6 @@
 	</div>
 {:else}
 	<div class="space-y-2">
-		<p class="text-body-sm text-muted-foreground">
-			{toolSettings.scopeNote}
-		</p>
-
 		{#each groups as group (group.key)}
 			{@const isExpanded = expandedGroups.has(group.key)}
 			<Collapsible.Root onOpenChange={() => toggleExpanded(group.key)} open={isExpanded}>
@@ -56,6 +54,11 @@
 					{@const GroupIdentity = toolsStore.getGroupIdentity(member)}
 
 					<span class="inline-flex min-w-0 items-center gap-1.5 font-medium">
+						<!-- the tools Llama Chat comes with wear its own logo -->
+						{#if group.key === BUILT_IN_TOOLS_GROUP_KEY}
+							<span aria-hidden="true" class="shrink-0 font-sans">{BUILT_IN_TOOLS_LOGO_GLYPH}</span>
+						{/if}
+
 						{#if GroupIdentity && member.serverId}
 							<GroupIdentity groupId={member.serverId} label={group.label} />
 						{:else}
@@ -204,5 +207,9 @@
 				</Collapsible.Content>
 			</Collapsible.Root>
 		{/each}
+
+		<p class="px-3 pb-1.5 text-body-sm text-muted-foreground">
+			{toolSettings.scopeNote}
+		</p>
 	</div>
 {/if}

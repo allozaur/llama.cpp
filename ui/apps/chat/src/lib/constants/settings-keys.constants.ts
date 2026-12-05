@@ -5,16 +5,18 @@
  * in settings field configurations to ensure consistency.
  */
 export const SETTINGS_KEYS = {
+	AGENTIC_AUTO_COMPACT: 'agenticAutoCompact',
+	AGENTIC_AUTO_COMPACT_BUDGET_PERCENT: 'agenticAutoCompactBudgetPercent',
 	AGENTIC_MAX_TURNS: 'agenticMaxTurns',
+	/** The agent works in a git worktree of its own; only the switch so far, nothing acts on it. */
+	AGENTIC_USE_WORKTREE_FOR_CWD: 'agenticUseWorktreeForCwd',
 	ALWAYS_SHOW_MESSAGE_STATS: 'alwaysShowMessageStats',
-	ALWAYS_SHOW_SIDEBAR_ON_DESKTOP: 'alwaysShowSidebarOnDesktop',
 	ALWAYS_SHOW_TOOL_CALL_CONTENT: 'alwaysShowToolCallContent',
 	API_KEY: 'apiKey',
 	AUTO_MIC_ON_EMPTY: 'autoMicOnEmpty',
 	BACKEND_SAMPLING: 'backend_sampling',
 	COMPACTION_PRESERVED_STEPS: 'compactionPreservedSteps',
 	COMPACTION_PROMPT: 'compactionPrompt',
-	CONVERSATION_TABS: 'conversationTabs',
 	COPY_TEXT_ATTACHMENTS_AS_PLAIN_TEXT: 'copyTextAttachmentsAsPlainText',
 	CUSTOM_CSS: 'customCss',
 	// PY_INTERPRETER_ENABLED: 'pyInterpreterEnabled',
@@ -56,6 +58,7 @@ export const SETTINGS_KEYS = {
 	REPEAT_PENALTY: 'repeat_penalty',
 	SAMPLERS: 'samplers',
 	SEND_ON_ENTER: 'sendOnEnter',
+	SESSION_TABS: 'sessionTabs',
 	SHOW_AGENTIC_TURN_STATS: 'showAgenticTurnStats',
 	SHOW_ALL_MODEL_BADGES_IN_SELECTOR: 'showAllModelBadgesInSelector',
 	SHOW_BUILD_VERSION: 'showBuildVersion',
@@ -63,7 +66,6 @@ export const SETTINGS_KEYS = {
 	// Display
 	SHOW_MESSAGE_STATS: 'showMessageStats',
 	SHOW_MODEL_BADGES_IN_SELECTOR: 'showModelBadgesInSelector',
-	SHOW_MODEL_CAPABILITIES_IN_SELECTOR: 'showModelCapabilitiesInSelector',
 	SHOW_MODEL_ORG_NAME: 'showModelOrgName',
 	SHOW_MODEL_ORG_NAME_ON_MOBILE: 'showModelOrgNameOnMobile',
 	SHOW_MODEL_QUANTIZATION: 'showModelQuantization',
@@ -75,7 +77,6 @@ export const SETTINGS_KEYS = {
 	SHOW_SYSTEM_MESSAGE: 'showSystemMessage',
 	SHOW_THOUGHT_IN_PROGRESS: 'showThoughtInProgress',
 	SHOW_TOOL_CALL_IN_PROGRESS: 'showToolCallInProgress',
-	SINGLE_ROW_CHAT_FORM: 'singleRowChatForm',
 	SYMBOLIC_MATH_ENABLED: 'symbolicMathEnabled',
 	SYSTEM_MESSAGE: 'systemMessage',
 	// Sampling
@@ -87,6 +88,7 @@ export const SETTINGS_KEYS = {
 	TITLE_GENERATION_USE_LLM: 'titleGenerationUseLLM',
 	TOOL_CALL_SHOWN_ARG: 'toolCallShownArg',
 	TOOL_CALL_SHOWN_ARG_OVERRIDES: 'toolCallShownArgOverrides',
+	TOOL_LOADING: 'toolLoading',
 	TOP_K: 'top_k',
 	TOP_P: 'top_p',
 	TYP_P: 'typ_p',
@@ -105,3 +107,9 @@ export const SETTINGS_KEYS = {
 	XTC_PROBABILITY: 'xtc_probability',
 	XTC_THRESHOLD: 'xtc_threshold'
 } as const;
+
+/**
+ * What `SESSION_TABS` was saved as while the setting was "Conversation tabs". It was off
+ * unless turned on, so only a saved "on" was the user's choice and carries over.
+ */
+export const LEGACY_CONVERSATION_TABS_SETTINGS_KEY = 'conversationTabs';

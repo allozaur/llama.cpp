@@ -28,6 +28,26 @@ export enum ToolPermissionDecision {
 	ONCE = 'once'
 }
 
+/** When a tool call waits for the user's approval. */
+export enum ToolPermissionMode {
+	/** Ask before every call, always allowed or not. */
+	ASK = 'ask',
+	/** Ask, unless the tool was always allowed. */
+	AUTO = 'auto',
+	/** Run every call without asking. */
+	BYPASS = 'bypass'
+}
+
+/** When the model gets its tools' definitions. */
+export enum ToolLoadingMode {
+	/** On demand once the definitions would take a real share of the context, up front otherwise. */
+	AUTO = 'auto',
+	/** The model sees a short catalog and loads the tools it needs. */
+	ON_DEMAND = 'on-demand',
+	/** Every definition goes in every request. */
+	UP_FRONT = 'up-front'
+}
+
 export enum ToolResponseField {
 	ERROR = 'error',
 	PLAIN_TEXT = 'plain_text_response'
@@ -98,4 +118,14 @@ export enum BackgroundTasksServerEvent {
 	TASK_EXITED = 'task_exited',
 	TASK_OUTPUT = 'task_output',
 	TASK_STARTED = 'task_started'
+}
+
+/** What became of a conversation's worktree when the conversation went. */
+export enum WorktreeRemoval {
+	/** It is not one git knows, or git failed: left as it was. */
+	FAILED = 'failed',
+	/** It holds changes or new files, so it stays rather than lose them. */
+	KEPT = 'kept',
+	/** It was clean, and is gone; its branch stays, with whatever was committed on it. */
+	REMOVED = 'removed'
 }

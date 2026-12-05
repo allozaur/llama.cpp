@@ -23,10 +23,13 @@
 		SIDEBAR_COLLAPSE_WIDTH,
 		SIDEBAR_COLLAPSED_WIDTH,
 		SIDEBAR_CONTENT_FADE_MS,
+		SIDEBAR_DEFAULT_WIDTH,
 		SIDEBAR_KEYS_TEXT,
+		SIDEBAR_LIST_SCROLLER_ATTRIBUTE,
 		SIDEBAR_MAX_WIDTH,
 		SIDEBAR_MIN_WIDTH,
 		SIDEBAR_OVERSTRETCH_PX,
+		SIDEBAR_PEEK_QUIET_MS,
 		SIDEBAR_REVEAL_ACTION_DELAY_MS,
 		SIDEBAR_SETTLE_MS,
 		SIDEBAR_TOGGLE_MS
@@ -34,6 +37,7 @@
 	import { SidebarAction, TooltipSide } from '#lib/enums/index.ts';
 	import { useKeyboardShortcuts } from '#lib/hooks/use-keyboard-shortcuts.svelte.ts';
 	import { useMarqueeSelection } from '#lib/hooks/use-marquee-selection.svelte.ts';
+	import { usePeekArea } from '#lib/hooks/use-peek-area.svelte.ts';
 	import { RouterService } from '#lib/services/router.service.ts';
 	import {
 		chatStore,
@@ -64,6 +68,8 @@
 	let isPeeking = $state(false);
 	/** Set after the toggle closes the sidebar under the pointer, until the pointer leaves the logo. */
 	let isPeekSuppressed = $state(false);
+	/** Until when a hover does not peek: a moment after the peeked sidebar was used and left. */
+	let peekQuietUntil = 0;
 	/** Keeps the collapsed sidebar in its strip-width slot while it slides closed or before it slides open. */
 	let isDocked = $state(false);
 	/** Drops the transitions for the frame the sidebar swaps between docked and floating, out of sight. */
@@ -117,6 +123,7 @@
 			// slide closed at strip width, kept hidden under the pointer, then float once out of sight
 			isPeeking = false;
 			isPeekSuppressed = true;
+			peekArea.suppress();
 			isDocked = true;
 			uiStore.isSidebarExpanded = false;
 			dockTimeout = setTimeout(() => snapDocked(false), SIDEBAR_TOGGLE_MS);
@@ -140,10 +147,34 @@
 	}
 
 	function peek() {
-		if (!isPeekSuppressed) {
+		if (!isPeekSuppressed && performance.now() >= peekQuietUntil) {
 			isPeeking = true;
 		}
 	}
+
+	/**
+	 * The peeked sidebar did its job (a chat opened, a dialog): it goes at once, and the pointer
+	 * still resting where it was does not bring it straight back.
+	 */
+	function dismissPeek() {
+		if (!isPeeking) return;
+
+		isPeeking = false;
+		peekQuietUntil = performance.now() + SIDEBAR_PEEK_QUIET_MS;
+	}
+
+	// hidden, the sidebar also peeks from the part of the screen it covers when open, as the side
+	// panel does from the right: the pointer resting there a moment shows it
+	const peekArea = usePeekArea({
+		enabled: () =>
+			!uiStore.isSidebarExpanded &&
+			!isOnMobile &&
+			!isPeeking &&
+			performance.now() >= peekQuietUntil,
+		onPeek: peek,
+		side: 'left',
+		width: () => uiStore.sidebarWidth ?? remToPx(SIDEBAR_DEFAULT_WIDTH)
+	});
 
 	function handleAsideFocusOut(event: FocusEvent) {
 		if (!asideEl?.contains(event.relatedTarget as Node | null)) {
@@ -346,7 +377,7 @@
 	}
 
 	function selectConversation(id: string) {
-		navigateBehind(() => goto(RouterService.chat(id)));
+		navigateBehind(() => goto(RouterService.session(id)));
 	}
 
 	// the sidebar hosts the rename and delete dialogs for every conversation menu, tabs included
@@ -361,7 +392,7 @@
 		if (!renameTargetId) return;
 
 		untrack(() => {
-			renameOriginalTitle = renameTarget?.name ?? '';
+			renameOriginalTitle = renameTarget?.title ?? '';
 			renameDraft = renameOriginalTitle;
 		});
 	});
@@ -425,6 +456,8 @@
 	 * slides back. Anything else navigates at once.
 	 */
 	function navigateBehind(go: () => Promise<unknown>): void {
+		dismissPeek();
+
 		if (!deviceStore.isMobile || !uiStore.isSidebarExpanded) {
 			void go();
 
@@ -545,7 +578,7 @@
 
 			if (uiStore.sidebarWidth === startWidth) return;
 
-			const width = uiStore.sidebarWidth ?? minPx;
+			const width = uiStore.sidebarWidth ?? remToPx(SIDEBAR_DEFAULT_WIDTH);
 			const clamped = Math.min(maxPx, Math.max(minPx, width));
 
 			if (clamped !== width) {
@@ -573,6 +606,8 @@
 
 	/** Runs a sidebar action, whether picked from the icon strip, the search dialog or a shortcut. */
 	function handleSidebarAction(action: SidebarAction): void {
+		dismissPeek();
+
 		switch (action) {
 			case SidebarAction.NEW_CHAT:
 				navigateBehind(() => conversationsStore.openNewChat({ inNewTab: true }));
@@ -611,8 +646,9 @@
 	<aside
 		bind:this={asideEl}
 		class={[
-			'fixed md:sticky top-0 left-0 md:top-2 md:left-0 md:ml-2 md:mt-2 pt-2 z-0 md:z-20 w-(--sidebar-reveal)',
-			'h-dvh md:h-[calc(100dvh-1.125rem)]',
+			// desktop: inset from the window by --sidebar-inset on every side it meets
+			'fixed md:sticky top-0 left-0 md:top-(--sidebar-inset) md:left-0 md:ml-(--sidebar-inset) md:mt-(--sidebar-inset) pt-2 z-0 md:z-20 w-(--sidebar-reveal)',
+			'h-dvh md:h-[calc(100dvh-2*var(--sidebar-inset))]',
 			// phone: it stays put under the page, which slides aside to uncover it
 			isOnMobile && 'bg-(--sidebar-reveal-bg)',
 			// concentric with the footer group inset in it (--surface-sidebar-radius in app.css)
@@ -708,15 +744,18 @@
 			<div
 				in:fade={{ duration: SIDEBAR_CONTENT_FADE_MS }}
 				out:fade={{ duration: SIDEBAR_CONTENT_FADE_MS }}
-				class="flex min-h-0 flex-1 flex-col gap-7 max-md:mt-6 md:gap-1 md:transition-opacity md:duration-150 md:ease-out {isStripHidden
+				class="flex min-h-0 flex-1 flex-col gap-7 max-md:mt-6 md:mt-6 md:gap-5 md:transition-opacity md:duration-150 md:ease-out {isStripHidden
 					? 'md:opacity-0 md:invisible'
 					: ''}"
 				inert={isStripHidden}
 			>
-				<!-- a phone has New chat and Settings pinned under the conversations instead -->
+				<!-- a phone has New chat and Settings pinned under the conversations instead; the
+				     actions read as far under the logo as the conversations read under them: the logo
+				     is a filled key and a row's label sits inside its own padding, so the margin above
+				     is the larger one -->
 				{#if !isOnMobile}
 					<SidebarNavigationActions
-						class="px-2 md:my-3"
+						class="px-2"
 						onAction={handleSidebarAction}
 						onNavigate={navigateBehind}
 					/>
@@ -724,6 +763,7 @@
 
 				<!-- on a phone only the conversations scroll, fading out above the pinned keys -->
 				<div
+					{...{ [SIDEBAR_LIST_SCROLLER_ATTRIBUTE]: '' }}
 					class="flex min-h-0 flex-1 flex-col overflow-y-auto opacity-(--sidebar-fade) max-md:pb-6 max-md:mask-[linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]"
 				>
 					<SidebarNavigationConversationList

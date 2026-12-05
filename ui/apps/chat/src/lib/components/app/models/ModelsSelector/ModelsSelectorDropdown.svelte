@@ -26,7 +26,6 @@
 	import type { ModelItem } from '#lib/utils/index.ts';
 	import {
 		chatFormCardAnchor,
-		isDefaultOrgModel,
 		modelLoadFraction,
 		repoOf,
 		sideOffsetToChatFormBottom
@@ -44,6 +43,8 @@
 		showOrgName?: boolean;
 		/** Quant and draft badges on the trigger's model; the list keeps them regardless. */
 		showTriggerBadges?: boolean;
+		/** Keep the quantization on the model in the trigger. */
+		showTriggerQuantization?: boolean;
 		onHighlight?: (id: string | null) => void;
 		onManageModels?: () => void;
 		onModelKeyAction?: (modelId: string, unload: boolean) => void;
@@ -67,6 +68,7 @@
 		showOrgName = false,
 		showReasoning = false,
 		showTriggerBadges = false,
+		showTriggerQuantization = false,
 		triggerVariant = 'ghost'
 	}: Props = $props();
 
@@ -142,8 +144,8 @@
 			<ModelId
 				class="min-w-0 overflow-hidden"
 				draftSidecars={showTriggerBadges ? selectedOption.draftSidecars : []}
-				hideOrgName={!showOrgName || isDefaultOrgModel(selectedOption.model)}
-				hideQuantization={showTriggerBadges ? undefined : true}
+				hideOrgName={!showOrgName}
+				hideQuantization={!showTriggerQuantization}
 				hideTags
 				modelId={selectedOption.model}
 			/>

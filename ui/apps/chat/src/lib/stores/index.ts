@@ -22,7 +22,7 @@ export { chatStore } from './chat/index.svelte';
 
 export { draftMessagesStore } from './chat/drafts.svelte';
 
-// CONVERSATION TABS
+// SESSION TABS
 export { tabsStore } from './tabs.svelte';
 
 // CONTEXT STATS (active conversation context window usage)
@@ -58,6 +58,7 @@ export { serverStore } from './llama-server.svelte';
 
 // UI / LAYOUT
 export { uiStore } from './ui.svelte';
+export { chatSidePanelStore } from './chat-side-panel.svelte';
 
 // SETTINGS / UI PREFERENCES
 export { settingsStore } from './settings/index.svelte';

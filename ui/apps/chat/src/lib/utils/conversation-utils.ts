@@ -8,6 +8,23 @@ import type { DatabaseMessage } from '#lib/types/index.ts';
  * Model that generated the conversation's latest assistant message, or null
  * when no assistant message carries one.
  */
+/**
+ * The folder a session's tools run in: its own git worktree when it has one, else the folder the
+ * user picked, which is what the session shows as its working directory either way.
+ */
+export function toolCwdOf(
+	session: Pick<DatabaseSession, 'cwd' | 'worktree'> | null | undefined
+): string | undefined {
+	return session?.worktree ?? session?.cwd;
+}
+
+/** Whether a session is an agent one, by its mark, or for a row from before it, by its folder. */
+export function isAgentSession(
+	session: Pick<DatabaseSession, 'agent' | 'cwd' | 'worktree'> | null | undefined
+): boolean {
+	return session?.agent ?? Boolean(session?.cwd || session?.worktree);
+}
+
 export function getConversationModel(messages: readonly DatabaseMessage[]): string | null {
 	for (let i = messages.length - 1; i >= 0; i--) {
 		const message = messages[i];
@@ -24,7 +41,7 @@ export function getConversationModel(messages: readonly DatabaseMessage[]): stri
  * @returns Map of conversation ID to message count
  */
 export function createMessageCountMap(
-	exportedData: Array<{ conv: DatabaseConversation; messages: DatabaseMessage[] }>
+	exportedData: Array<{ conv: DatabaseSession; messages: DatabaseMessage[] }>
 ): Map<string, number> {
 	const countMap = new Map<string, number>();
 
@@ -46,12 +63,12 @@ export function getMessageCount(conversationId: string, countMap: Map<string, nu
 }
 
 export interface ConversationTreeItem {
-	conversation: DatabaseConversation;
+	conversation: DatabaseSession;
 	depth: number;
 }
 
 // Pinned conversations first, then by lastModified descending
-const comparePinnedThenRecent = (a: DatabaseConversation, b: DatabaseConversation) => {
+const comparePinnedThenRecent = (a: DatabaseSession, b: DatabaseSession) => {
 	if (a.pinned && !b.pinned) return -1;
 
 	if (!a.pinned && b.pinned) return 1;
@@ -67,7 +84,7 @@ const comparePinnedThenRecent = (a: DatabaseConversation, b: DatabaseConversatio
  * @param convId - Any conversation of the family
  * @returns IDs of every conversation in the family, the original first
  */
-export function collectForkFamily(convs: DatabaseConversation[], convId: string): string[] {
+export function collectForkFamily(convs: DatabaseSession[], convId: string): string[] {
 	const byId = new Map(convs.map((conv) => [conv.id, conv]));
 
 	let rootId = convId;
@@ -97,8 +114,8 @@ export function collectForkFamily(convs: DatabaseConversation[], convId: string)
  * unpinned by lastModified desc, with forks interleaved under their parents.
  * Range-select / marquee in the sidebar rely on this alignment.
  */
-export function buildConversationTree(convs: DatabaseConversation[]): ConversationTreeItem[] {
-	const childrenByParent = new Map<string, DatabaseConversation[]>();
+export function buildConversationTree(convs: DatabaseSession[]): ConversationTreeItem[] {
+	const childrenByParent = new Map<string, DatabaseSession[]>();
 	const forkIds = new Set<string>();
 
 	for (const conv of convs) {
@@ -115,7 +132,7 @@ export function buildConversationTree(convs: DatabaseConversation[]): Conversati
 	const result: ConversationTreeItem[] = [];
 	const visited = new Set<string>();
 
-	function walk(conv: DatabaseConversation, depth: number) {
+	function walk(conv: DatabaseSession, depth: number) {
 		visited.add(conv.id);
 		result.push({ conversation: conv, depth });
 

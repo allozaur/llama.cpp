@@ -1,13 +1,27 @@
 <script lang="ts">
 	import { DialogModelNotAvailable } from '#lib/components/app/index.ts';
 	import { APP_NAME, ROUTES, URL_PARAMS } from '#lib/constants/index.ts';
+	import { RouterService } from '#lib/services/router.service.ts';
 	import { chatStore, conversationsStore, modelsStore } from '#lib/stores/index.ts';
+	import { isAgentSession } from '#lib/utils/index.ts';
 	import { goto } from '#lib/utils/navigation.ts';
 	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 
 	let chatId = $derived(page.params.id);
+
+	// one page for both kinds, under the URL of the session's kind: an agent session opened at
+	// /chat/<id>, or a chat at /session/<id>, moves to its own without a new history entry
+	$effect(() => {
+		const session = conversationsStore.activeConversation;
+
+		if (!session || session.id !== chatId) return;
+
+		const own = isAgentSession(session) ? ROUTES.SESSION : ROUTES.CHAT;
+
+		if (page.route.id !== own) void goto(RouterService.session(session.id), { replaceState: true });
+	});
 	let currentChatId: string | undefined = undefined;
 
 	// URL parameters for prompt and model selection
@@ -138,7 +152,7 @@
 </script>
 
 <svelte:head>
-	<title>{conversationsStore.activeConversation?.name || 'Chat'} - {APP_NAME}</title>
+	<title>{conversationsStore.activeConversation?.title || 'Chat'} - {APP_NAME}</title>
 </svelte:head>
 
 <DialogModelNotAvailable

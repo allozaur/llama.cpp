@@ -12,15 +12,23 @@
 
 import {
 	createHarness,
+	type DeferredTools,
+	deferTools,
 	type InferenceClient,
 	type InferenceEvent,
 	type Message,
 	type Tool,
 	type ToolCall,
 	type ToolContext,
-	type ToolResult
+	type ToolResult,
+	type ToolSet
 } from '@ggml-org/llama-harness';
-import { DEFAULT_AGENTIC_CONFIG, NEWLINE, SETTINGS_KEYS } from '#lib/constants/index.ts';
+import {
+	DEFAULT_AGENTIC_CONFIG,
+	NEWLINE,
+	SETTINGS_KEYS,
+	TOOL_LOADING
+} from '#lib/constants/index.ts';
 import {
 	AUDIO_MIME_TO_EXTENSION,
 	DATA_URI_BASE64_REGEX,
@@ -30,7 +38,12 @@ import {
 	MCP_ATTACHMENT_NAME_PREFIX,
 	MIME_TYPE_PREFIXES
 } from '#lib/constants/index.ts';
-import { BuiltInTool, ToolPermissionDecision, ToolSource } from '#lib/enums/index.ts';
+import {
+	BuiltInTool,
+	ToolLoadingMode,
+	ToolPermissionDecision,
+	ToolSource
+} from '#lib/enums/index.ts';
 import {
 	AttachmentType,
 	HarnessEventType,
@@ -77,7 +90,8 @@ import {
 	executeBrowserInfoTool,
 	executeGetDatetimeTool,
 	isAbortError,
-	throwIfAborted
+	throwIfAborted,
+	toolCwdOf
 } from '#lib/utils/index.ts';
 import { toolResultMediaParts } from '#lib/utils/media-content-parts.ts';
 import { SvelteMap } from 'svelte/reactivity';
@@ -201,6 +215,46 @@ class AgenticStore {
 		return this.gates.consumePendingSteeringMessage(conversationId);
 	}
 
+	/**
+	 * The tools of a conversation loaded on demand, or nothing when every definition goes up front:
+	 * by the setting, or in the automatic mode while the definitions take a small share of the
+	 * model's context. What the conversation loaded before is read from its messages.
+	 */
+	deferredToolsFor(
+		tools: Array<Tool | OpenAIToolDefinition>,
+		history: Message[],
+		model?: string | null
+	): DeferredTools | null {
+		const mode = toolLoadingMode(settingsStore.config[SETTINGS_KEYS.TOOL_LOADING]);
+
+		if (mode === ToolLoadingMode.UP_FRONT || tools.length === 0) return null;
+
+		const asTools = tools.map(
+			(tool): Tool =>
+				'execute' in tool
+					? tool
+					: { definition: tool, execute: async () => ({ content: '', isError: true }) }
+		);
+
+		if (mode === ToolLoadingMode.AUTO) {
+			const contextTokens =
+				(model ? modelsStore.props.getModelContextSize(model) : null) ??
+				TOOL_LOADING.DEFAULT_CONTEXT_TOKENS;
+			const definitionTokens =
+				JSON.stringify(asTools.map((tool) => tool.definition)).length /
+				TOOL_LOADING.CHARS_PER_TOKEN;
+
+			if (definitionTokens < contextTokens * TOOL_LOADING.AUTO_SHARE) return null;
+		}
+
+		const deferred = deferTools(asTools, {
+			groupOf: (tool) => toolsStore.getToolServerLabel(tool.definition.function.name) || undefined,
+			history
+		});
+
+		return deferred.catalog ? deferred : null;
+	}
+
 	getActiveSessions(): Array<{ conversationId: string; session: AgenticSession }> {
 		const active: Array<{ conversationId: string; session: AgenticSession }> = [];
 
@@ -320,13 +374,23 @@ class AgenticStore {
 	 */
 	async requestFor(
 		messages: ApiChatMessageData[],
-		toolPolicy?: AgenticToolPolicy
+		toolPolicy?: AgenticToolPolicy,
+		model?: string | null
 	): Promise<{ messages: ApiChatMessageData[]; tools: OpenAIToolDefinition[] }> {
 		const tools = await this.toolsFor(toolPolicy);
 
+		if (tools.length === 0) return { messages, tools };
+
+		const agenticMessages = toAgenticMessages(messages) as ApiChatMessageData[];
+
+		// what the flow itself would send: only the tools the conversation has loaded, when they
+		// load on demand
 		return {
-			messages: tools.length > 0 ? (toAgenticMessages(messages) as ApiChatMessageData[]) : messages,
-			tools
+			messages: agenticMessages,
+			tools:
+				this.deferredToolsFor(tools, agenticMessages as Message[], model)
+					?.tools()
+					.map((tool) => tool.definition as OpenAIToolDefinition) ?? tools
 		};
 	}
 
@@ -449,7 +513,7 @@ class AgenticStore {
 			callbacks.updateToolResultMessage
 		) {
 			const args = this.parseToolArguments(toolCall.function.arguments);
-			const cwd = conversationsStore.activeConversation?.cwd;
+			const cwd = toolCwdOf(conversationsStore.activeConversation);
 
 			// the first update creates the result message, so the output shows live
 			context.update('');
@@ -497,7 +561,7 @@ class AgenticStore {
 
 		if (toolSource === ToolSource.SERVER) {
 			const args = this.parseToolArguments(toolCall.function.arguments);
-			const cwd = conversationsStore.activeConversation?.cwd;
+			const cwd = toolCwdOf(conversationsStore.activeConversation);
 
 			return ToolsService.executeTool(toolName, args, signal, cwd, conversationId);
 		}
@@ -521,7 +585,7 @@ class AgenticStore {
 						vision: modelsStore.props.modelSupportsVision(effectiveModel)
 					},
 					signal,
-					conversationsStore.activeConversation?.cwd
+					toolCwdOf(conversationsStore.activeConversation)
 				);
 			}
 
@@ -577,7 +641,11 @@ class AgenticStore {
 		}));
 		// result messages of streaming tools, created while the tool runs, by tool call id
 		const streamedResults = new SvelteMap<string, { content: string; messageId: string }>();
-		const events = harness.run(toAgenticMessages(messages) as Message[], harnessTools, signal, {
+		const history = toAgenticMessages(messages) as Message[];
+		// on demand, the model starts with a catalog and loads the tools it needs
+		const toolSet: ToolSet =
+			this.deferredToolsFor(harnessTools, history, effectiveModel) ?? harnessTools;
+		const events = harness.run(history, toolSet, signal, {
 			interrupted: () => this.gates.hasPendingSteeringMessage(conversationId),
 			maxTurns: agenticConfig.maxTurns,
 			onTurnLimit: async () => {
@@ -700,7 +768,7 @@ class AgenticStore {
 							event.toolCall.id,
 							event.content,
 							undefined,
-							conversationsStore.activeConversation?.cwd
+							toolCwdOf(conversationsStore.activeConversation)
 						);
 
 						streamedResults.set(event.toolCall.id, {
@@ -1003,3 +1071,9 @@ class AgenticStore {
 }
 
 export const agenticStore = new AgenticStore();
+
+function toolLoadingMode(value: unknown): ToolLoadingMode {
+	return Object.values(ToolLoadingMode).includes(value as ToolLoadingMode)
+		? (value as ToolLoadingMode)
+		: ToolLoadingMode.AUTO;
+}

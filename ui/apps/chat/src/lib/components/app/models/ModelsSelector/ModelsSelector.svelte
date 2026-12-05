@@ -31,7 +31,7 @@
 		uiStore,
 		voiceStore
 	} from '#lib/stores/index.ts';
-	import { isDefaultOrgModel, modelLoadFraction, pickQuickModels } from '#lib/utils/index.ts';
+	import { modelLoadFraction, pickQuickModels } from '#lib/utils/index.ts';
 	import { untrack } from 'svelte';
 
 	interface Props {
@@ -89,6 +89,10 @@
 	// the list, where there is room for them
 	let showTriggerBadges = $derived(
 		(settingsStore.config[SETTINGS_KEYS.SHOW_MODEL_BADGES_IN_SELECTOR] ?? false) === true
+	);
+	// the one place the quantization setting reaches: the list and the manager always show it
+	let showTriggerQuantization = $derived(
+		settingsStore.config[SETTINGS_KEYS.SHOW_MODEL_QUANTIZATION] === true
 	);
 
 	/** A phone's trigger: a finger's size, and the body text a phone reads. */
@@ -285,8 +289,8 @@
 			<ModelId
 				class="min-w-0 overflow-hidden"
 				draftSidecars={showTriggerBadges ? selectedOption.draftSidecars : []}
-				hideOrgName={!showOrgName || isDefaultOrgModel(selectedOption.model)}
-				hideQuantization={showTriggerBadges ? undefined : true}
+				hideOrgName={!showOrgName}
+				hideQuantization={!showTriggerQuantization}
 				hideTags
 				modelId={selectedOption.model}
 			/>
@@ -368,6 +372,7 @@
 			{showOrgName}
 			{showReasoning}
 			{showTriggerBadges}
+			{showTriggerQuantization}
 			{triggerVariant}
 		/>
 	{/if}
@@ -435,8 +440,8 @@
 						<ModelId
 							class="{MODEL_TRIGGER_CONTENT_CLASS} min-w-0 overflow-hidden"
 							draftSidecars={showTriggerBadges ? selectedOption.draftSidecars : []}
-							hideOrgName={!showOrgName || isDefaultOrgModel(selectedOption.model)}
-							hideQuantization={showTriggerBadges ? undefined : true}
+							hideOrgName={!showOrgName}
+							hideQuantization={!showTriggerQuantization}
 							hideTags
 							modelId={selectedOption.model}
 						/>

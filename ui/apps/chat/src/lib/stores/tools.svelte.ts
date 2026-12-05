@@ -21,7 +21,7 @@ import {
 	TOOL_GROUP_LABELS,
 	TOOL_SERVER_LABELS
 } from '#lib/constants/index.ts';
-import { BuiltInTool, GlobSearchType, type ServerToolType, ToolSource } from '#lib/enums/index.ts';
+import { BuiltInTool, GlobSearchType, ServerToolType, ToolSource } from '#lib/enums/index.ts';
 import {
 	extensions,
 	type ToolGroupIdentityProps,
@@ -44,6 +44,9 @@ import type { Component } from 'svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
 /** Stable selection identity for a tool, shared by the disabled set and the permission store */
+
+/** What /tools answered: its tools, or the error it failed with. */
+export type ServerToolsProbe = { infos: ServerToolInfo[] } | { error: unknown };
 
 class ToolsStore {
 	// default disabled tool categories, seeded into newly created conversations;
@@ -259,6 +262,44 @@ class ToolsStore {
 		return groups;
 	}
 
+	/** Take a probe's answer: the server's tools, or none when it no longer offers them. */
+	applyServerTools(probe: ServerToolsProbe): void {
+		this._error = null;
+		this._toolsEndpointUnreachable = false;
+
+		if ('infos' in probe) {
+			const toolInfos = probe.infos;
+
+			this._serverToolInfos = toolInfos;
+			this._serverTools = toolInfos.map((info) => info.definition);
+			// agent mode is the server's own tools, which only `--agent` turns on: the tools of the
+			// MCP servers in its config alone leave a plain chat (an older server names no type)
+			agenticMode.serverHasTools = toolInfos.some((info) => info.type !== ServerToolType.MCP);
+			this.cwdAwareTools = new SvelteSet(
+				toolInfos.filter((info) => info.uses_cwd).map((info) => info.tool)
+			);
+		} else {
+			const err = probe.error;
+
+			this._error = err instanceof Error ? err.message : String(err);
+
+			// a server restarted without its tools no longer offers them
+			this._serverToolInfos = [];
+			this._serverTools = [];
+			agenticMode.serverHasTools = false;
+
+			// 403 from /tools means the server was started without --tools
+			if (err instanceof ApiError && err.status === 403) {
+				this._toolsEndpointUnreachable = true;
+				console.info('[ToolsStore] Server tools are disabled on the server');
+			} else {
+				console.error('[ToolsStore] Failed to fetch server tools:', err);
+			}
+		}
+
+		agenticMode.serverToolsKnown = true;
+	}
+
 	/** Enable several tools or tool groups by key, in one write */
 	enableTools(keys: string[]): void {
 		for (const key of keys) this._disabledTools.delete(key);
@@ -270,31 +311,11 @@ class ToolsStore {
 		if (!AGENTIC_ENABLED || this._loading) return;
 
 		this._loading = true;
-		this._error = null;
-		this._toolsEndpointUnreachable = false;
 
 		try {
-			const toolInfos = await ToolsService.list();
-
-			this._serverToolInfos = toolInfos;
-			this._serverTools = toolInfos.map((info) => info.definition);
-			agenticMode.serverHasTools = toolInfos.length > 0;
-			this.cwdAwareTools = new SvelteSet(
-				toolInfos.filter((info) => info.uses_cwd).map((info) => info.tool)
-			);
-		} catch (err) {
-			this._error = err instanceof Error ? err.message : String(err);
-
-			// 403 from /tools means the server was started without --tools
-			if (err instanceof ApiError && err.status === 403) {
-				this._toolsEndpointUnreachable = true;
-				console.info('[ToolsStore] Server tools are disabled on the server');
-			} else {
-				console.error('[ToolsStore] Failed to fetch server tools:', err);
-			}
+			this.applyServerTools(await this.probeServerTools());
 		} finally {
 			this._loading = false;
-			agenticMode.serverToolsKnown = true;
 		}
 	}
 
@@ -506,6 +527,20 @@ class ToolsStore {
 
 	isToolEnabled(key: string): boolean {
 		return !this._disabledTools.has(key);
+	}
+
+	/** Whether a probe found tools on the server. */
+	probeOffersTools(probe: ServerToolsProbe): boolean {
+		return 'infos' in probe && probe.infos.length > 0;
+	}
+
+	/** What /tools answers, without applying it: a caller can stage the change (see applyServerTools). */
+	async probeServerTools(): Promise<ServerToolsProbe> {
+		try {
+			return { infos: await ToolsService.list() };
+		} catch (error) {
+			return { error };
+		}
 	}
 
 	/**

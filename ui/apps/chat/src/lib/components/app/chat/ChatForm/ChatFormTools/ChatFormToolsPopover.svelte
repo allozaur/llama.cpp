@@ -13,7 +13,8 @@
 </script>
 
 <!-- the tools a chat may use, their approvals and what a call's line shows: opened from the +
-     menu's Tools row, under the chat form and as wide as it (above it where there is no room) -->
+     menu's Tools row, under the chat form and as wide as it (above it where there is no room);
+     its groups are rows like a menu's, so it is padded like a dropdown menu -->
 <Popover.Root bind:open>
 	<Popover.Trigger aria-hidden="true" class="pointer-events-none absolute opacity-0" tabindex={-1}>
 		<span class="sr-only">{ATTACHMENT_MENU_TEXT.TOOLS}</span>
@@ -22,7 +23,7 @@
 	<Popover.Content
 		align="start"
 		aria-label={ATTACHMENT_MENU_TEXT.TOOLS}
-		class="max-h-(--bits-popover-content-available-height) w-(--bits-popover-anchor-width) overflow-y-auto rounded-xl p-3"
+		class="max-h-(--bits-popover-content-available-height) w-(--bits-popover-anchor-width) overflow-y-auto rounded-xl p-1.5"
 		customAnchor={anchor}
 		side="bottom"
 		sideOffset={CHAT_FORM_PANEL_GAP_PX}

@@ -6,9 +6,16 @@
 	import * as Popover from '@ggml-org/llama-ui/ui/popover';
 	import { cn } from '@ggml-org/llama-ui/utils';
 	import GlassKey from '#lib/components/app/actions/GlassKey.svelte';
+	import ChatScreenSidePanelGrip from '#lib/components/app/chat/ChatScreen/ChatScreenSidePanelGrip.svelte';
 	import { CHAT_FORM_PANEL_GAP_PX } from '#lib/constants/index.ts';
+	import { ChatSidePanel } from '#lib/enums/index.ts';
 	import { useContextGauge } from '#lib/hooks/use-context-gauge.svelte.ts';
-	import { chatStore, conversationsStore, deviceStore } from '#lib/stores/index.ts';
+	import {
+		chatSidePanelStore,
+		chatStore,
+		conversationsStore,
+		deviceStore
+	} from '#lib/stores/index.ts';
 	import { chatFormCardAnchor } from '#lib/utils/index.ts';
 	import { untrack } from 'svelte';
 
@@ -55,6 +62,17 @@
 
 	$effect(() => {
 		gauge.startMonitoring();
+	});
+
+	// how far the grip has carried the popover from under the dial
+	let carried = $state({ x: 0, y: 0 });
+	const isCarried = $derived(chatSidePanelStore.drag?.panel === ChatSidePanel.CONTEXT);
+	// the breakdown is beside the chat already: the dial stays a reading and opens nothing over it
+	const isDocked = $derived(chatSidePanelStore.isDocked(ChatSidePanel.CONTEXT));
+
+	// a popover dropped at the side closes where it was let go; the next one opens under the dial
+	$effect.pre(() => {
+		if (gaugePopup.open) carried = { x: 0, y: 0 };
 	});
 </script>
 
@@ -104,6 +122,7 @@
 				'size-7 cursor-pointer rounded-full p-0',
 				className
 			)}
+			onclick={() => isDocked && chatSidePanelStore.flash(ChatSidePanel.CONTEXT)}
 		>
 			{@render dial('sm')}
 		</Popover.Trigger>
@@ -111,17 +130,34 @@
 		<!-- under the dial, and above it where the form sits at the screen's bottom, as the model and
 		     permission menus do; the dial ends the chip row, so the panel hangs from its right edge -->
 		<!-- bits-ui sets aria-haspopup="dialog" on the trigger but gives the content no role -->
+		<!-- the grip carries the panel off by its own translate, apart from the transform that places
+		     and animates the popover; let go short of the side, it glides back under the dial -->
 		<Popover.Content
 			align="end"
 			aria-label="Context"
-			class="w-80 rounded-xl p-3 text-body-sm"
+			class={[
+				'w-80 rounded-xl p-3 text-body-sm',
+				!isCarried && 'transition-[translate] duration-200'
+			]}
 			customAnchor={cardAnchor}
 			role="dialog"
 			side="bottom"
 			sideOffset={cardAnchor ? CHAT_FORM_PANEL_GAP_PX : DIAL_SIDE_OFFSET}
+			style="translate: {carried.x}px {carried.y}px"
 		>
-			<!-- the popover keeps to the basics -->
-			<ContextGaugePanel basic />
+			<!-- with the Context card beside the chat, the popover keeps to the basics: the card has the rest -->
+			<ContextGaugePanel basic={isDocked}>
+				{#snippet action()}
+					{#if chatSidePanelStore.canDock && !isDocked}
+						<ChatScreenSidePanelGrip
+							bind:offset={carried}
+							class="-my-1 -mr-1"
+							onDock={() => (gaugePopup.open = false)}
+							panel={ChatSidePanel.CONTEXT}
+						/>
+					{/if}
+				{/snippet}
+			</ContextGaugePanel>
 		</Popover.Content>
 	</Popover.Root>
 {/if}

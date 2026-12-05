@@ -1,5 +1,5 @@
 <!--
-	Llama UI's ModelId for a raw model id: parses it, adds the user's display settings (raw names, quantization,
+	Llama UI's ModelId for a raw model id: parses it, adds the user's display settings (raw names,
 	tags) and leaves out the auxiliary sidecars.
 -->
 <script lang="ts">
@@ -20,6 +20,8 @@
 		hideParameters?: boolean;
 		showRaw?: boolean;
 		showRawTooltip?: boolean;
+		/** What the tooltip over the name says, in place of the raw id `showRawTooltip` shows. */
+		tooltip?: string;
 		hideQuantization?: boolean;
 		hideTags?: boolean;
 		aliases?: string[];
@@ -52,22 +54,20 @@
 		class: className = '',
 		draftSidecars = [],
 		hideParameters = false,
-		hideQuantization,
+		hideQuantization = false,
 		hideTags,
 		modelId,
 		nameClass = MODEL_NAME_WEIGHT_CLASS,
 		showRaw = undefined,
 		showRawTooltip = false,
 		tags,
+		tooltip,
 		...rest
 	}: Props = $props();
 
 	let parsed = $derived(ModelsService.parseModelId(modelId));
 	let resolvedShowRaw = $derived(
 		showRaw ?? (settingsStore.config.showRawModelNames as boolean) ?? false
-	);
-	let resolvedHideQuantization = $derived(
-		hideQuantization ?? !settingsStore.config.showModelQuantization
 	);
 	let resolvedHideTags = $derived(hideTags ?? !settingsStore.config.showModelTags);
 </script>
@@ -84,9 +84,9 @@
 		{nameClass}
 		org={parsed.orgName ?? undefined}
 		params={hideParameters ? undefined : (parsed.params ?? undefined)}
-		quantization={resolvedHideQuantization ? undefined : (parsed.quantization ?? undefined)}
+		quantization={hideQuantization ? undefined : (parsed.quantization ?? undefined)}
 		sidecar={parsed.sidecar ?? undefined}
 		tags={resolvedHideTags ? [] : [...(parsed.tags ?? []), ...(tags ?? [])]}
-		tooltip={showRawTooltip ? modelId : undefined}
+		tooltip={tooltip ?? (showRawTooltip ? modelId : undefined)}
 	/>
 {/if}

@@ -6,9 +6,9 @@ import {
 	SHORTCUT_SETTINGS
 } from './keyboard-shortcuts.constants';
 import { ROUTES } from './routes.constants';
-import Plus from '@lucide/svelte/icons/plus';
 import Search from '@lucide/svelte/icons/search';
 import Settings from '@lucide/svelte/icons/settings';
+import SquarePen from '@lucide/svelte/icons/square-pen';
 import { SidebarAction, ToolSource } from '#lib/enums/index.ts';
 import type { DesktopIconStripItem } from '#lib/types/index.ts';
 
@@ -45,18 +45,44 @@ export const SIDEBAR_DRAG_HIGHLIGHT_CLASS = 'bg-foreground/6 ring-1 ring-foregro
 /** How long a sidebar chat row takes to slide out of a section, or into one. */
 export const SIDEBAR_ROW_SLIDE_MS = 200;
 
-/** Chats a sidebar section shows before its "Show more" row. */
+/**
+ * Chats a sidebar section shows before its "Show more" row. The section of the chats in no
+ * group shows more of them where the sidebar has room left under it.
+ */
 export const SIDEBAR_SECTION_PREVIEW_COUNT = 6;
+
+/** How long "Show more" takes to uncover a section's rows, and "Show less" to cover them. */
+export const SIDEBAR_SECTION_REVEAL_MS = 200;
+export const SIDEBAR_SECTION_REVEAL_EASING = 'cubic-bezier(0.23, 1, 0.32, 1)';
+
+/** The element the sidebar's conversations scroll in. */
+export const SIDEBAR_LIST_SCROLLER_ATTRIBUTE = 'data-sidebar-list-scroller';
+
+/** A section's slot in the list, holding the section's id. */
+export const SIDEBAR_SECTION_SLOT_ATTRIBUTE = 'data-sidebar-slot';
+
+/** A section's rows, without its "Show more" row. */
+export const SIDEBAR_SECTION_ROWS_ATTRIBUTE = 'data-sidebar-section-rows';
+
+/** A section's "Show more" row. */
+export const SIDEBAR_SHOW_MORE_ATTRIBUTE = 'data-sidebar-show-more';
+
+/**
+ * A "Show more" row with rows running on under it: the section that fills the sidebar ends
+ * in one, over the row its room cuts short. It has room below it and a fade above (see app.css).
+ */
+export const SIDEBAR_SHOW_MORE_OVER_ROWS_CLASS = 'sidebar-show-more sticky bottom-0 z-10 md:pb-2';
 
 /**
  * The "Show less" row of an opened section stays at the bottom of the sidebar
- * while the section scrolls under it, with room below it and a fade above
- * (see app.css). "Show more" is a plain row. A phone's list keeps 1.5rem clear at
- * its end for the fade above the pinned keys, which a sticky row stops short of, so
- * there the row sticks into it and its surface fills it to the edge.
+ * while the section scrolls under it. Any other "Show more" is a plain row. A phone's list
+ * keeps 1.5rem clear at its end for the fade above the pinned keys, which a sticky row stops
+ * short of, so there the row sticks into it and its surface fills it to the edge.
  */
-export const SIDEBAR_SHOW_MORE_ROW_CLASS =
-	'sidebar-show-more sticky bottom-0 z-10 pb-2 max-md:-bottom-6 max-md:pb-6';
+export const SIDEBAR_SHOW_MORE_ROW_CLASS = `${SIDEBAR_SHOW_MORE_OVER_ROWS_CLASS} max-md:-bottom-6 max-md:pb-6`;
+
+/** Rows a section cut to the sidebar's room has past the ones that fit, to fade out at its end. */
+export const SIDEBAR_SECTION_CUT_ROWS = 1;
 
 /** Ids of the sidebar's conversation sections, for their folded state. */
 export const SIDEBAR_SECTION_IDS = {
@@ -128,7 +154,12 @@ export const ICON_STRIP_TRANSITION_DELAY_MULTIPLIER = 50;
 
 /** Collapsed desktop sidebar strip width, matching its `md:w-12`. */
 export const SIDEBAR_COLLAPSED_WIDTH = '3rem';
-/** Bounds the expanded desktop sidebar can be dragged between. */
+/**
+ * The expanded desktop sidebar's width until its edge is dragged, and the chat screen's side panel's
+ * too; `--sidebar-width` and `--chat-side-panel-width` in app.css say the same.
+ */
+export const SIDEBAR_DEFAULT_WIDTH = '20rem';
+/** Bounds either of them can be dragged between. */
 export const SIDEBAR_MIN_WIDTH = '18rem';
 export const SIDEBAR_MAX_WIDTH = '32rem';
 /** Dragging the sidebar edge narrower than this snaps it to the pointer; letting go hides it. */
@@ -175,7 +206,7 @@ export const MAX_HEIGHT_CODE_BLOCK = '22rem';
 export const SIDEBAR_ACTIONS_ITEMS: DesktopIconStripItem[] = [
 	{
 		action: SidebarAction.NEW_CHAT,
-		icon: Plus,
+		icon: SquarePen,
 		keys: SHORTCUT_NEW_CHAT,
 		tooltip: 'New'
 	},

@@ -1,22 +1,29 @@
 <script lang="ts">
 	import ContextGaugeDrawer from './ChatFormContextGauge/ContextGaugeDrawer.svelte';
-	import { microphoneUnavailableReason, warmUpVoiceCapture } from '@ggml-org/llama-voice';
+	import { micNotice } from './mic-notice.svelte.ts';
+	import * as Alert from '@ggml-org/llama-ui/ui/alert';
+	import {
+		microphoneUnavailableReason,
+		VOICE_MICROPHONE_MESSAGE,
+		warmUpVoiceCapture
+	} from '@ggml-org/llama-voice';
 	import { VoiceRecorder } from '@ggml-org/llama-voice/svelte';
-	import { Maximize, Minimize } from '@lucide/svelte';
+	import { ChevronDown, ChevronRight, Maximize, MicOff, Minimize, X } from '@lucide/svelte';
 	import {
 		ActionIcon,
 		ChatAttachmentsList,
 		ChatFormActions,
 		ChatFormActionsRecording,
-		ChatFormBackgroundTasks,
 		ChatFormContextGauge,
 		ChatFormCurrentWorkingDirectory,
 		ChatFormInput,
 		ChatFormInputFileInputInvisible,
+		ChatFormPermissionMode,
 		ChatFormPickers,
 		ChatFormSystemMessageAttachment,
 		ChatFormSystemMessageChip,
 		ChatFormToolsPopover,
+		ChatFormWorktreeToggle,
 		ModelsSelector
 	} from '#lib/components/app/index.ts';
 	import {
@@ -31,6 +38,7 @@
 		ICON_CLASS_DEFAULT,
 		OPEN_OVERLAY_SELECTOR,
 		SETTING_CONFIG_DEFAULT,
+		SETTINGS_KEYS,
 		SYSTEM_MESSAGE_PLACEHOLDER,
 		VOICE_EDITOR_SELECTOR
 	} from '#lib/constants/index.ts';
@@ -50,7 +58,7 @@
 	} from '#lib/hooks/use-chat-form-voice.svelte.ts';
 	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
 	import {
-		backgroundTasksStore,
+		chatSidePanelStore,
 		chatStore,
 		contextStatsStore,
 		conversationsStore,
@@ -71,8 +79,10 @@
 		parseClipboardContent,
 		uuid
 	} from '#lib/utils/index.ts';
+	import { page } from '$app/state';
 	import { onMount, tick, untrack } from 'svelte';
 	import type { ClassValue } from 'svelte/elements';
+	import { fly, slide } from 'svelte/transition';
 	import { toast } from 'svelte-sonner';
 
 	interface Props {
@@ -91,8 +101,6 @@
 		isLoading?: boolean;
 		placeholder?: string;
 		showAddButton?: boolean;
-		/** List the conversation's background tasks under the form; one form on the page does. */
-		showBackgroundTasks?: boolean;
 		showModelSelector?: boolean;
 		/** Writing the system message: the form takes the system message's dashed, muted look. */
 		systemMode?: boolean;
@@ -130,7 +138,6 @@
 		onValueChange,
 		placeholder = 'Type a message...',
 		showAddButton = true,
-		showBackgroundTasks = false,
 		showModelSelector = true,
 		singleRow = false,
 		systemMode = false,
@@ -148,7 +155,7 @@
 	// its context sit in the form, before the microphone and send
 	// a phone keeps the model in the form whatever the mode: the row under it is too narrow for it,
 	// and the gauge has its own key in the screen's corner
-	let agentRowHidden = $derived(!agenticMode.enabled);
+	let agentRowHidden = $derived(!agenticMode.presented);
 	let modelControlsInForm = $derived(deviceStore.isMobile || agentRowHidden);
 
 	function openSelector() {
@@ -193,9 +200,17 @@
 
 		return content && content.trim() && content !== SYSTEM_MESSAGE_PLACEHOLDER ? content : null;
 	});
-	let systemMessageChip = $derived(
-		conversationsStore.activeConversation ? systemMessage?.content : undefined
-	);
+	// only one written for this chat: the global one from Settings needs no reminder. And only
+	// where there is no side panel (a phone, a narrow window, no agent mode): beside the chat,
+	// the System message card is where it is read and written
+	let systemMessageChip = $derived.by(() => {
+		if (chatSidePanelStore.hasRoom) return undefined;
+
+		const content = conversationsStore.activeConversation ? systemMessage?.content : undefined;
+		const globalContent = String(settingsStore.config[SETTINGS_KEYS.SYSTEM_MESSAGE] ?? '');
+
+		return content && content.trim() !== globalContent.trim() ? content : undefined;
+	});
 
 	// the card eases only while the agent controls swap places; a route change, a new chat or the
 	// first measurement put it where it belongs at once
@@ -225,14 +240,11 @@
 
 		return () => clearTimeout(timer);
 	});
+	// the mode is the Computer's: without it, MCP servers' calls ask as in Auto
+	let showPermissionMode = $derived(conversationsStore.preferences.isComputerOn());
 	// the row keeps its room only for what shows in it: on a phone, where the model is in the form,
-	// that is the background tasks or a custom system message
-	let rowHasAgentItems = $derived(
-		!modelControlsInForm ||
-			(showBackgroundTasks &&
-				backgroundTasksStore.available &&
-				backgroundTasksStore.tasks.length > 0)
-	);
+	// that is the approvals or a custom system message; background tasks live in the side panel
+	let rowHasAgentItems = $derived(!modelControlsInForm || showPermissionMode);
 	let rowExpanded = $derived((!agentRowHidden && rowHasAgentItems) || Boolean(systemMessageChip));
 	// how far the card rests below its place in plain chat: down into the agent row's room, to a
 	// small gap above the row's bottom, so the page's layout (and the messages) never change
@@ -328,6 +340,28 @@
 			onValueChange?.(next);
 		}
 	});
+	const MIC_NOTICE_TITLE = 'Microphone unavailable';
+	/** A phone's shorter word for a page not opened over a secure connection; the title names the microphone. */
+	const MIC_NOTICE_INSECURE_SHORT = 'It only works over HTTPS or on localhost.';
+	/** How far the note reaches under the card's top edge. */
+	const MIC_NOTICE_TUCK_PX = 28;
+	/** The note's way out from behind the card, and how long it takes. */
+	const MIC_NOTICE_SLIDE_PX = 48;
+	const MIC_NOTICE_SLIDE_MS = 320;
+	/** The reason folding out under the heading. */
+	const MIC_NOTICE_REASON_SLIDE_MS = 180;
+
+	let isMicNoticeOpen = $state(false);
+
+	let micNoticeShortReason = $derived(
+		micUnavailableReason === VOICE_MICROPHONE_MESSAGE.insecure
+			? MIC_NOTICE_INSECURE_SHORT
+			: micUnavailableReason
+	);
+	// said once above the form in place of a struck-out key, until dismissed (see micNotice)
+	let showMicNotice = $derived(
+		Boolean(micUnavailableReason) && voice.showButton && !micNotice.dismissed && !systemMode
+	);
 
 	async function handleWorkingDirectoryChange(newDir: string | null) {
 		// Committing a directory consumes the `/cwd` line and keeps the message below it; the
@@ -377,6 +411,10 @@
 	let cardEl: HTMLDivElement | undefined = $state();
 	let actionsEl: HTMLDivElement | undefined = $state();
 
+	// a phone has no expanded editor: its message grows to two thirds of the screen and scrolls
+	// from there (see ChatFormInput), which a full-screen sheet over the keyboard did worse
+	let canExpand = $derived(expandable && !deviceStore.isMobile);
+
 	const expansion = useChatFormExpansion({
 		// on a phone this leaves focus where it is: focusing would open the keyboard
 		focusInput: () => inputRef?.focus(),
@@ -387,7 +425,7 @@
 		// the conversation the message is for: its draft arrives without a remount
 		getResetKey: () => conversationsStore.activeConversation?.id,
 		getValue: () => value,
-		isEnabled: () => expandable
+		isEnabled: () => canExpand
 	});
 	let isExpanded = $derived(expansion.isExpanded);
 
@@ -831,6 +869,64 @@
 			'motion-reduce:transition-none'
 		]}
 	>
+		<!-- a microphone the browser cannot offer (no HTTPS, no device) has no key in the form: a
+		     note says why, once, until it is dismissed. It slides up from behind the card and stays
+		     tucked under its top edge, so the two read as one piece; it takes no room, and the form
+		     stays where it is -->
+		{#if showMicNotice}
+			<div
+				style:bottom="calc(100% - {MIC_NOTICE_TUCK_PX}px)"
+				transition:fly={{ duration: MIC_NOTICE_SLIDE_MS, y: MIC_NOTICE_SLIDE_PX }}
+				class="pointer-events-none absolute right-0 left-0 -z-10 px-3"
+			>
+				<!-- the alert the server's own error shows in, in the warning colours; its top corners
+				     follow the card's, and the part under the card is padding only -->
+				<Alert.Root
+					class="pointer-events-auto rounded-t-3xl rounded-b-none border-b-0 md:rounded-t-2xl"
+					style="padding-bottom: calc(0.75rem + {MIC_NOTICE_TUCK_PX}px)"
+					variant="warning"
+				>
+					<MicOff class={ICON_CLASS_DEFAULT} />
+
+					<Alert.Title class="flex items-center justify-between gap-2">
+						<!-- only the heading shows at first: a tap on it lets the reason out -->
+						<button
+							aria-expanded={isMicNoticeOpen}
+							class="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left"
+							onclick={() => (isMicNoticeOpen = !isMicNoticeOpen)}
+							type="button"
+						>
+							<span class="truncate">{MIC_NOTICE_TITLE}</span>
+
+							{#if isMicNoticeOpen}
+								<ChevronDown class="size-icon-sm shrink-0 text-muted-foreground" />
+							{:else}
+								<ChevronRight class="size-icon-sm shrink-0 text-muted-foreground" />
+							{/if}
+						</button>
+
+						<button
+							aria-label="Dismiss"
+							class="-my-1 -mr-2 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-(--action-ghost-hover) hover:text-foreground"
+							onclick={() => (micNotice.dismissed = true)}
+							type="button"
+						>
+							<X class="size-icon-sm" />
+						</button>
+					</Alert.Title>
+
+					{#if isMicNoticeOpen}
+						<!-- a phone has less room: smaller text, and the short form of the reason -->
+						<div transition:slide={{ duration: MIC_NOTICE_REASON_SLIDE_MS }} class="col-start-2">
+							<Alert.Description class="max-md:text-caption">
+								{deviceStore.isMobile ? micNoticeShortReason : micUnavailableReason}
+							</Alert.Description>
+						</div>
+					{/if}
+				</Alert.Root>
+			</div>
+		{/if}
+
 		<!-- behind the card the page's background fades in over its upper half and stays solid over
 		     its lower half, so messages scrolling under the form are gone by its rounded corners -->
 		<div
@@ -852,7 +948,7 @@
 				'[--chat-form-expanded-min-height:calc(var(--chat-form-drop)+var(--chat-form-collapsed-height))]',
 				isExpanded
 					? 'min-h-[min(var(--chat-form-expanded-min-height,50dvh),calc(100dvh-var(--chat-tabs-offset,0px)-var(--chat-form-padding-top)-5rem))]'
-					: ['min-h-0', expandable && !isSingleRow && 'md:min-h-(--chat-form-collapsed-height)'],
+					: ['min-h-0', canExpand && !isSingleRow && 'md:min-h-(--chat-form-collapsed-height)'],
 				// the phone sheet's fill is opaque, so Safari's toolbar strip can match it and it
 				// needs no backdrop blur, the costliest thing to repaint
 				(isExpanded || expansion.isBlurHeld) && 'max-md:backdrop-blur-none',
@@ -877,7 +973,7 @@
 			data-slot="input-area"
 		>
 			<!-- a single row has no room for it: a message expands once it has a second line -->
-			{#if expandable && !isSingleRow}
+			{#if canExpand && !isSingleRow}
 				<ActionIcon
 					class={expandToggleClass}
 					icon={isExpanded ? Minimize : Maximize}
@@ -916,7 +1012,7 @@
 					bind:contentHeight={textHeight}
 					bind:this={inputRef}
 					bind:value
-					class={isSingleRow ? 'pr-1' : ['px-5 py-1.5 md:pt-0', expandable && 'pr-12']}
+					class={isSingleRow ? 'pr-1' : ['px-5 py-1.5 md:pt-0', canExpand && 'pr-12']}
 					compact={isSingleRow}
 					{disabled}
 					expanded={isExpanded}
@@ -964,7 +1060,7 @@
 							isReasoning={chatStore.isReasoning}
 							{isSendWaiting}
 							isVoiceRefining={voice.isRefining}
-							micWarning={micUnavailableReason ?? micError}
+							micWarning={micError}
 							onAddMenuOpen={() => (isToolsPanelOpen = false)}
 							onFileUpload={handleFileUpload}
 							onFilesSelect={handleFileSelect}
@@ -985,7 +1081,7 @@
 								action: voice.label,
 								hint: voice.hint,
 								prepare: voice.prepare,
-								show: voice.showButton,
+								show: voice.showButton && !micUnavailableReason,
 								unavailableReason: voice.unavailableReason,
 								unprepare: voice.unprepare
 							}}
@@ -1017,8 +1113,8 @@
 
 	<!-- The chips sit under the card. On a new chat, where the page centres the form, they
 	     hang below it and take no room: the card stays where it is as they come and go. Writing a
-	     system message is about that message alone, so the folder, the model and its context step
-	     out with it -->
+	     system message is about that message alone, so the folder, the approvals, the model and its
+	     context step out with it -->
 	{#if !systemMode}
 		<!-- the row under the card keeps its room whether its agent controls show or not, so the
 		     messages above never move: in plain chat the card slides down into that room instead
@@ -1053,23 +1149,29 @@
 							onClose={pickers.handleWorkingDirectoryClose}
 							onOpen={pickers.handleWorkingDirectoryOpen}
 							showChip={showWorkingDirectoryChip}
+							worktree={conversationsStore.activeConversation?.worktree}
 						/>
 					</div>
+
+					<!-- a chat not started yet in a folder can still choose to work in a worktree of it -->
+					{#if showWorkingDirectoryChip && cwd && !page.params.id}
+						<div {...agentItem}>
+							<ChatFormWorktreeToggle {disabled} />
+						</div>
+					{/if}
 				{/if}
 
 				{#if systemMessageChip}
 					<ChatFormSystemMessageChip content={systemMessageChip} {disabled} />
 				{/if}
 
-				{#if showBackgroundTasks}
-					<!-- the shell tool's tasks running in the background, an agent control like the rest -->
-					<div {...agentItem}>
-						<ChatFormBackgroundTasks />
-					</div>
-				{/if}
-
-				<!-- across from the folder: the model and its context; both fade in and out together -->
+				<!-- across from the folder: the approvals while the Computer is on, the model and its
+				     context; all of them fade in and out together -->
 				<div {...agentItem} class="ml-auto flex items-center gap-0.5">
+					{#if showPermissionMode}
+						<ChatFormPermissionMode {disabled} />
+					{/if}
+
 					{#if isModelSelectorShown && !deviceStore.isMobile}
 						<!-- the reasoning effort sits in the model picker, under the models -->
 						<div class="flex">

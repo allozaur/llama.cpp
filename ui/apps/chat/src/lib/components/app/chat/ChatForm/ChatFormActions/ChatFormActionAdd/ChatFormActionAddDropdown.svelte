@@ -1,26 +1,32 @@
 <script lang="ts">
-	import ChatFormActionAddComputerRow from './ChatFormActionAddComputerRow.svelte';
 	import ChatFormActionAddMcpServersSubmenu from './ChatFormActionAddMcpServersSubmenu.svelte';
 	import ChatFormActionAddToolsRow from './ChatFormActionAddToolsRow.svelte';
 	import { buttonVariants } from '@ggml-org/llama-ui/ui/button';
 	import * as DropdownMenu from '@ggml-org/llama-ui/ui/dropdown-menu';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
 	import { cn } from '@ggml-org/llama-ui/utils';
-	import { MessageSquare, Paperclip, Plus } from '@lucide/svelte';
+	import { Blocks, MessageSquare, Paperclip, Plus } from '@lucide/svelte';
 	import {
 		ATTACHMENT_FILE_ITEMS,
 		ATTACHMENT_MENU_TEXT,
 		ATTACHMENT_MODALITY_TEXT,
 		attachmentTooltipText,
+		CHAT_FORM_PANEL_GAP_PX,
 		ICON_CLASS_DEFAULT,
 		MODALITY_ICONS
 	} from '#lib/constants/index.ts';
 	import { getChatFormActionsContext } from '#lib/contexts/index.ts';
-	import { AttachmentAction, AttachmentItemEnabledWhen, ModelModality } from '#lib/enums/index.ts';
+	import {
+		AttachmentAction,
+		AttachmentItemEnabledWhen,
+		ChatSidePanel,
+		ModelModality
+	} from '#lib/enums/index.ts';
 	import { useAttachmentMenu } from '#lib/hooks/use-attachment-menu.svelte.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
 	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
-	import { settingsStore } from '#lib/stores/index.ts';
+	import { toolsStore } from '#lib/stores/index.ts';
+	import { chatFormCardAnchor } from '#lib/utils/index.ts';
 	import type { Component } from 'svelte';
 
 	interface Props {
@@ -38,6 +44,10 @@
 	);
 
 	let dropdownOpen = $state(false);
+
+	let triggerRef = $state<HTMLElement | null>(null);
+	// the + sits in the chat form's card: its menu opens clear of the card
+	const cardAnchor = $derived(dropdownOpen ? chatFormCardAnchor(triggerRef) : null);
 	// The system message action moves focus to the message editor, so the menu
 	// must not restore focus to the trigger on close
 	let suppressCloseAutoFocus = false;
@@ -97,6 +107,7 @@
 				{#snippet child({ props })}
 					<DropdownMenu.Trigger
 						{...props}
+						bind:ref={triggerRef}
 						class={cn(
 							// ghost brings no fill of its own for the muted composer surface to fight over
 							buttonVariants({ variant: 'ghost' }),
@@ -121,12 +132,14 @@
 		<DropdownMenu.Content
 			align="start"
 			class="w-52"
+			customAnchor={cardAnchor}
 			onCloseAutoFocus={(e) => {
 				if (suppressCloseAutoFocus) {
 					suppressCloseAutoFocus = false;
 					e.preventDefault();
 				}
 			}}
+			sideOffset={cardAnchor ? CHAT_FORM_PANEL_GAP_PX : undefined}
 		>
 			<DropdownMenu.Item
 				class="flex cursor-pointer items-center gap-2"
@@ -167,15 +180,9 @@
 				<span>{ATTACHMENT_MENU_TEXT.SYSTEM_MESSAGE}</span>
 			</DropdownMenu.Item>
 
-			<!-- what the chat can call: the MCP servers, the Computer, then every tool -->
-			{#if mcpServersEnabled}
-				<ChatFormActionAddMcpServersSubmenu />
-			{/if}
-
-			{#if agenticMode.enabled}
-				<ChatFormActionAddComputerRow />
-			{/if}
-
+			<!-- what the chat can call, and last among what the menu offers: every tool, then the
+			     MCP servers a tool reaches through. The Computer is on with `--agent`; a chat switches
+			     its tools off in Tools -->
 			{#if agenticMode.enabled}
 				<ChatFormActionAddToolsRow
 					onTools={() => {
@@ -184,6 +191,21 @@
 						chatFormActions.onToolsClick?.();
 					}}
 				/>
+			{/if}
+
+			<!-- docked beside the chat, the MCP servers are switched there: the row only points at the
+			     card, which lights up, as the context dial does for its own -->
+			{#if mcpServersEnabled && chatSidePanelStore.isDocked(ChatSidePanel.MCP_SERVERS)}
+				<DropdownMenu.Item
+					class="flex cursor-pointer items-center gap-2"
+					onSelect={() => chatSidePanelStore.flash(ChatSidePanel.MCP_SERVERS)}
+				>
+					<Blocks class={ICON_CLASS_DEFAULT} />
+
+					<span>{ATTACHMENT_MENU_TEXT.MCP_SERVERS}</span>
+				</DropdownMenu.Item>
+			{:else if mcpServersEnabled}
+				<ChatFormActionAddMcpServersSubmenu />
 			{/if}
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>

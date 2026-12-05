@@ -23,7 +23,7 @@
 
 		// a filed-away chat rests out of the results; the search dialog is where it is found
 		return conversationsStore.conversations.filter(
-			(c) => !c.archived && c.name.toLowerCase().includes(query)
+			(c) => !c.archived && c.title.toLowerCase().includes(query)
 		);
 	});
 
@@ -40,7 +40,7 @@
 	});
 
 	async function selectConversation(id: string) {
-		await goto(RouterService.chat(id));
+		await goto(RouterService.session(id));
 	}
 
 	function handleStopGeneration(id: string) {
