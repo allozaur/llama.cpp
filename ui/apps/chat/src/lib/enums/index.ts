@@ -128,6 +128,7 @@ export {
 	SearchChatsMessageSelection,
 	SearchChatsOrder,
 	ServerToolType,
+	ToolEnvironment,
 	ToolSource,
 	ToolPermissionDecision,
 	ToolResponseField

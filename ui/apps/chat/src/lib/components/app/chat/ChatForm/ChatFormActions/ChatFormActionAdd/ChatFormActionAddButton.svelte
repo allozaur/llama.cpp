@@ -3,6 +3,7 @@
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
 	import { Plus } from '@lucide/svelte';
 	import { attachmentTooltipText, ICON_CLASS_DEFAULT } from '#lib/constants/index.ts';
+	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
 	import { toolsStore } from '#lib/stores/index.ts';
 
 	interface Props {
@@ -25,13 +26,13 @@
 			type="button"
 			variant="ghost"
 		>
-			<span class="sr-only">{attachmentTooltipText(toolsStore.isAvailable, isMcpOn)}</span>
+			<span class="sr-only">{attachmentTooltipText(agenticMode.fromServer, isMcpOn)}</span>
 
 			<Plus class={ICON_CLASS_DEFAULT} />
 		</Button>
 	</Tooltip.Trigger>
 
 	<Tooltip.Content>
-		<p>{attachmentTooltipText(toolsStore.isAvailable, isMcpOn)}</p>
+		<p>{attachmentTooltipText(agenticMode.fromServer, isMcpOn)}</p>
 	</Tooltip.Content>
 </Tooltip.Root>
