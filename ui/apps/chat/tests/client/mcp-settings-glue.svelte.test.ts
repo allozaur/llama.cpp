@@ -1,6 +1,6 @@
 // What the MCP extension gives Settings and startup: the MCP servers page in
-// the MCP section, and the background health checks, which stop while Enable
-// MCP is off.
+// MCP servers, and the background health checks, which stop while Enable MCP
+// is off.
 
 import { SETTINGS_KEYS } from '#lib/constants/index.ts';
 import type { ExtensionContext, SettingsAction } from '#lib/extensions/index.ts';
@@ -43,7 +43,6 @@ describe('MCP settings glue', () => {
 
 	it('health-checks every server with a URL, again when the list changes, until stopped', () => {
 		const original = settingsStore.config[SETTINGS_KEYS.MCP_SERVERS];
-		const wasEnabled = settingsStore.config[SETTINGS_KEYS.ENABLE_MCP];
 		const runHealthChecks = vi
 			.spyOn(mcpStore, 'runHealthChecksForServers')
 			.mockResolvedValue(undefined);
@@ -51,7 +50,6 @@ describe('MCP settings glue', () => {
 		let stop: (() => void) | undefined;
 
 		try {
-			settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_MCP, true);
 			setServers([
 				{ enabled: true, id: 'on', url: 'http://localhost:9001/mcp' },
 				{ enabled: false, id: 'off', url: 'http://localhost:9002/mcp' },
@@ -86,13 +84,11 @@ describe('MCP settings glue', () => {
 			stop?.();
 			runHealthChecks.mockRestore();
 			settingsStore.updateConfig(SETTINGS_KEYS.MCP_SERVERS, original);
-			settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_MCP, wasEnabled);
 		}
 	});
 
 	it('checks no server and closes the connections while Enable MCP is off', () => {
 		const original = settingsStore.config[SETTINGS_KEYS.MCP_SERVERS];
-		const wasEnabled = settingsStore.config[SETTINGS_KEYS.ENABLE_MCP];
 		const runHealthChecks = vi
 			.spyOn(mcpStore, 'runHealthChecksForServers')
 			.mockResolvedValue(undefined);
@@ -121,7 +117,7 @@ describe('MCP settings glue', () => {
 			runHealthChecks.mockRestore();
 			shutdown.mockRestore();
 			settingsStore.updateConfig(SETTINGS_KEYS.MCP_SERVERS, original);
-			settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_MCP, wasEnabled);
+			settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_MCP, true);
 		}
 	});
 });

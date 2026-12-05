@@ -8,6 +8,7 @@
  */
 
 import { MCPService } from '../client';
+import { currentHuggingFaceAccountHeaders, refreshHuggingFaceAccount } from '../hf-account';
 import { DEFAULT_MCP_CONFIG } from '#lib/constants/index.ts';
 import { HealthCheckStatus, MCPConnectionPhase, MCPLogLevel } from '#lib/enums/index.ts';
 import type {
@@ -89,6 +90,7 @@ export class MCPHealthCheckManager {
 				);
 
 				this.setState(server.id, {
+					...(await this.countOffers(existingConnection)),
 					capabilities,
 					connectionTimeMs: existingConnection.connectionTimeMs,
 					instructions: existingConnection.instructions,
@@ -137,7 +139,13 @@ export class MCPHealthCheckManager {
 		});
 
 		const timeoutMs = this.host.getRequestTimeoutMs();
-		const headers = this.parseHeaders(server.headers);
+
+		// a server set to use the Hugging Face account is signed in with its token, renewed when due
+		await refreshHuggingFaceAccount(server);
+
+		const ownHeaders = this.parseHeaders(server.headers);
+		const accountHeaders = currentHuggingFaceAccountHeaders(server);
+		const headers = accountHeaders ? { ...ownHeaders, ...accountHeaders } : ownHeaders;
 
 		try {
 			const serverConfig: MCPServerConfig = {
@@ -184,6 +192,7 @@ export class MCPHealthCheckManager {
 			);
 
 			this.setState(server.id, {
+				...(await this.countOffers(connection)),
 				capabilities,
 				connectionTimeMs: connection.connectionTimeMs,
 				instructions: connection.instructions,
@@ -243,9 +252,6 @@ export class MCPHealthCheckManager {
 		}
 	}
 
-	/**
-	 * Builds capabilities info from server and client capabilities.
-	 */
 	private buildCapabilitiesInfo(
 		serverCaps?: ServerCapabilities,
 		clientCaps?: ClientCapabilities
@@ -272,6 +278,34 @@ export class MCPHealthCheckManager {
 				tasks: !!serverCaps?.tasks,
 				tools: serverCaps?.tools ? { listChanged: serverCaps.tools.listChanged } : undefined
 			}
+		};
+	}
+
+	/**
+	 * Builds capabilities info from server and client capabilities.
+	 */
+	/**
+	 * How many prompts and resources a server offers, for its card. A list that fails leaves its
+	 * count out rather than failing the connection: the tools still work without it.
+	 */
+	private async countOffers(
+		connection: MCPConnection
+	): Promise<{ promptCount?: number; resourceCount?: number }> {
+		const [prompts, resources, templates] = await Promise.all([
+			connection.serverCapabilities?.prompts
+				? MCPService.listPrompts(connection).catch(() => undefined)
+				: undefined,
+			MCPService.supportsResources(connection)
+				? MCPService.listAllResources(connection).catch(() => undefined)
+				: undefined,
+			MCPService.supportsResources(connection)
+				? MCPService.listAllResourceTemplates(connection).catch(() => [])
+				: []
+		]);
+
+		return {
+			promptCount: prompts?.length,
+			resourceCount: resources && resources.length + templates.length
 		};
 	}
 

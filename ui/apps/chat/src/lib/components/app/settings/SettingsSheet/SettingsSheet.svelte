@@ -23,8 +23,7 @@
 		SettingsChatFieldsInset,
 		SettingsChatImportExportTab,
 		SettingsChatMcpServersTab,
-		SettingsChatVoiceTab,
-		SettingsHuggingFaceAccount
+		SettingsChatVoiceTab
 	} from '#lib/components/app/settings/index.ts';
 	import {
 		NUMERIC_FIELDS,
@@ -446,8 +445,6 @@
 			{@render sectionRow(entry, SETTINGS_SHEET_TEXT.MANAGE_MCP_SERVERS)}
 		{/each}
 	</SettingsChatFieldsInset>
-
-	<SettingsHuggingFaceAccount inset />
 
 	{@render sectionRows(dataSections)}
 

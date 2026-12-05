@@ -2,11 +2,13 @@
 	import { mcpOAuthRedirectUrl } from '../../client';
 	import { mcpOAuthFlow } from '../../oauth/flow.svelte';
 	import { mcpStore } from '../../stores/index.svelte';
+	import McpServerCardSignInRow from './McpServerCardSignInRow.svelte';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import { Input } from '@ggml-org/llama-ui/ui/input';
 	import { Label } from '@ggml-org/llama-ui/ui/label';
-	import { KeyRound, Loader2, LogIn, LogOut, ShieldCheck } from '@lucide/svelte';
+	import { KeyRound, Loader2, LogIn, ShieldCheck } from '@lucide/svelte';
 	import { ActionIconCopyToClipboard } from '#lib/components/app/index.ts';
+	import { MCP_SIGN_IN_TEXT as TEXT } from '#lib/constants/index.ts';
 	import type { MCPServerSettingsEntry } from '#lib/types/index.ts';
 
 	interface Props {
@@ -66,37 +68,40 @@
 </script>
 
 {#if signingIn}
-	<div class="flex items-center justify-between gap-3 rounded-md bg-muted/50 px-3 py-2">
-		<p class="flex items-center gap-2 text-caption text-muted-foreground">
-			<Loader2 class="size-icon-md shrink-0 animate-spin" />
+	<McpServerCardSignInRow detail={TEXT.FINISH_DETAIL} title={TEXT.FINISH}>
+		{#snippet leading()}
+			<Loader2 class="size-icon-md animate-spin" />
+		{/snippet}
 
-			Finish signing in in the window that opened.
-		</p>
-
-		<Button onclick={() => mcpOAuthFlow.cancelSignIn(server.id)} size="sm" variant="ghost">
-			Cancel
-		</Button>
-	</div>
+		{#snippet action()}
+			<Button onclick={() => mcpOAuthFlow.cancelSignIn(server.id)} size="sm" variant="ghost">
+				{TEXT.CANCEL}
+			</Button>
+		{/snippet}
+	</McpServerCardSignInRow>
 {:else if needsClientId}
-	<form class="grid gap-2 rounded-md bg-muted/50 p-3" onsubmit={useClientAndSignIn}>
+	<form
+		class="grid gap-3 rounded-lg bg-background/60 p-3 dark:bg-background/40"
+		onsubmit={useClientAndSignIn}
+	>
 		<p class="text-caption text-muted-foreground">
 			{issuerHost ?? 'This server'} does not register apps by itself. Register an OAuth app there with
 			this redirect URL, then enter its client ID.
 		</p>
 
-		<div class="flex items-center gap-1 rounded bg-background px-2 py-1">
+		<div class="flex items-center gap-1 rounded-md bg-muted/60 px-2 py-1">
 			<code class="min-w-0 flex-1 truncate text-caption">{redirectUrl}</code>
 
 			<ActionIconCopyToClipboard ariaLabel="Copy the redirect URL" text={redirectUrl} />
 		</div>
 
-		<div class="grid gap-1">
+		<div class="grid gap-1.5">
 			<Label class="text-caption" for="mcp-client-id-{server.id}">Client ID</Label>
 
 			<Input bind:value={clientId} autocomplete="off" id="mcp-client-id-{server.id}" required />
 		</div>
 
-		<div class="grid gap-1">
+		<div class="grid gap-1.5">
 			<Label class="text-caption" for="mcp-client-secret-{server.id}"
 				>Client secret (if it has one)</Label
 			>
@@ -116,29 +121,37 @@
 		</Button>
 	</form>
 {:else if needsSignIn}
-	<div class="flex flex-wrap items-center justify-between gap-3 rounded-md bg-muted/50 px-3 py-2">
-		<p class="text-caption text-muted-foreground">This server needs you to sign in.</p>
+	<McpServerCardSignInRow
+		detail={issuerHost ? TEXT.withHost(issuerHost) : TEXT.REQUIRED_DETAIL}
+		title={TEXT.REQUIRED}
+	>
+		{#snippet leading()}
+			<KeyRound class="size-icon-md" />
+		{/snippet}
 
-		<Button onclick={signIn} size="sm">
-			<LogIn class="size-icon-md" />
+		{#snippet action()}
+			<Button onclick={signIn} size="sm">
+				<LogIn class="size-icon-md" />
 
-			{issuerHost ? `Sign in with ${issuerHost}` : 'Sign in'}
-		</Button>
-	</div>
+				{TEXT.SIGN_IN}
+			</Button>
+		{/snippet}
+	</McpServerCardSignInRow>
 {:else if signedIn && connected}
-	<div class="flex items-center justify-between gap-3">
-		<p class="flex items-center gap-1.5 text-caption text-muted-foreground">
-			<ShieldCheck class="size-icon-md shrink-0" />
+	<McpServerCardSignInRow
+		detail={issuerHost ? TEXT.withHost(issuerHost) : undefined}
+		title={TEXT.SIGNED_IN}
+	>
+		{#snippet leading()}
+			<ShieldCheck class="size-icon-md" />
+		{/snippet}
 
-			{issuerHost ? `Signed in with ${issuerHost}` : 'Signed in'}
-		</p>
-
-		<Button disabled={signingOut} onclick={signOut} size="sm" variant="ghost">
-			<LogOut class="size-icon-md" />
-
-			Sign out
-		</Button>
-	</div>
+		{#snippet action()}
+			<Button disabled={signingOut} onclick={signOut} size="sm" variant="ghost">
+				{TEXT.SIGN_OUT}
+			</Button>
+		{/snippet}
+	</McpServerCardSignInRow>
 {/if}
 
 {#if error && !signingIn}

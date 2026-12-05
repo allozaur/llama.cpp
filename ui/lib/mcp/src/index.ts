@@ -31,6 +31,7 @@ export {
 } from './enums.js';
 export { sanitizeHeaders } from './headers.js';
 export { mcpOAuthFetch } from './oauth/fetch.js';
+export { McpAuthRequirement, probeMcpAuth } from './oauth/probe.js';
 export {
 	createOAuthState,
 	McpCredentialsRequiredError,

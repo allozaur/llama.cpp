@@ -21,6 +21,7 @@ export {
 	HF_BASE_URL,
 	HF_NEW_TOKEN_URL,
 	HF_OAUTH_CALLBACK_PARAM,
+	HF_OAUTH_SCOPE_SEPARATOR,
 	HF_PREVIEW_LINES_MAX,
 	HF_PREVIEW_TEXT_MAX,
 	HF_REGULAR_FILE_MAX_BYTES,
@@ -41,6 +42,7 @@ export {
 } from './enums.js';
 export { HfNotWritableError, HfTokenRejectedError } from './errors.js';
 export { ensureDataset, listDatasets, uploadTrace, whoAmI } from './hub.js';
+export { isHuggingFaceMcpUrl } from './mcp.js';
 export { HF_ACTION, HF_MESSAGE } from './messages.js';
 export { HfOAuthSignIn } from './sign-in.js';
 export { errorMessage, splitRepoId } from './util.js';
