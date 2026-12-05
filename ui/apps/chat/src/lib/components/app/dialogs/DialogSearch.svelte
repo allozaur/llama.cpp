@@ -382,13 +382,12 @@
 		const found = searchSettingsSections(
 			settingsSearchSections({
 				apiKeyRequired: serverStore.asksForApiKey !== false,
-				chatsGetTools: toolsStore.isAvailable,
 				mcpServersShown: settingsChatSections(
-					agenticMode.enabled,
-					settingsStore.config[SETTINGS_KEYS.ENABLE_MCP] !== false,
+					agenticMode.fromServer,
+					settingsStore.config[SETTINGS_KEYS.ENABLE_MCP] !== false || toolsStore.serverRunsMcp,
 					false
 				).some((section) => section.slug === SETTINGS_SECTION_SLUGS.EXTENSIONS),
-				serverRunsAgents: agenticMode.enabled
+				serverOffersTools: agenticMode.fromServer
 			}),
 			query,
 			deviceStore.isMobile

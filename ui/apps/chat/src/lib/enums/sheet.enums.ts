@@ -2,7 +2,8 @@
 export enum AddSheetPage {
 	ROOT = 'root',
 	TOOL_GROUP = 'tool-group',
-	TOOLS = 'tools'
+	TOOLS = 'tools',
+	WORKING_DIRECTORY = 'working-directory'
 }
 
 /** Pages of the phone's model picker: the models in reach and all of them. */

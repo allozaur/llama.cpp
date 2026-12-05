@@ -45,7 +45,7 @@ export const SETTINGS_SECTIONS = {
 	// the slug stays: it is the routing identity, the title is what the user reads
 	EXTENSIONS: { slug: 'extensions', title: 'MCP' },
 	GENERAL: { slug: 'general', title: 'General' },
-	IMPORT_EXPORT: { slug: 'import-export', title: 'Import/Export' },
+	IMPORT_EXPORT: { slug: 'import-export', title: 'Data' },
 	MESSAGES: { slug: 'messages', title: 'Messages' },
 	MODELS: { slug: 'models', title: 'Models' },
 	SAMPLING_PENALTIES: { slug: 'sampling-penalties', title: 'Sampling & Penalties' },
@@ -85,6 +85,9 @@ export const SETTINGS_SECTION_TITLES = {
 	VOICE: SETTINGS_SECTIONS.VOICE.title
 } as const;
 
+/** The action that opens the MCP servers, under the Enable MCP setting. */
+export const MANAGE_MCP_SERVERS_LABEL = 'Manage MCP servers';
+
 export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 	// General
 	{
@@ -110,6 +113,16 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				key: SETTINGS_KEYS.API_KEY,
 				label: 'API Key',
 				type: SettingsFieldType.INPUT
+			},
+			{
+				defaultValue: true,
+				// there while the MCP extension is in the build
+				extension: 'mcp',
+				help: 'Use your MCP servers in chats.',
+				isEssential: true,
+				key: SETTINGS_KEYS.ENABLE_MCP,
+				label: 'Enable MCP',
+				type: SettingsFieldType.CHECKBOX
 			},
 			{
 				defaultValue: false,
@@ -577,14 +590,6 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 		icon: ListRestart,
 		settings: [
 			{
-				defaultValue: true,
-				help: 'Use your MCP servers in chats.',
-				isEssential: true,
-				key: SETTINGS_KEYS.ENABLE_MCP,
-				label: 'Enable MCP',
-				type: SettingsFieldType.CHECKBOX
-			},
-			{
 				defaultValue: DEFAULT_AGENTIC_CONFIG.maxTurns,
 				help: 'Maximum number of tool execution cycles before stopping (prevents infinite loops).',
 				isPositiveInteger: true,
@@ -594,6 +599,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 			},
 			{
 				defaultValue: DEFAULT_MCP_CONFIG.requestTimeoutSeconds,
+				extension: 'mcp',
 				help: 'Timeout for individual MCP tool calls.',
 				isPositiveInteger: true,
 				key: SETTINGS_KEYS.MCP_REQUEST_TIMEOUT_SECONDS,
@@ -615,15 +621,14 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 		slug: SETTINGS_SECTION_SLUGS.AGENTIC,
 		title: SETTINGS_SECTION_TITLES.AGENTIC
 	},
-	// MCP: the servers, listed while Enable MCP is on
+	// Extensions: the list comes from the extension registry, not from settings
 	{
 		icon: McpLogo,
 		settings: [],
 		slug: SETTINGS_SECTION_SLUGS.EXTENSIONS,
 		title: SETTINGS_SECTION_TITLES.EXTENSIONS
 	},
-
-	// Data: import and export
+	// Import/Export
 	{
 		icon: Database,
 		settings: [],
@@ -928,6 +933,7 @@ function toSettingsSection(section: SettingsSectionEntry): SettingsSection {
 			.map((s) => ({
 				dependsOn: s.dependsOn,
 				details: s.details,
+				extension: s.extension,
 				help: s.help,
 				isEssential: s.isEssential,
 				isExperimental: s.isExperimental,
@@ -985,27 +991,27 @@ export const SETTINGS_ESSENTIAL_FIELDS: SettingsFieldConfig[] = FIRST_LEVEL_FIEL
 ).sort((a, b) => ESSENTIAL_TYPE_ORDER.indexOf(a.type) - ESSENTIAL_TYPE_ORDER.indexOf(b.type));
 
 /**
- * The sections to show: without the agentic features there are no server tools and no agent to
- * set up, which are in Tools and Agent. MCP shows while Enable MCP is on, for a plain chat too.
+ * The sections to show. Tools lists what the model can call, the tools that run in the browser
+ * at least, so only a chat-only build is without it. Agentic sets up what llama-server offers
+ * (MCP, the loop's limits), so it waits for a server that offers it. MCP is the MCP servers'
+ * page, there while Enable MCP is on and the build has them.
  */
 export function settingsChatSections(
-	agentic: boolean,
+	serverOffersTools: boolean,
 	mcpServersEnabled = true,
 	showAdvanced = true
 ): SettingsSection[] {
 	return SETTINGS_CHAT_SECTIONS.filter((section) => {
 		if (!showAdvanced && !ESSENTIAL_SECTION_SLUGS.includes(section.slug)) return false;
 
+		if (section.slug === SETTINGS_SECTION_SLUGS.TOOLS) return AGENTIC_ENABLED;
+
 		if (section.slug === SETTINGS_SECTION_SLUGS.EXTENSIONS) {
 			return AGENTIC_ENABLED && mcpServersEnabled;
 		}
 
-		if (
-			section.slug === SETTINGS_SECTION_SLUGS.TOOLS ||
-			section.slug === SETTINGS_SECTION_SLUGS.AGENTIC
-		) {
-			return agentic;
-		}
+		if (section.slug === SETTINGS_SECTION_SLUGS.AGENTIC)
+			return AGENTIC_ENABLED && serverOffersTools;
 
 		return true;
 	});

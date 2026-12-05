@@ -9,14 +9,22 @@
  * MCPService for the protocol layer.
  */
 
+import { bearerTokenOf } from '../bearer-token';
+import {
+	currentHuggingFaceAccountHeaders,
+	refreshHuggingFaceAccount,
+	signInHuggingFaceAccountWithToken,
+	signOutHuggingFaceAccount
+} from '../hf-account';
 import { mcpOAuthFlow } from '../oauth/flow.svelte';
 import { mcpOAuthStorage } from '../oauth/storage.svelte';
 import { MCPService } from '../services/mcp.service';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { MCPHealthCheckManager, type McpHealthHost } from './health.svelte';
 import { mcpResourceStore } from './resources.svelte';
+import { isHuggingFaceMcpUrl } from '@ggml-org/llama-huggingface';
 import type { ListChangedHandlers } from '@modelcontextprotocol/client';
-import { AGENTIC_ENABLED, SETTINGS_KEYS } from '#lib/constants/index.ts';
+import { SETTINGS_KEYS } from '#lib/constants/index.ts';
 import {
 	CACHE,
 	DEFAULT_MCP_CONFIG,
@@ -26,6 +34,7 @@ import {
 import { ColorMode, HealthCheckStatus, MCPConnectionPhase, MCPRefType } from '#lib/enums/index.ts';
 import { serverStore } from '#lib/stores/llama-server.svelte.ts';
 import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
+import { toolsStore } from '#lib/stores/tools.svelte.ts';
 import type { DatabaseMessageExtraMcpResource } from '#lib/types/database.js';
 import type {
 	GetPromptResult,
@@ -46,7 +55,6 @@ import type {
 } from '#lib/types/index.ts';
 import type { SettingsConfigType } from '#lib/types/settings.js';
 import {
-	buildProxiedIconUrl,
 	detectMcpTransportFromUrl,
 	getMcpIconUrl,
 	getMcpServerFaviconFallback,
@@ -98,9 +106,9 @@ class MCPStore implements McpHealthHost {
 		);
 	}
 
-	/** Whether the Enable MCP setting is on. Off by default; while off, no MCP server is connected. */
+	/** Whether the Enable MCP setting is on, as it is by default; while off, no MCP server is connected. */
 	get isFeatureEnabled(): boolean {
-		return Boolean(settingsStore.config[SETTINGS_KEYS.ENABLE_MCP]);
+		return toolsStore.areMcpServersEnabled;
 	}
 
 	get isInitialized(): boolean {
@@ -143,6 +151,7 @@ class MCPStore implements McpHealthHost {
 		};
 
 		settingsStore.updateConfig(SETTINGS_KEYS.MCP_SERVERS, JSON.stringify([...servers, newServer]));
+		signInHuggingFaceAccountWithToken(newServer);
 
 		return newServer;
 	}
@@ -359,6 +368,13 @@ class MCPStore implements McpHealthHost {
 		if (!browser) {
 			return false;
 		}
+
+		// the Hugging Face account's token is renewed when due, before a config carries it
+		const hubServer = this.getServers().find(
+			(server) => server.enabled && isHuggingFaceMcpUrl(server.url)
+		);
+
+		if (hubServer) await refreshHuggingFaceAccount(hubServer);
 
 		const mcpConfig = this.buildMcpClientConfig(settingsStore.config);
 		const signature = mcpConfig ? JSON.stringify(mcpConfig) : null;
@@ -722,11 +738,11 @@ class MCPStore implements McpHealthHost {
 			const mcpIconUrl = getMcpIconUrl(healthState.serverInfo.icons, isDark);
 
 			if (mcpIconUrl) {
-				return this.toRenderableIconUrl(mcpIconUrl);
+				return mcpIconUrl;
 			}
 		}
 
-		return this.toRenderableIconUrl(getMcpServerFaviconFallback(server.url));
+		return getMcpServerFaviconFallback(server.url);
 	}
 
 	/**
@@ -774,10 +790,28 @@ class MCPStore implements McpHealthHost {
 		return getMcpServerLabel(server, this.getServers(), this.health.checks);
 	}
 
-	getServers(): MCPServerSettingsEntry[] {
-		// a chat-only build keeps the saved servers and connects to none
-		if (!AGENTIC_ENABLED) return [];
+	/** The prompts one connected server offers; empty when it offers none or is not connected. */
+	async getServerPrompts(serverId: string): Promise<MCPPromptInfo[]> {
+		const connection = this.connections.get(serverId);
 
+		if (!connection?.serverCapabilities?.prompts) return [];
+
+		const prompts = await MCPService.listPrompts(connection);
+
+		return prompts.map((prompt) => ({
+			arguments: prompt.arguments?.map((arg) => ({
+				description: arg.description,
+				name: arg.name,
+				required: arg.required
+			})),
+			description: prompt.description,
+			name: prompt.name,
+			serverName: serverId,
+			title: prompt.title
+		}));
+	}
+
+	getServers(): MCPServerSettingsEntry[] {
 		const raw = settingsStore.config.mcpServers;
 
 		// cache the parse: the config string rarely changes and getServers is
@@ -1006,6 +1040,13 @@ class MCPStore implements McpHealthHost {
 			void mcpOAuthFlow
 				.signOut({ id, url: removed.url, useProxy: removed.useProxy })
 				.finally(() => mcpOAuthStorage.remove(id));
+
+			// the last Hub MCP server takes the Hugging Face sign-in with it
+			const isLastHubServer =
+				isHuggingFaceMcpUrl(removed.url) &&
+				!servers.some((s) => s.id !== id && isHuggingFaceMcpUrl(s.url));
+
+			if (isLastHubServer) signOutHuggingFaceAccount();
 		}
 
 		settingsStore.updateConfig(
@@ -1013,6 +1054,7 @@ class MCPStore implements McpHealthHost {
 			JSON.stringify(servers.filter((s) => s.id !== id))
 		);
 		this.clearHealthCheck(id);
+		void this.disconnectServer(id);
 	}
 
 	async runHealthCheck(server: HealthCheckParams, promoteToActive = false): Promise<void> {
@@ -1143,13 +1185,18 @@ class MCPStore implements McpHealthHost {
 				servers.map((server) => (server.id === id ? { ...server, ...updates } : server))
 			)
 		);
+
+		const updated = this.getServers().find((server) => server.id === id);
+
+		// a token put on the Hub's MCP server is the Hugging Face account's too
+		if (updated && updates.headers !== undefined) signInHuggingFaceAccountWithToken(updated);
 	}
 
 	/**
 	 * Builds MCP client configuration from settings.
 	 */
 	private buildMcpClientConfig(cfg: SettingsConfigType): MCPClientConfig | undefined {
-		if (!cfg[SETTINGS_KEYS.ENABLE_MCP]) return undefined;
+		if (cfg[SETTINGS_KEYS.ENABLE_MCP] === false && !toolsStore.serverRunsMcp) return undefined;
 
 		const rawServers = parseMcpServerSettings(cfg.mcpServers);
 
@@ -1202,6 +1249,14 @@ class MCPStore implements McpHealthHost {
 				console.warn('[MCP] Failed to parse custom headers JSON:', entry.headers);
 			}
 		}
+
+		// a server set to use the Hugging Face account is signed in with its token, unless it was
+		// given a token of its own, which wins
+		const accountHeaders = bearerTokenOf(entry.headers)
+			? null
+			: currentHuggingFaceAccountHeaders(entry);
+
+		if (accountHeaders) headers = { ...headers, ...accountHeaders };
 
 		return {
 			handshakeTimeoutMs: connectionTimeoutMs,
@@ -1469,15 +1524,6 @@ class MCPStore implements McpHealthHost {
 		this.indexServerTools(serverName, connection.tools);
 
 		console.log(`[MCPStore][${serverName}] Session recovered successfully`);
-	}
-
-	/**
-	 * Icons come from the MCP server's own origin, which the browser cannot load
-	 * under the UI's cross-origin isolation. With the proxy enabled the server
-	 * fetches them instead; data URLs need no help and stay as they are.
-	 */
-	private toRenderableIconUrl(iconUrl: string | null): string | null {
-		return buildProxiedIconUrl(iconUrl, this.isProxyAvailable);
 	}
 
 	private updateState(state: {

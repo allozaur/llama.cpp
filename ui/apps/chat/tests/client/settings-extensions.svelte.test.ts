@@ -1,7 +1,7 @@
 // An extension switches on and off at once: with MCP off its servers page in
-// the MCP section, the `/prompt` command and its tools are gone and its
-// connections close; switched on again they are back. The choice is stored, so
-// a reload keeps it. MCP holds the servers page; Enable MCP, in General,
+// MCP servers, the `/prompt` command and its tools are gone and its connections
+// close; switched on again they are back. The choice is stored, so a reload
+// keeps it. MCP holds the servers page; Enable MCP, in General,
 // switches the use of MCP servers.
 
 import SettingsChatMcpServersTab from '#lib/components/app/settings/SettingsChat/SettingsChatMcpServersTab.svelte';

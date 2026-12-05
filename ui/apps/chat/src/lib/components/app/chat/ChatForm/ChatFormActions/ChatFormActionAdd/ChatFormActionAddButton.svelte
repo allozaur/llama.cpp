@@ -7,7 +7,8 @@
 		ICON_CLASS_DEFAULT,
 		SETTINGS_KEYS
 	} from '#lib/constants/index.ts';
-	import { settingsStore, toolsStore } from '#lib/stores/index.ts';
+	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
+	import { settingsStore } from '#lib/stores/index.ts';
 
 	interface Props {
 		disabled?: boolean;
@@ -29,13 +30,13 @@
 			type="button"
 			variant="ghost"
 		>
-			<span class="sr-only">{attachmentTooltipText(toolsStore.isAvailable, isMcpOn)}</span>
+			<span class="sr-only">{attachmentTooltipText(agenticMode.fromServer, isMcpOn)}</span>
 
 			<Plus class={ICON_CLASS_DEFAULT} />
 		</Button>
 	</Tooltip.Trigger>
 
 	<Tooltip.Content>
-		<p>{attachmentTooltipText(toolsStore.isAvailable, isMcpOn)}</p>
+		<p>{attachmentTooltipText(agenticMode.fromServer, isMcpOn)}</p>
 	</Tooltip.Content>
 </Tooltip.Root>

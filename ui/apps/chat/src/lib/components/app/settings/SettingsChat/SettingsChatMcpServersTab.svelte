@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { type ExtensionRegistry, extensions } from '#lib/extensions/index.ts';
-	import { SETTINGS_KEYS } from '#lib/constants/index.ts';
-	import { settingsStore } from '#lib/stores/index.ts';
+	import { toolsStore } from '#lib/stores/index.ts';
 
 	interface Props {
 		/** Enable MCP as the settings show it, before it is saved; the saved setting by default. */
@@ -14,10 +13,11 @@
 
 	// what extensions manage from Settings, e.g. the MCP servers: an empty state until something is added
 	const pages = $derived(registry.contributions('settingsActions'));
+	const isOff = $derived(!(enabled ?? toolsStore.areMcpServersEnabled));
 </script>
 
 <div class="flex h-full flex-col gap-6">
-	{#if !(enabled ?? settingsStore.config[SETTINGS_KEYS.ENABLE_MCP])}
+	{#if isOff}
 		<p class="text-body-sm text-muted-foreground">
 			MCP is off. Turn on Enable MCP in General to add and use MCP servers.
 		</p>

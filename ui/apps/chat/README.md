@@ -184,7 +184,7 @@ llama-server embeds the app as a single bundle, so an extension's code ships whe
 
 ### Cross-origin isolation
 
-llama-server serves the UI with `Cross-Origin-Embedder-Policy: require-corp` and `Cross-Origin-Opener-Policy: same-origin`, so every cross-origin asset needs the other origin's consent. Hugging Face Hub avatars and metadata are requested in CORS mode, which the Hub allows. MCP server icons and search-result favicons go through llama-server's `/cors-proxy` when it runs with `--ui-mcp-proxy`, and fall back to a bundled icon otherwise.
+llama-server serves the UI with `Cross-Origin-Embedder-Policy: credentialless` and `Cross-Origin-Opener-Policy: same-origin`. Under `credentialless`, a cross-origin image loads without the other origin's consent, as long as it is requested without credentials, so MCP server icons and search-result favicons load straight from their host, and an icon that fails falls back to a bundled one. Hugging Face Hub avatars and metadata are requested in CORS mode, which the Hub allows.
 
 ## Build and embedding
 
@@ -192,7 +192,7 @@ llama-server serves the UI with `Cross-Origin-Embedder-Policy: require-corp` and
 
 llama-server embeds it: when llama-server is built, `scripts/ui-assets.cmake` takes `ui/apps/chat/dist` if it exists, runs `npm run build` if `LLAMA_BUILD_UI` is on, or downloads the release's prebuilt `dist.tar.gz` from Hugging Face, and compiles every file into the binary. The same `dist` is what `npx @ggml-org/llama-chat` serves.
 
-**Plain chat and agent mode.** Llama Chat is a plain chat, a message and its reply with reasoning when the model gives it, unless llama-server offers the agentic features: its built-in tools or its proxy, which `llama-server --agent` turns on together. `llama-server --ui-agent` turns agent mode on with neither: the model gets only the tools that run in the browser, and MCP servers the browser reaches itself. The app reads this from `/props` and `/tools`. With them it adds llama-server's tools, the working folder and the Agent settings. A plain chat still runs the agentic loop for the tools that run in the browser, and for the MCP servers' while Enable MCP is on, with the tools menu and the Tools settings for them. Tool calls in earlier conversations still display.
+**Plain chat and agent mode.** Llama Chat always runs the agentic loop with the tools that run in the browser (the time, a JavaScript sandbox, searching earlier chats): they are on by default, and Settings > Tools is the one place that lists them and switches them. The rest shows when llama-server offers the agentic features, its built-in tools or its proxy, which `llama-server --agent` turns on together; the app reads this from `/props` and `/tools`. Then the + menu gains a section for the computer llama-server runs on: a Computer row with a switch and, while it is on, the working folder and the list of its tools under it. Other groups, such as MCP servers, follow as rows with a switch each. The working folder, MCP and the Agent settings show then too. Tool calls in earlier conversations always display.
 
 **Chat-only build.** `VITE_PUBLIC_AGENTIC=false npm run build` builds an app that is a plain chat for every server, and `npm run dev:chat-only` runs the dev server the same way. Llama Harness's loop is left out of its bundle.
 

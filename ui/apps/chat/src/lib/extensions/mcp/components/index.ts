@@ -128,6 +128,7 @@ export { default as McpConnectionLogs } from './McpConnectionLogs.svelte';
  */
 export { default as McpServerForm } from './McpServerForm.svelte';
 
+
 /**
  *
  * SERVER CARD
@@ -182,7 +183,7 @@ export { default as McpServerCardSkeleton } from './McpServerCardSkeleton.svelte
  * **McpServerCardCompact** - Condensed MCP server card
  *
  * Static card for picker-style UIs (e.g. recommended MCP servers in the
- * Add New Server dialog). Shows an optional favicon, the server name, and
+ * Add MCP server dialog). Shows an optional favicon, the server name, and
  * a short description. Performs no network requests - safe to render
  * without contacting any upstream server until the user explicitly adds
  * the server.
@@ -380,13 +381,6 @@ export { default as ChatMessageMcpPromptContent } from './chat/ChatMessageMcpPro
  * resources.
  *
  */
-
-/**
- * **DialogMcpServers** - MCP servers dialog, opened from Settings by Manage MCP servers
- *
- * Lists the MCP servers, to add, edit, turn on and remove them.
- */
-export { default as DialogMcpServers } from './dialogs/DialogMcpServers.svelte';
 
 /**
  * **DialogMcpServerAddNew** - Add new MCP server dialog
