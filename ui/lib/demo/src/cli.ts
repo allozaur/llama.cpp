@@ -187,6 +187,29 @@ function versionedUrl(key: string, file: string): null | string {
   return url && `${url}?v=${version}`;
 }
 
+/**
+ * Removes a PR's previous recordings from storage. Re-recording a PR uploads a new `<sha>`
+ * set and relinks the description to it, and without this every retake would pile up in the
+ * bucket next to the one it replaced. Best effort: a failure here leaves older files behind,
+ * it does not fail a run whose video is already uploaded and linked.
+ */
+function removeOldRecordings(
+  storage: DemoStorage,
+  dir: string,
+  keep: string[],
+): void {
+  const stale = storage.list(dir).filter((key) => !keep.includes(key));
+
+  if (!stale.length) return;
+
+  try {
+    storage.remove(stale);
+    console.log(`removed ${stale.length} older file(s) of ${dir} from storage`);
+  } catch (error) {
+    console.warn(`could not remove older files of ${dir}: ${error}`);
+  }
+}
+
 /** Whether a video is taller than wide, like a phone's. */
 function isPortrait(mp4: string): boolean {
   const [width, height] = run("ffprobe", [
@@ -412,6 +435,12 @@ async function recordPr(number: string, trustedSha?: string): Promise<void> {
       },
     );
     console.log(`linked the demo in https://github.com/${REPO}/pull/${number}`);
+
+    // the description links only this recording now, so the PR's older ones go
+    removeOldRecordings(storage, `videos/pr/${number}`, [
+      `${prefix}.demo.ts`,
+      ...videos.flatMap((_, i) => [`${keys[i]}.gif`, `${keys[i]}.mp4`]),
+    ]);
   } finally {
     rmSync(script, { force: true });
     run("git", ["worktree", "remove", "--force", worktree]);
