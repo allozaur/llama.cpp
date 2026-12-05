@@ -19,6 +19,7 @@
 		uiStore
 	} from '#lib/stores/index.ts';
 	import { remToPx } from '#lib/utils/css.ts';
+	import { isAgentSession } from '#lib/utils/index.ts';
 	import { onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
@@ -28,32 +29,29 @@
 
 	// the new-chat screen is the bare `#/` route (no conversation id)
 	let showCenteredEmpty = $derived(!page.params.id);
-	// a read-only session has no side panel. Looked up by the URL's id, not the active session:
-	// leaving a session clears that first, a moment before the route changes, which would show
-	// the panel for that moment
-	let isUnavailable = $derived(
-		conversationsStore.isUnavailable(
-			conversationsStore.conversations.find((session) => session.id === page.params.id)
-		)
-	);
-
 	// whether the page wants the panel, and whether it shows. A route change that moves the chat
 	// form (a new chat opened or left) or changes the room the panel takes (two sessions, one with
 	// its panel closed) waits until the chat is out of sight: the session left keeps its panel
 	// drawn while everything fades, the page takes its new width unseen, and all fades back in
-	let wantsPanel = $derived(
-		!showCenteredEmpty && !isUnavailable && chatSidePanelStore.hasRoom && chatSidePanelStore.isOpen
-	);
+	// the side panel is the agent sessions', a read-only one included; a chat has none
+	let wantsPanel = $derived(chatSidePanelStore.canDock && chatSidePanelStore.isOpen);
 	let isPanelShown = $state(untrack(() => wantsPanel));
+	// an agent session opened while llama-server runs without `--agent`: its panel is to read only,
+	// through the route change that leaves it too
+	let isPanelReadOnly = $derived(
+		conversationsStore.isUnavailable(
+			conversationsStore.conversations.find(({ id }) => id === chatSidePanelStore.sessionId)
+		)
+	);
 	// set while a route change waits for the chat to be out of sight
 	let isWaitingForChat = $state(false);
 	let waitTimer: ReturnType<typeof setTimeout> | undefined;
 
-	/** That session's panel takes room beside the chat; a read-only session has none. */
+	/** That page's panel takes room beside the chat: an agent session's, where it is open. */
 	function takesRoom(id: string | undefined): boolean {
 		const session = conversationsStore.conversations.find((other) => other.id === id);
 
-		return chatSidePanelStore.takesRoom(id) && !conversationsStore.isUnavailable(session);
+		return chatSidePanelStore.takesRoom(id) && isAgentSession(session);
 	}
 
 	/** The page is out of sight, or will not be after all: the panel follows the route again. */
@@ -78,6 +76,7 @@
 		if (from) chatSidePanelStore.hold(from);
 
 		isWaitingForChat = true;
+
 		// between two sessions the form stays where it is, so the fade is asked for
 		if (!movesForm) uiStore.isChatSwitchAsked = true;
 
@@ -91,7 +90,6 @@
 	$effect(() => {
 		const wants = wantsPanel;
 		const move = uiStore.chatFormMove;
-
 		const isWaiting = isWaitingForChat;
 
 		untrack(() => {
@@ -116,13 +114,10 @@
 		page.params.id ? !conversationsStore.activeConversation : chatSidePanelStore.isHeld
 	);
 
-	// the panel can peek while it does not show, beside a session (the new-chat screen has none):
-	// room for it, and not a read-only session
+	// the panel can peek while it does not show, beside an agent session (a chat and the new-chat
+	// screen have none)
 	let canPeek = $derived(
-		!showCenteredEmpty &&
-			chatSidePanelStore.hasRoom &&
-			!isUnavailable &&
-			!(isPanelShown && chatSidePanelStore.panels.length > 0)
+		chatSidePanelStore.canDock && !(isPanelShown && chatSidePanelStore.panels.length > 0)
 	);
 	let isPeeking = $state(false);
 	let peekTimer: ReturnType<typeof setTimeout> | undefined;
@@ -209,6 +204,7 @@
 			cleared={isPanelCleared}
 			faded={isPanelFaded}
 			instant={uiStore.chatFormMove === ChatFormMovePhase.HIDDEN}
+			readOnly={isPanelReadOnly}
 		/>
 	{/if}
 
@@ -229,7 +225,7 @@
 				onpointerenter={enterPeek}
 				onpointerleave={leavePeek}
 			>
-				<ChatScreenSidePanel floating />
+				<ChatScreenSidePanel floating readOnly={isPanelReadOnly} />
 			</div>
 		{/if}
 	{/if}

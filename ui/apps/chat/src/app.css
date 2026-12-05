@@ -58,13 +58,12 @@
 	--chat-form-area-offset: 2rem;
 	--chat-form-padding-top: 6rem;
 
-	/* Nested surfaces, outermost first: the page, the sidebar on it, and an action row inset in the
-	   sidebar. A row keeps its corners concentric with the sidebar's: its radius is the sidebar's less
-	   the 0.5rem (px-2) between their edges, so the rows read as the panel turned under rather than as
-	   tiles laid on it. See "Nested surfaces" in the README;
-	   tests/client/nested-surfaces.svelte.test.ts holds the rule */
+	/* Nested surfaces, outermost first: the page, the sidebar on it, and a row inset in the sidebar.
+	   Every row of the sidebar has one corner, an action's and a chat's alike, so the two read as one
+	   list: the scale's lg, a little rounder than the sidebar's less the 0.5rem (px-2) between their
+	   edges would be. tests/client/nested-surfaces.svelte.test.ts holds the rule */
 	--surface-sidebar-radius: 1rem;
-	--surface-row-radius: calc(var(--surface-sidebar-radius) - 0.5rem);
+	--surface-row-radius: var(--radius-lg);
 
 	/* the chat form card holding one line of text, as it rests on a new chat */
 	--chat-form-collapsed-height: 6.375rem;

@@ -105,10 +105,10 @@
 		(el ?? document.scrollingElement)?.scrollTo({ top: 0 });
 	}
 
-	let localConfig: SettingsConfigType = $state(settingsStore.getShownConfig());
+	let localConfig: SettingsConfigType = $state({ ...settingsStore.config });
 	// the config as the form last read it: Save writes only what was changed since, so settings
 	// saved elsewhere meanwhile (an MCP server added, say) are not written back over
-	let baseline: SettingsConfigType = settingsStore.getShownConfig();
+	let baseline: SettingsConfigType = { ...settingsStore.config };
 
 	// the MCP servers show while Enable MCP is on, on a server that runs agents
 	const showMcpServers = $derived(
@@ -252,7 +252,9 @@
 		sectionFields.filter((field) => field.type === SettingsFieldType.TEXTAREA)
 	);
 	let featureFields = $derived(
-		SETTINGS_FEATURE_FIELDS.filter((field) => isSettingShownOn(field, deviceStore.isMobile))
+		SETTINGS_FEATURE_FIELDS.filter((field) =>
+			isSettingShownOn(field, deviceStore.isMobile, agenticMode.fromServer)
+		)
 	);
 
 	// inputs hand back strings for numeric fields, so compare stringified values
@@ -296,7 +298,7 @@
 
 	/** Reads the config afresh into the form. */
 	function readConfig() {
-		baseline = settingsStore.getShownConfig();
+		baseline = { ...settingsStore.config };
 		localConfig = { ...baseline };
 	}
 

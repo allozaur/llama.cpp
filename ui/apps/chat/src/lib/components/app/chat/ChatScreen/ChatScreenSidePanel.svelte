@@ -25,7 +25,6 @@
 		BACKGROUND_TASKS_STOP_ALL_LABEL,
 		CHAT_SIDE_PANEL_CARD_RESIZE_EASING,
 		CHAT_SIDE_PANEL_CARD_RESIZE_MS,
-		CHAT_SIDE_PANEL_DEFAULT_ORDER,
 		CHAT_SIDE_PANEL_EMPTY_TEXT,
 		CHAT_SIDE_PANEL_FLASH_MS,
 		CHAT_SIDE_PANEL_FLASH_TINT,
@@ -35,13 +34,19 @@
 		CHAT_SIDE_PANEL_ROUTE_FADE_IN_DELAY_MS,
 		CHAT_SIDE_PANEL_ROUTE_FADE_IN_MS,
 		CHAT_SIDE_PANEL_ROUTE_FADE_OUT_MS,
+		CHAT_SIDE_PANEL_ROWS_CLASS,
+		CHAT_SIDE_PANEL_ROW_ENDED_PANELS,
+		CHAT_SIDE_PANEL_ROWS_END_CLASS,
 		CHAT_SIDE_PANEL_SLIDE_MS,
 		CHAT_SIDE_PANEL_TITLES,
-		SETTINGS_KEYS
+		SESSION_UNAVAILABLE_MESSAGES_OPACITY
 	} from '#lib/constants/index.ts';
 	import { ChatSidePanel, KeyboardKey, MouseButton } from '#lib/enums/index.ts';
-	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
-	import { backgroundTasksStore, chatSidePanelStore, settingsStore } from '#lib/stores/index.ts';
+	import {
+		availableChatSidePanels,
+		isChatSidePanelAvailable
+	} from '#lib/hooks/use-chat-side-panel-cards.svelte.ts';
+	import { backgroundTasksStore, chatSidePanelStore } from '#lib/stores/index.ts';
 	import { smoothHeight } from '#lib/utils/index.ts';
 	import { tick, untrack } from 'svelte';
 	import { flip } from 'svelte/animate';
@@ -63,9 +68,22 @@
 		 * messages are out of sight, so the page takes its new width before they fade back in.
 		 */
 		instant?: boolean;
+		/**
+		 * Of a session that cannot go on: there to read only, as faint as its messages and out of
+		 * the pointer's and the keyboard's reach.
+		 */
+		readOnly?: boolean;
 	}
 
-	let { cleared = false, faded = false, floating = false, instant = false }: Props = $props();
+	let {
+		cleared = false,
+		faded = false,
+		floating = false,
+		instant = false,
+		readOnly = false
+	}: Props = $props();
+
+	const restOpacity = $derived(readOnly ? SESSION_UNAVAILABLE_MESSAGES_OPACITY : 1);
 
 	// the sidebar's own frame, mirrored: the same inset from the window, the same height and corners
 	const FRAME_CLASS = 'top-(--sidebar-inset) w-(--chat-side-panel-width)';
@@ -73,28 +91,16 @@
 	const CARD_ATTRIBUTE = 'data-side-panel-card';
 	const GHOST_SLOT = 'side-panel-ghost';
 	const CORNER_CLASS = 'rounded-(--surface-sidebar-radius)';
+
 	// a card's own controls stay out of sight until the pointer is on it, or the keyboard on them
 	const REVEAL_ON_CARD_HOVER_CLASS =
 		'opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100';
 
-	// the background tasks are the server's to run, and the environment is where its tools run:
-	// without them these panels have nothing to show
-	function isAvailable(panel: ChatSidePanel): boolean {
-		if (panel === ChatSidePanel.BACKGROUND_TASKS) return backgroundTasksStore.available;
-
-		if (panel === ChatSidePanel.ENVIRONMENT) return agenticMode.fromServer;
-
-		// the Enable MCP setting, on by default, as for the + menu's row
-		if (panel === ChatSidePanel.MCP_SERVERS) {
-			return agenticMode.enabled && settingsStore.config[SETTINGS_KEYS.ENABLE_MCP] !== false;
-		}
-
-		return true;
-	}
+	const isAvailable = (panel: ChatSidePanel) => isChatSidePanelAvailable(panel, readOnly);
 
 	const panels = $derived(chatSidePanelStore.panels.filter(isAvailable));
 	// what a right click on the column offers to show or put away: every card there is one for
-	const menuPanels = $derived(CHAT_SIDE_PANEL_DEFAULT_ORDER.filter(isAvailable));
+	const menuPanels = $derived(availableChatSidePanels(readOnly));
 
 	// the side panel is the one place background tasks are shown: a task starting puts its card
 	// there; one put away stays away until another task starts
@@ -161,6 +167,8 @@
 			width: `${scrollerEl.offsetWidth}px`
 		});
 
+		// a throwaway copy Svelte never rendered, so it has nothing to get confused about
+		// eslint-disable-next-line svelte/no-dom-manipulating
 		asideEl.append(copy);
 		copy.scrollTop = scrollerEl.scrollTop;
 		ghost = copy;
@@ -407,6 +415,7 @@
 							],
 					isOutOfSight && 'pointer-events-none'
 				]}
+				inert={readOnly}
 			>
 				<!-- the handle the column is resized by, the sidebar's own in width and tint: a straight
 		     strip to the left of the cards, in the gap between them and the chat, from the window's
@@ -452,7 +461,7 @@
 						     the messages, all together -->
 						<section
 							animate:flip={{ duration: isCarried ? 0 : CHAT_SIDE_PANEL_SLIDE_MS }}
-							style:opacity={isOutOfSight ? 0 : 1}
+							style:opacity={isOutOfSight ? 0 : restOpacity}
 							style:transition-delay="0ms, {isOutOfSight
 								? 0
 								: CHAT_SIDE_PANEL_ROUTE_FADE_IN_DELAY_MS}ms"
@@ -509,8 +518,14 @@
 								</div>
 
 								<!-- the folding region clips what leaves it: it reaches into the card's padding as
-								     far as the rows do, or their rounded hover would be cut square at the sides -->
-								<Collapsible.Content class="-mx-2 px-2">
+								     far as the rows do, or their rounded hover would be cut square at the sides; a
+								     card that ends in rows gives up the same of its padding under them -->
+								<Collapsible.Content
+									class={[
+										'-mx-2 px-2',
+										CHAT_SIDE_PANEL_ROW_ENDED_PANELS.has(panel) && CHAT_SIDE_PANEL_ROWS_END_CLASS
+									]}
+								>
 									<!-- the body eases to its height when what it shows changes (another session's
 									     rows, a task that ends); the room under the title folds away with it -->
 									<div
@@ -541,10 +556,13 @@
 
 					<!-- a peek with no cards yet offers them: one click puts a card in the panel -->
 					{#if floating && panels.length === 0}
-						<section class={[CORNER_CLASS, 'sidebar-surface flex flex-col gap-2 p-4']}>
+						<section
+							style:opacity={restOpacity}
+							class={[CORNER_CLASS, 'sidebar-surface flex flex-col gap-2 p-4']}
+						>
 							<span class="font-medium">{CHAT_SIDE_PANEL_EMPTY_TEXT.ADD}</span>
 
-							<ul class="-mx-2 flex flex-col">
+							<ul class={[CHAT_SIDE_PANEL_ROWS_CLASS, CHAT_SIDE_PANEL_ROWS_END_CLASS]}>
 								{#each menuPanels as panel (panel)}
 									<li>
 										<button

@@ -7,25 +7,56 @@
 	row, so the choice is made where it is shown.
 -->
 <script lang="ts">
+	import { Switch } from '@ggml-org/llama-ui/ui/switch';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
-	import { Folder, GitBranch, GitCommitHorizontal, Laptop } from '@lucide/svelte';
+	import {
+		ChevronDown,
+		ChevronRight,
+		Folder,
+		GitBranch,
+		GitCommitHorizontal,
+		Laptop,
+		Wrench
+	} from '@lucide/svelte';
 	import ChatFormCurrentWorkingDirectory from '#lib/components/app/chat/ChatForm/ChatFormCurrentWorkingDirectory/ChatFormCurrentWorkingDirectory.svelte';
 	import {
 		CHAT_SIDE_PANEL_ROW_CLASS,
+		CHAT_SIDE_PANEL_ROWS_CLASS,
 		ENVIRONMENT_THIS_COMPUTER_LABEL,
+		ENVIRONMENT_TOOLS_LABEL,
 		ENVIRONMENT_WORKTREE_LABEL,
 		ENVIRONMENT_WORKTREE_TOOLTIP,
-		SET_WORKING_DIRECTORY_LABEL
+		SET_WORKING_DIRECTORY_LABEL,
+		SWITCH_SIZE,
+		TOOL_UI
 	} from '#lib/constants/index.ts';
 	import { BuiltInTool } from '#lib/enums/index.ts';
+	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
 	import { GitService } from '#lib/services/git.service.ts';
-	import { agenticStore, chatStore, conversationsStore, toolsStore } from '#lib/stores/index.ts';
+	import {
+		agenticStore,
+		chatStore,
+		conversationsStore,
+		deviceStore,
+		toolsStore
+	} from '#lib/stores/index.ts';
 	import type { GitHead } from '#lib/utils/git-head.ts';
 	import { abbreviateHome, abbreviateWorkingDir } from '#lib/utils/index.ts';
 	import { page } from '$app/state';
 
 	const ROW_CLASS = CHAT_SIDE_PANEL_ROW_CLASS;
 	const ICON_CLASS = 'size-icon-md shrink-0 text-muted-foreground';
+
+	// the tools this computer lends the conversation: how many are on, and each one's switch
+	// behind the row that counts them
+	const toolsPanel = useToolsPanel();
+	const computerTools = $derived(toolsPanel.computerGroup);
+	let toolsOpen = $state(false);
+
+	/** How a tool is drawn where it is known by name; one the app has no entry for keeps its name. */
+	function toolUi(name: string) {
+		return (TOOL_UI as Partial<Record<string, (typeof TOOL_UI)[BuiltInTool]>>)[name];
+	}
 
 	const conversationId = $derived(conversationsStore.activeConversation?.id ?? null);
 	const directory = $derived(
@@ -98,12 +129,68 @@
 
 <div class="flex flex-col gap-2">
 	<!-- the rows reach out to the card's padding, so their icons stand under its title -->
-	<ul class="-mx-2 flex flex-col">
+	<ul class={CHAT_SIDE_PANEL_ROWS_CLASS}>
 		<li class={ROW_CLASS}>
 			<Laptop class={ICON_CLASS} />
 
 			<span class="truncate">{ENVIRONMENT_THIS_COMPUTER_LABEL}</span>
 		</li>
+
+		{#if computerTools}
+			<li>
+				<button
+					aria-expanded={toolsOpen}
+					class={[ROW_CLASS, 'cursor-pointer hover:bg-(--action-ghost-hover)']}
+					onclick={() => (toolsOpen = !toolsOpen)}
+					type="button"
+				>
+					<Wrench class={ICON_CLASS} />
+
+					<span class="truncate">{ENVIRONMENT_TOOLS_LABEL}</span>
+
+					<span class="text-caption text-muted-foreground tabular-nums">
+						{toolsPanel.getEnabledToolCount(computerTools)}/{computerTools.tools.length}
+					</span>
+
+					{#if toolsOpen}
+						<ChevronDown class="ml-auto size-icon-sm shrink-0 text-muted-foreground" />
+					{:else}
+						<ChevronRight class="ml-auto size-icon-sm shrink-0 text-muted-foreground" />
+					{/if}
+				</button>
+
+				{#if toolsOpen}
+					<ul class="flex flex-col">
+						{#each computerTools.tools as entry (entry.key)}
+							{@const name = entry.definition.function.name}
+							{@const ui = toolUi(name)}
+							{@const ToolIcon = ui?.icon ?? Wrench}
+
+							<li>
+								<!-- the whole row is the switch's label -->
+								<label
+									class={[
+										ROW_CLASS,
+										'cursor-pointer hover:bg-(--action-ghost-hover)',
+										toolsPanel.isToolParentDisabled(entry) && 'opacity-50'
+									]}
+								>
+									<ToolIcon class={ICON_CLASS} />
+
+									<span class="min-w-0 flex-1 truncate" title={name}>{ui?.label ?? name}</span>
+
+									<Switch
+										checked={toolsPanel.isToolEnabled(entry)}
+										onCheckedChange={() => toolsPanel.toggleTool(entry)}
+										size={deviceStore.isMobile ? SWITCH_SIZE.TOUCH : SWITCH_SIZE.DENSE}
+									/>
+								</label>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</li>
+		{/if}
 
 		{#if showFolder}
 			<li bind:this={folderRow} class="relative">
@@ -132,6 +219,7 @@
 					onChange={(next) => void changeDirectory(next)}
 					onClose={() => (pickerOpen = false)}
 					showChip={false}
+					showWorktreeToggle={!page.params.id}
 				/>
 			</li>
 		{/if}

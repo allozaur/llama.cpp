@@ -7,12 +7,17 @@
 		CollapsibleContentBlock,
 		MarkdownContent
 	} from '#lib/components/app/index.ts';
-	import { COLLAPSIBLE_TRANSITION_MS } from '#lib/constants/index.ts';
+	import {
+		COLLAPSIBLE_TRANSITION_MS,
+		COMPACTION_DONE_LABEL,
+		COMPACTION_RUNNING_LABEL,
+		compactionSubject
+	} from '#lib/constants/index.ts';
 	import { getChatMessageEditContext } from '#lib/contexts/index.ts';
 	import { useProcessingState } from '#lib/hooks/use-processing-state.svelte.ts';
 	import { chatStore, conversationsStore, settingsStore } from '#lib/stores/index.ts';
 	import type { DatabaseMessage } from '#lib/types/index.ts';
-	import { compactionTokensBefore, formatNumber } from '#lib/utils/index.ts';
+	import { compactionTokensBefore, formatNumber, isAgentSession } from '#lib/utils/index.ts';
 
 	interface Props {
 		class?: string;
@@ -22,9 +27,13 @@
 
 	let { class: className = '', message, onRegenerate }: Props = $props();
 
-	const COMPACTION_HEADER = 'Conversation compacted';
-	const COMPACTION_RUNNING_LABEL = 'Compacting conversation';
 	const COMPACTION_GENERATING_LABEL = 'Generating summary';
+
+	const subject = $derived(
+		compactionSubject(isAgentSession(conversationsStore.activeConversation))
+	);
+	const runningPrefix = $derived(COMPACTION_RUNNING_LABEL(subject));
+	const doneLabel = $derived(COMPACTION_DONE_LABEL(subject));
 
 	// The shared row context, so the summary is editable and branchable through
 	// the same actions as a chat turn.
@@ -50,13 +59,11 @@
 	// first summary token arrives.
 	const runningLabel = $derived.by(() => {
 		// The prompt is through: whatever streams in now is the summary itself.
-		if (hasContent) return `${COMPACTION_RUNNING_LABEL} — ${COMPACTION_GENERATING_LABEL}`;
+		if (hasContent) return `${runningPrefix} — ${COMPACTION_GENERATING_LABEL}`;
 
 		const progress = processingState.getPromptProgressText();
 
-		return progress
-			? `${COMPACTION_RUNNING_LABEL} — ${progress}`
-			: `${COMPACTION_RUNNING_LABEL}...`;
+		return progress ? `${runningPrefix} — ${progress}` : `${runningPrefix}...`;
 	});
 
 	// Shrinking the branch is the feature's own headline, so the finished
@@ -64,9 +71,7 @@
 	const tokensBefore = $derived(compactionTokensBefore(conversationsStore.activeMessages, message));
 
 	const completedLabel = $derived(
-		tokensBefore === null
-			? COMPACTION_HEADER
-			: `${COMPACTION_HEADER} from ${formatNumber(tokensBefore)}`
+		tokensBefore === null ? doneLabel : `${doneLabel} from ${formatNumber(tokensBefore)}`
 	);
 
 	const title = $derived(isSummarizing || !hasContent ? runningLabel : completedLabel);

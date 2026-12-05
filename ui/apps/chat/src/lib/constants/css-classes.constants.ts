@@ -87,8 +87,23 @@ export const MODEL_TRIGGER_CLEAR_CLASS = 'bg-transparent backdrop-blur-none';
 
 /** The icon of the form's add and send keys: 2px larger on a phone, where the keys are larger too. */
 /** A row of a card in the chat screen's side panel: an icon, then what it says. */
+/** A message in the chat's column, set apart from the one above it. */
+export const CHAT_MESSAGE_ROW_CLASS = 'mx-auto mt-6 w-full max-w-3xl';
+
+/**
+ * The rows of such a card: they reach out into its padding, so their icons stand under its title.
+ */
+export const CHAT_SIDE_PANEL_ROWS_CLASS = '-mx-2 flex flex-col';
+
+/**
+ * Takes back as much of a card's padding under rows that end it, so the last row's surface is as
+ * far from the card's end as from its sides.
+ */
+export const CHAT_SIDE_PANEL_ROWS_END_CLASS = '-mb-2';
+
+/** A side panel card's row; taller on a phone, where the session drawer shows it, for a finger. */
 export const CHAT_SIDE_PANEL_ROW_CLASS =
-	'flex h-8 w-full min-w-0 items-center gap-2.5 rounded-md px-2 text-left';
+	'flex h-8 w-full min-w-0 items-center gap-2.5 rounded-md px-2 text-left max-md:h-10';
 
 export const CHAT_FORM_KEY_ICON_CLASS = 'size-icon-md max-md:size-4.5';
 
@@ -110,3 +125,14 @@ export const CHAT_FORM_KEY_SURFACE_CLASS =
  * button, and the lone model's own button — so the rule holds wherever a model is named.
  */
 export const MODEL_TRIGGER_CONTENT_CLASS = 'has-[[data-slot=model-id-badges]]:-mr-1';
+
+/**
+ * A phone's form while its text has the focus, so the keyboard is up: what is under it then is
+ * the keyboard's bar, not the screen's edge or the home indicator, and the form keeps only a small
+ * gap from it. The installed app's value makes up for how much lower its card rests (see
+ * CHAT_FORM_INSTALLED_APP_PLAIN_DROP_PX).
+ */
+export const CHAT_FORM_TYPING_BOTTOM_CLASS = {
+	browser: 'max-md:has-[[contenteditable]:focus]:-bottom-2',
+	installedApp: 'max-md:has-[[contenteditable]:focus]:bottom-1'
+} as const;

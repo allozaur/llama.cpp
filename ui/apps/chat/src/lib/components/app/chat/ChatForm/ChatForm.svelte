@@ -1,5 +1,5 @@
 <script lang="ts">
-	import ContextGaugeDrawer from './ChatFormContextGauge/ContextGaugeDrawer.svelte';
+	import ChatFormSessionDrawer from './ChatFormSessionDrawer.svelte';
 	import { micNotice } from './mic-notice.svelte.ts';
 	import * as Alert from '@ggml-org/llama-ui/ui/alert';
 	import {
@@ -23,7 +23,6 @@
 		ChatFormSystemMessageAttachment,
 		ChatFormSystemMessageChip,
 		ChatFormToolsPopover,
-		ChatFormWorktreeToggle,
 		ModelsSelector
 	} from '#lib/components/app/index.ts';
 	import {
@@ -31,7 +30,13 @@
 		CHAT_FORM_CONTROLS_FADE_MS,
 		CHAT_FORM_CONTROLS_GROW_MS,
 		CHAT_FORM_CONTROLS_SWAP_MS,
+		CHAT_FORM_INSTALLED_APP_PLAIN_DROP_PX,
+		CHAT_FORM_OUTSIDE_TAP_SLOP_PX,
+		CHAT_FORM_OVERLAY_SELECTOR,
+		CHAT_FORM_PHONE_REST_INSET_CLASS,
+		CHAT_FORM_PHONE_REST_LIFT_PX,
 		CHAT_FORM_PLAIN_GAP_PX,
+		CHAT_FORM_RESIZE_MS,
 		CHAT_FORM_ROW_HEIGHT_PX,
 		CHAT_FORM_SINGLE_ROW_MAX_TEXT_LINES,
 		CLIPBOARD_CONTENT_QUOTE_PREFIX,
@@ -47,7 +52,8 @@
 		KeyboardKey,
 		MessageRole,
 		MimeTypeText,
-		SpecialFileType
+		SpecialFileType,
+		ToolSource
 	} from '#lib/enums/index.ts';
 	import { type ComposerHandle, extensions } from '#lib/extensions/index.ts';
 	import { useChatFormExpansion } from '#lib/hooks/use-chat-form-expansion.svelte.ts';
@@ -80,7 +86,7 @@
 		uuid
 	} from '#lib/utils/index.ts';
 	import { page } from '$app/state';
-	import { onMount, tick, untrack } from 'svelte';
+	import { onMount, type Snippet, tick, untrack } from 'svelte';
 	import type { ClassValue } from 'svelte/elements';
 	import { fly, slide } from 'svelte/transition';
 	import { toast } from 'svelte-sonner';
@@ -92,8 +98,18 @@
 		value?: string;
 
 		// UI State
+		/** Shown above the card and moving with it (see cardDrop): the chat screen's alerts. */
+		above?: Snippet;
+		/**
+		 * Shows the agent's controls under the card (the folder, the approvals, the model and its
+		 * context) even where llama-server offers no agent features: an agent session read without
+		 * them keeps the look it was written in. A new chat and a plain chat never ask for it.
+		 */
+		agentControls?: boolean;
 		class?: ClassValue;
 		disabled?: boolean;
+		/** Takes nothing, none of its actions either; what is above it stays in reach. */
+		inert?: boolean;
 		/** Grow into a large editor once the message holds markdown or several lines. */
 		expandable?: boolean;
 		/** On a desktop, keep a message of one line on the actions' row, in a pill. */
@@ -122,10 +138,13 @@
 	}
 
 	let {
+		above,
+		agentControls = false,
 		attachments = [],
 		class: className = '',
 		disabled = false,
 		expandable = false,
+		inert = false,
 		isLoading = false,
 		onAttachmentRemove,
 		onFilesAdd,
@@ -155,7 +174,7 @@
 	// its context sit in the form, before the microphone and send
 	// a phone keeps the model in the form whatever the mode: the row under it is too narrow for it,
 	// and the gauge has its own key in the screen's corner
-	let agentRowHidden = $derived(!agenticMode.presented);
+	let agentRowHidden = $derived(!agenticMode.presented && !agentControls);
 	let modelControlsInForm = $derived(deviceStore.isMobile || agentRowHidden);
 
 	function openSelector() {
@@ -201,10 +220,11 @@
 		return content && content.trim() && content !== SYSTEM_MESSAGE_PLACEHOLDER ? content : null;
 	});
 	// only one written for this chat: the global one from Settings needs no reminder. And only
-	// where there is no side panel (a phone, a narrow window, no agent mode): beside the chat,
-	// the System message card is where it is read and written
+	// where there is no side panel (a phone, a narrow window, a chat that is not an agent session):
+	// beside a session, the System message card is where it is read and written
 	let systemMessageChip = $derived.by(() => {
-		if (chatSidePanelStore.hasRoom) return undefined;
+		// a phone has the session drawer for it
+		if (chatSidePanelStore.canDock || deviceStore.isMobile) return undefined;
 
 		const content = conversationsStore.activeConversation ? systemMessage?.content : undefined;
 		const globalContent = String(settingsStore.config[SETTINGS_KEYS.SYSTEM_MESSAGE] ?? '');
@@ -218,7 +238,8 @@
 	let swappedFrom: boolean | null = null;
 
 	$effect(() => {
-		const inForm = agentRowHidden;
+		// by the mode alone: a session that keeps the agent's controls takes them with its route
+		const inForm = !agenticMode.presented;
 
 		// until the server has said what it offers, the form takes its place without easing
 		if (!agenticMode.settled) {
@@ -241,14 +262,33 @@
 		return () => clearTimeout(timer);
 	});
 	// the mode is the Computer's: without it, MCP servers' calls ask as in Auto
-	let showPermissionMode = $derived(conversationsStore.preferences.isComputerOn());
-	// the row keeps its room only for what shows in it: on a phone, where the model is in the form,
-	// that is the approvals or a custom system message; background tasks live in the side panel
-	let rowHasAgentItems = $derived(!modelControlsInForm || showPermissionMode);
+	// a session read without the agent features shows the approvals it ran under
+	let showPermissionMode = $derived(
+		conversationsStore.preferences.isComputerOn() ||
+			(agentControls && conversationsStore.preferences.isCategoryEnabled(ToolSource.SERVER))
+	);
+	// the row keeps its room only for what shows in it: a phone, where the model is in the form,
+	// shows nothing there; its gauge key opens the session drawer for the rest
+	let rowHasAgentItems = $derived(!modelControlsInForm);
 	let rowExpanded = $derived((!agentRowHidden && rowHasAgentItems) || Boolean(systemMessageChip));
 	// how far the card rests below its place in plain chat: down into the agent row's room, to a
 	// small gap above the row's bottom, so the page's layout (and the messages) never change
-	let cardDrop = $derived(rowExpanded ? 0 : CHAT_FORM_ROW_HEIGHT_PX - CHAT_FORM_PLAIN_GAP_PX);
+	// the installed app floats the form clear of the home indicator for that row's sake: with
+	// nothing in it, the card rests lower still
+	let cardDrop = $derived(
+		rowExpanded
+			? 0
+			: CHAT_FORM_ROW_HEIGHT_PX -
+					CHAT_FORM_PLAIN_GAP_PX +
+					(deviceStore.isStandalone && deviceStore.isMobile
+						? CHAT_FORM_INSTALLED_APP_PLAIN_DROP_PX
+						: 0)
+	);
+	let cardDropTransition = $derived(
+		isSwapping
+			? `translate ${CHAT_FORM_CONTROLS_GROW_MS}ms ${CHAT_FORM_CONTROLS_EASE} ${CHAT_FORM_CONTROLS_FADE_MS}ms`
+			: undefined
+	);
 	// the agent controls under the card fade together: in once the room has opened, out before it
 	// closes; hidden, they take no focus
 	let agentItem = $derived({
@@ -259,14 +299,15 @@
 
 	// a system message is the same whichever model answers: its editor offers no selector
 	let isModelSelectorShown = $derived(showModelSelector && !systemMode);
-	let showWorkingDirectory = $derived(conversationsStore.preferences.hasEnabledCwdTools());
-	// On a desktop the folder shows under the form while its tools are on, set or not, and the
-	// + menu repeats it. A phone has no chip: a chat shows the folder in its header (see
-	// ChatScreenMobileHeader), and a new chat, which has no header yet, in the + menu
-	let showWorkingDirectoryChip = $derived(showWorkingDirectory && !deviceStore.isMobile);
-	let isWorkingDirectoryInAddMenu = $derived(
-		showWorkingDirectory && (!deviceStore.isMobile || !conversationsStore.activeConversation)
+	// and the folder it worked in
+	let showWorkingDirectory = $derived(
+		conversationsStore.preferences.hasEnabledCwdTools() || (agentControls && Boolean(cwd))
 	);
+	// The folder shows under the composer while the Computer is on, set or not. A phone chat shows
+	// it in its header instead (see ChatScreenMobileHeader), and a new chat, with no header yet,
+	// offers it in the + menu and the session drawer. The + menu repeats it only on a desktop
+	let showWorkingDirectoryChip = $derived(showWorkingDirectory && !deviceStore.isMobile);
+	let isWorkingDirectoryInAddMenu = $derived(showWorkingDirectory && !deviceStore.isMobile);
 
 	// what extensions add to the form: slash commands, the pickers they open, and
 	// attachments that wait outside the form's files
@@ -407,6 +448,9 @@
 	let hasVoiceText = $derived(!!value.trim() || !!voice.liveCaption);
 
 	const EXPANDED_SHEET_FILL = 'max-md:bg-(--chat-form-sheet-fill)';
+	// what rests lower with the card in plain chat (see cardDrop); a new chat's form has no drop
+	const CARD_DROP_CLASS =
+		'translate-y-(--chat-form-card-drop) md:group-data-[chat-form-lifted]/chat-form-host:translate-y-0 motion-reduce:transition-none';
 
 	let cardEl: HTMLDivElement | undefined = $state();
 	let actionsEl: HTMLDivElement | undefined = $state();
@@ -435,9 +479,109 @@
 	let textHeight = $state<number | null>(null);
 	let wrappedAtLength = Infinity;
 	let lastLength = 0;
+	// A phone's form is the two rows, but in a chat it rests as one, without the model, until it
+	// is touched: the messages get the room. A new chat has the two rows from the start
+	let isFocusWithin = $state(false);
+	let formEl: HTMLFormElement | undefined = $state();
+	// A phone's form in a chat rests as one row and opens into two. Taps decide which, not the
+	// focus: a tap in the form (or the focus arriving there) opens it, and only a tap elsewhere on
+	// the page rests it again. iOS drops the editor's focus when one of the form's buttons is
+	// tapped, before the click: a form that rested with the focus took that button away first
+	let isOpenedOnPhone = $state(false);
+	// the model picker's drawer hangs off the selector in the open form
+	let isModelSelectorOpen = $state(false);
+	let restsOnPhone = $derived(
+		deviceStore.isMobile && Boolean(page.params.id) && !isOpenedOnPhone && !isModelSelectorOpen
+	);
+
+	// the picker takes the editor's focus, and the keyboard with it, and gives both back when it
+	// closes: a model is picked in the middle of writing
+	let refocusAfterModelSelector = false;
+
+	$effect(() => {
+		if (!deviceStore.isMobile) return;
+
+		if (isModelSelectorOpen) {
+			const active = document.activeElement;
+
+			refocusAfterModelSelector =
+				active instanceof HTMLElement && Boolean(formEl?.contains(active));
+
+			// the keyboard would stand over the drawer
+			if (refocusAfterModelSelector) (active as HTMLElement).blur();
+
+			return;
+		}
+
+		// at once, while the tap that closed the picker still counts: iOS raises the keyboard only
+		// for a focus that a touch asked for
+		restoreFocusAfterModelSelector();
+	});
+
+	/** Also what the picker's drawer focuses on closing, in place of its trigger. */
+	function restoreFocusAfterModelSelector() {
+		if (refocusAfterModelSelector && isOpenedOnPhone) inputRef?.focusForTouch();
+	}
+
+	/** A tap in the resting row that reached no field still opens the form and its keyboard. */
+	function handleFormClick() {
+		if (!deviceStore.isMobile || isOpenedOnPhone) return;
+
+		isOpenedOnPhone = true;
+
+		if (!formEl?.contains(document.activeElement)) inputRef?.focusForTouch();
+	}
+
+	// a tap outside the form rests it: one that ended where it began, so not a scroll, and not in
+	// a drawer, dialog or menu, which are drawn outside the form but belong to what it opened
+	$effect(() => {
+		if (!deviceStore.isMobile || !isOpenedOnPhone) return;
+
+		let start: { x: number; y: number } | null = null;
+
+		const isOutside = (target: EventTarget | null) =>
+			target instanceof Element &&
+			!formEl?.contains(target) &&
+			!target.closest(CHAT_FORM_OVERLAY_SELECTOR);
+		const handleDown = (event: PointerEvent) => {
+			start = isOutside(event.target) ? { x: event.clientX, y: event.clientY } : null;
+		};
+		const handleUp = (event: PointerEvent) => {
+			const from = start;
+
+			start = null;
+
+			if (!from) return;
+
+			const moved = Math.hypot(event.clientX - from.x, event.clientY - from.y);
+
+			if (moved > CHAT_FORM_OUTSIDE_TAP_SLOP_PX) return;
+
+			isOpenedOnPhone = false;
+
+			// the keyboard goes with the form
+			if (
+				document.activeElement instanceof HTMLElement &&
+				formEl?.contains(document.activeElement)
+			) {
+				document.activeElement.blur();
+			}
+		};
+		const handleCancel = () => (start = null);
+
+		document.addEventListener('pointerdown', handleDown, true);
+		document.addEventListener('pointerup', handleUp, true);
+		document.addEventListener('pointercancel', handleCancel, true);
+
+		return () => {
+			document.removeEventListener('pointerdown', handleDown, true);
+			document.removeEventListener('pointerup', handleUp, true);
+			document.removeEventListener('pointercancel', handleCancel, true);
+		};
+	});
 	let canBeSingleRow = $derived(
 		singleRow &&
-			!deviceStore.isMobile &&
+			(!deviceStore.isMobile || restsOnPhone) &&
 			!isExpanded &&
 			!voice.isActive &&
 			!hasAttachments &&
@@ -445,8 +589,14 @@
 			!contributedAttachments.some((source) => source.hasPending()) &&
 			!value.includes('\n')
 	);
-	// starts as it will settle, so a phone never draws a frame of the single row
+	// starts as it will settle, so a phone's new chat never draws a frame of the single row
 	let isSingleRow = $state(untrack(() => canBeSingleRow));
+	// at rest a phone's one row is a little narrower than the form it opens into, and a little
+	// higher above the screen's bottom
+	let isPhoneRestRow = $derived(restsOnPhone && isSingleRow);
+	let shownCardDrop = $derived(
+		Math.max(0, cardDrop - (isPhoneRestRow ? CHAT_FORM_PHONE_REST_LIFT_PX : 0))
+	);
 
 	// Re-runs after its own switch too, and measures the text as it is laid out then: the
 	// height the input last reported can be the other layout's
@@ -466,6 +616,9 @@
 
 		if (!canBeSingleRow) {
 			isSingleRow = false;
+		} else if (restsOnPhone && !length) {
+			// nothing to fit
+			isSingleRow = true;
 		} else if (isSingleRow && !fitsOneLine) {
 			isSingleRow = false;
 			wrappedAtLength = length;
@@ -473,6 +626,34 @@
 			isSingleRow = true;
 		}
 	});
+	// iOS draws the caret where the text was when it took focus: a form that changes its rows
+	// under it leaves the caret behind, below the text. Setting the selection again once the rows
+	// have changed, and once more when they have stopped moving, draws it where the text is
+	$effect(() => {
+		void isSingleRow;
+
+		if (!deviceStore.isMobile || !untrack(() => isFocusWithin)) return;
+
+		const redrawCaret = () => {
+			const content = inputRef?.getContentDOM();
+			const selection = getSelection();
+
+			if (!content?.contains(document.activeElement) || !selection?.rangeCount) return;
+
+			const range = selection.getRangeAt(0);
+
+			selection.removeAllRanges();
+			selection.addRange(range);
+		};
+		const frame = requestAnimationFrame(redrawCaret);
+		const settled = setTimeout(redrawCaret, CHAT_FORM_RESIZE_MS);
+
+		return () => {
+			cancelAnimationFrame(frame);
+			clearTimeout(settled);
+		};
+	});
+
 	let isPickerOpen = $derived(
 		pickers.isCommandPickerOpen ||
 			pickers.isMentionPickerOpen ||
@@ -735,7 +916,17 @@
 
 	// the audio set-up takes a moment, so it is made while the message is being written;
 	// it asks for no microphone, so the browser shows no recording indicator
+	function handleFocusOut(event: FocusEvent) {
+		// focus moving between the form's own controls keeps it open
+		if (!(event.relatedTarget instanceof Node) || !formEl?.contains(event.relatedTarget)) {
+			isFocusWithin = false;
+		}
+	}
+
 	function handleFocusIn(event: FocusEvent) {
+		isFocusWithin = true;
+		isOpenedOnPhone = true;
+
 		if (voice.showButton && !voice.isActive) warmUpVoiceCapture();
 
 		// the voice message's live text shown as the placeholder turns into text to edit
@@ -813,7 +1004,11 @@
 
 <ChatFormInputFileInputInvisible bind:this={fileInputRef} onFileSelect={handleFileSelect} />
 
+<!-- the click is a phone's tap that opens the resting form; a keyboard reaches the editor itself -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <form
+	bind:this={formEl}
+	style:--chat-form-card-drop="{shownCardDrop}px"
 	class={[
 		// one flex column in both states, so expanding changes only sizes, which ease
 		'relative flex flex-col',
@@ -823,7 +1018,9 @@
 			'max-h-[calc(100dvh-var(--chat-tabs-offset,0px)-var(--chat-form-padding-top)-2rem)] max-md:max-h-dvh',
 		className
 	]}
+	onclick={handleFormClick}
 	onfocusin={handleFocusIn}
+	onfocusout={handleFocusOut}
 	onsubmit={(event) => {
 		event.preventDefault();
 		void submit();
@@ -858,16 +1055,18 @@
 		/>
 	</div>
 
+	<!-- what the chat screen shows above the card (its alerts) rests on it and moves with it -->
+	{#if above}
+		<div style:transition={cardDropTransition} class={['relative z-10 shrink-0', CARD_DROP_CLASS]}>
+			{@render above()}
+		</div>
+	{/if}
+
 	<!-- in plain chat the card rests lower, in the room the agent row keeps (see cardDrop) -->
 	<div
-		style:--chat-form-card-drop="{cardDrop}px"
-		style:transition={isSwapping
-			? `translate ${CHAT_FORM_CONTROLS_GROW_MS}ms ${CHAT_FORM_CONTROLS_EASE} ${CHAT_FORM_CONTROLS_FADE_MS}ms`
-			: undefined}
-		class={[
-			'relative z-10 flex min-h-0 shrink flex-col translate-y-(--chat-form-card-drop) md:group-data-[chat-form-lifted]/chat-form-host:translate-y-0',
-			'motion-reduce:transition-none'
-		]}
+		style:transition={cardDropTransition}
+		class={['relative z-10 flex min-h-0 shrink flex-col', CARD_DROP_CLASS]}
+		{inert}
 	>
 		<!-- a microphone the browser cannot offer (no HTTPS, no device) has no key in the form: a
 		     note says why, once, until it is dismissed. It slides up from behind the card and stays
@@ -939,6 +1138,7 @@
 			class={[
 				'chat-form-surface group/chat-form relative flex shrink flex-col overflow-hidden outline-none transition-[min-height,padding,border-radius,border-color,background-color] duration-400 ease-[var(--chat-form-resize-ease,cubic-bezier(0.3,1.12,0.5,1))] motion-reduce:transition-none',
 				isSingleRow ? 'rounded-(--chat-form-single-row-radius)' : 'rounded-4xl md:rounded-3xl',
+				isPhoneRestRow && CHAT_FORM_PHONE_REST_INSET_CLASS,
 				// on a phone the sheet's animation moves it (see useChatFormExpansion): only its
 				// border, hidden on the sheet, fades back in after
 				'max-md:transition-[border-color] max-md:duration-200',
@@ -967,7 +1167,8 @@
 				// a dashed outline stands in for the card's edge, drawn inside it: the card keeps its size
 				systemMode &&
 					'!bg-muted !outline-2 -outline-offset-2 !outline-dashed !outline-border/50 [--glass-edge-focus:transparent] [--glass-edge:transparent]',
-				disabled && 'cursor-not-allowed opacity-60'
+				// what is in the card dims, the card itself stays solid over the messages under it
+				disabled && 'cursor-not-allowed *:opacity-60'
 			]}
 			data-single-row={isSingleRow || undefined}
 			data-slot="input-area"
@@ -999,7 +1200,7 @@
 					'relative flex flex-1 shadow-(--elevation-control) transition-shadow focus-within:shadow-(--elevation-surface)',
 					// the add button, the text and the rest of the actions, or the text above them
 					isSingleRow
-						? 'items-center gap-2 rounded-(--chat-form-single-row-radius) px-3 py-2.5'
+						? 'items-center gap-2 rounded-(--chat-form-single-row-radius) px-3 py-2.5 max-md:px-2 max-md:py-1.5'
 						: 'min-h-12 flex-col rounded-4xl py-2 pb-2.25 md:rounded-3xl md:py-3!',
 					// the phone sheet is wider than the collapsed card by the page's side inset: its
 					// content is inset by as much, so nothing reflows while it moves
@@ -1051,6 +1252,7 @@
 					<!-- kept while recording, so its selector and menus keep their state -->
 					<div class={voice.isActive ? 'hidden' : 'contents'}>
 						<ChatFormActions
+							bind:isModelSelectorOpen
 							bind:this={chatFormActionsRef}
 							canSend={canSubmit}
 							class={isSingleRow ? undefined : 'px-3'}
@@ -1065,6 +1267,9 @@
 							onFileUpload={handleFileUpload}
 							onFilesSelect={handleFileSelect}
 							onMicClick={handleMicClick}
+							onModelSelectorCloseFocus={deviceStore.isMobile
+								? restoreFocusAfterModelSelector
+								: undefined}
 							{onStop}
 							onSystemModeExit={systemMode ? onSystemModeExit : undefined}
 							onSystemPromptClick={() =>
@@ -1075,7 +1280,7 @@
 								? pickers.handleWorkingDirectoryOpen
 								: undefined}
 							{showAddButton}
-							showModelControls={modelControlsInForm}
+							showModelControls={modelControlsInForm && !restsOnPhone}
 							showModelSelector={isModelSelectorShown}
 							voice={{
 								action: voice.label,
@@ -1093,8 +1298,14 @@
 		</div>
 	</div>
 
+	<!-- a phone keeps what stands under the form elsewhere in the drawer its gauge key opens -->
 	{#if deviceStore.isMobile}
-		<ContextGaugeDrawer />
+		<ChatFormSessionDrawer
+			agent={!agentRowHidden}
+			{disabled}
+			readOnly={agentControls}
+			{showPermissionMode}
+		/>
 	{/if}
 
 	<!-- iOS Safari tints its bottom toolbar from a solid fixed element at the screen's bottom
@@ -1126,6 +1337,7 @@
 				'w-full bg-background md:pb-2',
 				'md:group-data-[chat-form-lifted]/chat-form-host:absolute md:group-data-[chat-form-lifted]/chat-form-host:top-full md:group-data-[chat-form-lifted]/chat-form-host:bg-transparent md:group-data-[chat-form-lifted]/chat-form-host:pb-0'
 			]}
+			{inert}
 		>
 			<div
 				style:height={rowExpanded ? undefined : `${CHAT_FORM_ROW_HEIGHT_PX}px`}
@@ -1149,16 +1361,10 @@
 							onClose={pickers.handleWorkingDirectoryClose}
 							onOpen={pickers.handleWorkingDirectoryOpen}
 							showChip={showWorkingDirectoryChip}
+							showWorktreeToggle={!page.params.id}
 							worktree={conversationsStore.activeConversation?.worktree}
 						/>
 					</div>
-
-					<!-- a chat not started yet in a folder can still choose to work in a worktree of it -->
-					{#if showWorkingDirectoryChip && cwd && !page.params.id}
-						<div {...agentItem}>
-							<ChatFormWorktreeToggle {disabled} />
-						</div>
-					{/if}
 				{/if}
 
 				{#if systemMessageChip}
@@ -1168,7 +1374,7 @@
 				<!-- across from the folder: the approvals while the Computer is on, the model and its
 				     context; all of them fade in and out together -->
 				<div {...agentItem} class="ml-auto flex items-center gap-0.5">
-					{#if showPermissionMode}
+					{#if showPermissionMode && !deviceStore.isMobile}
 						<ChatFormPermissionMode {disabled} />
 					{/if}
 

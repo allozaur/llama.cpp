@@ -1,7 +1,7 @@
 // The sidebar's action rows are the third of three nested surfaces: the page, the sidebar on it
 // and a row inset in the sidebar. This holds the rule app.css states for them, on what the browser
-// actually renders: a row's corners are concentric with the sidebar's, its radius being the
-// sidebar's less the padding between their edges - so the rows read as the panel turned under.
+// actually renders: a row takes the one corner every row of the sidebar has, an action's and a
+// chat's alike, and sits inset by the strip's padding.
 import '../../src/app.css';
 import SidebarNavigationActions from '#lib/components/app/navigation/SidebarNavigation/SidebarNavigationActions.svelte';
 import { SETTINGS_KEYS, SIDEBAR_ACTIONS_ITEMS } from '#lib/constants/index.ts';
@@ -9,9 +9,6 @@ import { settingsStore } from '#lib/stores/index.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-
-// the strip's px-2: the distance between a row's edge and the sidebar's, which the radius gives up
-const ROW_INSET_PX = 8;
 
 function px(value: string): number {
 	return parseFloat(value);
@@ -48,23 +45,22 @@ describe('nested surfaces', () => {
 		settingsStore.updateConfig(SETTINGS_KEYS.SHOW_MODELS_MANAGER, true);
 	});
 
-	it('round the action rows from the sidebar radius their tokens state', async () => {
+	it('round the action rows by the row radius their token states', async () => {
 		const { rows } = await renderActions();
 		const root = getComputedStyle(document.documentElement);
-		const sidebarRadius = resolvePx(root.getPropertyValue('--surface-sidebar-radius'));
+		const rowRadius = resolvePx(root.getPropertyValue('--surface-row-radius'));
 
-		// the tokens resolve, so a row is not left square
-		expect(sidebarRadius).toBeGreaterThan(0);
-		expect(root.getPropertyValue('--surface-row-radius').trim()).not.toBe('');
+		// the token resolves, so a row is not left square
+		expect(rowRadius).toBeGreaterThan(0);
 
 		for (const row of rows) {
 			const radius = px(getComputedStyle(row).borderTopLeftRadius);
 
-			expect(radius, row.textContent ?? '').toBeCloseTo(sidebarRadius - ROW_INSET_PX, 1);
+			expect(radius, row.textContent ?? '').toBeCloseTo(rowRadius, 1);
 		}
 	});
 
-	it('inset each action row by the padding its radius accounts for', async () => {
+	it('inset each action row by the padding of its strip', async () => {
 		const { rows, strip } = await renderActions();
 		const style = getComputedStyle(strip);
 		const box = strip.getBoundingClientRect();

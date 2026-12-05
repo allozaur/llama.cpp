@@ -195,14 +195,6 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				type: SettingsFieldType.CHECKBOX
 			},
 			{
-				defaultValue: false,
-				help: 'Enable "Continue" button for assistant messages, including reasoning models.',
-				isExperimental: true,
-				key: SETTINGS_KEYS.ENABLE_CONTINUE_GENERATION,
-				label: 'Enable "Continue" button',
-				type: SettingsFieldType.CHECKBOX
-			},
-			{
 				defaultValue: true,
 				help: 'Choose how conversation titles are generated. The first non-empty line uses a fast deterministic rule; the LLM option uses a model-generated title from the first message exchange.',
 				key: SETTINGS_KEYS.TITLE_GENERATION_USE_FIRST_LINE,
@@ -383,9 +375,9 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				type: SettingsFieldType.CHECKBOX
 			},
 			{
-				// unset until chosen: on where llama-server offers its agent features, off otherwise
-				defaultValue: undefined,
-				help: 'Show open chats as browser-style tabs above the conversation, one per open chat. When disabled, only one chat is shown at a time. On by default in agent mode.',
+				agentOnly: true,
+				defaultValue: true,
+				help: 'Show open chats as browser-style tabs above the conversation, one per open chat. When disabled, only one chat is shown at a time.',
 				key: SETTINGS_KEYS.SESSION_TABS,
 				label: 'Session tabs',
 				platform: SettingsPlatform.DESKTOP,
@@ -954,6 +946,7 @@ function toSettingsSection(section: SettingsSectionEntry): SettingsSection {
 		fields: section.settings
 			.filter((s) => s.standaloneField !== false)
 			.map((s) => ({
+				agentOnly: s.agentOnly,
 				dependsOn: s.dependsOn,
 				details: s.details,
 				extension: s.extension,

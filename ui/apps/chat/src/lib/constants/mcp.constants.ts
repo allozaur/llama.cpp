@@ -87,6 +87,16 @@ export const MCP_LLAMA_SERVER_TEXT = {
 	USE_TOOLS: (name: string) => `Use the tools of ${name}`
 } as const;
 
+/**
+ * The surface an MCP server's card sits on: a card of its own in Settings, and on a phone, where
+ * the cards sit straight in a sheet, the inset group surface every other sheet group has.
+ */
+export const MCP_SERVER_CARD_SURFACE_CLASS = 'max-md:inset-group-surface';
+
+/** An MCP server card's logo and name: a size up on a phone, where the card fills the sheet. */
+export const MCP_SERVER_CARD_ICON_CLASS = 'size-icon-lg max-md:size-6';
+export const MCP_SERVER_CARD_NAME_CLASS = 'leading-6 font-medium max-md:text-title';
+
 /** Plain words for an MCP server's card and details view, for people who don't know MCP. */
 export const MCP_SERVER_CARD_TEXT = {
 	ADDRESS: 'Address',
@@ -181,9 +191,3 @@ export const MCP_AUTH_REJECTED_PATTERN =
 /** Why Enable MCP is on and read-only: llama-server runs MCP servers of its own. */
 export const ENABLE_MCP_SERVER_RUNS_NOTE =
 	'On while llama-server runs MCP servers from its --mcp-servers-config.';
-
-/**
- * The surface an MCP server's card sits on: a card of its own in Settings, and on a phone, where
- * the cards sit straight in a sheet, the inset group surface every other sheet group has.
- */
-export const MCP_SERVER_CARD_SURFACE_CLASS = 'max-md:inset-group-surface';

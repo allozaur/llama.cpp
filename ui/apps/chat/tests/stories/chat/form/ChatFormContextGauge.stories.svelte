@@ -10,8 +10,8 @@
 	} from './fixtures';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
 	import ChatFormContextGauge from '#lib/components/app/chat/ChatForm/ChatFormContextGauge/ChatFormContextGauge.svelte';
-	import ContextGaugeDrawer from '#lib/components/app/chat/ChatForm/ChatFormContextGauge/ContextGaugeDrawer.svelte';
 	import { gaugePopupClose } from '#lib/components/app/chat/ChatForm/ChatFormContextGauge/gauge-popup.svelte.ts';
+	import ChatFormSessionDrawer from '#lib/components/app/chat/ChatForm/ChatFormSessionDrawer.svelte';
 	import { deviceStore } from '#lib/stores/index.ts';
 	import { userEvent, within } from 'storybook/test';
 
@@ -82,7 +82,7 @@
 
 		<!-- a phone opens the panel in the drawer the chat form renders -->
 		{#if deviceStore.isMobile}
-			<ContextGaugeDrawer />
+			<ChatFormSessionDrawer />
 		{/if}
 	</form>
 {/snippet}

@@ -1,5 +1,6 @@
 import {
 	SIDEBAR_LIST_SCROLLER_ATTRIBUTE,
+	SIDEBAR_SECTION_CUT_MARGIN_PX,
 	SIDEBAR_SECTION_ROWS_ATTRIBUTE,
 	SIDEBAR_SHOW_MORE_ATTRIBUTE
 } from '#lib/constants/index.ts';
@@ -7,18 +8,24 @@ import {
 export interface SidebarSectionFit {
 	/** Rows that fit whole before the section's "Show more" row. */
 	count: number;
-	/** Height its rows have left, down to a "Show more" row that ends where the sidebar does; 0 when all fit. */
+	/** Height its rows have left, down to a "Show more" row a margin short of the sidebar's end; 0 when all fit. */
 	height: number;
 }
 
 /**
  * How many of a sidebar section's rows fit above what follows them, down to the bottom of the
- * list: all of them where they fit, otherwise as many as leave room for the "Show more" row.
+ * list: all of them where they fit, otherwise as many as leave room for the "Show more" row and
+ * a margin under it.
  * Nothing when the section cannot be measured (folded, or without a row yet).
  * @param slot - The section's slot in the list
  * @param total - Rows the section has
+ * @param cutMargin - Room left under the "Show more" row of a section cut short
  */
-export function fitSidebarSection(slot: HTMLElement, total: number): SidebarSectionFit | null {
+export function fitSidebarSection(
+	slot: HTMLElement,
+	total: number,
+	cutMargin = SIDEBAR_SECTION_CUT_MARGIN_PX
+): SidebarSectionFit | null {
 	const scroller = slot.closest<HTMLElement>(`[${SIDEBAR_LIST_SCROLLER_ATTRIBUTE}]`);
 	const rows = slot.querySelector<HTMLElement>(`[${SIDEBAR_SECTION_ROWS_ATTRIBUTE}]`);
 	const list = rows?.firstElementChild;
@@ -36,14 +43,12 @@ export function fitSidebarSection(slot: HTMLElement, total: number): SidebarSect
 	const showMoreStyle = showMore && getComputedStyle(showMore);
 	const rowsBox = rows.getBoundingClientRect();
 	const scrollerBox = scroller.getBoundingClientRect();
-
 	// the list's own layout, wherever it is scrolled to
 	const top = rowsBox.top - scrollerBox.top + scroller.scrollTop;
 	// what comes after the rows: the "Show more" row, and the sections under this one
 	const below = last.getBoundingClientRect().bottom - rowsBox.bottom;
 	const room =
 		scroller.clientHeight - parseFloat(getComputedStyle(scroller).paddingBottom) - top - below;
-
 	// the "Show more" row is sized like a chat's; it is counted in `below` only while it shows
 	const showMoreHeight =
 		showMore && showMoreStyle
@@ -53,7 +58,8 @@ export function fitSidebarSection(slot: HTMLElement, total: number): SidebarSect
 
 	if (total * (rowHeight + rowGap) - rowGap <= roomWithout) return { count: total, height: 0 };
 
-	const height = Math.max(0, roomWithout - showMoreHeight);
+	// cut short of the sidebar's end, so "Show more" has room to open into
+	const height = Math.max(0, roomWithout - showMoreHeight - cutMargin);
 
 	return { count: Math.floor((height + rowGap) / (rowHeight + rowGap)), height };
 }

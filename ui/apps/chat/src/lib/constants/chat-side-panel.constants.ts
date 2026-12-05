@@ -15,6 +15,13 @@ export const SYSTEM_MESSAGE_PANEL_TEXT = {
 	EDIT: 'Edit the system message'
 } as const;
 
+/** The cards whose last thing is a row with a surface of its own. */
+export const CHAT_SIDE_PANEL_ROW_ENDED_PANELS: ReadonlySet<ChatSidePanel> = new Set([
+	ChatSidePanel.MCP_SERVERS,
+	ChatSidePanel.ENVIRONMENT,
+	ChatSidePanel.SYSTEM_MESSAGE
+]);
+
 /** What each of the side panel's cards is called. */
 export const CHAT_SIDE_PANEL_TITLES: Record<ChatSidePanel, string> = {
 	[ChatSidePanel.BACKGROUND_TASKS]: BACKGROUND_TASKS_DIALOG_TITLE,
@@ -58,4 +65,17 @@ export const SESSION_UNAVAILABLE_TEXT = {
 	DESCRIPTION:
 		'It was started in agent mode, which llama-server is not running in now. Restart it with --agent to go on with it, or start a chat.',
 	TITLE: 'This session is read-only'
+} as const;
+
+/** How faint the messages of such a session are: read-only, and still easy to read. */
+export const SESSION_UNAVAILABLE_MESSAGES_OPACITY = 0.65;
+
+/** The phone's session drawer: the side panel's cards, opened from the keys in the screen's corner. */
+export const SESSION_DRAWER_TEXT = {
+	APPROVALS: 'Approvals',
+	CONTEXT_DESCRIPTION: 'Context window usage of the model the chat runs',
+	DESCRIPTION:
+		'What the session works with: its environment, MCP servers, system message and context',
+	MCP_SERVERS_DESCRIPTION: 'Add, set up and remove the MCP servers chats can use',
+	TITLE: 'Session'
 } as const;

@@ -14,9 +14,11 @@
 		used: ContextPart[];
 		/** The bar alone, without the rows. */
 		barOnly?: boolean;
+		/** The rows alone, under a bar that is drawn elsewhere. */
+		rowsOnly?: boolean;
 	}
 
-	let { barOnly = false, parts, used }: Props = $props();
+	let { barOnly = false, parts, rowsOnly = false, used }: Props = $props();
 
 	const PERCENT_DIGITS = 1;
 
@@ -24,17 +26,19 @@
 		part.percent === null ? '' : `${part.percent.toFixed(PERCENT_DIGITS)}%`;
 </script>
 
-<div class="flex h-1.5 w-full gap-px overflow-hidden rounded-full bg-muted">
-	{#each used as part (part.key)}
-		{#if part.tokens > 0 && part.percent !== null}
-			<div
-				style:width="{Math.max(part.percent, CONTEXT_PART_MIN_BAR_PERCENT)}%"
-				class={['h-full shrink-0 transition-[width] duration-300', part.colorClass]}
-				title={part.label}
-			></div>
-		{/if}
-	{/each}
-</div>
+{#if !rowsOnly}
+	<div class="flex h-1.5 w-full gap-px overflow-hidden rounded-full bg-muted">
+		{#each used as part (part.key)}
+			{#if part.tokens > 0 && part.percent !== null}
+				<div
+					style:width="{Math.max(part.percent, CONTEXT_PART_MIN_BAR_PERCENT)}%"
+					class={['h-full shrink-0 transition-[width] duration-300', part.colorClass]}
+					title={part.label}
+				></div>
+			{/if}
+		{/each}
+	</div>
+{/if}
 
 {#if !barOnly}
 	<ul class="flex flex-col gap-2 pt-1 text-caption max-md:gap-3 max-md:text-body-sm">

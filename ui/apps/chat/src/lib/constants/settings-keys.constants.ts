@@ -30,7 +30,6 @@ export const SETTINGS_KEYS = {
 	DRY_PENALTY_LAST_N: 'dry_penalty_last_n',
 	DYNATEMP_EXPONENT: 'dynatemp_exponent',
 	DYNATEMP_RANGE: 'dynatemp_range',
-	ENABLE_CONTINUE_GENERATION: 'enableContinueGeneration',
 	ENABLE_MCP: 'enableMcp',
 	EXCLUDE_REASONING_FROM_CONTEXT: 'excludeReasoningFromContext',
 	FREQUENCY_PENALTY: 'frequency_penalty',
@@ -107,9 +106,3 @@ export const SETTINGS_KEYS = {
 	XTC_PROBABILITY: 'xtc_probability',
 	XTC_THRESHOLD: 'xtc_threshold'
 } as const;
-
-/**
- * What `SESSION_TABS` was saved as while the setting was "Conversation tabs". It was off
- * unless turned on, so only a saved "on" was the user's choice and carries over.
- */
-export const LEGACY_CONVERSATION_TABS_SETTINGS_KEY = 'conversationTabs';

@@ -74,15 +74,59 @@ export const SIDEBAR_SHOW_MORE_ATTRIBUTE = 'data-sidebar-show-more';
 export const SIDEBAR_SHOW_MORE_OVER_ROWS_CLASS = 'sidebar-show-more sticky bottom-0 z-10 md:pb-2';
 
 /**
- * The "Show less" row of an opened section stays at the bottom of the sidebar
- * while the section scrolls under it. Any other "Show more" is a plain row. A phone's list
- * keeps 1.5rem clear at its end for the fade above the pinned keys, which a sticky row stops
- * short of, so there the row sticks into it and its surface fills it to the edge.
+ * The "Show less" row of an opened section stays at the bottom of the sidebar while the section
+ * scrolls under it. A phone's list ends a gap (--sidebar-list-end-gap) above the floating keys
+ * (--sidebar-keys-height): there the row's surface also fills the room under it to the screen's
+ * foot, so no row shows through behind the keys. Any other "Show more" is a plain row.
  */
-export const SIDEBAR_SHOW_MORE_ROW_CLASS = `${SIDEBAR_SHOW_MORE_OVER_ROWS_CLASS} max-md:-bottom-6 max-md:pb-6`;
+export const SIDEBAR_SHOW_MORE_ROW_CLASS = `${SIDEBAR_SHOW_MORE_OVER_ROWS_CLASS} max-md:after:pointer-events-none max-md:after:absolute max-md:after:inset-x-0 max-md:after:top-full max-md:after:h-[calc(var(--sidebar-keys-height)+var(--sidebar-list-end-gap))] max-md:after:bg-(--sidebar-surface) max-md:after:content-['']`;
+
+/**
+ * How far a sidebar row's content sits from the row's edges. The section headings and the "Show
+ * more" rows keep to it, so they start on one line with the rows.
+ */
+export const SIDEBAR_ROW_INSET_CLASS = 'px-2 max-md:px-3.5';
+
+/**
+ * A sidebar row's corners, the same for an action (New chat, Search, Settings, Models), a chat and
+ * "Show more": the row radius of app.css, a phone's rows rounder under a thumb.
+ */
+export const SIDEBAR_ROW_RADIUS_CLASS = 'rounded-(--surface-row-radius) max-md:rounded-2xl';
+
+/** That inset on the leading side alone, for a heading whose far end holds a menu. */
+export const SIDEBAR_ROW_INSET_START_CLASS = 'pl-2 max-md:pl-3.5';
+
+/** Characters of a session's last reply kept for its sidebar row, which shows what fits of them. */
+export const REPLY_PREVIEW_MAX_CHARS = 160;
+
+/** Characters of a reply read to make that preview: its markup is taken out before the cut. */
+export const REPLY_PREVIEW_SOURCE_CHARS = 480;
+
+/** Markdown that says nothing in one line of plain text: headings, quotes, list marks, emphasis, code. */
+export const REPLY_PREVIEW_MARKUP_REGEX = /^\s{0,3}(?:#{1,6}|>|[-+*]|\d+\.)\s+|[*`]+/gm;
+
+export const REPLY_PREVIEW_WHITESPACE_REGEX = /\s+/g;
+
+/** Messages looked at, back from a session's last one, for a reply with text. */
+export const LAST_REPLY_LOOKBACK = 24;
 
 /** Rows a section cut to the sidebar's room has past the ones that fit, to fade out at its end. */
 export const SIDEBAR_SECTION_CUT_ROWS = 1;
+
+/**
+ * Room such a section leaves under its "Show more" row, short of the sidebar's end: opened, it
+ * grows into it and on, so the row plainly has somewhere to go.
+ */
+export const SIDEBAR_SECTION_CUT_MARGIN_PX = 48;
+
+/**
+ * Room a phone's sidebar list keeps between its end and the floating keys, so the last group's
+ * "Show more" scrolls clear of them and of the fade the list takes under them.
+ */
+export const SIDEBAR_LIST_END_GAP_PHONE_PX = 24;
+
+/** The same room on a phone, whose list ends above the floating keys: the row sits nearer it. */
+export const SIDEBAR_SECTION_CUT_MARGIN_PHONE_PX = 16;
 
 /** Ids of the sidebar's conversation sections, for their folded state. */
 export const SIDEBAR_SECTION_IDS = {
@@ -91,6 +135,9 @@ export const SIDEBAR_SECTION_IDS = {
 	PINNED: 'pinned',
 	RECENT: 'recent'
 } as const;
+
+/** The section of the chats in no group: the last one, whatever the others are. */
+export const SIDEBAR_RECENTS_LABEL = 'Recents';
 
 export const FORK_TREE_DEPTH_PADDING = 8;
 export const SYSTEM_MESSAGE_PLACEHOLDER = 'System message';
@@ -180,6 +227,16 @@ export const SIDEBAR_REVEAL_MAX_WIDTH = '20rem';
 export const SIDEBAR_REVEAL_MS = 300;
 /** Wait after a tap in the phone sidebar closes it, before the tap's page or dialog appears. */
 export const SIDEBAR_REVEAL_ACTION_DELAY_MS = 180;
+/**
+ * How long a phone's sidebar waits, at most, for the session a tap opened to draw its messages
+ * before it slides shut over it.
+ */
+export const SIDEBAR_REVEAL_DRAWN_WAIT_MAX_MS = 600;
+/**
+ * On the document while the installed iOS app's page is slid aside for the sidebar: what a
+ * session opened meanwhile shows waits with its fade (see ChatMessages).
+ */
+export const PAGE_SETTLING_ATTRIBUTE = 'data-page-settling';
 /** A swipe that starts this close to the left edge can open the phone sidebar. */
 export const SIDEBAR_REVEAL_EDGE_PX = 24;
 /** Movement before a reveal swipe locks to a horizontal drag. */
@@ -195,6 +252,13 @@ export const SIDEBAR_REVEAL_FLING_PX_PER_MS = 0.3;
 export const ROW_LONG_PRESS_MS = 450;
 /** Drift that cancels a row hold, so scrolling still works. */
 export const ROW_LONG_PRESS_SLOP_PX = 8;
+/**
+ * How long a finger rests on a row before the row shows the press: a quick tap opens the row
+ * without a flash of it, as a native list's does, and only a hold sinks it.
+ */
+export const ROW_PRESS_FEEDBACK_DELAY_MS = 120;
+/** How long a held row takes to sink: from when it shows the press until the hold fires. */
+export const ROW_PRESS_SINK_MS = ROW_LONG_PRESS_MS - ROW_PRESS_FEEDBACK_DELAY_MS;
 
 /** Max height for tool-result code blocks (json / source / diff / streaming code). */
 export const MAX_HEIGHT_CODE_BLOCK = '22rem';
@@ -229,3 +293,9 @@ export const SIDEBAR_ACTIONS_ITEMS: DesktopIconStripItem[] = [
 
 /** A light haptic tap's length where the browser vibrates (Android): a click, not a buzz. */
 export const HAPTIC_TAP_MS = 8;
+
+/**
+ * A switch's size where it sits in a dense row (a side panel card, an MCP server card) and where a
+ * finger works it: a phone draws those same rows in its sheets, where switches are touch-sized.
+ */
+export const SWITCH_SIZE = { DENSE: 'sm', TOUCH: 'lg' } as const;

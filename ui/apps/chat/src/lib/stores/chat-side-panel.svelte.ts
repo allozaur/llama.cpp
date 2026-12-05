@@ -13,11 +13,11 @@ import {
 	CHAT_SIDE_PANEL_LOCALSTORAGE_KEY,
 	CHAT_SIDE_PANEL_MIN_VIEWPORT_PX,
 	CHAT_SIDE_PANEL_WIDTH_LOCALSTORAGE_KEY,
+	ROUTES,
 	SIDEBAR_MAX_WIDTH,
 	SIDEBAR_MIN_WIDTH
 } from '#lib/constants/index.ts';
 import { ChatSidePanel } from '#lib/enums/index.ts';
-import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
 import { deviceStore } from '#lib/stores/device.svelte.ts';
 import { remToPx } from '#lib/utils/css.ts';
 import { browser } from '$app/env';
@@ -119,14 +119,14 @@ class ChatSidePanelStore {
 	/** The sessions whose panel is closed: its cards are kept, and peek from the corner button. */
 	#closed = $state<string[]>(loadClosed());
 
+	/** The cards folded down to their title, kept across reloads. */
+	#collapsed = $state<ChatSidePanel[]>(loadPanels(CHAT_SIDE_PANEL_COLLAPSED_LOCALSTORAGE_KEY));
+
 	/**
 	 * The session whose panel stays drawn while the page fades to another route, null to follow the
 	 * route: its cards and its width go only once the chat is out of sight.
 	 */
 	#heldId = $state<string | null>(null);
-
-	/** The cards folded down to their title, kept across reloads. */
-	#collapsed = $state<ChatSidePanel[]>(loadPanels(CHAT_SIDE_PANEL_COLLAPSED_LOCALSTORAGE_KEY));
 	/**
 	 * Each session's cards, by its id: one may keep none, another every card, another a few. A
 	 * session not arranged yet shows every card; the new-chat screen's peek keeps its own, every card
@@ -142,7 +142,7 @@ class ChatSidePanelStore {
 
 	/** The cards of the session on screen. */
 	get #docked(): ChatSidePanel[] {
-		const id = this.#sessionId;
+		const id = this.sessionId;
 
 		if (!id) return this.#newChatLayout;
 
@@ -150,20 +150,18 @@ class ChatSidePanelStore {
 	}
 
 	/**
-	 * A panel can go to the side on a wide screen, beside a session: the new-chat screen has no side
-	 * panel, so there no popover offers its grip and the + menu keeps its own lists.
+	 * A panel can go to the side on a wide screen, beside an agent session. The side panel is the
+	 * agent sessions' only: a chat has none, whatever tools and MCP servers it uses, as it does not
+	 * work on the computer, and neither has the new-chat screen. There no popover offers its grip,
+	 * and the chat keeps what it had under and in its form.
 	 */
 	get canDock(): boolean {
-		return this.hasRoom && !!page.params.id;
+		return this.hasRoom && this.isSessionPage;
 	}
 
-	/**
-	 * A phone and a narrow window have no room beside the chat: their panels stay in popovers. The
-	 * side panel is agent mode's for now: without it (llama-server not run with `--agent`) there is
-	 * none either, and the chat keeps what it had under and in its form.
-	 */
+	/** A phone and a narrow window have no room beside the chat: their panels stay in popovers. */
 	get hasRoom(): boolean {
-		return this.#wide.current && !deviceStore.isMobile && agenticMode.presented;
+		return this.#wide.current && !deviceStore.isMobile;
 	}
 
 	/** A session's panel is kept drawn through a route change (see `hold`). */
@@ -173,9 +171,17 @@ class ChatSidePanelStore {
 
 	/** The panel of the session on screen is open (it is unless closed); a page with none is. */
 	get isOpen(): boolean {
-		const id = this.#sessionId;
+		const id = this.sessionId;
 
 		return !id || !this.#closed.includes(id);
+	}
+
+	/**
+	 * The page is an agent session's, or one is still drawn through a route change (see `hold`).
+	 * It is one whether or not llama-server can run it now: read-only, it keeps its panel.
+	 */
+	get isSessionPage(): boolean {
+		return this.#heldId !== null || page.route.id === ROUTES.SESSION;
 	}
 
 	/**
@@ -187,12 +193,12 @@ class ChatSidePanelStore {
 	}
 
 	/** The session the panel is drawn for: the one held through a route change, else the route's. */
-	get #sessionId(): string | undefined {
+	get sessionId(): string | undefined {
 		return this.#heldId ?? page.params.id;
 	}
 
 	set #docked(panels: ChatSidePanel[]) {
-		const id = this.#sessionId;
+		const id = this.sessionId;
 
 		if (id) this.#layouts = { ...this.#layouts, [id]: panels };
 		else this.#newChatLayout = panels;
@@ -258,6 +264,14 @@ class ChatSidePanelStore {
 		return this.canDock && this.#docked.includes(panel);
 	}
 
+	/**
+	 * The card is beside the chat with its controls in sight: docked, in an open panel, unfolded.
+	 * What the + menu offers of the same is left out of it meanwhile.
+	 */
+	isInSight(panel: ChatSidePanel): boolean {
+		return this.isDocked(panel) && this.isOpen && !this.isCollapsed(panel);
+	}
+
 	/** Follows the pointer: the zone is reached once the pointer is past its left edge. */
 	moveDrag(pointerX: number): void {
 		if (!this.drag) return;
@@ -319,13 +333,6 @@ class ChatSidePanelStore {
 		this.#save();
 	}
 
-	/** That session's panel takes room beside the chat: open, with cards, on a screen wide enough. */
-	takesRoom(id: string | undefined): boolean {
-		if (!id || !this.hasRoom || this.#closed.includes(id)) return false;
-
-		return (this.#layouts[id] ?? CHAT_SIDE_PANEL_DEFAULT_ORDER).length > 0;
-	}
-
 	/** Where the card of that panel lands from, once: null for a card that was not dropped. */
 	takeLanding(panel: ChatSidePanel): DOMRect | null {
 		if (this.landing?.panel !== panel) return null;
@@ -337,9 +344,16 @@ class ChatSidePanelStore {
 		return from;
 	}
 
+	/** That session's panel takes room beside the chat: open, with cards, on a screen wide enough. */
+	takesRoom(id: string | undefined): boolean {
+		if (!id || !this.hasRoom || this.#closed.includes(id)) return false;
+
+		return (this.#layouts[id] ?? CHAT_SIDE_PANEL_DEFAULT_ORDER).length > 0;
+	}
+
 	/** Opens or closes the panel of the session on screen, keeping its cards either way. */
 	toggleOpen(): void {
-		const id = this.#sessionId;
+		const id = this.sessionId;
 
 		if (!id) return;
 

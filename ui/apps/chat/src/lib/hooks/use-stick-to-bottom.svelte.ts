@@ -15,6 +15,7 @@
  * scroll position instead, before the frame is painted.
  */
 
+import { visibleHeight } from './use-sidebar-reveal.svelte';
 import { untrack } from 'svelte';
 
 /** Distance from the bottom that still counts as being at the bottom. */
@@ -49,6 +50,14 @@ const GLIDE_SETTLED_MS = 150;
 /** Close enough to the bottom for a glide to stop. */
 const GLIDE_DONE_PX = 0.5;
 const GLIDE_CANCEL_EVENTS = ['wheel', 'touchstart', 'keydown'] as const;
+/**
+ * After landing at the bottom of a conversation just opened, its rows go on settling for a
+ * while (text rendered a moment later, images, lazy rows). Until the reader scrolls, nothing in
+ * that time counts as them leaving the bottom: not a press, not the page moving up by itself
+ * (a rubber band coming back, a toolbar, a clamp) while it grows.
+ */
+const LANDING_SETTLE_MS = 2000;
+const LANDING_SCROLL_EVENTS = ['wheel', 'touchmove', 'keydown'] as const;
 const GLIDE_SCROLL_KEYS: readonly string[] = [
 	' ',
 	'ArrowDown',
@@ -87,9 +96,17 @@ export class StickToBottom {
 	};
 	private container: HTMLElement | undefined;
 	private enabled = true;
+	private endLanding = (): void => {
+		this.landingUntil = 0;
+
+		for (const type of LANDING_SCROLL_EVENTS) {
+			window.removeEventListener(type, this.endLanding, { capture: true });
+		}
+	};
 	private glideFrame: number | null = null;
 	private glideSettleUntil = 0;
 	private graceTimer: ReturnType<typeof setTimeout> | undefined;
+	private landingUntil = 0;
 	private lastScrollHeight = 0;
 	private lastScrollTop = 0;
 	private markPressed = (): void => {
@@ -141,6 +158,7 @@ export class StickToBottom {
 
 	detach(): void {
 		this.stopGlide();
+		this.endLanding();
 		this.glideSettleUntil = 0;
 		clearTimeout(this.settleTimer);
 		this.observer?.disconnect();
@@ -211,12 +229,34 @@ export class StickToBottom {
 		this.measure();
 	}
 
+	/**
+	 * Lands at the bottom of a conversation just opened and holds it there while its rows
+	 * settle (see LANDING_SETTLE_MS), or until the reader scrolls.
+	 */
+	landAtBottom(): void {
+		this.endLanding();
+		this.scrollToBottom();
+		this.landingUntil = performance.now() + LANDING_SETTLE_MS;
+
+		for (const type of LANDING_SCROLL_EVENTS) {
+			window.addEventListener(type, this.endLanding, { capture: true, passive: true });
+		}
+	}
+
+	/**
+	 * Lands again while a landing is still settling: the room the page shows has changed under
+	 * it (a phone's page back from behind its sidebar), which no growth of the rows reports.
+	 */
+	reland(): void {
+		if (performance.now() < this.landingUntil) this.scrollToBottom();
+	}
+
 	scrollToBottom(behavior: ScrollBehavior = 'auto'): void {
 		const el = this.container;
 
 		if (!el) return;
 
-		el.scrollTo({ behavior, top: el.scrollHeight });
+		el.scrollTo({ behavior, top: this.bottomOf(el) });
 		this.stick = true;
 		this.atBottom = true;
 		this.farFromBottom = false;
@@ -229,6 +269,16 @@ export class StickToBottom {
 	setEnabled(enabled: boolean): void {
 		this.enabled = enabled;
 		untrack(() => this.syncAnchor());
+	}
+
+	/**
+	 * Where the bottom is: the scroll position that shows the content's end at the end of the
+	 * room shown (see shownHeight). Not scrollHeight, which the browser clamps: iOS lets the
+	 * document scroll on past its end by what its smaller viewport lacks, so a conversation that
+	 * fits the screen would be pushed up under the header, and fall back a moment later.
+	 */
+	private bottomOf(el: HTMLElement): number {
+		return Math.max(0, el.scrollHeight - this.shownHeight(el));
 	}
 
 	/**
@@ -261,14 +311,15 @@ export class StickToBottom {
 			return;
 		}
 
+		const isLanding = performance.now() < this.landingUntil;
 		const pressedRecently =
-			!ignoreGrace && performance.now() - this.pressedAt < INTERACTION_GRACE_MS;
+			!ignoreGrace && !isLanding && performance.now() - this.pressedAt < INTERACTION_GRACE_MS;
 		const atBottom = this.distanceFromBottom(el) <= AT_BOTTOM_PX;
 
 		// with native anchoring the pin already held the bottom; write only when
 		// it could not, e.g. once it went offscreen during an interaction grace
 		if (this.enabled && this.stick && !pressedRecently && !(this.native && atBottom)) {
-			el.scrollTop = el.scrollHeight;
+			this.moveDownTo(el, this.bottomOf(el));
 			this.atBottom = true;
 			this.farFromBottom = false;
 
@@ -308,7 +359,10 @@ export class StickToBottom {
 		this.atBottom = distance <= AT_BOTTOM_PX;
 		this.farFromBottom = distance > FAR_FROM_BOTTOM_PX;
 
-		if (top < this.lastScrollTop && height >= this.lastScrollHeight) {
+		if (performance.now() < this.landingUntil) {
+			// still landing: the page moving is not the reader
+			this.stick = true;
+		} else if (top < this.lastScrollTop && height >= this.lastScrollHeight) {
 			this.stick = false;
 		} else if (this.atBottom) {
 			this.stick = true;
@@ -319,9 +373,21 @@ export class StickToBottom {
 		this.syncAnchor();
 	}
 
+	/**
+	 * Following only ever moves the page down. Where it already sits past the bottom, the browser
+	 * put it there: iOS scrolls a page on past its end to bring a focused field above the
+	 * keyboard, and writing the bottom back would send the chat form behind the keyboard again.
+	 */
+	private moveDownTo(el: HTMLElement, top: number): void {
+		if (el.scrollTop < top) el.scrollTop = top;
+	}
+
 	private shownHeight(el: HTMLElement): number {
+		// the document shows what the screen does, which in the installed iOS app is more than
+		// the viewport it reports while the page is locked or short (see visibleHeight): a session
+		// opened behind a phone's open sidebar would otherwise land that far past its bottom
 		return el === document.documentElement
-			? Math.max(el.clientHeight, window.innerHeight)
+			? Math.max(el.clientHeight, visibleHeight())
 			: el.clientHeight;
 	}
 
@@ -340,7 +406,8 @@ export class StickToBottom {
 
 		const step = (now: number): void => {
 			const dt = Math.min(now - previous, GLIDE_MAX_FRAME_MS);
-			const target = el.scrollHeight - this.shownHeight(el);
+			// never above where the page already is, see moveDownTo
+			const target = Math.max(this.bottomOf(el), el.scrollTop);
 
 			previous = now;
 			elapsed += dt;
@@ -354,7 +421,7 @@ export class StickToBottom {
 
 			if (elapsed >= GLIDE_MAX_MS || (elapsed >= GLIDE_MIN_MS && settledFor >= GLIDE_SETTLED_MS)) {
 				this.stopGlide();
-				el.scrollTop = el.scrollHeight;
+				this.moveDownTo(el, this.bottomOf(el));
 				this.measure();
 
 				return;

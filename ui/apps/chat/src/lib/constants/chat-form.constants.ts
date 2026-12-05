@@ -97,6 +97,16 @@ export const CHAT_FORM_EASE_OUT = 'cubic-bezier(0.32, 0.72, 0, 1)';
 /** The model and its gauge fading out of one place, in the form or under it, before they move. */
 export const CHAT_FORM_CONTROLS_FADE_MS = 200;
 
+/** How far a finger may move between down and up for a tap outside a phone's form to rest it. */
+export const CHAT_FORM_OUTSIDE_TAP_SLOP_PX = 10;
+
+/**
+ * What is drawn outside the chat form but belongs to what it opened: a tap in a drawer, a dialog
+ * or a menu is not a tap outside the form.
+ */
+export const CHAT_FORM_OVERLAY_SELECTOR =
+	'[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [data-slot$="-overlay"]';
+
 /** The room under the form opening for the agent controls, or closing after them. */
 export const CHAT_FORM_CONTROLS_GROW_MS = 320;
 
@@ -118,6 +128,9 @@ export const CHAT_FORM_ROW_HEIGHT_PX = 34;
 
 /** The room under the form with no agent controls in it: the form keeps this gap from below. */
 export const CHAT_FORM_PLAIN_GAP_PX = 8;
+
+/** How much lower the installed app's form rests on a phone with nothing under it. */
+export const CHAT_FORM_INSTALLED_APP_PLAIN_DROP_PX = 12;
 
 /** The phone's corner keys and header stepping aside for the expanded form, and back. */
 export const CHAT_FORM_CHROME_FADE_MS = 150;
@@ -181,3 +194,9 @@ export const CHAT_SIDE_PANEL_CARRIED_SELECTOR =
 	'[data-slot="popover-content"], [data-slot="dropdown-menu-sub-content"], [role="dialog"]';
 /** The tint that lights it: the text colour, faint, so it reads in either theme. */
 export const CHAT_SIDE_PANEL_FLASH_TINT = 'color-mix(in oklab, currentColor 14%, transparent)';
+
+/** How much higher a phone's resting one-row form sits than the form it opens into. */
+export const CHAT_FORM_PHONE_REST_LIFT_PX = 6;
+
+/** A phone's resting one-row form is this much narrower, on each side. */
+export const CHAT_FORM_PHONE_REST_INSET_CLASS = 'max-md:mx-2';

@@ -40,6 +40,10 @@
 		disabled?: boolean;
 		forceForegroundText?: boolean;
 		onModelChange?: (modelId: string, modelName: string) => Promise<boolean> | boolean | void;
+		/** Takes the focus when a phone's picker closes, in place of the trigger. */
+		onCloseFocus?: () => void;
+		/** Whether the picker is open, for a caller that must not take the selector away meanwhile. */
+		open?: boolean;
 		/** The chat's reasoning effort at the foot of the picker (the chat form's selector). */
 		showReasoning?: boolean;
 		/** The trigger's look: clear under the chat form, a secondary button beside a message. */
@@ -51,7 +55,9 @@
 		currentModel = null,
 		disabled = false,
 		forceForegroundText = false,
+		onCloseFocus,
 		onModelChange,
+		open: isOpen = $bindable(false),
 		showReasoning = false,
 		triggerVariant = 'ghost',
 		useGlobalSelection = false
@@ -104,7 +110,9 @@
 			: 'max-md:h-8 max-md:px-2.25'
 	]);
 
-	let isOpen = $state(false);
+	/** How far a finger may move for its lift to still be a tap on the trigger. */
+	const PHONE_TAP_SLOP_PX = 10;
+
 	let highlightedId = $state<string | null>(null);
 
 	const formModel = useChatFormModel();
@@ -134,6 +142,34 @@
 		},
 		useGlobalSelection: () => useGlobalSelection
 	});
+
+	// A phone opens the picker when the finger lifts, not on the click that follows: with the
+	// keyboard up, iOS takes the editor's focus first, the keyboard slides away, the form moves
+	// with it, and the click lands where the trigger no longer is
+	let touchStart: { x: number; y: number } | null = null;
+
+	const phoneTap = {
+		ontouchcancel: () => (touchStart = null),
+		ontouchend: (event: TouchEvent) => {
+			const from = touchStart;
+			const touch = event.changedTouches[0];
+
+			touchStart = null;
+
+			if (!from || !touch || disabled || ms.updating) return;
+
+			if (Math.hypot(touch.clientX - from.x, touch.clientY - from.y) > PHONE_TAP_SLOP_PX) return;
+
+			// the tap is spent here: no click follows it into the drawer that opens
+			event.preventDefault();
+			ms.handleOpenChange(true);
+		},
+		ontouchstart: (event: TouchEvent) => {
+			const touch = event.touches[0];
+
+			touchStart = touch ? { x: touch.clientX, y: touch.clientY } : null;
+		}
+	};
 
 	const selectedOption = $derived(ms.getDisplayOption());
 
@@ -334,6 +370,7 @@
 			class={[triggerClass, MODEL_TRIGGER_PHONE_CLASS]}
 			disabled={disabled || ms.updating}
 			onclick={() => ms.handleOpenChange(true)}
+			{...phoneTap}
 			style="max-width: min(calc(100vw-4rem), 32rem)"
 			type="button"
 		>
@@ -350,6 +387,7 @@
 			{highlightedId}
 			isEmpty={ms.isEmpty && ms.isCurrentModelInCache}
 			loadedItems={ms.loadedItems}
+			{onCloseFocus}
 			onOpenChange={ms.handleOpenChange}
 			onSearchChange={(v) => ms.setSearchTerm(v)}
 			onSearchKeyDown={handleSearchKeyDown}
@@ -383,6 +421,7 @@
 		class={[triggerClass, MODEL_TRIGGER_PHONE_CLASS]}
 		disabled={disabled || ms.updating}
 		onclick={() => ms.handleOpenChange(true)}
+		{...phoneTap}
 		style="max-width: min(calc(100vw-4rem), 32rem)"
 		type="button"
 	>
@@ -399,6 +438,7 @@
 		{highlightedId}
 		isEmpty={ms.isEmpty && ms.isCurrentModelInCache}
 		loadedItems={ms.loadedItems}
+		{onCloseFocus}
 		onOpenChange={ms.handleOpenChange}
 		onSearchChange={(v) => ms.setSearchTerm(v)}
 		onSearchKeyDown={handleSearchKeyDown}

@@ -11,7 +11,10 @@
 	import { HfLogo } from '@ggml-org/llama-huggingface/svelte';
 	import { ModelOrgAvatar } from '@ggml-org/llama-ui/models';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
+	import { SheetHeader } from '@ggml-org/llama-ui/app/sheets';
+	import { SHEET_CONTENT_CLASS } from '@ggml-org/llama-ui/constants';
 	import * as Dialog from '@ggml-org/llama-ui/ui/dialog';
+	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import { Input } from '@ggml-org/llama-ui/ui/input';
 	import { Label } from '@ggml-org/llama-ui/ui/label';
 	import { Loader2, LogIn, ShieldCheck } from '@lucide/svelte';
@@ -21,7 +24,8 @@
 		DISMISSED_RECOMMENDED_MCP_SERVERS_LOCALSTORAGE_KEY,
 		HEADERS,
 		MCP_SERVER_ID_PREFIX,
-		RECOMMENDED_MCP_SERVERS
+		RECOMMENDED_MCP_SERVERS,
+		SHEET_FULL_HEIGHT_CLASS
 	} from '#lib/constants/index.ts';
 	import { BooleanString, HealthCheckStatus } from '#lib/enums/index.ts';
 	import { huggingFace } from '#lib/stores/huggingface.svelte.ts';
@@ -40,6 +44,14 @@
 	}
 
 	let { onOpenChange, open = $bindable() }: Props = $props();
+
+	const TITLE = 'Add MCP server';
+	const DESCRIPTION = 'Connect an MCP server by its URL';
+
+	// a phone's settings and MCP servers sheets stack the form over themselves, as a drawer; read
+	// while the component starts, where a drawer around it is known
+	const insideDrawer = Drawer.isInsideDrawer();
+	const inSheet = $derived(deviceStore.isMobile && insideDrawer);
 
 	let newServerUrl = $state('');
 	let newServerName = $state('');
@@ -438,258 +450,293 @@
 	}
 </script>
 
-<Dialog.Root onOpenChange={handleOpenChange} {open}>
-	<Dialog.Content
-		class="max-w-2xl! p-4"
-		onOpenAutoFocus={(event) => deviceStore.isMobile && event.preventDefault()}
-	>
-		<Dialog.Header>
-			<Dialog.Title class="select-none">Add MCP server</Dialog.Title>
-		</Dialog.Header>
+<!-- on a phone, inside a sheet, a drawer stacked over that sheet; a dialog anywhere else -->
+{#if inSheet}
+	<Drawer.NestedRoot bind:open={() => open, (next) => handleOpenChange(next)}>
+		<Drawer.Content class="gap-0 {SHEET_FULL_HEIGHT_CLASS} {SHEET_CONTENT_CLASS}">
+			<SheetHeader title={TITLE} />
 
-		{#if recommendationsToShow.length > 0}
-			<div class="space-y-3 pt-2">
-				<div class="flex items-center justify-between gap-3">
-					<h3 class="text-label">Recommended</h3>
+			<Drawer.Description class="sr-only">{DESCRIPTION}</Drawer.Description>
 
-					<Button class="text-muted-foreground" onclick={handleDismissAll} size="sm" variant="ghost"
-						>Dismiss</Button
-					>
-				</div>
-
-				<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-					{#each recommendationsToShow as recommendation (recommendation.id)}
-						<McpServerCardCompact
-							dimmed={hasSelection && selectedRecommendationId !== recommendation.id}
-							onClick={() => handleRecommendationClick(recommendation.id)}
-							selected={selectedRecommendationId === recommendation.id}
-							server={recommendation}
-						/>
-					{/each}
-				</div>
-			</div>
-		{/if}
-
-		<form class="contents" onsubmit={handleSubmit}>
-			<div class="space-y-4 py-4">
-				<McpServerForm
-					bind:this={form}
-					bind:wantsAuthorization={newServerWantsAuthorization}
-					authChecking={isCheckingAuth}
-					{authEnabled}
-					{authMode}
-					headers={newServerHeaders}
-					id="new-server"
-					name={newServerName}
-					onAuthEnabledChange={setAuthEnabled}
-					onAuthModeChange={selectAuthMode}
-					onHeadersChange={(v) => (newServerHeaders = v)}
-					onNameChange={handleNameChange}
-					onUrlChange={(v) => (newServerUrl = v)}
-					onUseProxyChange={(v) => (newServerUseProxy = v)}
-					required={authRequired}
-					tokenHidden={!newServerUrlError && (isSignedInNew || isSigningInNew)}
-					url={newServerUrl}
-					urlError={newServerUrl ? newServerUrlError : null}
-					useProxy={newServerUseProxy}
+			<form class="flex min-h-0 flex-1 flex-col" onsubmit={handleSubmit}>
+				<div
+					class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-4 pt-2 pb-4"
 				>
-					{#snippet oauthSignIn()}
-						{#if !newServerUrlError}
-							<div class="flex flex-col gap-2">
-								{#if isSigningInNew}
-									<p class="flex items-center gap-2 text-caption text-muted-foreground">
-										<Loader2 class="size-icon-md shrink-0 animate-spin" />
+					{@render recommendations()}
 
-										Finish signing in in the window that opened.
-									</p>
-								{:else if needsClientIdNew}
-									<div class="grid w-full gap-3">
-										<div class="grid gap-1.5 text-caption text-muted-foreground">
-											<p>
-												{issuerHostNew ?? 'This server'} does not register apps by itself. Register
-												an OAuth app once, then enter its client ID here.
-											</p>
+					{@render fields()}
+				</div>
 
-											{#if isGitHubNew}
-												<div
-													class="grid gap-3 rounded-xl border border-border/60 bg-background p-4 text-foreground"
-												>
-													<p class="text-label">Register a new OAuth app</p>
+				<!-- the sheet's own close is its cancel, so only the add stays, a finger wide -->
+				<div class="shrink-0 px-4 pt-2 pb-[max(1rem,var(--safe-area-bottom))]">
+					<Button aria-label="Save" class="w-full" disabled={!canSave} size="lg" type="submit">
+						Add
+					</Button>
+				</div>
+			</form>
+		</Drawer.Content>
+	</Drawer.NestedRoot>
+{:else}
+	<Dialog.Root onOpenChange={handleOpenChange} {open}>
+		<Dialog.Content
+			class="max-w-2xl! p-4"
+			onOpenAutoFocus={(event) => deviceStore.isMobile && event.preventDefault()}
+		>
+			<Dialog.Header>
+				<Dialog.Title class="select-none">{TITLE}</Dialog.Title>
+			</Dialog.Header>
 
-													<a
-														class="w-fit text-caption text-primary underline underline-offset-2"
-														href="https://github.com/settings/developers"
-														rel="noopener noreferrer"
-														target="_blank"
-													>
-														Open GitHub developer settings, then OAuth Apps, New OAuth App
-													</a>
+			{@render recommendations()}
 
-													<div class="grid gap-1">
-														<span class="text-caption font-medium">Application name</span>
+			<form class="contents" onsubmit={handleSubmit}>
+				<div class="space-y-4 py-4">
+					{@render fields()}
+				</div>
 
-														<div
-															class="rounded-md border border-border/60 bg-muted/40 px-3 py-1.5 text-body-sm"
-														>
-															Llama Chat
-														</div>
-													</div>
+				<Dialog.Footer>
+					<Button onclick={() => handleOpenChange(false)} size="sm" variant="outline">Cancel</Button
+					>
 
-													<div class="grid gap-1">
-														<span class="text-caption font-medium">Homepage URL</span>
+					<Button aria-label="Save" disabled={!canSave} size="sm" type="submit" variant="default">
+						Add
+					</Button>
+				</Dialog.Footer>
+			</form>
+		</Dialog.Content>
+	</Dialog.Root>
+{/if}
 
-														<div
-															class="flex items-center gap-1 rounded-md border border-border/60 bg-muted/40 py-1 pr-1 pl-3"
-														>
-															<code class="min-w-0 flex-1 truncate text-caption">{appOrigin}</code>
+{#snippet recommendations()}
+	{#if recommendationsToShow.length > 0}
+		<div class="space-y-3 pt-2">
+			<div class="flex items-center justify-between gap-3">
+				<h3 class="text-label">Recommended</h3>
 
-															<ActionIconCopyToClipboard
-																ariaLabel="Copy the homepage URL"
-																text={appOrigin}
-															/>
-														</div>
-													</div>
+				<Button class="text-muted-foreground" onclick={handleDismissAll} size="sm" variant="ghost"
+					>Dismiss</Button
+				>
+			</div>
 
-													<div class="grid gap-1">
-														<span class="text-caption font-medium">Authorization callback URL</span>
+			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+				{#each recommendationsToShow as recommendation (recommendation.id)}
+					<McpServerCardCompact
+						dimmed={hasSelection && selectedRecommendationId !== recommendation.id}
+						onClick={() => handleRecommendationClick(recommendation.id)}
+						selected={selectedRecommendationId === recommendation.id}
+						server={recommendation}
+					/>
+				{/each}
+			</div>
+		</div>
+	{/if}
+{/snippet}
 
-														<div
-															class="flex items-center gap-1 rounded-md border border-border/60 bg-muted/40 py-1 pr-1 pl-3"
-														>
-															<code class="min-w-0 flex-1 truncate text-caption"
-																>{redirectUrlNew}</code
-															>
+{#snippet fields()}
+	<McpServerForm
+		bind:this={form}
+		bind:wantsAuthorization={newServerWantsAuthorization}
+		authChecking={isCheckingAuth}
+		{authEnabled}
+		{authMode}
+		headers={newServerHeaders}
+		id="new-server"
+		name={newServerName}
+		onAuthEnabledChange={setAuthEnabled}
+		onAuthModeChange={selectAuthMode}
+		onHeadersChange={(v) => (newServerHeaders = v)}
+		onNameChange={handleNameChange}
+		onUrlChange={(v) => (newServerUrl = v)}
+		onUseProxyChange={(v) => (newServerUseProxy = v)}
+		required={authRequired}
+		tokenHidden={!newServerUrlError && (isSignedInNew || isSigningInNew)}
+		url={newServerUrl}
+		urlError={newServerUrl ? newServerUrlError : null}
+		useProxy={newServerUseProxy}
+	>
+		{#snippet oauthSignIn()}
+			{#if !newServerUrlError}
+				<div class="flex flex-col gap-2">
+					{#if isSigningInNew}
+						<p class="flex items-center gap-2 text-caption text-muted-foreground">
+							<Loader2 class="size-icon-md shrink-0 animate-spin" />
 
-															<ActionIconCopyToClipboard
-																ariaLabel="Copy the callback URL"
-																text={redirectUrlNew}
-															/>
-														</div>
-													</div>
+							Finish signing in in the window that opened.
+						</p>
+					{:else if needsClientIdNew}
+						<div class="grid w-full gap-3">
+							<div class="grid gap-1.5 text-caption text-muted-foreground">
+								<p>
+									{issuerHostNew ?? 'This server'} does not register apps by itself. Register an OAuth
+									app once, then enter its client ID here.
+								</p>
 
-													<p class="text-caption text-muted-foreground">
-														Keep Enable Device Flow off, then click Register application.
-													</p>
-												</div>
+								{#if isGitHubNew}
+									<div
+										class="grid gap-3 rounded-xl border border-border/60 bg-background p-4 text-foreground"
+									>
+										<p class="text-label">Register a new OAuth app</p>
 
-												<p class="text-caption">
-													On the new app's page, copy its Client ID below, and its client secret if
-													you generate one.
-												</p>
-											{:else}
-												<ol class="flex list-decimal flex-col gap-1 pl-5">
-													<li>Register a new OAuth app with the server's provider.</li>
+										<a
+											class="w-fit text-caption text-primary underline underline-offset-2"
+											href="https://github.com/settings/developers"
+											rel="noopener noreferrer"
+											target="_blank"
+										>
+											Open GitHub developer settings, then OAuth Apps, New OAuth App
+										</a>
 
-													<li>Set its callback (redirect) URL to the redirect URL below.</li>
-												</ol>
-											{/if}
+										<div class="grid gap-1">
+											<span class="text-caption font-medium">Application name</span>
 
-											<p>Want to skip OAuth? Paste a personal access token below instead.</p>
+											<div
+												class="rounded-md border border-border/60 bg-muted/40 px-3 py-1.5 text-body-sm"
+											>
+												Llama Chat
+											</div>
 										</div>
 
-										{#if !isGitHubNew}
-											<div class="flex items-center gap-1 rounded bg-background px-2 py-1">
+										<div class="grid gap-1">
+											<span class="text-caption font-medium">Homepage URL</span>
+
+											<div
+												class="flex items-center gap-1 rounded-md border border-border/60 bg-muted/40 py-1 pr-1 pl-3"
+											>
+												<code class="min-w-0 flex-1 truncate text-caption">{appOrigin}</code>
+
+												<ActionIconCopyToClipboard
+													ariaLabel="Copy the homepage URL"
+													text={appOrigin}
+												/>
+											</div>
+										</div>
+
+										<div class="grid gap-1">
+											<span class="text-caption font-medium">Authorization callback URL</span>
+
+											<div
+												class="flex items-center gap-1 rounded-md border border-border/60 bg-muted/40 py-1 pr-1 pl-3"
+											>
 												<code class="min-w-0 flex-1 truncate text-caption">{redirectUrlNew}</code>
 
 												<ActionIconCopyToClipboard
-													ariaLabel="Copy the redirect URL"
+													ariaLabel="Copy the callback URL"
 													text={redirectUrlNew}
 												/>
 											</div>
-										{/if}
-
-										<div class="grid gap-1">
-											<Label class="text-caption" for="new-server-client-id">Client ID</Label>
-
-											<Input
-												bind:value={clientIdNew}
-												autocomplete="off"
-												id="new-server-client-id"
-												onkeydown={(event) => {
-													if (event.key !== 'Enter') return;
-
-													event.preventDefault();
-													saveClientAndSignIn();
-												}}
-												required
-											/>
 										</div>
 
-										<div class="grid gap-1">
-											<Label class="text-caption" for="new-server-client-secret">
-												Client secret (if it has one)
-											</Label>
-
-											<Input
-												bind:value={clientSecretNew}
-												autocomplete="off"
-												id="new-server-client-secret"
-												type="password"
-											/>
-										</div>
-
-										<Button
-											class="justify-self-start"
-											disabled={!clientIdNew.trim()}
-											size="sm"
-											type="submit"
-										>
-											<LogIn class="size-icon-md" />
-
-											Save and sign in
-										</Button>
-									</div>
-								{:else if isSignedInNew && usesHuggingFaceAccount && huggingFace.user}
-									<!-- whose account the server will use: its picture and name -->
-									<div class="flex items-center gap-2 text-body-sm">
-										<ModelOrgAvatar org={huggingFace.user.name} size="size-6" />
-
-										<span class="min-w-0 flex-1 truncate">
-											Signed in as <span class="font-medium">{huggingFace.user.name}</span>
-										</span>
+										<p class="text-caption text-muted-foreground">
+											Keep Enable Device Flow off, then click Register application.
+										</p>
 									</div>
 
-									<p class="text-caption text-muted-foreground">This server uses your account.</p>
-								{:else if isSignedInNew}
-									<p class="flex items-center gap-2 text-caption text-muted-foreground">
-										<ShieldCheck class="size-icon-md shrink-0" />
-
-										{usesHuggingFaceAccount
-											? 'Signed in with Hugging Face. This server uses your account.'
-											: 'Signed in. The server is saved with its sign-in.'}
+									<p class="text-caption">
+										On the new app's page, copy its Client ID below, and its client secret if you
+										generate one.
 									</p>
 								{:else}
-									<Button onclick={signInNewServer} type="button" variant="outline">
-										{#if usesHuggingFaceAccount}
-											<HfLogo />
-										{:else}
-											<LogIn class="size-icon-md" />
-										{/if}
+									<ol class="flex list-decimal flex-col gap-1 pl-5">
+										<li>Register a new OAuth app with the server's provider.</li>
 
-										{usesHuggingFaceAccount ? 'Sign in with Hugging Face' : 'Sign in'}
-									</Button>
-
-									{#if signInError}
-										<p class="text-caption text-destructive">{signInError}</p>
-									{:else}
-										<p class="text-caption text-muted-foreground">
-											Sign in before adding, so the server connects with your account.
-										</p>
-									{/if}
+										<li>Set its callback (redirect) URL to the redirect URL below.</li>
+									</ol>
 								{/if}
+
+								<p>Want to skip OAuth? Paste a personal access token below instead.</p>
 							</div>
+
+							{#if !isGitHubNew}
+								<div class="flex items-center gap-1 rounded bg-background px-2 py-1">
+									<code class="min-w-0 flex-1 truncate text-caption">{redirectUrlNew}</code>
+
+									<ActionIconCopyToClipboard
+										ariaLabel="Copy the redirect URL"
+										text={redirectUrlNew}
+									/>
+								</div>
+							{/if}
+
+							<div class="grid gap-1">
+								<Label class="text-caption" for="new-server-client-id">Client ID</Label>
+
+								<Input
+									bind:value={clientIdNew}
+									autocomplete="off"
+									id="new-server-client-id"
+									onkeydown={(event) => {
+										if (event.key !== 'Enter') return;
+
+										event.preventDefault();
+										saveClientAndSignIn();
+									}}
+									required
+								/>
+							</div>
+
+							<div class="grid gap-1">
+								<Label class="text-caption" for="new-server-client-secret">
+									Client secret (if it has one)
+								</Label>
+
+								<Input
+									bind:value={clientSecretNew}
+									autocomplete="off"
+									id="new-server-client-secret"
+									type="password"
+								/>
+							</div>
+
+							<Button
+								class="justify-self-start"
+								disabled={!clientIdNew.trim()}
+								size="sm"
+								type="submit"
+							>
+								<LogIn class="size-icon-md" />
+
+								Save and sign in
+							</Button>
+						</div>
+					{:else if isSignedInNew && usesHuggingFaceAccount && huggingFace.user}
+						<!-- whose account the server will use: its picture and name -->
+						<div class="flex items-center gap-2 text-body-sm">
+							<ModelOrgAvatar org={huggingFace.user.name} size="size-6" />
+
+							<span class="min-w-0 flex-1 truncate">
+								Signed in as <span class="font-medium">{huggingFace.user.name}</span>
+							</span>
+						</div>
+
+						<p class="text-caption text-muted-foreground">This server uses your account.</p>
+					{:else if isSignedInNew}
+						<p class="flex items-center gap-2 text-caption text-muted-foreground">
+							<ShieldCheck class="size-icon-md shrink-0" />
+
+							{usesHuggingFaceAccount
+								? 'Signed in with Hugging Face. This server uses your account.'
+								: 'Signed in. The server is saved with its sign-in.'}
+						</p>
+					{:else}
+						<Button onclick={signInNewServer} type="button" variant="outline">
+							{#if usesHuggingFaceAccount}
+								<HfLogo />
+							{:else}
+								<LogIn class="size-icon-md" />
+							{/if}
+
+							{usesHuggingFaceAccount ? 'Sign in with Hugging Face' : 'Sign in'}
+						</Button>
+
+						{#if signInError}
+							<p class="text-caption text-destructive">{signInError}</p>
+						{:else}
+							<p class="text-caption text-muted-foreground">
+								Sign in before adding, so the server connects with your account.
+							</p>
 						{/if}
-					{/snippet}
-				</McpServerForm>
-			</div>
-
-			<Dialog.Footer>
-				<Button onclick={() => handleOpenChange(false)} size="sm" variant="outline">Cancel</Button>
-
-				<Button aria-label="Save" disabled={!canSave} size="sm" type="submit" variant="default">
-					Add
-				</Button>
-			</Dialog.Footer>
-		</form>
-	</Dialog.Content>
-</Dialog.Root>
+					{/if}
+				</div>
+			{/if}
+		{/snippet}
+	</McpServerForm>
+{/snippet}

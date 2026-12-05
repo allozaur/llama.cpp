@@ -10,10 +10,12 @@
 	import McpServerCard from '../McpServerCard/McpServerCard.svelte';
 	import McpServerDetails from '../McpServerCard/McpServerDetails.svelte';
 	import McpServerCardSkeleton from '../McpServerCardSkeleton.svelte';
+	import { InsetList, InsetListRow } from '@ggml-org/llama-ui/app/sheets';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import * as Empty from '@ggml-org/llama-ui/ui/empty';
 	import { Plus } from '@lucide/svelte';
 	import { HealthCheckStatus } from '#lib/enums/index.ts';
+	import { deviceStore } from '#lib/stores/index.ts';
 	import { goto } from '#lib/utils/navigation.ts';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
@@ -163,7 +165,7 @@
 		<McpLlamaServerHowTo />
 	{:else}
 		<div
-			class="grid gap-4 {className}"
+			class="grid gap-4 max-md:gap-3 {className}"
 			style="grid-template-columns: repeat(auto-fill, minmax(min(25rem, calc(100dvw - 4rem)), 1fr));"
 		>
 			{#each servers as server (server.id)}
@@ -185,7 +187,14 @@
 				<McpLlamaServerCard onDetails={() => (detailsLlamaGroupId = server.groupId)} {server} />
 			{/each}
 
-			{#if !isAddingServer}
+			{#if deviceStore.isMobile}
+				<!-- a phone adds one from a row of its own, as a sheet's other actions are -->
+				<InsetList>
+					<InsetListRow icon={Plus} onclick={() => (isAddingServer = true)}>
+						Add MCP server
+					</InsetListRow>
+				</InsetList>
+			{:else if !isAddingServer}
 				<Empty.Root class="border">
 					<Empty.Header>
 						<Empty.Media variant="icon">
@@ -208,6 +217,6 @@
 			{/if}
 		</div>
 
-		<McpLlamaServerHowTo class="mt-4" />
+		<McpLlamaServerHowTo class="mt-4 max-md:mt-3" />
 	{/if}
 {/snippet}

@@ -39,7 +39,7 @@
 	import {
 		MODELS_SHEET_GROUP_KEYS,
 		MODELS_SHEET_TEXT,
-		ROW_LONG_PRESS_MS,
+		ROW_PRESS_SINK_MS,
 		SETTINGS_KEYS,
 		SHEET_AUTO_HEIGHT_CLASS,
 		SHEET_FULL_HEIGHT_CLASS
@@ -84,6 +84,8 @@
 		isEmpty?: boolean;
 		/** Loaded models, leading the All models page. */
 		loadedItems?: ModelItem[];
+		/** Takes the focus when the sheet closes, in place of the trigger it would go back to. */
+		onCloseFocus?: () => void;
 		onOpenChange?: (open: boolean) => void;
 		onSearchChange?: (value: string) => void;
 		onSearchKeyDown?: (event: KeyboardEvent) => void;
@@ -108,6 +110,7 @@
 		highlightedId = null,
 		isEmpty = false,
 		loadedItems = [],
+		onCloseFocus,
 		onOpenChange,
 		onSearchChange,
 		onSearchKeyDown,
@@ -431,7 +434,7 @@
 			isHeld && 'bg-(--surface-pressed) duration-(--row-hold-ms) ease-out',
 			isLit && 'bg-(--surface-pressed)'
 		]}
-		style="--row-hold-ms: {ROW_LONG_PRESS_MS}ms"
+		style="--row-hold-ms: {ROW_PRESS_SINK_MS}ms"
 		{...{ [MODEL_ID_ATTR]: item.option.id }}
 		onclick={() => onSelect?.(item.option.id)}
 		onclickcapture={longPress.handleClickCapture}
@@ -638,6 +641,12 @@
 			SHEET_CONTENT_CLASS,
 			uiStore.isModelDetailsOpen && 'z-40'
 		]}
+		onCloseAutoFocus={(event) => {
+			if (!onCloseFocus) return;
+
+			event.preventDefault();
+			onCloseFocus();
+		}}
 		onOpenAutoFocus={(event) => event.preventDefault()}
 		overlayClass={uiStore.isModelDetailsOpen ? 'z-40' : undefined}
 		style="--sheet-foot: {footHeight}px"

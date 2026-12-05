@@ -25,12 +25,14 @@
 		SIDEBAR_CONTENT_FADE_MS,
 		SIDEBAR_DEFAULT_WIDTH,
 		SIDEBAR_KEYS_TEXT,
+		SIDEBAR_LIST_END_GAP_PHONE_PX,
 		SIDEBAR_LIST_SCROLLER_ATTRIBUTE,
 		SIDEBAR_MAX_WIDTH,
 		SIDEBAR_MIN_WIDTH,
 		SIDEBAR_OVERSTRETCH_PX,
 		SIDEBAR_PEEK_QUIET_MS,
 		SIDEBAR_REVEAL_ACTION_DELAY_MS,
+		SIDEBAR_REVEAL_DRAWN_WAIT_MAX_MS,
 		SIDEBAR_SETTLE_MS,
 		SIDEBAR_TOGGLE_MS
 	} from '#lib/constants/index.ts';
@@ -63,6 +65,8 @@
 	});
 
 	let innerWidth = $state(0);
+	/** A phone's floating keys: the list scrolls under them and keeps their height clear at its end. */
+	let keysHeight = $state(0);
 	let logoHovered = $state(false);
 	/** Set while the collapsed sidebar is revealed by hovering its logo, until the pointer leaves it. */
 	let isPeeking = $state(false);
@@ -108,6 +112,13 @@
 				then?.();
 			})
 		);
+	}
+
+	// a phone's logo, with the sidebar open, goes to the start and steps the sidebar aside once the
+	// start is drawn behind it, as a chat picked from the list does
+	function goToStart(event?: MouseEvent) {
+		event?.preventDefault();
+		navigateBehind(() => goto(resolve(ROUTES.START)));
 	}
 
 	function toggleExpandedMode() {
@@ -194,12 +205,16 @@
 		}
 	});
 
-	let currentChatId = $derived(page.params.id);
+	// on a phone the sidebar stays open until the chat a tap picked has drawn: the tapped row takes
+	// the highlight at once and keeps it, so the list changes once, not again when the route does
+	let chosenChatId = $state<string | undefined>();
+	let currentChatId = $derived(chosenChatId ?? page.params.id);
 	let searchOpen = $state(false);
 
-	// a phone shows the search as a full-height sheet, once the sidebar has stepped aside
+	// a phone's search sheet rises over the sidebar, which stays open behind it, as under the
+	// settings sheet; a chat picked there opens as one picked from the list does
 	function openSearch() {
-		afterMobileClose(() => (searchOpen = true));
+		searchOpen = true;
 	}
 
 	let isSelectionMode = $state(false);
@@ -377,6 +392,8 @@
 	}
 
 	function selectConversation(id: string) {
+		if (deviceStore.isMobile && uiStore.isSidebarExpanded) chosenChatId = id;
+
 		navigateBehind(() => goto(RouterService.session(id)));
 	}
 
@@ -464,9 +481,43 @@
 			return;
 		}
 
+		const from = page.params.id;
+
+		uiStore.messagesDrawnFor = null;
+
 		void go()
 			.then(tick)
-			.finally(() => requestAnimationFrame(() => (uiStore.isSidebarExpanded = false)));
+			.then(() => messagesDrawn(from))
+			.finally(() =>
+				requestAnimationFrame(() => {
+					uiStore.isSidebarExpanded = false;
+					chosenChatId = undefined;
+				})
+			);
+	}
+
+	/**
+	 * Resolves once the session the route is on has drawn its messages, and the frame that drew
+	 * them is over. Drawing a long session takes a frame several times the usual: a sidebar that
+	 * slid shut meanwhile would stop midway and jump to its end.
+	 */
+	function messagesDrawn(from: string | undefined): Promise<void> {
+		const id = page.params.id === from ? undefined : page.params.id;
+		const startedAt = performance.now();
+
+		return new Promise((resolve) => {
+			const check = () => {
+				const waited = performance.now() - startedAt;
+
+				if (!id || uiStore.messagesDrawnFor === id || waited > SIDEBAR_REVEAL_DRAWN_WAIT_MAX_MS) {
+					requestAnimationFrame(() => resolve());
+				} else {
+					requestAnimationFrame(check);
+				}
+			};
+
+			check();
+		});
 	}
 
 	/**
@@ -713,7 +764,7 @@
 								: PanelLeftOpen
 							: Logo}
 						iconSize="size-4.5 md:size-4"
-						onclick={!uiStore.isSidebarExpanded || isLogoToggle ? toggleExpandedMode : undefined}
+						onclick={!uiStore.isSidebarExpanded || isLogoToggle ? toggleExpandedMode : goToStart}
 						size="lg"
 						tooltip={!uiStore.isSidebarExpanded
 							? 'Open Sidebar'
@@ -744,7 +795,9 @@
 			<div
 				in:fade={{ duration: SIDEBAR_CONTENT_FADE_MS }}
 				out:fade={{ duration: SIDEBAR_CONTENT_FADE_MS }}
-				class="flex min-h-0 flex-1 flex-col gap-7 max-md:mt-6 md:mt-6 md:gap-5 md:transition-opacity md:duration-150 md:ease-out {isStripHidden
+				style:--sidebar-keys-height="{keysHeight}px"
+				style:--sidebar-list-end-gap="{SIDEBAR_LIST_END_GAP_PHONE_PX}px"
+				class="flex min-h-0 flex-1 flex-col gap-7 max-md:relative max-md:mt-6 md:mt-6 md:gap-5 md:transition-opacity md:duration-150 md:ease-out {isStripHidden
 					? 'md:opacity-0 md:invisible'
 					: ''}"
 				inert={isStripHidden}
@@ -761,10 +814,11 @@
 					/>
 				{/if}
 
-				<!-- on a phone only the conversations scroll, fading out above the pinned keys -->
+				<!-- on a phone only the conversations scroll, down to the screen's foot: they fade out
+				     under the floating keys, and end a gap above them -->
 				<div
 					{...{ [SIDEBAR_LIST_SCROLLER_ATTRIBUTE]: '' }}
-					class="flex min-h-0 flex-1 flex-col overflow-y-auto opacity-(--sidebar-fade) max-md:pb-6 max-md:mask-[linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]"
+					class="flex min-h-0 flex-1 flex-col overflow-y-auto opacity-(--sidebar-fade) max-md:pb-[calc(var(--sidebar-keys-height)+var(--sidebar-list-end-gap))] max-md:mask-[linear-gradient(to_bottom,black_calc(100%-var(--sidebar-keys-height)),transparent)]"
 				>
 					<SidebarNavigationConversationList
 						{allSelectedArePinned}
@@ -798,7 +852,10 @@
 				     corner, New chat to the right; on a wider screen those actions sit at the top of the
 				     sidebar with the rest -->
 				{#if isOnMobile}
-					<div class="flex shrink-0 items-center justify-between px-2 pb-safe-3">
+					<div
+						bind:clientHeight={keysHeight}
+						class="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between px-2 pb-safe-3 *:pointer-events-auto"
+					>
 						<ActionIcon
 							ariaLabel={SIDEBAR_KEYS_TEXT.SETTINGS}
 							class="matte-key size-12 rounded-full! bg-card! hover:bg-card! dark:bg-muted-foreground/15! dark:hover:bg-muted-foreground/15!"
@@ -888,11 +945,7 @@
 	<SettingsSheet bind:open={settingsSheetOpen} target={settingsTarget} />
 {/if}
 
-<DialogSearch
-	bind:open={searchOpen}
-	onAction={handleSidebarAction}
-	onOpenSetting={openSettingsAt}
-/>
+<DialogSearch bind:open={searchOpen} navigate={navigateBehind} onOpenSetting={openSettingsAt} />
 
 <DialogDiscoverModels bind:open={uiStore.discoverModelsOpen} />
 

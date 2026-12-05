@@ -22,13 +22,15 @@
 		CHAT_FORM_MOVE_OUT_EASING,
 		CHAT_FORM_MOVE_OUT_FADE_END,
 		CHAT_FORM_MOVE_OUT_MS,
-		CHAT_MESSAGES_ENTER_DELAY_MS,
 		CHAT_FORM_MOVE_PAUSE_MS,
 		CHAT_FORM_MOVE_SHIFT_PX,
 		CHAT_FORM_MOVE_TO_BOTTOM_IN_MS,
 		CHAT_FORM_MOVE_TO_BOTTOM_OUT_MS,
 		CHAT_FORM_MOVE_WAIT_MAX_MS,
-		ROUTES
+		CHAT_FORM_TYPING_BOTTOM_CLASS,
+		CHAT_MESSAGES_ENTER_DELAY_MS,
+		ROUTES,
+		SESSION_UNAVAILABLE_MESSAGES_OPACITY
 	} from '#lib/constants/index.ts';
 	import { ChatFormMovePhase } from '#lib/enums/index.ts';
 	import { useChatScreenActiveModel } from '#lib/hooks/use-chat-screen-active-model.svelte.ts';
@@ -37,6 +39,7 @@
 	import { useShowContextGauge } from '#lib/hooks/use-context-gauge.svelte.ts';
 	import { useKeyboardShortcuts } from '#lib/hooks/use-keyboard-shortcuts.svelte.ts';
 	import { createStickToBottom } from '#lib/hooks/use-stick-to-bottom.svelte.ts';
+	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
 	import {
 		chatStore,
 		conversationsStore,
@@ -47,7 +50,7 @@
 	} from '#lib/stores/index.ts';
 	import type { DatabaseMessage } from '#lib/types/index.ts';
 	import { parseFilesToMessageExtras } from '#lib/utils/browser-only.ts';
-	import { disableScrollHandling, onNavigate } from '$app/navigation';
+	import { beforeNavigate, disableScrollHandling, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { tick, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
@@ -90,6 +93,27 @@
 		if (id || !hasMessages) shownConversationId = id;
 	});
 
+	function holdMessages(messages: DatabaseMessage[], conversationId: string | undefined): void {
+		heldMessages = messages;
+		heldConversationId = conversationId;
+		clearTimeout(holdTimer);
+		// a form that does not move after all does not keep them
+		holdTimer = setTimeout(() => (heldMessages = null), CHAT_FORM_MOVE_WAIT_MAX_MS);
+	}
+
+	// the browser's history changes the route before the session is let go, and both reach the page
+	// in one update, which would take the list down before it is held and draw it anew: left for
+	// the new-chat screen, the messages are held from here, ahead of that
+	beforeNavigate((navigation) => {
+		const messages = conversationsStore.activeMessages;
+		const leavesForNewChat =
+			navigation.to && navigation.from?.params?.id && !navigation.to.params?.id;
+
+		if (!leavesForNewChat || messages.length === 0 || deviceStore.isMobile) return;
+
+		holdMessages(messages, conversationsStore.activeConversation?.id);
+	});
+
 	$effect.pre(() => {
 		const messages = conversationsStore.activeMessages;
 
@@ -99,11 +123,7 @@
 			const isLeft = messages.length === 0 || (uiStore.isChatSwitchAsked && !heldMessages);
 
 			if (isLeft && messages !== lastMessages && lastMessages.length > 0 && !deviceStore.isMobile) {
-				heldMessages = lastMessages;
-				heldConversationId = lastConversationId;
-				clearTimeout(holdTimer);
-				// a form that does not move after all does not keep them
-				holdTimer = setTimeout(() => (heldMessages = null), CHAT_FORM_MOVE_WAIT_MAX_MS);
+				holdMessages(lastMessages, lastConversationId);
 			}
 
 			lastMessages = messages;
@@ -127,10 +147,16 @@
 			uiStore.chatFormMove === ChatFormMovePhase.LEAVING ||
 			uiStore.chatFormMove === ChatFormMovePhase.HIDDEN
 	);
-	// an agent session opened while llama-server runs without `--agent`: there to read only
-	const isSessionUnavailable = $derived(
-		conversationsStore.isUnavailable(conversationsStore.activeConversation)
-	);
+	// an agent session opened while llama-server runs without `--agent`: there to read only. It is
+	// the session whose messages are drawn: one on its way out keeps its look, its alert and its
+	// form as they are until it is out of sight, or the page would change under the fading messages
+	const isSessionUnavailable = $derived.by(() => {
+		const drawnId = heldMessages ? heldConversationId : shownConversationId;
+
+		return conversationsStore.isUnavailable(
+			conversationsStore.conversations.find(({ id }) => id === drawnId)
+		);
+	});
 	let activeErrorDialog = $derived(chatStore.errorDialogState);
 	let isServerLoading = $derived(serverStore.loading);
 	let hasPropsError = $derived(!!serverStore.error);
@@ -251,11 +277,13 @@
 
 		const id = conversationsStore.activeConversation?.id ?? null;
 
+		uiStore.messagesDrawnFor = id;
+
 		if (!id || id === lastScrolledConversationId) return;
 
 		lastScrolledConversationId = id;
 		await tick();
-		stick.scrollToBottom();
+		stick.landAtBottom();
 	}
 
 	/**
@@ -358,6 +386,12 @@
 		return () => stick.detach();
 	});
 
+	// a session opened behind a phone's open sidebar landed in the locked page: once the page is
+	// back and final it lands again, before its messages fade in
+	$effect(() => {
+		if (!uiStore.isPageSettling) untrack(() => stick.reland());
+	});
+
 	// the form growing (the editor expanding, more lines) keeps the latest message
 	// in view above it while the reader sits at the bottom
 	$effect(() => {
@@ -392,9 +426,10 @@
 		ondrop={dragAndDrop.dragHandlers.drop}
 		role="main"
 	>
-		<!-- a phone pins the gauge to the top right, across from the menu toggle; like the toggle,
-		     it steps aside while the expanded chat form covers the screen and its collapse key -->
-		{#if deviceStore.isMobile && showContextGauge.current && !uiStore.isComposerExpanded}
+		<!-- a phone pins the gauge to the top right, across from the menu toggle: it opens the
+		     session drawer, so an agent session has it before there is any context to read. Like the
+		     toggle, it steps aside while the expanded chat form covers the screen -->
+		{#if deviceStore.isMobile && (showContextGauge.current || agenticMode.presented || isSessionUnavailable) && !uiStore.isComposerExpanded}
 			<div transition:fade={{ duration: CHAT_FORM_CHROME_FADE_MS }}>
 				<ChatFormContextGauge
 					class="sidebar-reveal-pin-top fixed top-(--corner-control-top) right-4 z-20"
@@ -423,7 +458,11 @@
 			<div
 				style:--messages-delay="{isMessagesHidden ? 0 : CHAT_MESSAGES_ENTER_DELAY_MS}ms"
 				style:--messages-fade="{isMessagesHidden ? CHAT_FORM_MOVE_OUT_MS : CHAT_FORM_MOVE_IN_MS}ms"
-				style:--messages-opacity={isMessagesHidden ? 0 : isSessionUnavailable ? 0.5 : 1}
+				style:--messages-opacity={isMessagesHidden
+					? 0
+					: isSessionUnavailable
+						? SESSION_UNAVAILABLE_MESSAGES_OPACITY
+						: 1}
 				class={[
 					'contents *:[filter:opacity(var(--messages-opacity))] *:transition-[filter] *:delay-(--messages-delay) *:duration-(--messages-fade)',
 					// the last of the fade is cut where the page changes its width, so no trace of them moves
@@ -456,10 +495,10 @@
 				uiStore.isComposerExpanded
 					? 'bottom-0 right-0 left-0'
 					: deviceStore.isStandalone
-						? 'bottom-6 right-4 left-4'
+						? ['bottom-6 right-4 left-4', CHAT_FORM_TYPING_BOTTOM_CLASS.installedApp]
 						: deviceStore.isIOSSafari
-							? 'bottom-2 left-2 right-2'
-							: 'bottom-3 right-2 left-2',
+							? ['bottom-2 left-2 right-2', CHAT_FORM_TYPING_BOTTOM_CLASS.browser]
+							: ['bottom-3 right-2 left-2', CHAT_FORM_TYPING_BOTTOM_CLASS.browser],
 				// Lifted on a new chat until the resting card's top edge is on the screen's middle,
 				// by its sticky bottom offset and not a translate, which a quick reversal starts a
 				// frame ahead of the card's height
@@ -479,38 +518,38 @@
 				isEmpty={isFormLifted}
 			/>
 
-			<ChatScreenServerError />
+			<!-- the form of a session that cannot go on takes nothing, none of its actions either. What
+			     sits above its card is the form's to place, so it keeps its gap wherever the card rests -->
+			<ChatScreenForm
+				bind:this={chatScreenForm}
+				bind:uploadedFiles={fileUpload.uploadedFiles}
+				agentControls={isSessionUnavailable}
+				class="pointer-events-auto conversation-chat-form"
+				disabled={hasPropsError || chatStore.isEditing() || isSessionUnavailable}
+				inert={isSessionUnavailable}
+				isLoading={isCurrentConversationLoading}
+				onFileRemove={fileUpload.handleFileRemove}
+				onFileUpload={fileUpload.handleFileUpload}
+				onSend={handleSendMessage}
+				onStop={() => chatStore.stopGeneration()}
+			>
+				{#snippet above()}
+					<!-- over the messages only: the alerts sit between it and the card -->
+					{#if stick.farFromBottom && (page.route.id === ROUTES.CHAT || page.route.id === ROUTES.SESSION) && page.params.id}
+						<ChatScreenActionScrollDown onclick={() => stick.scrollToBottom('smooth')} />
+					{/if}
 
-			{#if isSessionUnavailable}
-				<ChatScreenSessionUnavailable />
-			{/if}
+					<ChatScreenServerError />
 
-			{#if page.params.id}
-				<ChatScreenStreamResumeStatus />
-			{/if}
+					{#if isSessionUnavailable}
+						<ChatScreenSessionUnavailable />
+					{/if}
 
-			<div class="pointer-events-none flex flex-col gap-6 items-center w-full">
-				{#if stick.farFromBottom && (page.route.id === ROUTES.CHAT || page.route.id === ROUTES.SESSION) && page.params.id}
-					<ChatScreenActionScrollDown onclick={() => stick.scrollToBottom('smooth')} />
-				{/if}
-			</div>
-
-			<!-- the form of a session that cannot go on takes nothing, none of its actions either -->
-			<div class="contents" inert={isSessionUnavailable}>
-				<ChatScreenForm
-					bind:this={chatScreenForm}
-					bind:uploadedFiles={fileUpload.uploadedFiles}
-					class="pointer-events-auto conversation-chat-form{isSessionUnavailable
-						? ' opacity-60'
-						: ''}"
-					disabled={hasPropsError || chatStore.isEditing() || isSessionUnavailable}
-					isLoading={isCurrentConversationLoading}
-					onFileRemove={fileUpload.handleFileRemove}
-					onFileUpload={fileUpload.handleFileUpload}
-					onSend={handleSendMessage}
-					onStop={() => chatStore.stopGeneration()}
-				/>
-			</div>
+					{#if page.params.id}
+						<ChatScreenStreamResumeStatus />
+					{/if}
+				{/snippet}
+			</ChatScreenForm>
 		</div>
 	</div>
 {/if}

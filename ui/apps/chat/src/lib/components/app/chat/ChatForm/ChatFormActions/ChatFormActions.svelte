@@ -57,6 +57,10 @@
 			/** It left without a press */
 			unprepare?: () => void;
 		};
+		/** The model picker is open: a phone's form keeps its controls while it is. */
+		isModelSelectorOpen?: boolean;
+		/** Takes the focus when a phone's model picker closes. */
+		onModelSelectorCloseFocus?: () => void;
 		showAddButton?: boolean;
 		showModelSelector?: boolean;
 		/** Draws the context gauge and model selector here; off when the form shows them below. */
@@ -83,6 +87,7 @@
 		disabled = false,
 		inline = false,
 		isLoading = false,
+		isModelSelectorOpen = $bindable(false),
 		isReasoning = false,
 		isSendWaiting = false,
 		isVoiceRefining = false,
@@ -91,6 +96,7 @@
 		onFilesSelect,
 		onFileUpload,
 		onMicClick,
+		onModelSelectorCloseFocus,
 		onStop,
 		onSystemModeExit,
 		onSystemPromptClick,
@@ -244,9 +250,11 @@
 			{#if showModelSelector}
 				<!-- the reasoning effort sits in the model picker, under the models -->
 				<ModelsSelector
+					bind:open={isModelSelectorOpen}
 					bind:this={selectorModelRef}
 					{disabled}
 					forceForegroundText
+					onCloseFocus={onModelSelectorCloseFocus}
 					showReasoning
 					useGlobalSelection
 				/>

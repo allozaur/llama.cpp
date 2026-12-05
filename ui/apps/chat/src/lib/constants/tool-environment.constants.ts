@@ -1,6 +1,6 @@
 import AppWindow from '@lucide/svelte/icons/app-window';
 import Laptop from '@lucide/svelte/icons/laptop';
-import { ToolEnvironment, ToolSource } from '#lib/enums/tools.enums.ts';
+import { BuiltInTool, ToolEnvironment, ToolSource } from '#lib/enums/tools.enums.ts';
 import type { Component } from 'svelte';
 
 /** The group that holds the tools Llama Chat comes with, wherever they run. */
@@ -24,10 +24,16 @@ export const TOOL_SOURCE_ENVIRONMENT: Partial<Record<ToolSource, ToolEnvironment
 };
 
 /**
- * Tool sources that start switched off until someone turns them on. The Computer reads and
- * changes files and runs commands, so it is opt-in even when llama-server runs with --agent.
+ * Tools that run without asking from the start: they only read the time, where Llama Chat runs
+ * and the chats already in it. Runtime info is listed for both of the places that answer it.
+ * Run JavaScript runs code the model wrote, so it asks first, as every other tool does.
  */
-export const DEFAULT_DISABLED_TOOL_SOURCES: readonly ToolSource[] = [ToolSource.SERVER];
+export const DEFAULT_ALWAYS_ALLOWED_TOOL_KEYS: readonly string[] = [
+	`${ToolSource.BROWSER}:${BuiltInTool.BROWSER_GET_DATETIME}`,
+	`${ToolSource.BROWSER}:${BuiltInTool.BROWSER_SEARCH_CHATS}`,
+	`${ToolSource.BROWSER}:${BuiltInTool.SERVER_GET_INFO}`,
+	`${ToolSource.SERVER}:${BuiltInTool.SERVER_GET_INFO}`
+];
 
 /** How an environment is shown, in the order the built-in tools are listed. */
 export const TOOL_ENVIRONMENT_UI: Record<

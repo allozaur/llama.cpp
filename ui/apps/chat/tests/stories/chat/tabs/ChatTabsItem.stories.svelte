@@ -16,7 +16,7 @@
 		title: 'Llama Chat/Chat/ChatTabs/ChatTabsItem'
 	});
 
-	const tab = { href: RouterService.chat('conv-1'), id: 'conv-1', name: 'Rust borrow checker' };
+	const tab = { href: RouterService.session('conv-1'), id: 'conv-1', name: 'Rust borrow checker' };
 
 	const handlers = {
 		onActivate: (id: string) => console.log('activate', id),
