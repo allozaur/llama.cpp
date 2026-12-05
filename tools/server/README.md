@@ -2404,10 +2404,15 @@ Load a model
 
 Payload:
 - `model`: name of the model to be loaded.
+- `options`: (optional) options for this load only, by the names a preset gives them. They are not stored with the model: the next load starts from the server's own configuration again. Accepted: `ctx-size`, `n-gpu-layers`, `threads`, `batch-size`, `ubatch-size`, `flash-attn`, `load-mode` and `kv-offload`. An option the server's configuration already sets for the model (in its preset file or on the router's command line) cannot be changed, and any other option is refused, both with a `400` error.
 
 ```json
 {
-  "model": "ggml-org/gemma-3-4b-it-GGUF:Q4_K_M"
+  "model": "ggml-org/gemma-3-4b-it-GGUF:Q4_K_M",
+  "options": {
+    "ctx-size": 8192,
+    "n-gpu-layers": 20
+  }
 }
 ```
 
