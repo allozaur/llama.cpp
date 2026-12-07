@@ -22,6 +22,7 @@ import { HuggingFaceService } from '#lib/services/huggingface.service.ts';
 import { ModelsService } from '#lib/services/models.service.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { serverStore } from '#lib/stores/llama-server.svelte.ts';
+import { loadOptionsFor, loadOverrides } from '#lib/stores/models/overrides.ts';
 import type { ModelPropsManager } from '#lib/stores/models/props.svelte.ts';
 // explicit type imports: the app.d.ts globals resolve to `any`, so import the real types
 import type {
@@ -502,6 +503,7 @@ export class ModelStatusManager {
 		return this.loadingStates.get(modelId) ?? false;
 	}
 
+	/** Loads a model with the load settings saved for it on the Models page, wherever it is loaded from. */
 	async load(modelId: string): Promise<void> {
 		if (this.host.isModelLoaded(modelId)) return;
 
@@ -518,7 +520,12 @@ export class ModelStatusManager {
 		reachedLoaded.catch(() => {});
 
 		try {
-			await ModelsService.load(modelId);
+			const entry = this.host.routerModels.find((model) => model.id === modelId);
+
+			await ModelsService.load(
+				modelId,
+				loadOptionsFor(loadOverrides()[modelId], entry?.status?.preset)
+			);
 			await reachedLoaded;
 			toast.success(`Model loaded: ${this.host.toDisplayName(modelId)}`);
 		} catch (error) {
