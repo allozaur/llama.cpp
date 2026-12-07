@@ -8,7 +8,12 @@
 	import GlassKey from '#lib/components/app/actions/GlassKey.svelte';
 	import { CHAT_FORM_PANEL_GAP_PX } from '#lib/constants/index.ts';
 	import { useContextGauge } from '#lib/hooks/use-context-gauge.svelte.ts';
-	import { chatStore, conversationsStore, deviceStore } from '#lib/stores/index.ts';
+	import {
+		chatStore,
+		contextStatsStore,
+		conversationsStore,
+		deviceStore
+	} from '#lib/stores/index.ts';
 	import { chatFormCardAnchor } from '#lib/utils/index.ts';
 	import { untrack } from 'svelte';
 
@@ -56,8 +61,8 @@
 	<!-- the dial spins its own arc while the model loads: the popover shows its progress -->
 	<ContextGaugeDial
 		level={gauge.colorLevel}
-		loading={gauge.isActiveModelLoading}
-		percent={gauge.contextPercent}
+		loading={contextStatsStore.isActiveModelLoading}
+		percent={contextStatsStore.contextPercent}
 		{size}
 	/>
 {/snippet}

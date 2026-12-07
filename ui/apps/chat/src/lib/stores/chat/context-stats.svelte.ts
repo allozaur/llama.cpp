@@ -99,9 +99,6 @@ function deriveLiveStats(state: ApiProcessingState | null): LiveStats | null {
 }
 
 class ContextStatsStore {
-	// The canonical resolution lives in modelsStore.activeModelId.
-	activeModelId = $derived(modelsStore.activeModelId);
-
 	// shared by currentRead/Fresh/Cache/Output and cumulative so a per-chunk
 	// churn of activeMessages triggers exactly one scan instead of one per
 	// derived
@@ -167,7 +164,9 @@ class ContextStatsStore {
 	averageTokensPerSecond = $derived(this.cumulative.averageTokensPerSecond);
 
 	contextTotal = $derived.by(() => {
-		return this.activeModelId ? modelsStore.props.getModelContextSize(this.activeModelId) : null;
+		return modelsStore.activeModelId
+			? modelsStore.props.getModelContextSize(modelsStore.activeModelId)
+			: null;
 	});
 
 	private liveStats = $derived(deriveLiveStats(chatStore.processing.activeState));
@@ -231,16 +230,14 @@ class ContextStatsStore {
 	});
 
 	isActiveModelLoaded = $derived(
-		this.activeModelId !== null &&
-			(!serverStore.isRouterMode || modelsStore.isModelLoaded(this.activeModelId))
+		modelsStore.activeModelId !== null &&
+			(!serverStore.isRouterMode || modelsStore.isModelLoaded(modelsStore.activeModelId))
 	);
 
 	// loading as the server reports it too, not only a load this page started
 	isActiveModelLoading = $derived(
-		this.activeModelId !== null && modelsStore.isModelLoading(this.activeModelId)
+		modelsStore.activeModelId !== null && modelsStore.isModelLoading(modelsStore.activeModelId)
 	);
-
-	kvTotal = $derived(this.currentRead + this.currentOutput);
 }
 
 export const contextStatsStore = new ContextStatsStore();

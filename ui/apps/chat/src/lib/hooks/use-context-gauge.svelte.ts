@@ -1,7 +1,7 @@
 /**
  * View layer over contextStatsStore for the context usage gauge: adds
  * color levels, transient detail formatting, on-demand /props fetching
- * and model loading on top of the store's token stats.
+ * and model loading; the token stats are read from the store directly.
  */
 
 import { useActiveModelCapabilities } from './use-active-model-capabilities.svelte.ts';
@@ -22,23 +22,6 @@ import type { DatabaseMessage } from '#lib/types/index.ts';
 import { page } from '$app/state';
 
 export interface UseContextGaugeReturn {
-	readonly activeModelId: string | null;
-	readonly isActiveModelLoaded: boolean;
-	readonly isActiveModelLoading: boolean;
-	readonly contextTotal: number | null;
-	readonly contextUsed: number;
-	readonly contextAvailable: number | null;
-	readonly currentRead: number;
-	readonly currentFresh: number;
-	readonly currentCache: number;
-	readonly currentOutput: number;
-	readonly kvTotal: number;
-	readonly cumulativeRead: number;
-	readonly cumulativeOutput: number;
-	readonly cumulativeCacheTotal: number;
-	readonly averageTokensPerSecond: number | null;
-	readonly averagePrefillTokensPerSecond: number | null;
-	readonly contextPercent: number | null;
 	readonly colorLevel: ColorLevel;
 	readonly transientDetails: string[];
 	readonly hasAnyUsage: boolean;
@@ -94,7 +77,7 @@ export function useContextGauge(): UseContextGaugeReturn {
 	);
 
 	async function loadModel() {
-		const modelId = contextStatsStore.activeModelId;
+		const modelId = modelsStore.activeModelId;
 
 		if (!modelId || contextStatsStore.isActiveModelLoading) return;
 
@@ -106,62 +89,11 @@ export function useContextGauge(): UseContextGaugeReturn {
 	}
 
 	return {
-		get activeModelId() {
-			return contextStatsStore.activeModelId;
-		},
-		get averagePrefillTokensPerSecond() {
-			return contextStatsStore.averagePrefillTokensPerSecond;
-		},
-		get averageTokensPerSecond() {
-			return contextStatsStore.averageTokensPerSecond;
-		},
 		get colorLevel() {
 			return colorLevel;
 		},
-		get contextAvailable() {
-			return contextStatsStore.contextAvailable;
-		},
-		get contextPercent() {
-			return contextStatsStore.contextPercent;
-		},
-		get contextTotal() {
-			return contextStatsStore.contextTotal;
-		},
-		get contextUsed() {
-			return contextStatsStore.contextUsed;
-		},
-		get cumulativeCacheTotal() {
-			return contextStatsStore.cumulativeCacheTotal;
-		},
-		get cumulativeOutput() {
-			return contextStatsStore.cumulativeOutput;
-		},
-		get cumulativeRead() {
-			return contextStatsStore.cumulativeRead;
-		},
-		get currentCache() {
-			return contextStatsStore.currentCache;
-		},
-		get currentFresh() {
-			return contextStatsStore.currentFresh;
-		},
-		get currentOutput() {
-			return contextStatsStore.currentOutput;
-		},
-		get currentRead() {
-			return contextStatsStore.currentRead;
-		},
 		get hasAnyUsage() {
 			return hasAnyUsage;
-		},
-		get isActiveModelLoaded() {
-			return contextStatsStore.isActiveModelLoaded;
-		},
-		get isActiveModelLoading() {
-			return contextStatsStore.isActiveModelLoading;
-		},
-		get kvTotal() {
-			return contextStatsStore.kvTotal;
 		},
 		loadModel,
 		startMonitoring: () => processingState.startMonitoring(),

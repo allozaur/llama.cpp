@@ -6,7 +6,14 @@
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import { FoldVertical, Loader2 } from '@lucide/svelte';
 	import { useContextGauge } from '#lib/hooks/use-context-gauge.svelte.ts';
-	import { agenticStore, chatStore, conversationsStore, deviceStore } from '#lib/stores/index.ts';
+	import {
+		agenticStore,
+		chatStore,
+		contextStatsStore,
+		conversationsStore,
+		deviceStore,
+		modelsStore
+	} from '#lib/stores/index.ts';
 	import { formatParameters } from '#lib/utils/formatters.ts';
 
 	interface Props {
@@ -28,9 +35,9 @@
 	});
 
 	const showProgressBar = $derived(
-		gauge.contextTotal !== null &&
-			gauge.contextTotal > 0 &&
-			(gauge.activeModelId !== null || gauge.isActiveModelLoaded)
+		contextStatsStore.contextTotal !== null &&
+			contextStatsStore.contextTotal > 0 &&
+			(modelsStore.activeModelId !== null || contextStatsStore.isActiveModelLoaded)
 	);
 
 	// a phone's drawer: a button a thumb finds
@@ -57,8 +64,10 @@
 
 {#snippet usage()}
 	<span class="font-mono text-muted-foreground">
-		{formatParameters(gauge.contextUsed)}
-		/ {gauge.contextTotal !== null ? formatParameters(gauge.contextTotal) : '-'}
+		{formatParameters(contextStatsStore.contextUsed)}
+		/ {contextStatsStore.contextTotal !== null
+			? formatParameters(contextStatsStore.contextTotal)
+			: '-'}
 	</span>
 {/snippet}
 
@@ -83,22 +92,24 @@
 {/snippet}
 
 {#snippet body()}
-	{#if gauge.activeModelId !== null && !gauge.isActiveModelLoaded}
+	{#if modelsStore.activeModelId !== null && !contextStatsStore.isActiveModelLoaded}
 		<ContextGaugeLoadModel
-			isLoading={gauge.isActiveModelLoading}
-			modelId={gauge.activeModelId}
+			isLoading={contextStatsStore.isActiveModelLoading}
+			modelId={modelsStore.activeModelId}
 			onLoad={gauge.loadModel}
 		/>
 	{:else if showProgressBar}
 		<div class="flex justify-between text-caption text-muted-foreground max-md:text-body-sm">
 			<span>
-				<span class={colorLevelValueTextClass(gauge.colorLevel)}>{gauge.contextPercent}%</span>
+				<span class={colorLevelValueTextClass(gauge.colorLevel)}
+					>{contextStatsStore.contextPercent}%</span
+				>
 				used
 			</span>
 
 			<span>
 				<span class={colorLevelValueTextClass(gauge.colorLevel)}>
-					{formatParameters(gauge.contextAvailable ?? 0)}
+					{formatParameters(contextStatsStore.contextAvailable ?? 0)}
 				</span>
 				remaining
 			</span>
@@ -108,7 +119,7 @@
 		     then the danger's colour as it runs short -->
 		<div class="h-1.5 w-full overflow-hidden rounded-full bg-muted">
 			<div
-				style:width="{gauge.contextPercent}%"
+				style:width="{contextStatsStore.contextPercent}%"
 				class={[
 					'h-full rounded-full transition-[width] duration-300',
 					colorLevelBgClass(gauge.colorLevel)
@@ -123,16 +134,16 @@
 
 	{#if gauge.hasAnyUsage}
 		<ContextGaugeDetails
-			averageDecodeSpeed={gauge.averageTokensPerSecond}
-			averagePrefillSpeed={gauge.averagePrefillTokensPerSecond}
-			cumulativeCacheTotal={gauge.cumulativeCacheTotal}
-			cumulativeOutput={gauge.cumulativeOutput}
-			cumulativeRead={gauge.cumulativeRead}
-			currentCache={gauge.currentCache}
-			currentFresh={gauge.currentFresh}
-			currentOutput={gauge.currentOutput}
-			currentRead={gauge.currentRead}
-			kvTotal={gauge.kvTotal}
+			averageDecodeSpeed={contextStatsStore.averageTokensPerSecond}
+			averagePrefillSpeed={contextStatsStore.averagePrefillTokensPerSecond}
+			cumulativeCacheTotal={contextStatsStore.cumulativeCacheTotal}
+			cumulativeOutput={contextStatsStore.cumulativeOutput}
+			cumulativeRead={contextStatsStore.cumulativeRead}
+			currentCache={contextStatsStore.currentCache}
+			currentFresh={contextStatsStore.currentFresh}
+			currentOutput={contextStatsStore.currentOutput}
+			currentRead={contextStatsStore.currentRead}
+			kvTotal={contextStatsStore.contextUsed}
 			speedsOnly={basic}
 			transientDetails={gauge.transientDetails}
 		/>

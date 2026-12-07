@@ -20,9 +20,9 @@
 	import { useShowContextGauge } from '#lib/hooks/use-context-gauge.svelte.ts';
 	import { ChatService } from '#lib/services/index.ts';
 	import {
-		contextStatsStore,
 		conversationsStore,
 		deviceStore,
+		modelsStore,
 		settingsStore,
 		toolsStore
 	} from '#lib/stores/index.ts';
@@ -214,7 +214,7 @@
 			{/if}
 
 			<!-- a phone shows the gauge pinned to the chat screen's top right instead -->
-			{#if (showContextGauge.current || contextStatsStore.activeModelId) && !deviceStore.isMobile}
+			{#if (showContextGauge.current || modelsStore.activeModelId) && !deviceStore.isMobile}
 				<ChatFormContextGauge />
 			{/if}
 		</div>

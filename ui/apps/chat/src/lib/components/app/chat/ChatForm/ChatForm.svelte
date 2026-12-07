@@ -1182,7 +1182,7 @@
 					     a new chat), and for a model not loaded the context it would have -->
 					<!-- only while the row is shown: with the model in the form, the form has the gauge, and two
 					     would open their popovers together, as they share one open state -->
-					{#if !agentRowHidden && !deviceStore.isMobile && contextStatsStore.activeModelId}
+					{#if !agentRowHidden && !deviceStore.isMobile && modelsStore.activeModelId}
 						<ChatFormContextGauge class="size-6" />
 					{/if}
 				</div>

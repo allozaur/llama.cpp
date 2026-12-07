@@ -22,15 +22,15 @@ import { dictationModelFor, resolveVoiceMode, voiceModelRole } from '#lib/utils/
 
 class VoiceStore {
 	/** A router with a model that hears: the microphone stays, so it can say where to pick one. */
-	readonly anyAudioModel = $derived.by(() => {
-		return (
-			serverStore.isRouterMode && modelsStore.models.some((option) => this.hasAudio(option.model))
-		);
-	});
-	private readonly config = $derived(settingsStore.config);
+	readonly anyAudioModel = $derived(
+		serverStore.isRouterMode && modelsStore.models.some((option) => this.hasAudio(option.model))
+	);
 
 	private readonly transcriptionSetting = $derived(
-		String(this.config[SETTINGS_KEYS.VOICE_TRANSCRIPTION_MODEL] ?? VOICE_TRANSCRIPTION_MODEL_AUTO)
+		String(
+			settingsStore.config[SETTINGS_KEYS.VOICE_TRANSCRIPTION_MODEL] ??
+				VOICE_TRANSCRIPTION_MODEL_AUTO
+		)
 	);
 
 	/** The dictation model is picked automatically, not chosen in Settings > Voice. */
@@ -72,7 +72,7 @@ class VoiceStore {
 			chatModelHasAudio: this.hasAudio(chatModel),
 			isRouter: serverStore.isRouterMode,
 			loadedAudioModel: this.loadedAudioModel,
-			setting: String(this.config[SETTINGS_KEYS.VOICE_INPUT_MODE] ?? VoiceInputMode.AUTO),
+			setting: String(settingsStore.config[SETTINGS_KEYS.VOICE_INPUT_MODE] ?? VoiceInputMode.AUTO),
 			transcriptionModel: this.transcriptionSetting,
 			transcriptionModelHasAudio: this.hasAudio(this.transcriptionSetting || null)
 		});
