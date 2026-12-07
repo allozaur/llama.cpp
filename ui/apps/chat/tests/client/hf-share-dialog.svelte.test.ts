@@ -54,7 +54,7 @@ describe('HfShareDialog datasets', () => {
 		renderDialog(account);
 
 		await userEvent.click(page.getByRole('button', { exact: true, name: 'Share' }));
-		await expect.element(page.getByText('cannot add traces to me/alpha')).toBeVisible();
+		await expect.element(page.getByText(/cannot add traces to me\/alpha/)).toBeVisible();
 
 		// the refused tile is gone and the next one is picked: Share does not aim at it again
 		expect(page.getByRole('button', { name: /^alpha\b/ }).elements()).toHaveLength(0);
