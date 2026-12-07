@@ -67,8 +67,6 @@
 	let current = $derived(String(localConfig[KEY] ?? VOICE_TRANSCRIPTION_MODEL_AUTO));
 
 	let audioModels = $derived.by(() => {
-		void modelsStore.props.cacheVersion;
-
 		return modelsStore
 			.getVisibleModels()
 			.filter((option) => modelsStore.props.modelSupportsAudio(option.model));

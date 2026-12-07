@@ -3,11 +3,11 @@
  *
  * Syncs the conversation's model into the global selection (a conversation
  * opened from history names the model that produced it), falls back to a
- * loading, then the first loaded, model on a router, and reactively tracks
- * which modalities (vision / audio / video) the active model supports -
- * fetching model props from the server on demand if they are not cached yet.
+ * loading, then the first loaded, model on a router, and exposes which
+ * modalities (vision / audio / video) the active model supports.
  */
 
+import { useActiveModelCapabilities } from './use-active-model-capabilities.svelte.ts';
 import { conversationsStore, modelsStore, serverStore } from '#lib/stores/index.ts';
 import type { DatabaseMessage } from '#lib/types/database.js';
 import { getConversationModel } from '#lib/utils/index.ts';
@@ -50,37 +50,7 @@ export function useChatFormModel() {
 		}
 	});
 
-	const activeModelId = $derived(modelsStore.activeModelId);
-
-	let modelPropsVersion = $state(0); // Used to trigger reactivity after fetch
-
-	$effect(() => {
-		if (activeModelId) {
-			const cached = modelsStore.props.getModelProps(activeModelId);
-
-			if (!cached) {
-				modelsStore.props.fetchModelProps(activeModelId).then(() => {
-					modelPropsVersion++;
-				});
-			}
-		}
-	});
-
-	const hasAudioModality = $derived.by(() => {
-		void modelPropsVersion;
-
-		return activeModelId ? modelsStore.props.modelSupportsAudio(activeModelId) : false;
-	});
-	const hasVideoModality = $derived.by(() => {
-		void modelPropsVersion;
-
-		return activeModelId ? modelsStore.props.modelSupportsVideo(activeModelId) : false;
-	});
-	const hasVisionModality = $derived.by(() => {
-		void modelPropsVersion;
-
-		return activeModelId ? modelsStore.props.modelSupportsVision(activeModelId) : false;
-	});
+	const capabilities = useActiveModelCapabilities();
 	// the form's selection decides the state; the conversation's model only counts when nothing is selected
 	const modelState = $derived(
 		getChatFormModelState({
@@ -98,16 +68,16 @@ export function useChatFormModel() {
 			return conversationModel;
 		},
 		get hasAudioModality() {
-			return hasAudioModality;
+			return capabilities.hasAudioModality;
 		},
 		get hasModelSelected() {
 			return hasModelSelected;
 		},
 		get hasVideoModality() {
-			return hasVideoModality;
+			return capabilities.hasVideoModality;
 		},
 		get hasVisionModality() {
-			return hasVisionModality;
+			return capabilities.hasVisionModality;
 		},
 		get isRouter() {
 			return isRouter;

@@ -9,8 +9,6 @@ import { normalizeFloatingPoint } from '#lib/utils/precision.ts';
  */
 export function useSettingsFieldDefaults(getConfig: () => SettingsConfigType) {
 	const serverDefaults = $derived.by(() => {
-		void modelsStore.props.cacheVersion;
-
 		if (serverStore.isRouterMode) {
 			const modelName = modelsStore.selectedModelName;
 

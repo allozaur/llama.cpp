@@ -23,8 +23,6 @@ import { dictationModelFor, resolveVoiceMode, voiceModelRole } from '#lib/utils/
 class VoiceStore {
 	/** A router with a model that hears: the microphone stays, so it can say where to pick one. */
 	readonly anyAudioModel = $derived.by(() => {
-		void modelsStore.props.cacheVersion;
-
 		return (
 			serverStore.isRouterMode && modelsStore.models.some((option) => this.hasAudio(option.model))
 		);
@@ -42,8 +40,6 @@ class VoiceStore {
 
 	/** Router mode: what Automatic transcribes with when the chat model can't hear, a loaded model with audio input. */
 	readonly loadedAudioModel = $derived.by(() => {
-		void modelsStore.props.cacheVersion;
-
 		if (!serverStore.isRouterMode) return null;
 
 		return (
@@ -87,8 +83,6 @@ class VoiceStore {
 	 * chat model that hears. Null when the microphone already works or no model can hear.
 	 */
 	readonly suggestedDictationModel = $derived.by(() => {
-		void modelsStore.props.cacheVersion;
-
 		if (!serverStore.isRouterMode || this.dictationModel) return null;
 
 		const hearing = modelsStore.models.filter((option) => this.hasAudio(option.model));
@@ -122,8 +116,6 @@ class VoiceStore {
 
 	/** Whether a model has audio input, as far as its props say. */
 	hasAudio(model: string | null): boolean {
-		void modelsStore.props.cacheVersion;
-
 		return model ? modelsStore.props.modelSupportsAudio(model) : false;
 	}
 

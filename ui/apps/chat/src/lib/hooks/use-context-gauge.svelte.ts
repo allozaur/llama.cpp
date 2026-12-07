@@ -4,6 +4,7 @@
  * and model loading on top of the store's token stats.
  */
 
+import { useActiveModelCapabilities } from './use-active-model-capabilities.svelte.ts';
 import { useProcessingState } from './use-processing-state.svelte';
 import {
 	colorLevelFromPercent,
@@ -78,17 +79,7 @@ export function useContextGauge(): UseContextGaugeReturn {
 	const processingState = useProcessingState();
 
 	// Pull /props on demand so n_ctx surfaces before the first chat request.
-	$effect(() => {
-		const modelId = contextStatsStore.activeModelId;
-
-		if (modelId && contextStatsStore.isActiveModelLoaded) {
-			const cached = modelsStore.props.getModelProps(modelId);
-
-			if (!cached) {
-				void modelsStore.props.fetchModelProps(modelId);
-			}
-		}
-	});
+	useActiveModelCapabilities();
 
 	const colorLevel = $derived(colorLevelFromPercent(contextStatsStore.contextPercent));
 	// Drop lines the surrounding Context / Output / speed rows already render.

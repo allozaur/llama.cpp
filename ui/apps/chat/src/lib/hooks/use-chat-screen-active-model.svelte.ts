@@ -3,11 +3,11 @@
  *
  * Picks the model that should be used for the current view
  * (router: user-selected or conversation fallback; non-router: first
- * available option), and reactively tracks which modalities (vision /
- * audio / video) it supports — fetching model props from the server on
- * demand if they aren't cached yet.
+ * available option), and exposes which modalities (vision / audio / video)
+ * it supports.
  */
 
+import { useActiveModelCapabilities } from './use-active-model-capabilities.svelte.ts';
 import { conversationsStore, modelsStore, serverStore } from '#lib/stores/index.ts';
 import { getConversationModel } from '#lib/utils/index.ts';
 
@@ -16,65 +16,23 @@ export function useChatScreenActiveModel() {
 	const conversationModel = $derived(
 		getConversationModel(conversationsStore.activeMessages as DatabaseMessage[])
 	);
-	const activeModelId = $derived(modelsStore.activeModelId);
-
-	let modelPropsVersion = $state(0);
-
-	$effect(() => {
-		if (activeModelId) {
-			const cached = modelsStore.props.getModelProps(activeModelId);
-
-			if (!cached) {
-				modelsStore.props.fetchModelProps(activeModelId).then(() => {
-					modelPropsVersion++;
-				});
-			}
-		}
-	});
-
-	const hasAudioModality = $derived.by(() => {
-		if (activeModelId) {
-			void modelPropsVersion;
-
-			return modelsStore.props.modelSupportsAudio(activeModelId);
-		}
-
-		return false;
-	});
-	const hasVideoModality = $derived.by(() => {
-		if (activeModelId) {
-			void modelPropsVersion;
-
-			return modelsStore.props.modelSupportsVideo(activeModelId);
-		}
-
-		return false;
-	});
-	const hasVisionModality = $derived.by(() => {
-		if (activeModelId) {
-			void modelPropsVersion;
-
-			return modelsStore.props.modelSupportsVision(activeModelId);
-		}
-
-		return false;
-	});
+	const capabilities = useActiveModelCapabilities();
 
 	return {
 		get activeModelId() {
-			return activeModelId;
+			return capabilities.activeModelId;
 		},
 		get conversationModel() {
 			return conversationModel;
 		},
 		get hasAudioModality() {
-			return hasAudioModality;
+			return capabilities.hasAudioModality;
 		},
 		get hasVideoModality() {
-			return hasVideoModality;
+			return capabilities.hasVideoModality;
 		},
 		get hasVisionModality() {
-			return hasVisionModality;
+			return capabilities.hasVisionModality;
 		},
 		get isRouter() {
 			return isRouter;

@@ -29,8 +29,6 @@
 	let draftSidecars = $derived(option.draftSidecars ?? []);
 
 	let modalities = $derived.by(() => {
-		void modelsStore.props.cacheVersion;
-
 		return modelsStore.props.getModelModalitiesArray(option.id);
 	});
 

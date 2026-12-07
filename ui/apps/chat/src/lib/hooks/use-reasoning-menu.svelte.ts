@@ -41,8 +41,6 @@ export function useReasoningMenu(): UseReasoningMenuReturn {
 	});
 	const modelSupportsThinking = $derived.by(() => {
 		void modelsStore.loadedModelIds;
-		void modelsStore.props.cacheVersion;
-
 		if (serverStore.isRouterMode) {
 			const modelId = modelsStore.selectedModelName || conversationModel;
 
@@ -58,18 +56,12 @@ export function useReasoningMenu(): UseReasoningMenuReturn {
 	const modelId = $derived(modelsStore.selectedModelName ?? '');
 	// levels the chat template honors are sent as reasoning_effort and carry no token budget
 	const hasTemplateLevels = $derived.by(() => {
-		void modelsStore.props.cacheVersion;
-
 		return modelsStore.props.getReasoningEfforts(modelId).length > 0;
 	});
 	const levels = $derived.by(() => {
-		void modelsStore.props.cacheVersion;
-
 		return modelsStore.props.getReasoningLevels(modelId);
 	});
 	const currentEffort = $derived.by(() => {
-		void modelsStore.props.cacheVersion;
-
 		return modelsStore.props.resolveReasoningEffort(
 			modelId,
 			conversationsStore.preferences.getReasoningEffort()

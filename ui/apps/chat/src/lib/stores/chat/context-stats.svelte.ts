@@ -167,8 +167,6 @@ class ContextStatsStore {
 	averageTokensPerSecond = $derived(this.cumulative.averageTokensPerSecond);
 
 	contextTotal = $derived.by(() => {
-		void modelsStore.props.cacheVersion;
-
 		return this.activeModelId ? modelsStore.props.getModelContextSize(this.activeModelId) : null;
 	});
 

@@ -30,10 +30,7 @@
 	// a model the router did not take from its HF cache is not its own to delete
 	let removeBlockedReason = $derived(modelsStore.removeBlockedReason(option.model));
 
-	// the props cache is a plain Map, so the read has to name its version to stay reactive
 	let serverProps = $derived.by(() => {
-		void modelsStore.props.cacheVersion;
-
 		return modelsStore.props.getModelProps(option.model);
 	});
 	let status = $derived(modelsStore.getModelStatus(option.model));
