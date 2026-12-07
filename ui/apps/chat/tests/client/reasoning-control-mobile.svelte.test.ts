@@ -34,8 +34,8 @@ describe('reasoning control on a phone', () => {
 		const screen = render(ChatFormActionReasoning);
 
 		await screen.getByRole('button', { name: 'Reasoning effort' }).click();
-		await screen.getByRole('button', { name: 'Low' }).click();
+		await screen.getByRole('button', { name: /^Low/ }).click();
 
-		await expect.poll(() => screen.getByRole('button', { name: 'Low' }).query()).toBeNull();
+		await expect.poll(() => screen.getByRole('button', { name: /^Low/ }).query()).toBeNull();
 	});
 });
