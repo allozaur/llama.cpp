@@ -26,10 +26,8 @@ export function useChatFormModel() {
 	$effect(() => {
 		if (conversationModel && conversationModel !== lastSyncedConversationModel) {
 			if (modelsStore.models.some((m) => m.model === conversationModel)) {
-				modelsStore.selectedModelName = conversationModel;
 				modelsStore.selectModelByName(conversationModel);
 			} else {
-				modelsStore.selectedModelName = null;
 				modelsStore.clearSelection();
 			}
 

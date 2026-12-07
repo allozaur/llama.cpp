@@ -109,7 +109,6 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 	recentModelIds = $state<string[]>(loadRecentModels());
 	routerModels = $state<ApiModelDataEntry[]>([]);
 	selectedModelId = $state<string | null>(null);
-	selectedModelName = $state<string | null>(null);
 
 	updating = $state(false);
 
@@ -170,6 +169,11 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 		return this.models.find((m) => m.id === this.selectedModelId) ?? null;
 	}
 
+	/** The selected model's name, derived from the selected id. */
+	get selectedModelName(): string | null {
+		return this.selectedModel?.model ?? null;
+	}
+
 	get selectedModelContextSize(): number | null {
 		if (!this.selectedModelName) return null;
 
@@ -199,7 +203,6 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 
 	clearSelection(): void {
 		this.selectedModelId = null;
-		this.selectedModelName = null;
 	}
 
 	/** Family keys folded away under one section, for a list that restores them. */
@@ -476,7 +479,6 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 
 		try {
 			this.selectedModelId = option.id;
-			this.selectedModelName = option.model;
 
 			if (options?.recordRecent) this.recordRecentModel(modelId);
 
