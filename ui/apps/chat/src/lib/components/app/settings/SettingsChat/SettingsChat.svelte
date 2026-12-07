@@ -8,8 +8,7 @@
 		SettingsChatFields,
 		SettingsChatImportExportTab,
 		SettingsChatMobileHeader,
-		SettingsChatVoiceTab,
-		SettingsHuggingFaceAccount
+		SettingsChatVoiceTab
 	} from '#lib/components/app/settings/index.ts';
 	import SettingsGroup from '#lib/components/app/settings/SettingsGroup.svelte';
 	import type { SettingsFieldGroup } from '#lib/constants/index.ts';
@@ -471,8 +470,6 @@
 						{@render essentials(textFields)}
 					</SettingsGroup>
 				{/if}
-
-				<SettingsHuggingFaceAccount />
 
 				<!-- the data the user owns, as a major block of its own within General -->
 				<SettingsGroup title={SETTINGS_SECTION_TITLES.IMPORT_EXPORT}>

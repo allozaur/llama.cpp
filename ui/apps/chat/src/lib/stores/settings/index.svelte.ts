@@ -18,7 +18,6 @@ import type { SettingsExportType } from '#lib/types/index.ts';
 import {
 	getConfigValue,
 	normalizeFloatingPoint,
-	parseMcpServerSettings,
 	setConfigValue
 } from '#lib/utils/index.ts';
 import { browser } from '$app/env';
@@ -455,15 +454,6 @@ class SettingsStore {
 			if (deviceStore.isMobile) {
 				this.config[SETTINGS_KEYS.SEND_ON_ENTER] = false;
 			}
-		}
-
-		// MCP is on by default for someone who already added a server, from before it had
-		// its setting, so their servers keep working
-		if (
-			!(SETTINGS_KEYS.ENABLE_MCP in savedVal) &&
-			parseMcpServerSettings(savedVal[SETTINGS_KEYS.MCP_SERVERS]).length > 0
-		) {
-			this.config[SETTINGS_KEYS.ENABLE_MCP] = true;
 		}
 
 		// Load user overrides
