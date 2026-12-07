@@ -1,8 +1,9 @@
-/** Pages of the phone's Add to chat sheet: its menu, the prompts and what a picked one is used for, the tools settings and the working directory. */
+/** Pages of the phone's Add to chat sheet: its menu, the prompts and what a picked one is used for, the skills, the tools settings and the working directory. */
 export enum AddSheetPage {
 	PROMPT_USE = 'prompt-use',
 	PROMPTS = 'prompts',
 	ROOT = 'root',
+	SKILLS = 'skills',
 	TOOLS = 'tools',
 	WORKING_DIRECTORY = 'working-directory'
 }
