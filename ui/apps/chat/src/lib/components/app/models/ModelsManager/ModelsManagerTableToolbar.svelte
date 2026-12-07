@@ -2,11 +2,12 @@
 	import ModelsManagerFilters from './ModelsManagerFilters.svelte';
 	import { hasActiveFilters } from './utils';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
-	import { X } from '@lucide/svelte';
+	import * as ToggleGroup from '@ggml-org/llama-ui/ui/toggle-group';
+	import { LayoutGrid, List, X } from '@lucide/svelte';
 	import { SearchInput } from '#lib/components/app/forms/index.ts';
-	import { type ModalityKey } from '#lib/constants/index.ts';
-	import { ModelCapability } from '#lib/enums/index.ts';
-	import { deviceStore } from '#lib/stores/index.ts';
+	import { FILTER_TOGGLE_ITEM_CLASS, type ModalityKey } from '#lib/constants/index.ts';
+	import { ModelCapability, ModelsViewMode } from '#lib/enums/index.ts';
+	import { deviceStore, uiStore } from '#lib/stores/index.ts';
 	import type { Snippet } from 'svelte';
 
 	interface Props {
@@ -17,6 +18,8 @@
 		filter?: string;
 		/** Modalities a model must support at least one of. */
 		modalities?: ModalityKey[];
+		/** Order control, rendered past the filters; the grid's, which has no headers. */
+		sortControl?: Snippet;
 		/** Rendered at the toolbar's right end, past the filters. */
 		toolbarEnd?: Snippet;
 	}
@@ -26,8 +29,14 @@
 		contextLimit = $bindable(0),
 		filter = $bindable(''),
 		modalities = $bindable<ModalityKey[]>([]),
+		sortControl,
 		toolbarEnd
 	}: Props = $props();
+
+	const VIEW_MODES = [
+		{ icon: List, label: 'Table', value: ModelsViewMode.TABLE },
+		{ icon: LayoutGrid, label: 'Grid', value: ModelsViewMode.GRID }
+	];
 
 	let hasFilters = $derived(hasActiveFilters(contextLimit, modalities, capabilities));
 	let filterInput = $state<HTMLInputElement | null>(null);
@@ -57,7 +66,7 @@
 		bind:ref={filterInput}
 		bind:value={filter}
 		class="w-full md:w-auto md:max-w-64"
-		placeholder="Search your models"
+		placeholder={uiStore.isDiscoverEnabled ? 'Search models or Hugging Face' : 'Search your models'}
 		size={deviceStore.isMobile ? 'default' : 'sm'}
 	/>
 
@@ -81,6 +90,30 @@
 	{/if}
 
 	<div class="ml-auto flex items-center gap-2">
+		{@render sortControl?.()}
+
+		<ToggleGroup.Root
+			aria-label="Layout"
+			onValueChange={(value) => {
+				// a click on the active mode would clear the group; it keeps its mode instead
+				if (value) uiStore.setModelsViewMode(value as ModelsViewMode);
+			}}
+			size="sm"
+			type="single"
+			value={uiStore.modelsViewMode}
+		>
+			{#each VIEW_MODES as mode (mode.value)}
+				<ToggleGroup.Item
+					aria-label={mode.label}
+					class={FILTER_TOGGLE_ITEM_CLASS}
+					title={mode.label}
+					value={mode.value}
+				>
+					<mode.icon class="size-4" />
+				</ToggleGroup.Item>
+			{/each}
+		</ToggleGroup.Root>
+
 		{@render toolbarEnd?.()}
 	</div>
 </div>
