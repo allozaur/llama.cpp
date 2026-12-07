@@ -67,3 +67,9 @@ export enum ModelsTableSortKey {
 	CONTEXT = 'context',
 	NAME = 'name'
 }
+
+/** How the models manager lays out the installed models. */
+export enum ModelsViewMode {
+	GRID = 'grid',
+	TABLE = 'table'
+}
