@@ -103,6 +103,8 @@
 		onStop?: () => void;
 		onSubmit?: () => void;
 		onSystemPromptClick?: (draft: { message: string; files: ChatUploadedFile[] }) => void;
+		/** Leaves system message mode from the mouse: the close button in the corner. */
+		onSystemModeExit?: () => void;
 		onUploadedFileRemove?: (fileId: string) => void;
 		onUploadedFilesChange?: (files: ChatUploadedFile[]) => void;
 		onValueChange?: (value: string) => void;
@@ -121,6 +123,7 @@
 		onFilesAdd,
 		onStop,
 		onSubmit,
+		onSystemModeExit,
 		onSystemPromptClick,
 		onUploadedFileRemove,
 		onUploadedFilesChange,
@@ -979,13 +982,16 @@
 							{isSendWaiting}
 							isVoiceRefining={voice.isRefining}
 							micWarning={micUnavailableReason ?? micError}
+							onAddMenuOpen={() => (isToolsPanelOpen = false)}
 							onFileUpload={handleFileUpload}
 							onFilesSelect={handleFileSelect}
 							onMicClick={handleMicClick}
 							{onStop}
+							onSystemModeExit={systemMode ? onSystemModeExit : undefined}
 							onSystemPromptClick={() =>
 								onSystemPromptClick?.({ files: uploadedFiles, message: value })}
 							onToolsClick={() => (isToolsPanelOpen = true)}
+							onWorkingDirectoryChange={handleWorkingDirectoryChange}
 							onWorkingDirectoryClick={isWorkingDirectoryInAddMenu
 								? pickers.handleWorkingDirectoryOpen
 								: undefined}

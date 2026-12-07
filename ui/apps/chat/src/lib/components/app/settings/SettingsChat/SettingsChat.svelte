@@ -14,7 +14,6 @@
 	import SettingsGroup from '#lib/components/app/settings/SettingsGroup.svelte';
 	import type { SettingsFieldGroup } from '#lib/constants/index.ts';
 	import {
-		AGENTIC_ENABLED,
 		ICON_CLASS_SM,
 		NUMERIC_FIELDS,
 		POSITIVE_INTEGER_FIELDS,
@@ -115,7 +114,7 @@
 	// every other setting, in sections by topic with a menu beside them; the agent's only on a
 	// server that runs agents
 	const advancedSections = $derived(
-		settingsAdvancedSections(agenticMode.enabled).map((section) => ({
+		settingsAdvancedSections(agenticMode.fromServer).map((section) => ({
 			...section,
 			groups: section.groups.map(form.shownOnThisDevice).filter(hasFields)
 		}))

@@ -137,7 +137,7 @@ describe("with MCP's renderers", () => {
 
 	it('claims MCP prompt and MCP resource attachments, stored or pending, and nothing else', () => {
 		const renderers = extensions.contributions('attachmentRenderers');
-		const [resourceItem, promptItem, textItem, pendingItem] = getAttachmentDisplayItems({
+		const [pendingItem, textItem, promptItem, resourceItem] = getAttachmentDisplayItems({
 			attachments: [textFile, mcpPrompt, mcpResource],
 			uploadedFiles: [pendingMcpPrompt]
 		});

@@ -20,7 +20,7 @@ export function useSettingsForm(mcpServersShown: () => boolean) {
 			settingsSearchSections({
 				apiKeyRequired,
 				mcpServersShown: mcpServersShown(),
-				serverRunsAgents: agenticMode.enabled
+				serverOffersTools: agenticMode.fromServer
 			}),
 			searchQuery,
 			deviceStore.isMobile

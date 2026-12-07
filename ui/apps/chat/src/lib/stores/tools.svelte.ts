@@ -66,14 +66,10 @@ class ToolsStore {
 		return this.allTools.map((t) => t.definition);
 	}
 
-	/**
-	 * Canonical flat list of tool entries with source metadata and stable keys, deduped by key. A
-	 * plain chat gets the browser's tools and the MCP servers'.
-	 */
+	/** Canonical flat list of tool entries with source metadata and stable keys, deduped by key */
 	get allTools(): ToolEntry[] {
-		if (!this.isAvailable) return [];
+		if (!agenticMode.enabled) return [];
 
-		const agentic = agenticMode.enabled;
 		const entries: ToolEntry[] = [];
 		const seen = new SvelteSet<string>();
 		const push = (entry: ToolEntry) => {
@@ -82,8 +78,9 @@ class ToolsStore {
 			seen.add(entry.key);
 			entries.push(entry);
 		};
+		const mcpServersEnabled = this.areMcpServersEnabled;
 
-		for (const def of agentic ? this.serverTools : []) {
+		for (const def of this.serverTools) {
 			const name = def.function.name;
 
 			push({
@@ -103,7 +100,7 @@ class ToolsStore {
 			});
 		}
 
-		for (const provider of this.providers) {
+		for (const provider of mcpServersEnabled ? this.providers : []) {
 			for (const { definition, groupId, groupLabel } of provider.entries()) {
 				const name = definition.function.name;
 
@@ -117,7 +114,7 @@ class ToolsStore {
 			}
 		}
 
-		for (const def of agentic ? this.customTools : []) {
+		for (const def of mcpServersEnabled ? this.customTools : []) {
 			const name = def.function.name;
 
 			push({
@@ -131,8 +128,9 @@ class ToolsStore {
 	}
 
 	/**
-	 * Whether MCP servers are in use: the Enable MCP setting, held on while llama-server runs MCP
-	 * servers of its own, since the server chose them.
+	 * The Enable MCP setting, always on while llama-server runs MCP servers: the server chose
+	 * them. Switched off, a chat has no MCP server's tools and no custom tools; the Computer and
+	 * the tools that run in the browser stay.
 	 */
 	get areMcpServersEnabled(): boolean {
 		return this.serverRunsMcp || settingsStore.config[SETTINGS_KEYS.ENABLE_MCP] !== false;
@@ -142,7 +140,6 @@ class ToolsStore {
 		const tools: OpenAIToolDefinition[] = [
 			buildGetDatetimeToolDefinition(),
 			buildSandboxToolDefinition(!!settingsStore.config.symbolicMathEnabled),
-			// disabled by default, see searchChatsDefaultDisabledMigration
 			buildSearchChatsToolDefinition()
 		];
 		const readMedia = this.readMediaTool();
@@ -196,14 +193,6 @@ class ToolsStore {
 	/** Whether llama-server lists any tool, also one an extension lists in place of the core */
 	get hasServerTools(): boolean {
 		return this._serverTools.length > 0;
-	}
-
-	/**
-	 * Whether chats get tools: in a build with the agentic features every chat has the tools that
-	 * run in the browser, a plain one too, and the MCP servers' while Enable MCP is on.
-	 */
-	get isAvailable(): boolean {
-		return AGENTIC_ENABLED;
 	}
 
 	get isToolsEndpointUnreachable(): boolean {
@@ -473,6 +462,8 @@ class ToolsStore {
 		try {
 			const stored = localStorage.getItem(DISABLED_TOOL_CATEGORIES_LOCALSTORAGE_KEY);
 
+			// nothing chosen yet: every place starts on. The computer's tools are there only when
+			// llama-server runs with --agent, which is the one switch for them
 			if (stored) {
 				const parsed = JSON.parse(stored);
 
@@ -524,8 +515,8 @@ class ToolsStore {
 	resolveServerHome(): Promise<string | null> {
 		if (this._serverHome !== undefined) return Promise.resolve(this._serverHome);
 
-		// a plain chat never calls the server's tools
-		if (!agenticMode.enabled) return Promise.resolve(null);
+		// without the server's tools there is none to ask
+		if (!agenticMode.fromServer) return Promise.resolve(null);
 
 		// callers at the same time (a send, the pickers) share one request
 		this._serverHomeRequest ??= this.requestServerHome().finally(() => {
