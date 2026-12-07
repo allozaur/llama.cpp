@@ -44,6 +44,24 @@ interface Harness {
 
 An app can put another loop behind the same `Harness` interface. What sits above the loop is the same for every loop: the tools, and whatever an app wraps around `execute`, such as a permission prompt.
 
+## Permission check
+
+Whether a tool call can run without asking. `createPermissionCheck` settles what fixed rules can and asks a model about the rest, in a request of its own; the model that made the call never judges it.
+
+```ts
+import { createPermissionCheck, PermissionDecision } from "@ggml-org/llama-harness";
+
+const check = createPermissionCheck({ client });
+const verdict = await check({ args, name, readOnly }, { cwd, home, signal, userMessages });
+
+if (verdict.decision === PermissionDecision.ASK) showApproval(verdict.reason);
+```
+
+- **Rules first.** A tool that declares it only reads runs. A shell command made only of read-only programs runs (`ls`, `cat`, `rg`, `git status`, `find` without `-delete` or `-exec`, ...); `sudo`, `rm -r`, `git push`, a download piped into a shell and the like always ask. A file write inside the working directory runs, outside it or inside `.git` it asks.
+- **The model's check** sees what the user wrote, the working directory and the call, never tool results, since those are where injected instructions come from. It answers `ALLOW` or `ASK` with a reason. Turn reasoning off on its client: the answer is one line.
+- **It fails closed.** An error, a timeout (`timeoutMs`, 20 s by default) or an answer that is neither asks. Stopping the run through `signal` throws as usual.
+- **The prompt cache.** The check is a request of its own. llama-server runs several slots by default: the check takes an idle one and the conversation keeps its cached prompt, so the next turn reads only what is new. With a single slot (`--parallel 1`) the check's prompt replaces it, and the next turn reads the conversation again.
+
 ## Traces
 
 A run's steps also read as an agent trace: what each tool call did, in plain words. That part is headless too, so any app on the harness can show the same lines.

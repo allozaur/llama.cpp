@@ -20,6 +20,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./permission-check": {
+      "types": "./dist/permission-check.d.ts",
+      "default": "./dist/permission-check.js"
+    },
     "./trace": {
       "types": "./dist/trace/index.d.ts",
       "default": "./dist/trace/index.js"
