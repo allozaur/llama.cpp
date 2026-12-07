@@ -288,20 +288,9 @@ export class ConversationPreferences {
 	}
 
 	async toggleCategory(source: ToolSource): Promise<void> {
-		const conv: DatabaseConversation | null = this.host.activeConversation;
-
-		if (!conv) {
-			toolsStore.toggleCategory(source);
-
-			return;
-		}
-
-		const next = buildDisabledToolCategories(conv);
-
-		if (next.has(source)) next.delete(source);
-		else next.add(source);
-
-		await this.persistDisabledToolCategories(next);
+		await this.toggleDisabled('disabledToolCategories', source, () =>
+			toolsStore.toggleCategory(source)
+		);
 	}
 
 	async toggleGroup(group: ToolGroup): Promise<void> {
@@ -317,43 +306,32 @@ export class ConversationPreferences {
 	}
 
 	async toggleTool(key: string): Promise<void> {
-		const conv: DatabaseConversation | null = this.host.activeConversation;
+		await this.toggleDisabled('disabledTools', key, () => toolsStore.toggleTool(key));
+	}
+
+	/** Flips a value in the conversation's disabled list, or in the global defaults without a conversation. */
+	private async toggleDisabled(
+		field: 'disabledTools' | 'disabledToolCategories',
+		value: string,
+		toggleGlobal: () => void
+	): Promise<void> {
+		const conv = this.host.activeConversation;
 
 		if (!conv) {
-			toolsStore.toggleTool(key);
+			toggleGlobal();
 
 			return;
 		}
 
-		const next = buildDisabledTools(conv);
+		const next = new Set<string>(conv[field] ?? []);
 
-		if (next.has(key)) next.delete(key);
-		else next.add(key);
+		if (next.has(value)) next.delete(value);
+		else next.add(value);
 
-		await this.persistDisabledTools(next);
-	}
+		const updates = { [field]: next.size ? [...next] : undefined } as Partial<DatabaseConversation>;
 
-	private async persistDisabledToolCategories(disabled: Set<ToolSource>): Promise<void> {
-		const conv = this.host.activeConversation;
+		this.host.applyConversationUpdate(conv.id, updates);
 
-		if (!conv) return;
-
-		const disabledToolCategories = disabled.size ? [...disabled] : undefined;
-
-		this.host.applyConversationUpdate(conv.id, { disabledToolCategories });
-
-		await DatabaseService.updateConversation(conv.id, { disabledToolCategories });
-	}
-
-	private async persistDisabledTools(disabled: Set<string>): Promise<void> {
-		const conv = this.host.activeConversation;
-
-		if (!conv) return;
-
-		const disabledTools = disabled.size ? [...disabled] : undefined;
-
-		this.host.applyConversationUpdate(conv.id, { disabledTools });
-
-		await DatabaseService.updateConversation(conv.id, { disabledTools });
+		await DatabaseService.updateConversation(conv.id, updates);
 	}
 }
