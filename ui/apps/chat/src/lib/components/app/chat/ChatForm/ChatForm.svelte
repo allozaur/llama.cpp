@@ -68,7 +68,9 @@
 		type ComposerPicker,
 		extensions,
 		type PromptEntry,
-		type PromptSource
+		type PromptSource,
+		type SkillEntry,
+		type SkillSource
 	} from '#lib/extensions/index.ts';
 	import { useChatFormExpansion } from '#lib/hooks/use-chat-form-expansion.svelte.ts';
 	import { useChatFormPickers } from '#lib/hooks/use-chat-form-pickers.svelte.ts';
@@ -1006,6 +1008,16 @@
 		queueMicrotask(() => inputRef?.focus());
 	}
 
+	// the + menu's Use skill opens the picker `/skill` does
+	function handleSkillClick() {
+		pickers.openPicker(SKILLS_PICKER_ID);
+	}
+
+	// a phone picks the skill in the + sheet's own Skills page
+	function handleSkillSelect(source: SkillSource, entry: SkillEntry) {
+		void source.attach(entry, composer);
+	}
+
 	// A flow outside the chat, e.g. the models page returning to it, asks for the
 	// composer back. Focus on a frame of its own, once the route has settled.
 	$effect(() => {
@@ -1413,6 +1425,8 @@
 								? restoreFocusAfterModelSelector
 								: undefined}
 							onPromptUse={handlePromptUse}
+							onSkillClick={skillsStore.hasAvailableSources ? handleSkillClick : undefined}
+							onSkillSelect={skillsStore.hasAvailableSources ? handleSkillSelect : undefined}
 							{onStop}
 							onSystemModeExit={systemMode ? onSystemModeExit : undefined}
 							onSystemPromptClick={() =>

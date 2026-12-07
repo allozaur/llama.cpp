@@ -7,7 +7,7 @@
 		ChatFormPickerListItemSkeleton,
 		ChatFormPickerPopover
 	} from '#lib/components/app/chat/index.ts';
-	import { SKILL_SEARCH_MIN_ITEMS } from '#lib/constants/index.ts';
+	import { SKILL_ICON, SKILL_SEARCH_MIN_ITEMS } from '#lib/constants/index.ts';
 	import type { ComposerPickerProps } from '#lib/extensions/index.ts';
 	import { usePickerNavigation } from '#lib/hooks/use-picker-navigation.svelte.ts';
 	import { SkillToolsService, type SourcedSkill } from '#lib/services/skill-tools.service.ts';
@@ -23,6 +23,7 @@
 	let skills = $state.raw<SourcedSkill[]>([]);
 	let isLoading = $state(false);
 	let searchQuery = $state('');
+	let searchInputRef = $state<HTMLInputElement | null>(null);
 
 	let items = $derived.by(() => {
 		const search = searchQuery.trim().toLowerCase();
@@ -63,6 +64,12 @@
 		if (nav.hoveredIndex >= items.length) nav.reset(0);
 	});
 
+	// typing searches the skills, however the picker opened, once there are enough for a search
+	// field; HTML `autofocus` is unreliable on an element shown later
+	$effect(() => {
+		if (isOpen && searchInputRef) setTimeout(() => searchInputRef?.focus());
+	});
+
 	async function load() {
 		isLoading = true;
 		// in the order of the sources; one that fails to list leaves the others' skills
@@ -72,6 +79,7 @@
 
 	function pick({ entry, source }: SourcedSkill) {
 		onClose();
+		composer.focusInput();
 		void source.attach(entry, composer);
 	}
 
@@ -88,6 +96,7 @@
 	srLabel="Open skill picker"
 >
 	<ChatFormPickerList
+		bind:inputRef={searchInputRef}
 		bind:searchQuery
 		emptyMessage={skills.length === 0 ? 'No skills available' : 'No matching skill'}
 		{isLoading}
@@ -99,29 +108,31 @@
 		showSearchInput={skills.length >= SKILL_SEARCH_MIN_ITEMS}
 	>
 		{#snippet item(skill, index, isSelected)}
+			<!-- one line a skill: its name, what it is for, and where it comes from -->
 			<ChatFormPickerListItem
+				class="items-center"
 				dataIndex={index}
 				{isSelected}
 				onclick={() => pick(skill)}
 				onhover={() => nav.setHover(index)}
 			>
-				<div class="min-w-0 flex-1">
-					<ChatFormPickerPromptOrigin class="mb-0.5" entry={skill.entry} source={skill.source} />
+				<SKILL_ICON class="size-icon-md shrink-0 text-muted-foreground" />
 
-					<div class="flex items-center gap-2">
-						<span class="truncate font-medium">{skill.entry.name}</span>
+				<span class="max-w-1/3 shrink-0 truncate font-medium">{skill.entry.name}</span>
 
-						{#if skill.entry.isUnverified}
-							<Badge variant="secondary">Cannot be verified</Badge>
-						{/if}
-					</div>
+				{#if skill.entry.isUnverified}
+					<Badge class="shrink-0" variant="secondary">Cannot be verified</Badge>
+				{/if}
 
-					{#if skill.entry.description}
-						<p class="mt-0.5 truncate text-body-sm text-muted-foreground">
-							{skill.entry.description}
-						</p>
-					{/if}
-				</div>
+				<span class="min-w-0 flex-1 truncate text-body-sm text-muted-foreground">
+					{skill.entry.description}
+				</span>
+
+				<ChatFormPickerPromptOrigin
+					class="max-w-1/4 shrink-0"
+					entry={skill.entry}
+					source={skill.source}
+				/>
 			</ChatFormPickerListItem>
 		{/snippet}
 
