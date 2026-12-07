@@ -12,7 +12,7 @@
 		ICON_CLASS_DEFAULT
 	} from '#lib/constants/index.ts';
 	import { getChatFormActionsContext } from '#lib/contexts/index.ts';
-	import { AttachmentAction } from '#lib/enums/index.ts';
+	import { AttachmentAction, ToolSource } from '#lib/enums/index.ts';
 	import { useAttachmentMenu } from '#lib/hooks/use-attachment-menu.svelte.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
 	import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
@@ -28,7 +28,9 @@
 	const toolsPanel = useToolsPanel();
 
 	// MCP servers in the menu: the Enable MCP setting, on by default
-	const mcpServersEnabled = $derived(agenticMode.enabled && toolsStore.areMcpServersEnabled);
+	const mcpServersEnabled = $derived(
+		agenticMode.enabled && toolsStore.isSourceEnabled(ToolSource.MCP)
+	);
 
 	let dropdownOpen = $state(false);
 	// The system message action moves focus to the message editor, so the menu

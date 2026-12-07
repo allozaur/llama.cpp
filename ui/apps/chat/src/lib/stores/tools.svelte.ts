@@ -1,25 +1,20 @@
 /**
  * toolsStore - Tool registry and enablement
  *
- * Owns the server tool listing (with working-directory resolution), built-in
- * browser tools, the tools extensions provide and per-tool enablement,
- * exposed as a unified tool set for the LLM and the tools UI. Consumed by
- * the agentic loop and the chat flows.
+ * Owns llama-server's tool listing (with working-directory resolution) and
+ * per-tool enablement, and gathers the tools every provider of the `tools`
+ * extension point offers into one tool set for the LLM and the tools UI.
+ * Llama Chat's own tools come through that point too, so the store knows no
+ * provider by name. Consumed by the agentic loop and the chat flows.
  */
 
 import { AGENTIC_ENABLED } from '#lib/constants/app.constants.ts';
 import {
-	buildBrowserInfoToolDefinition,
-	buildGetDatetimeToolDefinition,
-	buildReadMediaToolDefinition,
-	buildSearchChatsToolDefinition,
 	DISABLED_TOOL_CATEGORIES_LOCALSTORAGE_KEY,
 	DISABLED_TOOL_KEYS_LOCALSTORAGE_KEY,
 	HOME_TILDE,
 	HTTP_STATUS,
-	SETTINGS_KEYS,
-	TOOL_GROUP_LABELS,
-	TOOL_SERVER_LABELS
+	TOOL_GROUP_LABELS
 } from '#lib/constants/index.ts';
 import { BuiltInTool, GlobSearchType, ServerToolType, ToolSource } from '#lib/enums/index.ts';
 import {
@@ -29,16 +24,13 @@ import {
 } from '#lib/extensions/index.ts';
 import { ToolsService } from '#lib/services/tools.service.ts';
 import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
-// direct imports between stores, not via the barrel, to avoid circular deps
-import { modelsStore } from '#lib/stores/models/index.svelte.ts';
-import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
 import type {
 	OpenAIToolDefinition,
 	ServerToolInfo,
 	ToolEntry,
 	ToolGroup
 } from '#lib/types/index.ts';
-import { ApiError, buildSandboxToolDefinition } from '#lib/utils/index.ts';
+import { ApiError } from '#lib/utils/index.ts';
 import { browser } from '$app/env';
 import type { Component } from 'svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
@@ -78,29 +70,8 @@ class ToolsStore {
 			seen.add(entry.key);
 			entries.push(entry);
 		};
-		const mcpServersEnabled = this.areMcpServersEnabled;
 
-		for (const def of this.serverTools) {
-			const name = def.function.name;
-
-			push({
-				definition: def,
-				key: this.getToolKey(ToolSource.SERVER, name),
-				source: ToolSource.SERVER
-			});
-		}
-
-		for (const def of this.browserTools) {
-			const name = def.function.name;
-
-			push({
-				definition: def,
-				key: this.getToolKey(ToolSource.BROWSER, name),
-				source: ToolSource.BROWSER
-			});
-		}
-
-		for (const provider of mcpServersEnabled ? this.providers : []) {
+		for (const provider of this.enabledProviders) {
 			for (const { definition, groupId, groupLabel } of provider.entries()) {
 				const name = definition.function.name;
 
@@ -114,68 +85,7 @@ class ToolsStore {
 			}
 		}
 
-		for (const def of mcpServersEnabled ? this.customTools : []) {
-			const name = def.function.name;
-
-			push({
-				definition: def,
-				key: this.getToolKey(ToolSource.CUSTOM, name),
-				source: ToolSource.CUSTOM
-			});
-		}
-
 		return entries;
-	}
-
-	/**
-	 * The Enable MCP setting, always on while llama-server runs MCP servers: the server chose
-	 * them. Switched off, a chat has no MCP server's tools and no custom tools; the Computer and
-	 * the tools that run in the browser stay.
-	 */
-	get areMcpServersEnabled(): boolean {
-		return this.serverRunsMcp || settingsStore.config[SETTINGS_KEYS.ENABLE_MCP] !== false;
-	}
-
-	get browserTools(): OpenAIToolDefinition[] {
-		const tools: OpenAIToolDefinition[] = [
-			buildGetDatetimeToolDefinition(),
-			buildSandboxToolDefinition(!!settingsStore.config.symbolicMathEnabled),
-			buildSearchChatsToolDefinition()
-		];
-		const readMedia = this.readMediaTool();
-
-		if (readMedia) tools.push(readMedia);
-
-		// provide browser's get_info tool if server doesn't provide one
-		if (!this.hasServerTool(BuiltInTool.SERVER_GET_INFO)) {
-			tools.push(buildBrowserInfoToolDefinition());
-		}
-
-		return tools;
-	}
-
-	get customTools(): OpenAIToolDefinition[] {
-		const raw = settingsStore.config.customJson;
-
-		if (!raw || typeof raw !== 'string') return [];
-
-		try {
-			const parsed = JSON.parse(raw);
-
-			if (!Array.isArray(parsed)) return [];
-
-			return parsed.filter(
-				(t: unknown): t is OpenAIToolDefinition =>
-					typeof t === 'object' &&
-					t !== null &&
-					'type' in t &&
-					(t as OpenAIToolDefinition).type === 'function' &&
-					'function' in t &&
-					typeof (t as OpenAIToolDefinition).function?.name === 'string'
-			);
-		} catch {
-			return [];
-		}
 	}
 
 	get disabledToolCategories(): ReadonlySet<ToolSource> {
@@ -203,18 +113,18 @@ class ToolsStore {
 		return this._loading;
 	}
 
-	/** The tool providers of the active extensions. */
+	/** The tool providers of the active extensions, Llama Chat's own first. */
 	get providers(): ToolProvider[] {
 		return extensions.contributions('tools');
 	}
 
-	get serverHome(): string | null {
-		return this._serverHome ?? null;
+	/** The providers switched on: the ones whose tools are offered. */
+	private get enabledProviders(): ToolProvider[] {
+		return this.providers.filter((provider) => provider.enabled?.() ?? true);
 	}
 
-	/** llama-server runs MCP servers of its own, from its `--mcp-servers-config`. */
-	get serverRunsMcp(): boolean {
-		return this._serverToolInfos.some((info) => info.type === ServerToolType.MCP);
+	get serverHome(): string | null {
+		return this._serverHome ?? null;
 	}
 
 	/**
@@ -302,8 +212,8 @@ class ToolsStore {
 	 * Enabled tool definitions for sending to the LLM. Callers pass an
 	 * explicit policy (the active conversation's, resolved with global
 	 * defaults when absent); without arguments the store defaults apply.
-	 * The order is server, browser/sandbox, extension tools, custom JSON.
-	 * The API identifies tools by name, so a name is sent at most once.
+	 * The order is the providers'. The API identifies tools by name, so a
+	 * name is sent at most once.
 	 */
 	getEnabledToolsForLLM(
 		disabledTools: ReadonlySet<string> = this._disabledTools,
@@ -328,14 +238,9 @@ class ToolsStore {
 			result.push(def);
 		};
 
-		for (const def of this.serverTools) take(def);
-		for (const def of this.browserTools) take(def);
-
-		for (const provider of this.providers) {
+		for (const provider of this.enabledProviders) {
 			for (const entry of provider.entries()) take(entry.definition);
 		}
-
-		for (const def of this.customTools) take(def);
 
 		return result;
 	}
@@ -395,15 +300,7 @@ class ToolsStore {
 
 		if (!entry) return '';
 
-		if (entry.serverName) return entry.serverName;
-
-		if (entry.source === ToolSource.SERVER) return TOOL_SERVER_LABELS[ToolSource.SERVER];
-
-		if (entry.source === ToolSource.CUSTOM) return TOOL_SERVER_LABELS[ToolSource.CUSTOM];
-
-		if (entry.source === ToolSource.BROWSER) return TOOL_SERVER_LABELS[ToolSource.BROWSER];
-
-		return '';
+		return entry.serverName || this.providerFor(entry.source)?.label || '';
 	}
 
 	/** Determine the source of a tool by its name */
@@ -482,6 +379,11 @@ class ToolsStore {
 		this.fetchServerTools();
 	}
 
+	/** Whether a source's provider is there and switched on, e.g. MCP under Enable MCP. */
+	isSourceEnabled(source: ToolSource): boolean {
+		return this.enabledProviders.some((provider) => provider.source === source);
+	}
+
 	isCategoryEnabled(source: ToolSource): boolean {
 		return !this._disabledToolCategories.has(source);
 	}
@@ -524,6 +426,11 @@ class ToolsStore {
 		});
 
 		return this._serverHomeRequest;
+	}
+
+	/** Whether llama-server lists tools of one `/tools` type, e.g. those of MCP servers it runs */
+	hasServerToolsOfType(type: ServerToolType): boolean {
+		return this._serverToolInfos.some((info) => info.type === type);
 	}
 
 	/** llama-server's tools of one `/tools` type, for the provider that takes them over */
@@ -622,29 +529,9 @@ class ToolsStore {
 		}
 	}
 
-	private providerFor(source: ToolSource): ToolProvider | undefined {
+	/** The provider of a source, the one that lists and runs its tools */
+	providerFor(source: ToolSource): ToolProvider | undefined {
 		return this.providers.find((provider) => provider.source === source);
-	}
-
-	/**
-	 * `read_media` runs in the browser on top of the server's `read_file`, so it
-	 * exists only when that tool is served and the active model can perceive the
-	 * bytes. The server cannot make this call - it does not know which model the
-	 * conversation uses.
-	 */
-	private readMediaTool(): OpenAIToolDefinition | null {
-		if (!this.hasServerTool(BuiltInTool.SERVER_READ_FILE)) return null;
-
-		const model = modelsStore.selectedModelName ?? modelsStore.models[0]?.model ?? '';
-
-		if (!model) return null;
-
-		const vision = modelsStore.props.modelSupportsVision(model);
-		const audio = modelsStore.props.modelSupportsAudio(model);
-
-		if (!vision && !audio) return null;
-
-		return buildReadMediaToolDefinition(vision, audio);
 	}
 
 	private async requestServerHome(): Promise<string | null> {

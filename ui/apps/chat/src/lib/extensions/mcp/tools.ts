@@ -214,6 +214,9 @@ export function enableAllToolsForServer(serverId: string): void {
 	]);
 }
 
+/** What the MCP servers' tools are called. */
+const MCP_TOOLS_LABEL = 'MCP Tools';
+
 const toolProvider: ToolProvider = {
 	// none added, none switched on, or the ones on still without tools (connecting, failed, or
 	// offering none)
@@ -225,7 +228,7 @@ const toolProvider: ToolProvider = {
 					? 'Your MCP servers are on but have no'
 					: 'Enable an MCP server to access',
 		sentence: 'To see MCP tools, add or enable an MCP server.',
-		toolsLabel: 'MCP Tools'
+		toolsLabel: MCP_TOOLS_LABEL
 	}),
 	async enableGroup(serverId) {
 		const server = mcpStore.getServerById(serverId);
@@ -238,7 +241,8 @@ const toolProvider: ToolProvider = {
 		enableAllToolsForServer(serverId);
 	},
 	entries: listTools,
-	async execute(call, signal) {
+	enabled: () => mcpStore.isFeatureEnabled,
+	async execute(call, { signal }) {
 		if (isLlamaServerMcpTool(call.name)) {
 			return executeLlamaServerMcpTool(call.name, call.arguments, signal);
 		}
@@ -254,6 +258,7 @@ const toolProvider: ToolProvider = {
 	groupIcon: (serverId) => mcpStore.getServerFavicon(serverId),
 	groupIdentity: McpToolGroupIdentity,
 	isConfigured: () => mcpStore.hasEnabledServers() || llamaServerMcpServers().length > 0,
+	label: MCP_TOOLS_LABEL,
 	offGroups: () =>
 		mcpStore.isFeatureEnabled
 			? mcpStore

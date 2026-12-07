@@ -43,7 +43,7 @@
 		settingsChatSections,
 		SHEET_FULL_HEIGHT_CLASS
 	} from '#lib/constants/index.ts';
-	import { SettingsSheetPage } from '#lib/enums/index.ts';
+	import { SettingsSheetPage, ToolSource } from '#lib/enums/index.ts';
 	import { SettingsFieldType } from '#lib/enums/settings.enums.ts';
 	import { ColorMode } from '#lib/enums/ui.enums.ts';
 	import { useSettingsForm } from '#lib/hooks/use-settings-form.svelte.ts';
@@ -93,9 +93,11 @@
 	// MCP servers, on a server that runs agents while Enable MCP is on, beside that switch, and
 	// the data in a group of its own
 	const mcpSections = $derived(
-		settingsChatSections(agenticMode.fromServer, toolsStore.areMcpServersEnabled, false).filter(
-			(entry) => entry.slug === SETTINGS_SECTION_SLUGS.EXTENSIONS
-		)
+		settingsChatSections(
+			agenticMode.fromServer,
+			toolsStore.isSourceEnabled(ToolSource.MCP),
+			false
+		).filter((entry) => entry.slug === SETTINGS_SECTION_SLUGS.EXTENSIONS)
 	);
 	const dataSections = SETTINGS_CHAT_SECTIONS.filter(
 		(entry) => entry.slug === SETTINGS_SECTION_SLUGS.IMPORT_EXPORT

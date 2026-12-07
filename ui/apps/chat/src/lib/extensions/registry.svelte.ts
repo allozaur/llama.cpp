@@ -53,10 +53,16 @@ class ExtensionRegistry {
 		await Promise.all(this.manifests.map((manifest) => this.activate(manifest.id)));
 	}
 
-	/** What the active extensions contribute to a point, in activation order. Reactive. */
+	/**
+	 * What the active extensions contribute to a point, in the order they were registered, which
+	 * activating them all at once does not keep. Reactive.
+	 */
 	contributions<P extends ExtensionPoint>(point: P): ExtensionPoints[P][] {
+		const order = (owner: string) => this.manifests.findIndex((m) => m.id === owner);
+
 		return this._contributions
 			.filter((contribution) => contribution.point === point)
+			.sort((a, b) => order(a.owner) - order(b.owner))
 			.map((contribution) => contribution.value as ExtensionPoints[P]);
 	}
 

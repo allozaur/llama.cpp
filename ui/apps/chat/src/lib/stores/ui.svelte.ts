@@ -15,7 +15,7 @@ import {
 	SIDEBAR_SECTION_ORDER_LOCALSTORAGE_KEY,
 	SIDEBAR_WIDTH_LOCALSTORAGE_KEY
 } from '#lib/constants/index.ts';
-import { SidebarAction } from '#lib/enums/index.ts';
+import { SidebarAction, ToolSource } from '#lib/enums/index.ts';
 import { agenticMode } from '#lib/stores/agentic-mode.svelte.ts';
 import { deviceStore } from '#lib/stores/device.svelte.ts';
 import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
@@ -212,7 +212,7 @@ class UiStore {
 
 		// the MCP servers wait behind Enable MCP, on a server that runs agents
 		if (action === SidebarAction.MCP_SERVERS)
-			return agenticMode.fromServer && toolsStore.areMcpServersEnabled;
+			return agenticMode.fromServer && toolsStore.isSourceEnabled(ToolSource.MCP);
 
 		return true;
 	}

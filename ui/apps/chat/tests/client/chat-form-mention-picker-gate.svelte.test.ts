@@ -9,8 +9,9 @@ import { BuiltInTool } from '#lib/enums/index.ts';
 import { toolsStore } from '#lib/stores/tools.svelte.ts';
 import type { OpenAIToolDefinition } from '#lib/types/index.ts';
 import { tick } from 'svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
+import { activateBuiltInTools } from '../helpers/built-in-tools';
 
 const FILE_SEARCH_DEF: OpenAIToolDefinition = {
 	function: { description: '', name: BuiltInTool.SERVER_FILE_GLOB_SEARCH, parameters: {} },
@@ -23,6 +24,8 @@ const FILE_SEARCH_KEY = `server:${BuiltInTool.SERVER_FILE_GLOB_SEARCH}`;
 function setServerTools(defs: OpenAIToolDefinition[]) {
 	(toolsStore as unknown as { _serverTools: OpenAIToolDefinition[] })._serverTools = defs;
 }
+
+beforeEach(() => activateBuiltInTools());
 
 function renderPicker() {
 	return render(ChatFormPickerMention, {

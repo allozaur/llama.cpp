@@ -21,7 +21,13 @@ import {
 	MCP_RECONNECT,
 	MCP_SERVER_ID_PREFIX
 } from '#lib/constants/index.ts';
-import { ColorMode, HealthCheckStatus, MCPConnectionPhase, MCPRefType } from '#lib/enums/index.ts';
+import {
+	ColorMode,
+	HealthCheckStatus,
+	MCPConnectionPhase,
+	MCPRefType,
+	ServerToolType
+} from '#lib/enums/index.ts';
 import { serverStore } from '#lib/stores/llama-server.svelte.ts';
 import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
 import { toolsStore } from '#lib/stores/tools.svelte.ts';
@@ -97,9 +103,18 @@ class MCPStore implements McpHealthHost {
 		);
 	}
 
-	/** Whether MCP servers are in use, as the tools store decides; while not, none is connected. */
+	/**
+	 * Whether MCP servers are in use: the Enable MCP setting, always on while llama-server runs
+	 * MCP servers, since the server chose them. While not, none is connected and a chat has no
+	 * MCP server's tools.
+	 */
 	get isFeatureEnabled(): boolean {
-		return toolsStore.areMcpServersEnabled;
+		return this.serverRunsMcp || settingsStore.config[SETTINGS_KEYS.ENABLE_MCP] !== false;
+	}
+
+	/** llama-server runs MCP servers of its own, from its `--mcp-servers-config`. */
+	get serverRunsMcp(): boolean {
+		return toolsStore.hasServerToolsOfType(ServerToolType.MCP);
 	}
 
 	get isInitialized(): boolean {
@@ -1104,7 +1119,7 @@ class MCPStore implements McpHealthHost {
 	 * Builds MCP client configuration from settings.
 	 */
 	private buildMcpClientConfig(cfg: SettingsConfigType): MCPClientConfig | undefined {
-		if (cfg[SETTINGS_KEYS.ENABLE_MCP] === false && !toolsStore.serverRunsMcp) return undefined;
+		if (cfg[SETTINGS_KEYS.ENABLE_MCP] === false && !this.serverRunsMcp) return undefined;
 
 		const rawServers = parseMcpServerSettings(cfg.mcpServers);
 

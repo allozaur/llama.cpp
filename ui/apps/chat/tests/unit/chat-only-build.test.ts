@@ -83,6 +83,9 @@ describe('agentic mode', { timeout: 30_000 }, () => {
 		const { agenticMode } = await import('#lib/stores/agentic-mode.svelte.ts');
 		const { ToolSource } = await import('#lib/enums/index.ts');
 		const { toolsStore } = await import('#lib/stores/tools.svelte.ts');
+		const { activateBuiltInTools } = await import('../helpers/built-in-tools');
+
+		await activateBuiltInTools();
 
 		expect(agenticMode.enabled).toBe(true);
 		expect(agenticMode.fromServer).toBe(false);

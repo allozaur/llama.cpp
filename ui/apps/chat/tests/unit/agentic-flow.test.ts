@@ -35,6 +35,7 @@ import type { AgenticFlowCallbacks } from '#lib/types/agentic.js';
 import type { ApiChatMessageData } from '#lib/types/api.js';
 import type { ChatMessageTimings } from '#lib/types/chat.js';
 import type { DatabaseMessage } from '#lib/types/database.js';
+import { activateBuiltInTools, BUILT_IN_TOOLS_ID } from '../helpers/built-in-tools';
 
 const CONV_ID = 'conv-1';
 const USER_MESSAGES: ApiChatMessageData[] = [{ content: 'hi', role: MessageRole.USER }];
@@ -158,8 +159,9 @@ function runFlow(callbacks: AgenticFlowCallbacks, signal?: AbortSignal) {
 	});
 }
 
-beforeEach(() => {
+beforeEach(async () => {
 	vi.restoreAllMocks();
+	await activateBuiltInTools();
 	capImage = async (url) => url;
 	agenticStore.clearSession(CONV_ID);
 	vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -594,7 +596,8 @@ describe('agentic flow with extensions', () => {
 		expect(await runFlow(callbacks, controller.signal)).toEqual({ handled: true });
 		expect(order).toEqual(['prepare', 'list', 'execute']);
 		expect(execute.mock.calls[0][0]).toEqual({ arguments: '{}', id: 'call_0', name: 'search' });
-		expect(execute.mock.calls[0][1]).toBeInstanceOf(AbortSignal);
+		expect(execute.mock.calls[0][1]).toMatchObject({ conversationId: CONV_ID });
+		expect(execute.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
 		expect(requests[1][2]).toMatchObject({ content: 'found it', role: 'tool' });
 		expect(named('onFlowComplete')[0][1]).toMatchObject({
 			agentic: { toolCalls: [{ name: 'search', success: true }] }
@@ -641,7 +644,8 @@ describe('agentic flow with extensions', () => {
 	});
 
 	it('is enabled by a configured provider alone', async () => {
-		vi.spyOn(toolsStore, 'browserTools', 'get').mockReturnValue([]);
+		// without Llama Chat's own tools, which are always configured
+		extensions.deactivate(BUILT_IN_TOOLS_ID);
 
 		const config = () => agenticStore.getConfig({ agenticMaxTurns: 5 } as never);
 
