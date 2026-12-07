@@ -21,7 +21,6 @@ import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
 import type { SettingsConfigType, SettingsExportType } from '#lib/types/index.ts';
 import { createMessageCountMap } from '#lib/utils/index.ts';
 import { goto } from '#lib/utils/navigation.ts';
-import { strFromU8 } from 'fflate';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { toast } from 'svelte-sonner';
 
@@ -59,7 +58,7 @@ async function readExports(file: File): Promise<DroppedExport[]> {
 	try {
 		const settings = ZIP_MAGIC.every((byte, index) => bytes[index] === byte)
 			? await ConversationTransferService.parseArchiveSettings(file)
-			: JSON.parse(strFromU8(bytes));
+			: JSON.parse(new TextDecoder().decode(bytes));
 
 		if (settings && typeof settings === 'object' && settings.config) {
 			exports.push({ data: settings as SettingsExportType, kind: 'settings' });
