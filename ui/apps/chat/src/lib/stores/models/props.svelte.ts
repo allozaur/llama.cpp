@@ -1,9 +1,9 @@
 /**
  * ModelPropsManager - Per-model props cache, modalities and thinking detection
  *
- * Owns the /props?model=<id> cache with TTL, the modality views over it,
- * and chat-template thinking detection. Created and owned by modelsStore;
- * the host owns the model lists that fetched modalities are mirrored onto.
+ * Owns the /props?model=<id> cache with TTL, the modality views computed from it
+ * on read, and chat-template thinking detection. Created and owned by modelsStore.
+ * Readers of the cache subscribe through `cacheVersion` here, so callers need not.
  *
  * **API Inconsistency Workaround:**
  * In MODEL mode, `/props` returns modalities for the single model.
@@ -33,8 +33,8 @@ import { SvelteMap } from 'svelte/reactivity';
  * structurally.
  */
 export interface ModelPropsHost {
-	/** Model rows the manager mirrors fetched modalities onto. */
-	models: ModelOption[];
+	/** Model rows, whose router listing is the modalities source until a model's props are cached. */
+	readonly models: ModelOption[];
 	readonly selectedModelName: string | null;
 	readonly loadedModelIds: string[];
 	isModelLoaded(modelId: string): boolean;
@@ -64,21 +64,7 @@ export class ModelPropsManager {
 	 *   triggering an async fetch if not yet cached
 	 */
 	get supportsThinking(): boolean {
-		if (!serverStore.isRouterMode) {
-			return detectThinkingSupport(serverStore.props?.chat_template ?? '');
-		}
-
-		const modelId = this.host.selectedModelName;
-
-		if (!modelId) return false;
-
-		if (!this.cache.get(modelId)) {
-			this.fetchModelProps(modelId);
-		}
-
-		const props = this.getModelProps(modelId);
-
-		return detectThinkingSupport(props?.chat_template ?? '');
+		return this.checkModelSupportsThinking(this.host.selectedModelName ?? '');
 	}
 
 	/** Map the router modalities, the only source available while a model is not loaded. */
@@ -108,41 +94,19 @@ export class ModelPropsManager {
 
 		if (!modelId) return false;
 
-		if (!this.cache.get(modelId)) {
-			this.fetchModelProps(modelId);
-		}
-
 		const props = this.getModelProps(modelId);
+
+		if (!props) void this.fetchModelProps(modelId);
 
 		return detectThinkingSupport(props?.chat_template ?? '');
 	}
 
 	constructor(private host: ModelPropsHost) {}
 
-	/** Fetch modalities for all loaded models from /props endpoint. */
+	/** Fetch props, and so modalities, for all loaded models from /props endpoint. */
 	async fetchModalitiesForLoadedModels(): Promise<void> {
-		const loadedModelIds = this.host.loadedModelIds;
-
-		if (loadedModelIds.length === 0) return;
-
-		const propsPromises = loadedModelIds.map((modelId) => this.fetchModelProps(modelId));
-
 		try {
-			const results = await Promise.all(propsPromises);
-
-			this.host.models = this.host.models.map((model) => {
-				const modelIndex = loadedModelIds.indexOf(model.model);
-
-				if (modelIndex === -1) return model;
-
-				const props = results[modelIndex];
-
-				if (!props?.modalities) return model;
-
-				return { ...model, modalities: this.buildModalities(props.modalities) };
-			});
-
-			this.cacheVersion++;
+			await Promise.all(this.host.loadedModelIds.map((modelId) => this.fetchModelProps(modelId)));
 		} catch (error) {
 			console.warn('Failed to fetch modalities for loaded models:', error);
 		}
@@ -197,24 +161,21 @@ export class ModelPropsManager {
 		return typeof nCtx === 'number' ? nCtx : null;
 	}
 
+	/** Props cache first, the router listing while the model has none; reactive to cache writes. */
 	getModelModalities(modelId: string): ModelModalities | null {
 		if (!serverStore.isRouterMode && serverStore.props?.modalities) {
 			return this.buildModalities(serverStore.props.modalities);
 		}
 
-		const model = this.host.models.find((m) => m.model === modelId || m.id === modelId);
-
-		if (model?.modalities) {
-			return model.modalities;
-		}
-
-		const props = this.cache.get(modelId);
+		const props = this.getModelProps(modelId);
 
 		if (props?.modalities) {
 			return this.buildModalities(props.modalities);
 		}
 
-		return null;
+		const model = this.host.models.find((m) => m.model === modelId || m.id === modelId);
+
+		return model?.modalities ?? null;
 	}
 
 	getModelModalitiesArray(modelId: string): ModelModality[] {
@@ -234,6 +195,9 @@ export class ModelPropsManager {
 	}
 
 	getModelProps(modelId: string): ApiLlamaCppServerProps | null {
+		// the cache itself is not reactive: reading the version subscribes the caller to its writes
+		void this.cacheVersion;
+
 		return this.cache.get(modelId);
 	}
 
@@ -248,11 +212,9 @@ export class ModelPropsManager {
 		if (serverStore.isRouterMode) {
 			if (!modelId) return [];
 
-			if (!this.cache.get(modelId)) {
-				this.fetchModelProps(modelId);
-			}
-
 			props = this.getModelProps(modelId);
+
+			if (!props) void this.fetchModelProps(modelId);
 		}
 
 		const levels: string[] = props?.chat_template_caps?.reasoning_effort_levels ?? [];
@@ -295,22 +257,9 @@ export class ModelPropsManager {
 			: ReasoningEffort.DEFAULT;
 	}
 
-	/**
-	 * Update modalities for a specific model.
-	 * Called when a model is loaded or when we need fresh modality data.
-	 */
+	/** Refresh a model's props, and so modalities, once it is loaded. */
 	async updateModelModalities(modelId: string): Promise<void> {
-		const props = await this.fetchModelProps(modelId);
-
-		if (!props?.modalities) return;
-
-		this.host.models = this.host.models.map((model) =>
-			model.model === modelId
-				? { ...model, modalities: this.buildModalities(props.modalities!) }
-				: model
-		);
-
-		this.cacheVersion++;
+		await this.fetchModelProps(modelId);
 	}
 
 	private buildModalities(
