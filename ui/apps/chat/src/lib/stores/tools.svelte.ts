@@ -54,6 +54,8 @@ class ToolsStore {
 	// server tools that resolve their paths against the working directory,
 	// as declared by the server in its `/tools` listing
 	private cwdAwareTools = $state(new SvelteSet<string>());
+	// server tools that only read, declared with `permissions.write: false`
+	private readOnlyServerTools = $state(new SvelteSet<string>());
 
 	get allToolDefinitions(): OpenAIToolDefinition[] {
 		return this.allTools.map((t) => t.definition);
@@ -264,6 +266,9 @@ class ToolsStore {
 			this.cwdAwareTools = new SvelteSet(
 				toolInfos.filter((info) => info.uses_cwd).map((info) => info.tool)
 			);
+			this.readOnlyServerTools = new SvelteSet(
+				toolInfos.filter((info) => info.permissions?.write === false).map((info) => info.tool)
+			);
 		} catch (err) {
 			this._error = err instanceof Error ? err.message : String(err);
 
@@ -439,6 +444,11 @@ class ToolsStore {
 		}
 
 		return true;
+	}
+
+	/** Whether llama-server declares the tool as one that only reads. */
+	isReadOnlyServerTool(name: string): boolean {
+		return this.getToolSource(name) === ToolSource.SERVER && this.readOnlyServerTools.has(name);
 	}
 
 	isToolEnabled(key: string): boolean {

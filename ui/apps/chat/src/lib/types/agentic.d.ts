@@ -72,6 +72,8 @@ export type AgenticChatCompletionRequest = Omit<ApiChatCompletionRequest, 'messa
  * card can show what would run, not a same-named call sitting next to it.
  */
 export interface PendingPermissionRequest {
+	/** Why Auto asks for this call, when its check found it not safe to run on its own. */
+	reason?: string;
 	serverLabel: string;
 	toolCallId: string;
 	toolName: string;

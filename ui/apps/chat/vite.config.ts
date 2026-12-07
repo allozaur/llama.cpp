@@ -22,6 +22,10 @@ const LLAMA_HUGGINGFACE_ROOT = resolve(__dirname, '../../lib/huggingface');
 // the harness has no build step in the repo: the app compiles it from source
 const LLAMA_HARNESS_ENTRY = resolve(__dirname, '../../lib/harness/src/index.ts');
 const LLAMA_HARNESS_TRACE_ENTRY = resolve(__dirname, '../../lib/harness/src/trace/index.ts');
+const LLAMA_HARNESS_PERMISSION_CHECK_ENTRY = resolve(
+	__dirname,
+	'../../lib/harness/src/permission-check.ts'
+);
 // what a chat-only build (VITE_PUBLIC_AGENTIC=false) gets in place of the harness: its trace phrasing, no loop
 const LLAMA_HARNESS_CHAT_ONLY_ENTRY = resolve(
 	__dirname,
@@ -135,6 +139,10 @@ export default defineConfig(({ command, mode }) => {
 					replacement: resolve(LLAMA_HUGGINGFACE_ROOT, 'src/index.ts')
 				},
 				{ find: /^@ggml-org\/llama-harness\/trace$/, replacement: LLAMA_HARNESS_TRACE_ENTRY },
+				{
+					find: /^@ggml-org\/llama-harness\/permission-check$/,
+					replacement: LLAMA_HARNESS_PERMISSION_CHECK_ENTRY
+				},
 				{
 					find: /^@ggml-org\/llama-harness$/,
 					replacement:

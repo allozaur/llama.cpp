@@ -395,6 +395,7 @@
 		<ChatMessageActionCardPermissionRequest
 			command={pendingCommand}
 			onDecision={handlePermission}
+			reason={visiblePermission.reason}
 			serverLabel={visiblePermission.serverLabel}
 			toolName={visiblePermission.toolName}
 		/>

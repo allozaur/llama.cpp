@@ -7,7 +7,8 @@
  * resolvePermission/resolveContinue. Owned by agenticStore, no host coupling.
  */
 
-import { ToolPermissionDecision } from '#lib/enums/index.ts';
+import { PermissionDecision, type PermissionVerdict } from '@ggml-org/llama-harness';
+import { ToolPermissionDecision, ToolPermissionMode } from '#lib/enums/index.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
 import { permissionsStore } from '#lib/stores/permissions.svelte.ts';
@@ -129,28 +130,45 @@ export class AgenticGates {
 		});
 	}
 
+	/**
+	 * Settle whether a call runs. In Auto, a call the user has not always
+	 * allowed goes through `check` first: what it finds safe runs, the rest asks
+	 * with its reason.
+	 */
 	async requestPermission(
 		conversationId: string,
 		toolName: string,
 		serverLabel: string,
 		toolCallId: string,
-		signal?: AbortSignal
+		signal?: AbortSignal,
+		check?: () => Promise<PermissionVerdict>
 	): Promise<ToolPermissionDecision> {
 		const permissionKey = toolsStore.getPermissionKey(toolName);
 		// the run's own conversation decides, not the one on screen: a run goes on in the background
 		const conversation =
 			conversationsStore.conversations.find((c) => c.id === conversationId) ?? null;
+		const mode = conversationsStore.preferences.permissionMode(conversation);
 
-		if (
-			permissionsStore.runsWithoutAsking(
-				permissionKey,
-				conversationsStore.preferences.permissionMode(conversation)
-			)
-		) {
+		if (permissionsStore.runsWithoutAsking(permissionKey, mode)) {
 			return ToolPermissionDecision.ONCE;
 		}
 
-		this.pendingPermissions.set(conversationId, { serverLabel, toolCallId, toolName });
+		let reason: string | undefined;
+
+		if (mode === ToolPermissionMode.AUTO && check) {
+			try {
+				const verdict = await check();
+
+				if (verdict.decision === PermissionDecision.ALLOW) return ToolPermissionDecision.ONCE;
+
+				reason = verdict.reason;
+			} catch {
+				// the check fails closed on its own, so this is a stopped run or a call it could not read
+				if (signal?.aborted) return ToolPermissionDecision.DENY;
+			}
+		}
+
+		this.pendingPermissions.set(conversationId, { reason, serverLabel, toolCallId, toolName });
 
 		return new Promise<ToolPermissionDecision>((resolve) => {
 			if (signal?.aborted) {
