@@ -10,6 +10,7 @@
 
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { serverStore } from '#lib/stores/llama-server.svelte.ts';
+import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
 import { modelsStore } from '#lib/stores/models/index.svelte.ts';
 import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
 import type {
@@ -31,16 +32,15 @@ interface ProcessingTimingData {
 }
 
 export class ChatProcessingStore {
-	private _activeConversationId = $state<string | null>(null);
 	private states = new SvelteMap<string, ApiProcessingState>();
 
 	/** Processing state of the conversation currently shown in the UI. */
 	activeState = $derived(
-		this._activeConversationId ? (this.states.get(this._activeConversationId) ?? null) : null
+		this.activeConversationId ? (this.states.get(this.activeConversationId) ?? null) : null
 	);
 
 	get activeConversationId(): string | null {
-		return this._activeConversationId;
+		return conversationsStore.activeConversation?.id ?? null;
 	}
 
 	/**
@@ -102,10 +102,6 @@ export class ChatProcessingStore {
 		);
 	}
 
-	setActiveConversation(conversationId: string | null): void {
-		this._activeConversationId = conversationId;
-	}
-
 	/** Passing null clears the state for the conversation. */
 	setState(conversationId: string, state: ApiProcessingState | null): void {
 		if (state === null) this.states.delete(conversationId);
@@ -113,7 +109,7 @@ export class ChatProcessingStore {
 	}
 
 	updateFromTimings(timingData: ProcessingTimingData, conversationId?: string): void {
-		const targetId = conversationId || this._activeConversationId;
+		const targetId = conversationId || this.activeConversationId;
 
 		if (targetId) {
 			this.setState(targetId, this.parseTimingData(timingData));
@@ -121,7 +117,7 @@ export class ChatProcessingStore {
 	}
 
 	private getContextTotal(): number | null {
-		const activeConvId = this._activeConversationId;
+		const activeConvId = this.activeConversationId;
 		const activeState = activeConvId ? this.getState(activeConvId) : null;
 
 		if (activeState && typeof activeState.contextTotal === 'number' && activeState.contextTotal > 0)

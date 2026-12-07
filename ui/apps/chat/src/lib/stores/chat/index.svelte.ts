@@ -1077,7 +1077,6 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 			this.processing.setState(convId, null);
 		};
 
-		this.processing.setActiveConversation(convId);
 		const streamCallbacks: ChatStreamCallbacks = {
 			createAssistantMessage: async () => {
 				// Reset streaming state for new message
@@ -1408,8 +1407,6 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 
 	syncLoadingStateForChat(convId: string): void {
 		const s = this.chatStreamingStates.get(convId);
-
-		this.processing.setActiveConversation(convId);
 
 		// Sync streaming content to activeMessages so UI displays current content
 		if (s?.response && s?.messageId) {

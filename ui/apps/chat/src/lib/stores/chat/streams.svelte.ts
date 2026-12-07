@@ -236,12 +236,6 @@ export class ChatStreamManager {
 		// flip the spinner immediately, the user sees activity as soon as the conv becomes active
 		this.host.setChatLoading(convId, true);
 
-		// only set the active processing conv if we are looking at it, otherwise a background
-		// attach would steal the indicator from the conv the user is currently viewing
-		if (convId === conversationsStore.activeConversation?.id) {
-			this.host.processing.setActiveConversation(convId);
-		}
-
 		const unlock = () => {
 			this.host.setChatLoading(convId, false);
 			this.host.clearChatStreaming(convId);

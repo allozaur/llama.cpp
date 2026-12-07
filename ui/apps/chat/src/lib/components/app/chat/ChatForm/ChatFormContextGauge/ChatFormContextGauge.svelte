@@ -32,12 +32,6 @@
 
 	$effect(() => {
 		const conv = conversationsStore.activeConversation;
-
-		untrack(() => chatStore.processing.setActiveConversation(conv?.id ?? null));
-	});
-
-	$effect(() => {
-		const conv = conversationsStore.activeConversation;
 		const messages = conversationsStore.activeMessages as DatabaseMessage[];
 
 		if (!conv) return;

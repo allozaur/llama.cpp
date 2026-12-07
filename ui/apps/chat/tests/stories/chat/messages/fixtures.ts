@@ -789,7 +789,6 @@ export function seedChatStory(seed: ChatStorySeed = {}): () => void {
 	}
 
 	if (seed.processing) {
-		chatStore.processing.setActiveConversation(CONV_ID);
 		chatStore.processing.setState(CONV_ID, seed.processing);
 	}
 
@@ -806,7 +805,6 @@ export function seedChatStory(seed: ChatStorySeed = {}): () => void {
 		chatActivityStore.endCompacting(CONV_ID);
 		chatStore.chatStreamingStates.delete(CONV_ID);
 		chatStore.processing.setState(CONV_ID, null);
-		chatStore.processing.setActiveConversation(null);
 		chatStore.pendingEditMessageId = null;
 		conversationsStore.activeMessages = [];
 		conversationsStore.activeConversation = null;
