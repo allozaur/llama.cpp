@@ -312,26 +312,31 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 		if (!serverStore.isRouterMode) return;
 
 		try {
-			const response = await ModelsService.list();
-
-			this.routerModels = response.data;
-			// a download an earlier run left unfinished is listed as incomplete, and
-			// is offered as paused until it is resumed
-			this._status.syncPausedDownloads();
-			// keep the selector options in sync: a downloaded / deleted model shows
-			// up here too, not only in the router model rows
-			this.models = this.buildModelOptions(response);
-			this.warmHubDetails();
-			await this.props.fetchModalitiesForLoadedModels();
-
-			const visible = this.getVisibleModels();
-
-			if (visible.length === 1 && this.isModelLoaded(visible[0].model)) {
-				this.selectModelById(visible[0].id);
-			}
+			await this.loadRouterModels();
 		} catch (error) {
 			console.warn('Failed to fetch router models:', error);
 			this.routerModels = [];
+		}
+	}
+
+	/** Lists the router's models into `models` and `routerModels`, selecting the only visible loaded one. */
+	private async loadRouterModels(): Promise<void> {
+		const response = await ModelsService.list();
+
+		this.routerModels = response.data;
+		// a download an earlier run left unfinished is listed as incomplete, and
+		// is offered as paused until it is resumed
+		this._status.syncPausedDownloads();
+		// keep the selector options in sync: a downloaded / deleted model shows
+		// up here too, not only in the router model rows
+		this.models = this.buildModelOptions(response);
+		this.warmHubDetails();
+		await this.props.fetchModalitiesForLoadedModels();
+
+		const visible = this.getVisibleModels();
+
+		if (visible.length === 1 && this.isModelLoaded(visible[0].model)) {
+			this.selectModelById(visible[0].id);
 		}
 	}
 
@@ -750,18 +755,7 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 			const router = serverStore.isRouterMode;
 
 			if (router) {
-				const response = await ModelsService.list();
-
-				this.routerModels = response.data;
-				this.models = this.buildModelOptions(response);
-
-				await this.props.fetchModalitiesForLoadedModels();
-
-				const visible = this.getVisibleModels();
-
-				if (visible.length === 1 && this.isModelLoaded(visible[0].model)) {
-					this.selectModelById(visible[0].id);
-				}
+				await this.loadRouterModels();
 			} else {
 				this.models = await this.fetchModelModeInternal();
 			}

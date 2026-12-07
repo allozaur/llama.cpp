@@ -48,9 +48,9 @@ export function initStores(): Promise<void> {
 }
 
 /** Load shared by the app's pages: start the stores, then check the API key. */
-export async function loadAppRoute(fetch: typeof globalThis.fetch): Promise<void> {
+export async function loadAppRoute(): Promise<void> {
 	// loads run before the root layout script, so the stored API key reaches
 	// the probe only once the settings store has read localStorage
 	await initStores();
-	await validateApiKey(fetch);
+	await validateApiKey();
 }

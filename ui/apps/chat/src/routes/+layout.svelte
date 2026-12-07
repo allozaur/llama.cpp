@@ -18,7 +18,6 @@
 		CHAT_FORM_CHROME_FADE_MS,
 		FAVICON_PATHS,
 		FAVICON_SELECTORS,
-		HEADERS,
 		NEW_CHAT_TAB_ID,
 		ROUTES,
 		SETTINGS_KEYS,
@@ -45,7 +44,6 @@
 	import { initStores } from '#lib/stores/init.ts';
 	import { hapticTap } from '#lib/utils/index.ts';
 	import { goto, syncLinkHistoryMode } from '#lib/utils/navigation.ts';
-	import { serverUrl } from '#lib/utils/server-config.ts';
 	import { browser } from '$app/env';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
@@ -176,13 +174,20 @@
 		navigateToPrevTab: () => navigateToTab(-1)
 	});
 
+	// the key the server last accepted; null until the first run
+	let checkedApiKey: string | null = null;
+
+	// A changed key re-reads /props through the server store; a refusal reloads into the error page.
 	function checkApiKey() {
-		const apiKey = settingsStore.config.apiKey;
+		const apiKey = settingsStore.config.apiKey?.trim() ?? '';
+		const changed = checkedApiKey !== null && apiKey !== checkedApiKey;
+
+		checkedApiKey = apiKey;
 
 		// Without a stored key there is nothing to re-validate here; the keyless
 		// 401 case is handled by validateApiKey() at navigation time, and the
 		// reload below must never fire in a keyless loop.
-		if (!apiKey || apiKey.trim() === '') {
+		if (!changed || !apiKey) {
 			return;
 		}
 
@@ -194,20 +199,11 @@
 				page.status !== 401 &&
 				page.status !== 403
 			) {
-				const headers: Record<string, string> = {
-					'Content-Type': 'application/json',
-					[HEADERS.AUTHORIZATION]: `${HEADERS.BEARER}${apiKey.trim()}`
-				};
-
-				fetch(serverUrl('/props'), { headers })
-					.then((response) => {
-						if (response.status === 401 || response.status === 403) {
-							window.location.reload();
-						}
-					})
-					.catch((e) => {
-						console.error('Error checking API key:', e);
-					});
+				void serverStore.fetch({ background: true }).then(() => {
+					if (serverStore.status === 401 || serverStore.status === 403) {
+						window.location.reload();
+					}
+				});
 			}
 		});
 	}
@@ -269,24 +265,6 @@
 	function customCss(node: HTMLStyleElement) {
 		node.textContent = (settingsStore.config.customCss as string | undefined) ?? '';
 	}
-
-	// Fetch router models when in router mode (for status and modalities)
-	// Wait for models to be loaded first, run only once
-	let routerModelsFetched = false;
-
-	$effect(() => {
-		const isRouter = serverStore.isRouterMode;
-		const modelsCount = modelsStore.models.length;
-
-		// Only fetch router models once when we have models loaded and in router mode
-		if (isRouter && modelsCount > 0 && !routerModelsFetched) {
-			routerModelsFetched = true;
-
-			untrack(() => {
-				modelsStore.fetchRouterModels();
-			});
-		}
-	});
 
 	// Live model status and load progress via the /models/sse feed (router mode)
 	$effect(() => {
