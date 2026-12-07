@@ -21,9 +21,11 @@
 		 */
 		command?: string;
 		onDecision: (decision: ToolPermissionDecision) => void;
+		/** Why Auto asks for this call. */
+		reason?: string;
 	}
 
-	let { command, onDecision, serverLabel, toolName }: Props = $props();
+	let { command, onDecision, reason, serverLabel, toolName }: Props = $props();
 </script>
 
 {#snippet allowOnce()}
@@ -39,6 +41,10 @@
 	{/snippet}
 
 	{#snippet detail()}
+		{#if reason}
+			<p class="mb-2 text-caption text-muted-foreground">{TEXT.REASON(reason)}</p>
+		{/if}
+
 		{#if command}
 			<pre
 				class="mb-3 max-h-40 overflow-auto rounded-md bg-(--surface-code) px-3 py-2 font-mono text-caption whitespace-pre-wrap break-words">{command}</pre>

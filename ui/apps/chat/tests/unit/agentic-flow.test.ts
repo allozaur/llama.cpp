@@ -19,11 +19,13 @@ import {
 	ContentPartType,
 	MessageRole,
 	ToolPermissionDecision,
+	ToolPermissionMode,
 	ToolSource
 } from '#lib/enums/index.ts';
 import { ChatService } from '#lib/services/chat.service.ts';
 import { ToolsService } from '#lib/services/tools.service.ts';
 import { agenticStore } from '#lib/stores/agentic/index.svelte.ts';
+import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
 import { modelsStore } from '#lib/stores/models/index.svelte.ts';
 import { permissionsStore } from '#lib/stores/permissions.svelte.ts';
 import { toolsStore } from '#lib/stores/tools.svelte.ts';
@@ -217,6 +219,9 @@ describe('agentic flow', () => {
 	it('waits for permission and tells the model when it is denied', async () => {
 		mockTools(ToolSource.BROWSER, BuiltInTool.BROWSER_GET_DATETIME);
 		vi.mocked(permissionsStore.hasTool).mockReturnValue(false);
+		vi.spyOn(conversationsStore.preferences, 'permissionMode').mockReturnValue(
+			ToolPermissionMode.ASK
+		);
 
 		const requests = mockTurns(
 			(options) => options.onToolCallChunk?.(toolCalls(BuiltInTool.BROWSER_GET_DATETIME)),
@@ -244,6 +249,49 @@ describe('agentic flow', () => {
 		expect(named('onFlowComplete')[0][1]).toMatchObject({
 			agentic: { toolCalls: [{ success: false }] }
 		});
+	});
+
+	it("runs a call Auto's check finds safe, asking the model apart from the run", async () => {
+		mockTools(ToolSource.BROWSER, BuiltInTool.BROWSER_GET_DATETIME);
+		vi.mocked(permissionsStore.hasTool).mockReturnValue(false);
+
+		const requests = mockTurns(
+			(options) => options.onToolCallChunk?.(toolCalls(BuiltInTool.BROWSER_GET_DATETIME)),
+			(options) => options.onChunk?.('ALLOW: reads the clock'),
+			(options) => options.onChunk?.('ok')
+		);
+		const { callbacks, named } = recorder();
+
+		await runFlow(callbacks);
+
+		// the check: its own instructions, what the user asked and the call, no conversation id
+		expect(requests[1][0].role).toBe(MessageRole.SYSTEM);
+		expect(JSON.stringify(requests[1])).toContain(BuiltInTool.BROWSER_GET_DATETIME);
+		expect(vi.mocked(ChatService.sendMessage).mock.calls[1][2]).toBeUndefined();
+		expect(named('onFlowComplete')[0][1]).toMatchObject({
+			agentic: { toolCalls: [{ success: true }] }
+		});
+	});
+
+	it("asks with the reason Auto's check gives", async () => {
+		mockTools(ToolSource.BROWSER, BuiltInTool.BROWSER_GET_DATETIME);
+		vi.mocked(permissionsStore.hasTool).mockReturnValue(false);
+		mockTurns(
+			(options) => options.onToolCallChunk?.(toolCalls(BuiltInTool.BROWSER_GET_DATETIME)),
+			(options) => options.onChunk?.('ASK: not what the user asked for'),
+			(options) => options.onChunk?.('ok')
+		);
+
+		const flow = runFlow(recorder().callbacks);
+
+		await vi.waitFor(() =>
+			expect(agenticStore.getPendingPermissionRequest(CONV_ID)).toMatchObject({
+				reason: 'not what the user asked for',
+				toolCallId: 'call_0'
+			})
+		);
+		agenticStore.resolvePermission(CONV_ID, ToolPermissionDecision.DENY);
+		await flow;
 	});
 
 	it('reports a failing tool to the model and goes on', async () => {

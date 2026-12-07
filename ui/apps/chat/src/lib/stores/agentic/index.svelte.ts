@@ -12,9 +12,11 @@
 
 import {
 	createHarness,
+	createPermissionCheck,
 	type InferenceClient,
 	type InferenceEvent,
 	type Message,
+	type PermissionCheck,
 	type Tool,
 	type ToolCall,
 	type ToolContext,
@@ -82,6 +84,13 @@ import {
 } from '#lib/utils/index.ts';
 import { toolResultMediaParts } from '#lib/utils/media-content-parts.ts';
 import { SvelteMap } from 'svelte/reactivity';
+
+/** The text of a message, its media left out. */
+function textOf(message: ApiChatMessageData): string {
+	return typeof message.content === 'string'
+		? message.content
+		: message.content.flatMap((part) => (part.text ? [part.text] : [])).join(NEWLINE);
+}
 
 function createDefaultSession(): AgenticSession {
 	return {
@@ -571,10 +580,23 @@ class AgenticStore {
 		const startedAt = this.sessions.get(conversationId)?.startedAt ?? Date.now();
 		const effectiveModel = options.model || modelsStore.models[0]?.model || '';
 		const harness = createHarness(this.inferenceClient(options, conversationId));
+		const permissionCheck = this.permissionCheck(effectiveModel);
+		// what the user asked: the only part of the conversation Auto's check reads
+		const userMessages = messages
+			.filter((message) => message.role === MessageRole.USER)
+			.map(textOf);
 		const harnessTools: Tool[] = tools.map((definition) => ({
 			definition,
 			execute: (toolCall, context) =>
-				this.executeTool({ callbacks, context, conversationId, effectiveModel, toolCall })
+				this.executeTool({
+					callbacks,
+					context,
+					conversationId,
+					effectiveModel,
+					permissionCheck,
+					toolCall,
+					userMessages
+				})
 		}));
 		// result messages of streaming tools, created while the tool runs, by tool call id
 		const streamedResults = new SvelteMap<string, { content: string; messageId: string }>();
@@ -759,9 +781,19 @@ class AgenticStore {
 		context: ToolContext;
 		conversationId: string;
 		effectiveModel: string;
+		permissionCheck: PermissionCheck;
 		toolCall: ToolCall;
+		userMessages: string[];
 	}): Promise<ToolResult> {
-		const { callbacks, context, conversationId, effectiveModel, toolCall } = params;
+		const {
+			callbacks,
+			context,
+			conversationId,
+			effectiveModel,
+			permissionCheck,
+			toolCall,
+			userMessages
+		} = params;
 		const toolName = toolCall.function.name;
 		const serverLabel = toolsStore.getToolServerLabel(toolName);
 		// Ask for permission before executing the tool
@@ -770,7 +802,21 @@ class AgenticStore {
 			toolName,
 			serverLabel,
 			toolCall.id,
-			context.signal
+			context.signal,
+			async () =>
+				permissionCheck(
+					{
+						args: this.parseToolArguments(toolCall.function.arguments),
+						name: toolName,
+						readOnly: toolsStore.isReadOnlyServerTool(toolName)
+					},
+					{
+						cwd: conversationsStore.conversations.find((c) => c.id === conversationId)?.cwd,
+						home: (await toolsStore.resolveServerHome()) ?? undefined,
+						signal: context.signal,
+						userMessages
+					}
+				)
 		);
 
 		// Yield to allow Svelte to flush the UI update (hide permission dialog)
@@ -944,6 +990,38 @@ class AgenticStore {
 		if (trimmed === '') return {};
 
 		return JSON.parse(trimmed) as Record<string, unknown>;
+	}
+
+	/**
+	 * Auto's check of a call, as its own short request with thinking off. It
+	 * carries no conversation id, so it leaves the run's stream state alone.
+	 */
+	private permissionCheck(model: string): PermissionCheck {
+		return createPermissionCheck({
+			client: {
+				stream: ({ messages, signal }) => {
+					const events = createAsyncQueue<InferenceEvent>();
+
+					ChatService.sendMessage(
+						messages as ApiChatMessageData[],
+						{
+							enableThinking: false,
+							model,
+							onChunk: (chunk: string) =>
+								events.push({ delta: chunk, type: InferenceEventType.TEXT }),
+							stream: true
+						},
+						undefined,
+						signal
+					).then(
+						() => events.close(),
+						(error: unknown) => events.fail(error)
+					);
+
+					return events;
+				}
+			}
+		});
 	}
 
 	/**

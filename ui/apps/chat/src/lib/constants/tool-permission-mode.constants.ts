@@ -10,7 +10,7 @@ export const TOOL_PERMISSION_MODE_UI: Record<
 		label: 'Always ask'
 	},
 	[ToolPermissionMode.AUTO]: {
-		description: 'Asks, unless you always allowed the tool',
+		description: 'Runs what rules and the model find safe, asks for the rest',
 		label: 'Auto'
 	},
 	[ToolPermissionMode.BYPASS]: {
@@ -47,5 +47,7 @@ export const TOOL_PERMISSION_REQUEST_TEXT = {
 	ALWAYS_ALLOW_ALL_FROM: (label: string) => `Always allow all tools from ${label}`,
 	DENY: 'Deny',
 	MORE_OPTIONS: 'More allow options',
+	/** Why Auto asks, from its rules or its check by the model. */
+	REASON: (reason: string) => `Auto asks: ${reason}`,
 	TOOL: 'tool'
 } as const;
