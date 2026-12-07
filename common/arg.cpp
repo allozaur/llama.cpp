@@ -3436,7 +3436,7 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
     ).set_examples({LLAMA_EXAMPLE_SERVER}).set_env("LLAMA_ARG_UI_STORAGE"));
     add_opt(common_arg(
         {"--ui-storage-dir"}, "PATH",
-        "directory for UI storage, implies --ui-storage (default: llama.cpp/ui in the user data directory)",
+        "directory for UI storage, implies --ui-storage (default: ~/.llama, with config.json and mcp.json beside the conversations)",
         [](common_params & params, const std::string & value) {
             params.ui_storage     = true;
             params.ui_storage_dir = value;

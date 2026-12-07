@@ -27,6 +27,31 @@ Records are the small standalone objects next to conversations, one kind per tab
 
 See `StorageAdapter` in `src/lib/types/storage.d.ts` for the full interface (eight methods).
 
+## llama-server's files
+
+`llama-server --ui-storage` keeps everything in `~/.llama` (or `--ui-storage-dir`):
+
+| Path                      | Holds                                                                         |
+| ------------------------- | ----------------------------------------------------------------------------- |
+| `config.json`             | the settings, one string per key, behind `/storage/config`                    |
+| `mcp.json`                | the MCP servers, behind `/storage/mcp`                                        |
+| `conversations/<id>.json` | one document per conversation; `index.json` lists them and is rebuilt if lost |
+| `records/<kind>.json`     | groups, projects and prompts, keyed by id                                     |
+
+`mcp.json` is in the Cursor format that other MCP clients read, so one file can serve them all. Entries with a `url` are the servers Llama Chat connects to from the browser: the adapter turns the `mcpServers` setting into them, keyed by server id, and back. Entries with a `command` belong to llama-server (`--mcp-servers-config ~/.llama/mcp.json`); the UI keeps them as written and llama-server skips the `url` ones.
+
+```json
+{
+	"mcpServers": {
+		"hf": { "url": "https://huggingface.co/mcp", "headers": { "Authorization": "Bearer hf_..." } },
+		"search": { "url": "https://example.com/mcp", "disabled": true },
+		"files": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"] }
+	}
+}
+```
+
+A missing `disabled` means the server is on.
+
 ## Adding one
 
 1. Implement `StorageAdapter` in `src/lib/storage-adapters/<name>.adapter.ts`, next to `llama-server.adapter.ts`.

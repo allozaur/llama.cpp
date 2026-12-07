@@ -1,14 +1,22 @@
+import {
+	type McpJsonServers,
+	mcpJsonToSetting,
+	mcpJsonUrlServerIds,
+	settingToMcpJson
+} from './mcp-json';
 import { StorageConflictError } from './storage-conflict-error';
 import {
 	API_KEY_LOCALSTORAGE_KEY,
 	API_STORAGE,
 	HEADERS,
-	LOCAL_BACKEND_ID
+	LOCAL_BACKEND_ID,
+	SETTINGS_KEYS
 } from '#lib/constants/index.ts';
 import { PreferencesService } from '#lib/services/preferences.service.ts';
 import type {
 	DatabaseRecordKind,
 	DatabaseRecords,
+	MCPServerSettingsEntry,
 	StorageAdapter,
 	StorageAdapterDefinition,
 	StoredConversation
@@ -19,7 +27,8 @@ import { ApiError, apiFetch } from '#lib/utils/api-fetch.ts';
  * LlamaServerStorageAdapter - the server's /storage routes (--ui-storage)
  *
  * The server keeps one JSON file per conversation and answers a stale write
- * with 409. Requests always go to the server serving this UI, whichever server
+ * with 409. Settings go to config.json, except the MCP servers, which go to
+ * mcp.json as its `url` entries so other MCP clients can read the same file. Requests always go to the server serving this UI, whichever server
  * chats target, and carry the API key kept in this browser, since the settings
  * that normally carry it are themselves loaded from the server.
  */
@@ -43,7 +52,20 @@ export class LlamaServerStorageAdapter implements StorageAdapter {
 	}
 
 	async getSettings(): Promise<Record<string, string>> {
-		return await this.request(API_STORAGE.SETTINGS);
+		const [config, mcp] = await Promise.all([
+			this.request<Record<string, string>>(API_STORAGE.CONFIG),
+			this.request<{ mcpServers: McpJsonServers }>(API_STORAGE.MCP)
+		]);
+		const settings = { ...config };
+		const mcpServers = mcpJsonToSetting(mcp.mcpServers);
+
+		delete settings[SETTINGS_KEYS.MCP_SERVERS];
+
+		if (mcpServers.length > 0) {
+			settings[SETTINGS_KEYS.MCP_SERVERS] = JSON.stringify(mcpServers);
+		}
+
+		return settings;
 	}
 
 	async listConversations(): Promise<Pick<StoredConversation, 'rev' | 'conv'>[]> {
@@ -87,10 +109,19 @@ export class LlamaServerStorageAdapter implements StorageAdapter {
 	}
 
 	async updateSettings(set: Record<string, string>, remove: string[]): Promise<void> {
-		await this.request(API_STORAGE.SETTINGS, {
-			body: JSON.stringify({ remove, set }),
-			method: 'POST'
-		});
+		const { [SETTINGS_KEYS.MCP_SERVERS]: mcpServers, ...config } = set;
+		const configRemove = remove.filter((key) => key !== SETTINGS_KEYS.MCP_SERVERS);
+
+		if (mcpServers !== undefined || configRemove.length < remove.length) {
+			await this.writeMcpServers(mcpServers);
+		}
+
+		if (Object.keys(config).length > 0 || configRemove.length > 0) {
+			await this.request(API_STORAGE.CONFIG, {
+				body: JSON.stringify({ remove: configRemove, set: config }),
+				method: 'POST'
+			});
+		}
 	}
 
 	private authHeaders(): Record<string, string> {
@@ -115,12 +146,36 @@ export class LlamaServerStorageAdapter implements StorageAdapter {
 			serverId: LOCAL_BACKEND_ID
 		});
 	}
+
+	/** Replaces mcp.json's `url` entries with the setting's servers, keeping llama-server's `command` entries. */
+	private async writeMcpServers(raw: string | undefined): Promise<void> {
+		let entries: MCPServerSettingsEntry[] = [];
+
+		try {
+			const parsed = raw ? JSON.parse(raw) : [];
+
+			if (Array.isArray(parsed)) entries = parsed;
+		} catch {
+			// an unreadable setting clears the browser's servers, as it would in this browser
+		}
+
+		const servers = settingToMcpJson(entries);
+		const { mcpServers: current } = await this.request<{ mcpServers: McpJsonServers }>(
+			API_STORAGE.MCP
+		);
+		const stale = mcpJsonUrlServerIds(current).filter((id) => !(id in servers));
+
+		await this.request(API_STORAGE.MCP, {
+			body: JSON.stringify({ remove: stale, set: servers }),
+			method: 'POST'
+		});
+	}
 }
 
 export const llamaServerStorageAdapter: StorageAdapterDefinition = {
 	create: () => new LlamaServerStorageAdapter(),
 	description:
-		"Keep conversations and settings on the server's disk, so they survive clearing browser data and are shared by every browser and port that opens this server. Anyone who can reach the server can read them.",
+		"Keep conversations and settings on the server's disk (~/.llama by default, with config.json and mcp.json), so they survive clearing browser data and are shared by every browser and port that opens this server. Anyone who can reach the server can read them.",
 	id: 'llama-server',
 	isAvailable: (props) => props?.ui_storage === true,
 	name: 'llama-server'

@@ -323,7 +323,7 @@ static bool server_setup_features(
 
     if (params.ui_storage) {
         try {
-            storage.setup(params.ui_storage_dir.empty() ? fs_get_data_directory() / "ui" : std::filesystem::u8path(params.ui_storage_dir));
+            storage.setup(params.ui_storage_dir.empty() ? fs_get_llama_directory() : std::filesystem::u8path(params.ui_storage_dir));
         } catch (const std::exception & e) {
             SRV_ERR("UI storage setup failed: %s\n", e.what());
             return false;
@@ -332,8 +332,10 @@ static bool server_setup_features(
         ctx_http.get ("/storage/conversations/:id", ex_wrapper(storage.handle_get));
         ctx_http.post("/storage/conversations/:id", ex_wrapper(storage.handle_put));
         ctx_http.del ("/storage/conversations/:id", ex_wrapper(storage.handle_delete));
-        ctx_http.get ("/storage/settings",          ex_wrapper(storage.handle_get_settings));
-        ctx_http.post("/storage/settings",          ex_wrapper(storage.handle_put_settings));
+        ctx_http.get ("/storage/config",            ex_wrapper(storage.handle_get_config));
+        ctx_http.post("/storage/config",            ex_wrapper(storage.handle_put_config));
+        ctx_http.get ("/storage/mcp",               ex_wrapper(storage.handle_get_mcp));
+        ctx_http.post("/storage/mcp",               ex_wrapper(storage.handle_put_mcp));
         ctx_http.get ("/storage/records/:kind",     ex_wrapper(storage.handle_get_records));
         ctx_http.post("/storage/records/:kind",     ex_wrapper(storage.handle_put_records));
         warn_names.push_back("UI storage (experimental)");
@@ -342,8 +344,10 @@ static bool server_setup_features(
         ctx_http.get ("/storage/conversations/:id", ex_wrapper(res_403));
         ctx_http.post("/storage/conversations/:id", ex_wrapper(res_403));
         ctx_http.del ("/storage/conversations/:id", ex_wrapper(res_403));
-        ctx_http.get ("/storage/settings",          ex_wrapper(res_403));
-        ctx_http.post("/storage/settings",          ex_wrapper(res_403));
+        ctx_http.get ("/storage/config",            ex_wrapper(res_403));
+        ctx_http.post("/storage/config",            ex_wrapper(res_403));
+        ctx_http.get ("/storage/mcp",               ex_wrapper(res_403));
+        ctx_http.post("/storage/mcp",               ex_wrapper(res_403));
         ctx_http.get ("/storage/records/:kind",     ex_wrapper(res_403));
         ctx_http.post("/storage/records/:kind",     ex_wrapper(res_403));
     }

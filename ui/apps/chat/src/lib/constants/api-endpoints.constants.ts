@@ -19,11 +19,12 @@ export const API_SLOTS = {
 	LIST: './slots'
 };
 
-// conversations and settings kept on the server, requires the --ui-storage flag
+// conversations, config.json and mcp.json kept on the server, requires the --ui-storage flag
 export const API_STORAGE = {
+	CONFIG: './storage/config',
 	CONVERSATIONS: './storage/conversations',
-	RECORDS: './storage/records',
-	SETTINGS: './storage/settings'
+	MCP: './storage/mcp',
+	RECORDS: './storage/records'
 };
 
 export const API_TOOLS = {

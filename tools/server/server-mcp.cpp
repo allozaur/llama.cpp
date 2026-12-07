@@ -162,6 +162,10 @@ std::vector<server_mcp_server_config> server_mcp_server_config::parse_cursor_for
             }
         }
 
+        // entries with a url are MCP servers the UI connects to from the browser, not ones llama-server runs
+        if (sc.command.empty() && cfg.contains("url")) {
+            continue;
+        }
         if (sc.command.empty()) {
             SRV_WRN("MCP server '%s' has no command, skipping\n", name.c_str());
             continue;

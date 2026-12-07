@@ -289,3 +289,70 @@ describe('LlamaServerStorageAdapter', () => {
 		expect(apiFetch).toHaveBeenLastCalledWith('./storage/conversations/a', expect.anything());
 	});
 });
+
+describe('LlamaServerStorageAdapter settings', () => {
+	const command = { args: ['-y', 'some-mcp'], command: 'npx' };
+
+	it('reads the MCP servers setting from the url entries of mcp.json', async () => {
+		const adapter = new LlamaServerStorageAdapter();
+
+		apiFetch.mockImplementation(async (path: string) =>
+			path === './storage/config'
+				? { theme: 'dark' }
+				: {
+						mcpServers: {
+							hub: { disabled: true, headers: { A: 'b' }, url: 'https://hf.co/mcp' },
+							local: command,
+							search: { url: 'https://example.com/mcp' }
+						}
+					}
+		);
+
+		const settings = await adapter.getSettings();
+
+		expect(settings.theme).toBe('dark');
+		expect(JSON.parse(settings.mcpServers)).toEqual([
+			{ enabled: false, headers: '{"A":"b"}', id: 'hub', url: 'https://hf.co/mcp' },
+			{ enabled: true, id: 'search', url: 'https://example.com/mcp' }
+		]);
+		apiFetch.mockReset();
+	});
+
+	it('writes the MCP servers to mcp.json and the rest to config.json', async () => {
+		const adapter = new LlamaServerStorageAdapter();
+		const posts: Record<string, unknown> = {};
+
+		apiFetch.mockImplementation(async (path: string, init?: { body?: string; method?: string }) => {
+			if (init?.method === 'POST') {
+				posts[path] = JSON.parse(init.body ?? '{}');
+
+				return {};
+			}
+
+			return { mcpServers: { gone: { url: 'https://old.example/mcp' }, local: command } };
+		});
+
+		await adapter.updateSettings(
+			{
+				mcpServers: JSON.stringify([
+					{
+						enabled: true,
+						headers: '{"A":"b"}',
+						id: 'hub',
+						url: 'https://hf.co/mcp',
+						useProxy: false
+					}
+				]),
+				theme: 'light'
+			},
+			['language']
+		);
+
+		expect(posts['./storage/mcp']).toEqual({
+			remove: ['gone'],
+			set: { hub: { headers: { A: 'b' }, url: 'https://hf.co/mcp' } }
+		});
+		expect(posts['./storage/config']).toEqual({ remove: ['language'], set: { theme: 'light' } });
+		apiFetch.mockReset();
+	});
+});

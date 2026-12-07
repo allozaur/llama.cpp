@@ -153,14 +153,14 @@ void server_storage::setup(const fs::path & storage_dir) {
         return res_json(200, json::object());
     };
 
-    handle_get_settings = [this](const server_http_req &) {
+    handle_get_config = [this](const server_http_req &) {
         std::lock_guard<std::mutex> lock(mtx);
-        const fs::path path = dir / "settings.json";
+        const fs::path path = dir / "config.json";
         return res_json(200, fs::exists(path) ? read_json_file(path) : json::object());
     };
 
     // merges per key, so two clients changing different settings do not overwrite each other
-    handle_put_settings = [this](const server_http_req & req) {
+    handle_put_config = [this](const server_http_req & req) {
         const json body = json::parse(req.body);
         const json set    = body.value("set", json::object());
         const json remove = body.value("remove", json::array());
@@ -169,20 +169,62 @@ void server_storage::setup(const fs::path & storage_dir) {
         }
 
         std::lock_guard<std::mutex> lock(mtx);
-        const fs::path path = dir / "settings.json";
-        json settings = fs::exists(path) ? read_json_file(path) : json::object();
+        const fs::path path = dir / "config.json";
+        json config = fs::exists(path) ? read_json_file(path) : json::object();
         for (const auto & [key, value] : set.items()) {
             if (!value.is_string()) {
-                throw std::invalid_argument("setting values must be strings");
+                throw std::invalid_argument("config values must be strings");
             }
-            settings[key] = value;
+            config[key] = value;
         }
         for (const auto & key : remove) {
-            settings.erase(key.get<std::string>());
+            config.erase(key.get<std::string>());
         }
-        fs_write_atomic(path, safe_json_to_str(settings));
+        fs_write_atomic(path, safe_json_to_str(config));
 
-        return res_json(200, settings);
+        return res_json(200, config);
+    };
+
+    handle_get_mcp = [this](const server_http_req &) {
+        std::lock_guard<std::mutex> lock(mtx);
+        const fs::path path = dir / "mcp.json";
+        json mcp = fs::exists(path) ? read_json_file(path) : json::object();
+        if (!mcp.contains("mcpServers") || !mcp.at("mcpServers").is_object()) {
+            mcp["mcpServers"] = json::object();
+        }
+        return res_json(200, mcp);
+    };
+
+    // merges per server name; other keys of the file, and servers the request does not name, are kept as written
+    handle_put_mcp = [this](const server_http_req & req) {
+        const json body = json::parse(req.body);
+        const json set    = body.value("set", json::object());
+        const json remove = body.value("remove", json::array());
+        if (!set.is_object() || !remove.is_array()) {
+            throw std::invalid_argument("expected { set: { name: server }, remove: [name] }");
+        }
+        for (const auto & [name, server] : set.items()) {
+            if (!server.is_object()) {
+                throw std::invalid_argument("MCP servers must be objects");
+            }
+        }
+
+        std::lock_guard<std::mutex> lock(mtx);
+        const fs::path path = dir / "mcp.json";
+        json mcp = fs::exists(path) ? read_json_file(path) : json::object();
+        if (!mcp.contains("mcpServers") || !mcp.at("mcpServers").is_object()) {
+            mcp["mcpServers"] = json::object();
+        }
+        json & servers = mcp.at("mcpServers");
+        for (const auto & [name, server] : set.items()) {
+            servers[name] = server;
+        }
+        for (const auto & name : remove) {
+            servers.erase(name.get<std::string>());
+        }
+        fs_write_atomic(path, safe_json_to_str(mcp));
+
+        return res_json(200, mcp);
     };
 
     handle_get_records = [this](const server_http_req & req) {
@@ -194,7 +236,7 @@ void server_storage::setup(const fs::path & storage_dir) {
         return res_json(200, fs::exists(path) ? read_json_file(path) : json::object());
     };
 
-    // records are small and written whole, merged per id like settings
+    // records are small and written whole, merged per id like the config
     handle_put_records = [this](const server_http_req & req) {
         const std::string kind = req.get_param("kind");
         validate_id(kind, "record kind");
