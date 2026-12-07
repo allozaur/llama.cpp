@@ -104,13 +104,13 @@
 		"@types/mdast": "4.0.4",
 		"@types/node": "24.19.2",
 		"@vite-pwa/assets-generator": "1.0.4",
-		"@vitest/browser": "5.0.5",
-		"@vitest/browser-playwright": "5.0.5",
-		"@vitest/coverage-v8": "5.0.5",
+		"@vitest/browser": "5.1.0",
+		"@vitest/browser-playwright": "5.1.0",
+		"@vitest/coverage-v8": "5.1.0",
 		"bits-ui": "2.18.1",
 		"clsx": "2.1.1",
 		"dexie": "4.4.3",
-		"dompurify": "3.4.17",
+		"dompurify": "3.5.0",
 		"eslint": "10.14.0",
 		"eslint-config-prettier": "10.1.8",
 		"eslint-plugin-perfectionist": "5.13.0",
@@ -147,13 +147,13 @@
 		"tailwindcss": "4.3.5",
 		"tw-animate-css": "1.4.0",
 		"typescript": "6.0.3",
-		"typescript-eslint": "8.72.1",
+		"typescript-eslint": "8.74.0",
 		"unified": "11.0.5",
 		"unist-util-visit": "5.1.0",
 		"uuid": "13.0.2",
 		"vaul-svelte": "1.0.0-next.7",
 		"vite": "8.3.6",
-		"vitest": "5.0.5",
+		"vitest": "5.1.0",
 		"vitest-browser-svelte": "2.2.1"
 	},
 	"overrides": {
@@ -163,11 +163,12 @@
 			"html-encoding-sniffer": "6.0.0"
 		},
 		"katex": "0.19.0",
-		"minimatch": "11.0.5",
+		"minimatch": "11.0.9",
 		"postcss-selector-parser": "7.1.6",
 		"sharp": "0.35.5",
 		"valibot": "1.4.2",
-		"vitest": "5.0.5"
+		"vitest": "5.1.0",
+		"ws": "8.23.1"
 	},
 	"imports": {
 		"#lib/*": "./src/lib/*"
