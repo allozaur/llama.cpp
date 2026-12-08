@@ -15,11 +15,7 @@ import { deviceStore } from '#lib/stores/device.svelte.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { serverStore } from '#lib/stores/llama-server.svelte.ts';
 import type { SettingsExportType } from '#lib/types/index.ts';
-import {
-	getConfigValue,
-	normalizeFloatingPoint,
-	setConfigValue
-} from '#lib/utils/index.ts';
+import { getConfigValue, normalizeFloatingPoint, setConfigValue } from '#lib/utils/index.ts';
 import { browser } from '$app/env';
 import { setMode } from 'mode-watcher';
 
