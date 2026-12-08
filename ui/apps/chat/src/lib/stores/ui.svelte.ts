@@ -288,11 +288,6 @@ class UiStore {
 		this.groupPicker = options;
 	}
 
-	/** Open the MCP servers dialog. */
-	openMcpServers(): void {
-		this.mcpServersOpen = true;
-	}
-
 	/**
 	 * Open the Hub details drawer on one repo; a no-op while Discover is off. The two
 	 * details drawers never stack, so the model details drawer steps aside.
@@ -302,6 +297,11 @@ class UiStore {
 
 		this.modelDetailsFocus = null;
 		this.hubModelFocus = repo;
+	}
+
+	/** Open the MCP servers dialog. */
+	openMcpServers(): void {
+		this.mcpServersOpen = true;
 	}
 
 	/** Open the model details drawer over the current page, without leaving it. */

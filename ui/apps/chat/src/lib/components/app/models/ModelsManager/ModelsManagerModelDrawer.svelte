@@ -1,5 +1,6 @@
 <script lang="ts">
 	import ModelsManagerModelConfiguration from './ModelsManagerModelConfiguration/ModelsManagerModelConfiguration.svelte';
+	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import {
 		downloadGroups,
 		findModelOption,
@@ -8,7 +9,6 @@
 		type ModelOverride,
 		saveOverrides
 	} from '#lib/components/app/models/ModelsManager/utils.ts';
-	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import {
 		conversationsStore,
 		deviceStore,
