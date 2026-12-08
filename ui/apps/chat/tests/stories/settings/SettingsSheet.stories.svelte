@@ -65,9 +65,9 @@
 	play={async ({ userEvent }) => {
 		await userEvent.type(
 			await screen.findByPlaceholderText(SETTINGS_SEARCH_TEXT.PLACEHOLDER),
-			'temperature'
+			'paste'
 		);
-		await screen.findByText('Temperature');
+		await screen.findByText('Paste long text to file length');
 	}}
 />
 

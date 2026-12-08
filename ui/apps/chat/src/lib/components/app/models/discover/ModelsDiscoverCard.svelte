@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { ModelCard, ModelOrgAvatar } from '#lib/components/app/models/index.ts';
-	import ModelCardStat from '#lib/components/app/models/ModelCardStat.svelte';
 	import { ModelCapabilityIcons } from '@ggml-org/llama-ui/models';
 	import { Badge } from '@ggml-org/llama-ui/ui/badge';
 	import { Database, Download, ScrollText } from '@lucide/svelte';
+	import { ModelCard, ModelOrgAvatar } from '#lib/components/app/models/index.ts';
+	import ModelCardStat from '#lib/components/app/models/ModelCardStat.svelte';
 	import {
 		MODEL_BADGE_CLASS,
 		MODEL_CARD_STATS_CLASS,
