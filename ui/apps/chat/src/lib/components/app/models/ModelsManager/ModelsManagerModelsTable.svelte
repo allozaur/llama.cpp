@@ -1,5 +1,4 @@
 <script lang="ts">
-	import ModelsManagerModelCard from '#lib/components/app/models/ModelsManager/ModelsManagerModelCard.svelte';
 	import ModelsManagerModelRow from './ModelsManagerModelRow.svelte';
 	import ModelsManagerQuantRow from './ModelsManagerQuantRow.svelte';
 	import ModelsManagerRepoRow from './ModelsManagerRepoRow.svelte';
@@ -32,6 +31,7 @@
 		ModelAvatar,
 		ModelsSection
 	} from '#lib/components/app/index.ts';
+	import ModelsManagerModelCard from '#lib/components/app/models/ModelsManager/ModelsManagerModelCard.svelte';
 	import {
 		FAMILY_ROW_WINDOW,
 		FILTER_TRIGGER_CLASS,
@@ -580,7 +580,7 @@
 
 		<!-- with the Hub results below, an empty local list is a line, not the page's state -->
 		{#if isEmpty && footer}
-			<p class="px-2 py-3 text-sm text-muted-foreground max-md:px-3">
+			<p class="px-2 py-3 text-body-sm text-muted-foreground max-md:px-3">
 				{hasFilters || filter.trim() ? 'No local models match.' : 'No local models yet.'}
 			</p>
 		{:else if isEmpty}

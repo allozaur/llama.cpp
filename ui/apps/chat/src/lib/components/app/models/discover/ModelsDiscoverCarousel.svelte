@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { ModelCardSkeleton } from '#lib/components/app/models/index.ts';
-	import { ModelsDiscoverCard } from '#lib/components/app/models/discover/index.ts';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import { ModelsSection, ScrollCarousel } from '#lib/components/app/index.ts';
+	import { ModelsDiscoverCard } from '#lib/components/app/models/discover/index.ts';
+	import { ModelCardSkeleton } from '#lib/components/app/models/index.ts';
 	import { MODEL_CARD_CAROUSEL_CLASS } from '#lib/constants/index.ts';
 	import { modelsDiscoverStore, uiStore } from '#lib/stores/index.ts';
 	import { untrack } from 'svelte';
@@ -27,11 +27,11 @@
 	label="Suggested models"
 	loading={modelsDiscoverStore.loading}
 	persistKey="discover-suggested"
-	sectionHeaderClass="m-0 rounded-lg px-2 py-2 text-[13px] font-semibold text-foreground/85 select-none transition-colors hover:bg-muted max-md:px-3"
+	sectionHeaderClass="m-0 rounded-lg px-2 py-2 text-caption-lg font-semibold text-foreground/85 select-none transition-colors hover:bg-muted max-md:px-3"
 >
 	{#if modelsDiscoverStore.error && models.length === 0}
 		<div class="flex items-center gap-3 px-2 py-3 max-md:px-3">
-			<p class="text-sm text-destructive">{modelsDiscoverStore.error}</p>
+			<p class="text-body-sm text-destructive">{modelsDiscoverStore.error}</p>
 
 			<Button onclick={() => void modelsDiscoverStore.fetch()} size="sm" variant="outline">
 				Retry

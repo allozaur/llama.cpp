@@ -1,11 +1,16 @@
 <script lang="ts">
-	import { modelDraftsFor, modelQuantLabel, modelSizeLabel, resolveModelSize } from '#lib/components/app/models/ModelsManager/utils.ts';
 	import { Badge } from '@ggml-org/llama-ui/ui/badge';
 	import {
 		ActionIconCopyToClipboard,
 		BadgesModality,
 		CollapsibleSection
 	} from '#lib/components/app/index.ts';
+	import {
+		modelDraftsFor,
+		modelQuantLabel,
+		modelSizeLabel,
+		resolveModelSize
+	} from '#lib/components/app/models/ModelsManager/utils.ts';
 	import { HuggingFaceService } from '#lib/services/index.ts';
 	import { modelsStore } from '#lib/stores/index.ts';
 	import type { ApiLlamaCppServerProps } from '#lib/types/api.js';

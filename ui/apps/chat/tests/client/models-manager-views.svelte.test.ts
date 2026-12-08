@@ -1,6 +1,7 @@
 // Guards the models page layouts: the table/grid switch, and the one search that
 // lists local matches and Hugging Face matches in a section of their own.
 
+import { activateMcp } from '../helpers/mcp';
 import ModelsManagerWrapper from './components/ModelsManagerWrapper.svelte';
 import { MODELS_VIEW_MODE_LOCALSTORAGE_KEY, SETTINGS_KEYS } from '#lib/constants/index.ts';
 import { ModelsViewMode } from '#lib/enums/index.ts';
@@ -8,7 +9,7 @@ import { HuggingFaceService } from '#lib/services/index.ts';
 import { modelsDiscoverStore, modelsStore, settingsStore, uiStore } from '#lib/stores/index.ts';
 import type { HfModelInfo } from '#lib/types/index.ts';
 import type { ModelOption } from '#lib/types/models.js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 
 function option(model: string): ModelOption {
@@ -35,11 +36,15 @@ const models = [
 	option('org/gamma-8b:Q4_K_M')
 ];
 
+// the Hub's MCP server counts while MCP's tools are offered
+beforeAll(activateMcp);
+
 beforeEach(() => {
 	modelsStore.routerModels = [];
 	modelsStore.models = models;
 	modelsStore.favoriteModelIds = new Set();
 	settingsStore.config[SETTINGS_KEYS.GROUP_MODELS_BY_FAMILY] = false;
+	settingsStore.config[SETTINGS_KEYS.SHOW_MODELS_MANAGER] = false;
 	// no Hugging Face MCP server: the Hub is off
 	settingsStore.config[SETTINGS_KEYS.MCP_SERVERS] = '';
 	uiStore.setModelsViewMode(ModelsViewMode.TABLE);
@@ -82,6 +87,8 @@ it('switches to a grid of cards, one per quant, and remembers it', async () => {
 });
 
 it('searches the Hub with the same term and opens a result in the drawer', async () => {
+	// the suggestions come with the models page's own entry points
+	settingsStore.config[SETTINGS_KEYS.SHOW_MODELS_MANAGER] = true;
 	// the Hub's MCP server turns the Hub on
 	settingsStore.config[SETTINGS_KEYS.MCP_SERVERS] = JSON.stringify([
 		{ enabled: true, id: 'hf', url: 'https://huggingface.co/mcp' }

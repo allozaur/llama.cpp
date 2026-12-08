@@ -1,11 +1,14 @@
 <script lang="ts">
-	import type { ModelOverride, ModelSamplingValue } from '#lib/components/app/models/ModelsManager/utils.ts';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import { Input } from '@ggml-org/llama-ui/ui/input';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
 	import { Textarea } from '@ggml-org/llama-ui/ui/textarea';
 	import { Braces, SlidersHorizontal, X } from '@lucide/svelte';
 	import { CollapsibleSection } from '#lib/components/app/index.ts';
+	import type {
+		ModelOverride,
+		ModelSamplingValue
+	} from '#lib/components/app/models/ModelsManager/utils.ts';
 	import { MODEL_SAMPLING_FIELD_GROUPS, SETTINGS_KEYS } from '#lib/constants/index.ts';
 	import { SettingsFieldType } from '#lib/enums/index.ts';
 	import type { SettingsFieldConfig } from '#lib/types/index.ts';

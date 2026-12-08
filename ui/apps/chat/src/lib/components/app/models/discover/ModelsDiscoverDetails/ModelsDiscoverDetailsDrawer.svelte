@@ -1,10 +1,8 @@
 <script lang="ts">
-	import {
-		ModelsDiscoverDetailsContainer
-	} from '#lib/components/app/models/discover/ModelsDiscoverDetails/index.ts';
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import { X } from '@lucide/svelte';
 	import { ActionIcon } from '#lib/components/app/index.ts';
+	import { ModelsDiscoverDetailsContainer } from '#lib/components/app/models/discover/ModelsDiscoverDetails/index.ts';
 	import { DISCOVER_ICON } from '#lib/constants/index.ts';
 	import { deviceStore, uiStore } from '#lib/stores/index.ts';
 	import { untrack } from 'svelte';
@@ -44,7 +42,7 @@
 		<div class="flex shrink-0 items-center gap-2 border-b border-border/40 px-6 py-3">
 			<DISCOVER_ICON class="size-4 text-muted-foreground" />
 
-			<Drawer.Title class="text-sm font-medium">Hugging Face</Drawer.Title>
+			<Drawer.Title class="text-body-sm font-medium">Hugging Face</Drawer.Title>
 
 			<Drawer.Description class="sr-only">
 				Details of a Hugging Face model and the files it can be downloaded as.
