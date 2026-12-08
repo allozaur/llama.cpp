@@ -1,5 +1,4 @@
 <script lang="ts">
-	import ModelsManagerHubResults from '#lib/components/app/models/ModelsManager/ModelsManagerHubResults.svelte';
 	import ModelsManagerModelsTable from './ModelsManagerModelsTable.svelte';
 	import {
 		downloadGroups,
@@ -12,6 +11,7 @@
 		splitHiddenQuants
 	} from './utils';
 	import { ModelsDiscoverCarousel } from '#lib/components/app/models/discover/index.ts';
+	import ModelsManagerHubResults from '#lib/components/app/models/ModelsManager/ModelsManagerHubResults.svelte';
 	import {
 		LOCAL_BACKEND_ID,
 		type ModalityKey,

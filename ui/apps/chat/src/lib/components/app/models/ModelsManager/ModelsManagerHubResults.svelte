@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { ModelCardSkeleton } from '#lib/components/app/models/index.ts';
 	import { ModelsSection } from '#lib/components/app/index.ts';
 	import {
 		ModelsDiscoverCard,
 		ModelsDiscoverList
 	} from '#lib/components/app/models/discover/index.ts';
+	import { ModelCardSkeleton } from '#lib/components/app/models/index.ts';
 	import { DISCOVER_ICON, MODEL_CARD_GRID_CLASS } from '#lib/constants/index.ts';
 	import { modelsDiscoverStore, uiStore } from '#lib/stores/index.ts';
 
@@ -38,17 +38,17 @@
 	label="On Hugging Face"
 	loading={pending}
 	persistKey="hub-results"
-	sectionHeaderClass="m-0 rounded-lg px-2 py-2 text-[13px] font-semibold text-foreground/85 select-none transition-colors hover:bg-muted max-md:px-3"
+	sectionHeaderClass="m-0 rounded-lg px-2 py-2 text-caption-lg font-semibold text-foreground/85 select-none transition-colors hover:bg-muted max-md:px-3"
 	sticky
 	stickyClass="sticky z-10 bg-muted/70 backdrop-blur-lg"
 >
 	<div class="pb-3">
 		{#if modelsDiscoverStore.searchError && !pending}
-			<p class="px-2 py-3 text-sm text-destructive max-md:px-3">
+			<p class="px-2 py-3 text-body-sm text-destructive max-md:px-3">
 				{modelsDiscoverStore.searchError}
 			</p>
 		{:else if !pending && results.length === 0}
-			<p class="px-2 py-3 text-sm text-muted-foreground max-md:px-3">
+			<p class="px-2 py-3 text-body-sm text-muted-foreground max-md:px-3">
 				No GGUF models on Hugging Face match this search.
 			</p>
 		{:else if isGrid}

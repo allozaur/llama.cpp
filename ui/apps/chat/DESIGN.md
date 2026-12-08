@@ -125,7 +125,7 @@ colors:
   highlight-inverse: '{colors.white-a12}'
   sheen-start: '{colors.white-a20}'
   elevation-ring: '{colors.black-a5}'
-  surface-page-dark: '{colors.neutral-925}'
+  surface-page-dark: 'color-mix(in oklch, {colors.neutral-925} 78%, {colors.neutral-900})'
   surface-muted-dark: '{colors.neutral-800}'
   surface-emphasis-dark: '{colors.neutral-750}'
   surface-selected-dark: '{colors.neutral-800}'

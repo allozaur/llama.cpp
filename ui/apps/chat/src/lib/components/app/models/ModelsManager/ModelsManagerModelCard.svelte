@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { ModelDownloadProgressBar } from '@ggml-org/llama-ui/models';
+	import { Database, Heart, MoreHorizontal, ScrollText } from '@lucide/svelte';
+	import { DropdownMenuActions } from '#lib/components/app/index.ts';
 	import {
 		ModelAvatar,
 		ModelCapabilities,
@@ -16,9 +19,6 @@
 		modelSizeLabel,
 		resolveModelSize
 	} from '#lib/components/app/models/ModelsManager/utils.ts';
-	import { ModelDownloadProgressBar } from '@ggml-org/llama-ui/models';
-	import { Database, Heart, MoreHorizontal, ScrollText } from '@lucide/svelte';
-	import { DropdownMenuActions } from '#lib/components/app/index.ts';
 	import { MODEL_CARD_STATS_CLASS } from '#lib/constants/index.ts';
 	import { ModelRowDownloadState } from '#lib/enums/index.ts';
 	import { modelsStore } from '#lib/stores/index.ts';
@@ -140,7 +140,12 @@
 	{#snippet footer()}
 		<span class={MODEL_CARD_STATS_CLASS}>
 			<ModelCardStat icon={ScrollText} label="Context length">
-				<ModelContext class="text-xs" configured={configuredContext(option)} hideUnit {option} />
+				<ModelContext
+					class="text-caption"
+					configured={configuredContext(option)}
+					hideUnit
+					{option}
+				/>
 			</ModelCardStat>
 
 			{#if size}

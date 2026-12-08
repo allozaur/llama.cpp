@@ -1,16 +1,20 @@
 <script lang="ts">
-	import { downloadProgressFor, type ModelOverride, presetContextLength } from '#lib/components/app/models/ModelsManager/utils.ts';
 	import ModelsManagerModelConfigurationActions from './ModelsManagerModelConfigurationActions.svelte';
 	import ModelsManagerModelConfigurationHeader from './ModelsManagerModelConfigurationHeader.svelte';
-	import ModelsManagerModelConfigurationInference from '#lib/components/app/models/ModelsManager/ModelsManagerModelConfiguration/ModelsManagerModelConfigurationInference.svelte';
 	import ModelsManagerModelConfigurationInformation from './ModelsManagerModelConfigurationInformation.svelte';
-	import ModelsManagerModelConfigurationLoad from '#lib/components/app/models/ModelsManager/ModelsManagerModelConfiguration/ModelsManagerModelConfigurationLoad.svelte';
 	import { ModelDownloadProgressBar } from '@ggml-org/llama-ui/models';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import * as Tabs from '@ggml-org/llama-ui/ui/tabs';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
 	import { Trash2 } from '@lucide/svelte';
 	import { DialogConfirmDownload } from '#lib/components/app/dialogs/index.ts';
+	import ModelsManagerModelConfigurationInference from '#lib/components/app/models/ModelsManager/ModelsManagerModelConfiguration/ModelsManagerModelConfigurationInference.svelte';
+	import ModelsManagerModelConfigurationLoad from '#lib/components/app/models/ModelsManager/ModelsManagerModelConfiguration/ModelsManagerModelConfigurationLoad.svelte';
+	import {
+		downloadProgressFor,
+		type ModelOverride,
+		presetContextLength
+	} from '#lib/components/app/models/ModelsManager/utils.ts';
 	import { LOAD_DEFAULTS, MODEL_ID } from '#lib/constants/index.ts';
 	import { ModelDownloadConfirmAction, ServerModelStatus } from '#lib/enums/index.ts';
 	import { HuggingFaceService } from '#lib/services/index.ts';

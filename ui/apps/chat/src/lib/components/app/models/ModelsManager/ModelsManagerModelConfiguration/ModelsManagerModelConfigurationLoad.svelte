@@ -1,11 +1,11 @@
 <script lang="ts">
-	import type { ModelOverride } from '#lib/components/app/models/ModelsManager/utils.ts';
 	import { Badge } from '@ggml-org/llama-ui/ui/badge';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import { Input } from '@ggml-org/llama-ui/ui/input';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
 	import { Info, ListOrdered, Lock } from '@lucide/svelte';
 	import { CollapsibleSection } from '#lib/components/app/index.ts';
+	import type { ModelOverride } from '#lib/components/app/models/ModelsManager/utils.ts';
 	import { Slider } from '#lib/components/ui/slider/index.ts';
 	import { LOAD_DEFAULTS, SPECULATIVE_OPTIONS } from '#lib/constants/index.ts';
 	import type { ModelLoadProgress } from '#lib/types/models.js';
