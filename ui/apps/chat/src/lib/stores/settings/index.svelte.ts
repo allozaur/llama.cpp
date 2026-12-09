@@ -11,6 +11,7 @@ import { SETTING_CONFIG_DEFAULT, SETTINGS_KEYS } from '#lib/constants/index.ts';
 import { ColorMode } from '#lib/enums/index.ts';
 import { ParameterSyncService } from '#lib/services/parameter-sync.service.ts';
 import { SettingsService } from '#lib/services/settings.service.ts';
+import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 import { deviceStore } from '#lib/stores/device.svelte.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { serverStore } from '#lib/stores/llama-server.svelte.ts';
@@ -61,6 +62,14 @@ class SettingsStore {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Open chats show as tabs above the chat. Tabs are agent mode's: where llama-server does not
+	 * offer its agent features there are none, and Settings does not list the setting.
+	 */
+	get sessionTabs(): boolean {
+		return agentMode.presented && this.config[SETTINGS_KEYS.SESSION_TABS] !== false;
 	}
 
 	canSyncParameter(key: string): boolean {

@@ -388,7 +388,8 @@
 				serverOffersTools: agentMode.fromServer
 			}),
 			query,
-			deviceStore.isMobile
+			deviceStore.isMobile,
+			agentMode.fromServer
 		).flatMap((section): SettingHit[] =>
 			section.hasOwnPage
 				? [{ label: section.title, section, target: { slug: section.slug } }]
