@@ -103,7 +103,7 @@
 		{#if showIcons}
 			<div transition:fade={itemTransition}>
 				<Button
-					class="w-full min-w-9 justify-between px-2 backdrop-blur-none! hover:bg-foreground/10 hover:shadow-none hover:[&>kbd]:opacity-100 {SIDEBAR_ROW_RADIUS_CLASS} md:h-10 max-md:h-12 max-md:px-3 max-md:text-body {isActive
+					class="w-full min-w-9 justify-between px-2 transition-[scale] backdrop-blur-none! hover:bg-foreground/10 hover:shadow-none hover:[&>kbd]:opacity-100 {SIDEBAR_ROW_RADIUS_CLASS} md:h-10 max-md:h-12 max-md:px-3 max-md:text-body {isActive
 						? 'selected-row-surface text-accent-foreground'
 						: ''}"
 					href={item.route}

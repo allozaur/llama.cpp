@@ -93,7 +93,7 @@
 <!-- the line picks the model, in the file it wears folded; its chevron lets the other files out -->
 <div
 	class={[
-		'group relative flex w-full cursor-pointer items-center gap-2 rounded-md p-2 text-left text-body-sm transition hover:bg-accent/40 focus:outline-none max-md:gap-2.5 max-md:px-2.5',
+		'group relative flex w-full cursor-pointer items-center gap-2 rounded-md p-2 text-left text-body-sm hover:bg-accent/40 focus:outline-none max-md:gap-2.5 max-md:px-2.5',
 		// the name is lit only while one of its files is up, as an ordinary option's is
 		anyLoaded ? 'text-popover-foreground' : 'text-muted-foreground'
 	]}
