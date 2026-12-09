@@ -25,8 +25,10 @@
 		aria-label={ATTACHMENT_MENU_TEXT.TOOLS}
 		class="max-h-(--bits-popover-content-available-height) w-(--bits-popover-anchor-width) overflow-y-auto rounded-xl p-1.5"
 		customAnchor={anchor}
+		onCloseAutoFocus={(event) => event.preventDefault()}
 		side="bottom"
 		sideOffset={CHAT_FORM_PANEL_GAP_PX}
+		trapFocus={false}
 	>
 		<SettingsChatToolsTab />
 	</Popover.Content>
