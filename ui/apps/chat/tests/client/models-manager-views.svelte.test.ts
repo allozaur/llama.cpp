@@ -3,7 +3,11 @@
 
 import { activateMcp } from '../helpers/mcp';
 import ModelsManagerWrapper from './components/ModelsManagerWrapper.svelte';
-import { SETTINGS_KEYS } from '#lib/constants/index.ts';
+import {
+	MODELS_DISCOVER_SEARCH_LIMIT,
+	MODELS_DISCOVER_SEARCH_SORTS,
+	SETTINGS_KEYS
+} from '#lib/constants/index.ts';
 import { HuggingFaceService } from '#lib/services/index.ts';
 import { modelsDiscoverStore, modelsStore, settingsStore, uiStore } from '#lib/stores/index.ts';
 import type { HfModelInfo } from '#lib/types/index.ts';
@@ -97,7 +101,10 @@ it('searches the Hub with the same term and opens a result in the drawer', async
 	await expect.element(screen.getByText('On Hugging Face')).toBeVisible();
 	await expect.element(screen.getByText(/delta\s+8B/)).toBeVisible();
 	expect(screen.getByText('Recommended models').query()).toBeNull();
-	expect(search).toHaveBeenCalledWith('alpha', { limit: 50 });
+	// asked once per order the results are ranked by
+	for (const sort of MODELS_DISCOVER_SEARCH_SORTS) {
+		expect(search).toHaveBeenCalledWith('alpha', { limit: MODELS_DISCOVER_SEARCH_LIMIT, sort });
+	}
 
 	await screen.getByText(/delta\s+8B/).click();
 
