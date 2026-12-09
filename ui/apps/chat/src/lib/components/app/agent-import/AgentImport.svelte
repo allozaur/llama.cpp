@@ -17,7 +17,7 @@
 		AgentImportResult,
 		AgentImportSourceRow
 	} from '#lib/types/agent-import.d.ts';
-	import type { ExportedConversation } from '#lib/types/index.ts';
+	import type { ExportedSession } from '#lib/types/index.ts';
 	import {
 		agentImportCountText,
 		type AgentImportFile,
@@ -119,7 +119,7 @@
 	}
 
 	/** Writes parsed sessions through the conversation import, a batch at a time. */
-	async function writeSessions(sessions: ExportedConversation[], result: AgentImportResult) {
+	async function writeSessions(sessions: ExportedSession[], result: AgentImportResult) {
 		for (let start = 0; start < sessions.length; start += AGENT_IMPORT_BATCH_SIZE) {
 			const batch = sessions.slice(start, start + AGENT_IMPORT_BATCH_SIZE);
 			const { imported, skipped } = await conversationsStore.importConversationsData(batch);
@@ -132,7 +132,7 @@
 	async function importRow(row: AgentImportItemRow) {
 		const result: AgentImportResult = { failed: 0, imported: 0, skipped: 0 };
 
-		let pending: ExportedConversation[] = [];
+		let pending: ExportedSession[] = [];
 
 		row.status = AgentImportStatus.RUNNING;
 

@@ -8,7 +8,7 @@ import type {
 	ApiChatCompletionToolCall,
 	DatabaseMessage,
 	DatabaseMessageExtra,
-	ExportedConversation
+	ExportedSession
 } from '#lib/types/index.ts';
 
 /** One message of a session, before it gets its place in the message tree. */
@@ -169,9 +169,7 @@ function sessionTitle(session: AgentImportSession, turns: AgentImportTurn[]): st
  * Turns a parsed session into the records the conversation import takes: a root message and
  * one chain of messages under it. Returns null when the session has no user or assistant turn.
  */
-export function buildAgentImportConversation(
-	session: AgentImportSession
-): ExportedConversation | null {
+export function buildAgentImportConversation(session: AgentImportSession): ExportedSession | null {
 	const turns = normalizeTurns(session.turns);
 
 	if (!turns.some((turn) => turn.role !== MessageRole.TOOL)) return null;
@@ -221,7 +219,7 @@ export function buildAgentImportConversation(
 			currNode: messages[messages.length - 1].id,
 			id: convId,
 			lastModified: timestamp,
-			name: sessionTitle(session, turns)
+			title: sessionTitle(session, turns)
 		},
 		messages
 	};

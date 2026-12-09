@@ -2,7 +2,7 @@ import { buildAgentImportConversation } from './agent-import.ts';
 import { parseClaudeCodeSession } from './agent-import-claude-code.ts';
 import { AGENT_IMPORT_SNIFF_BYTES } from '#lib/constants/agent-import.constants.ts';
 import { AgentImportSource } from '#lib/enums/agent-import.enums.ts';
-import type { ExportedConversation } from '#lib/types/index.ts';
+import type { ExportedSession } from '#lib/types/index.ts';
 
 /** A picked file with its path in the picked folder (the file name when picked alone). */
 export interface AgentImportFile {
@@ -34,7 +34,7 @@ export function detectAgentImportSource(path: string, head = ''): AgentImportSou
 }
 
 /** Parses one session file into conversations ready for the conversation import. */
-export function parseAgentImportFile(text: string, fileName = ''): ExportedConversation[] {
+export function parseAgentImportFile(text: string, fileName = ''): ExportedSession[] {
 	const session = parseClaudeCodeSession(text, fileName);
 	const conversation = session && buildAgentImportConversation(session);
 

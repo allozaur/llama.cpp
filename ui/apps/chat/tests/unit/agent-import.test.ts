@@ -102,7 +102,7 @@ describe('parseClaudeCodeSession', () => {
 	it('takes the session id from the file name and the last custom title', () => {
 		expect(session.id).toBe(SESSION_ID);
 		expect(conversation.conv.id).toBe(`claude-code-${SESSION_ID}`);
-		expect(conversation.conv.name).toBe('List files');
+		expect(conversation.conv.title).toBe('List files');
 	});
 
 	it('keeps the active branch and drops harness, sidechain and error records', () => {
@@ -195,8 +195,8 @@ describe('parseClaudeCodeSession', () => {
 		const untitled = jsonl([ccUser('u1', null, `${'word '.repeat(40)}\nsecond line`)]);
 		const built = buildAgentImportConversation(parseClaudeCodeSession(untitled, SESSION_FILE)!)!;
 
-		expect(built.conv.name).toHaveLength(83);
-		expect(built.conv.name.endsWith('...')).toBe(true);
+		expect(built.conv.title).toHaveLength(83);
+		expect(built.conv.title.endsWith('...')).toBe(true);
 
 		const empty = jsonl([{ sessionId: SESSION_ID, type: 'file-history-snapshot' }]);
 
