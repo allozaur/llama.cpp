@@ -1,9 +1,10 @@
 <script lang="ts">
+	import { HfLogo } from '@ggml-org/llama-huggingface/svelte';
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import { X } from '@lucide/svelte';
 	import { ActionIcon } from '#lib/components/app/index.ts';
 	import { ModelsDiscoverDetailsContainer } from '#lib/components/app/models/discover/ModelsDiscoverDetails/index.ts';
-	import { DISCOVER_ICON } from '#lib/constants/index.ts';
+	import { HUB_MODEL_DRAWER_CLASS } from '#lib/constants/index.ts';
 	import { deviceStore, uiStore } from '#lib/stores/index.ts';
 	import { untrack } from 'svelte';
 
@@ -36,11 +37,9 @@
 	direction={deviceStore.isMobile ? 'bottom' : 'right'}
 	shouldScaleBackground={false}
 >
-	<Drawer.Content
-		class="data-[vaul-drawer-direction=bottom]:h-[85dvh] data-[vaul-drawer-direction=bottom]:max-h-[85dvh] data-[vaul-drawer-direction=right]:w-[48rem] data-[vaul-drawer-direction=right]:max-w-[calc(100vw-2rem)] data-[vaul-drawer-direction=right]:sm:max-w-[48rem]"
-	>
+	<Drawer.Content class={HUB_MODEL_DRAWER_CLASS}>
 		<div class="flex shrink-0 items-center gap-2 border-b border-border/40 px-6 py-3">
-			<DISCOVER_ICON class="size-4 text-muted-foreground" />
+			<HfLogo class="size-4" />
 
 			<Drawer.Title class="text-body-sm font-medium">Hugging Face</Drawer.Title>
 

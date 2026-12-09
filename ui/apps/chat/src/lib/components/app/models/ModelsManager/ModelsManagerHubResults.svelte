@@ -1,11 +1,7 @@
 <script lang="ts">
 	import { ModelsSection } from '#lib/components/app/index.ts';
-	import {
-		ModelsDiscoverCard,
-		ModelsDiscoverList
-	} from '#lib/components/app/models/discover/index.ts';
-	import { ModelCardSkeleton } from '#lib/components/app/models/index.ts';
-	import { DISCOVER_ICON, MODEL_CARD_GRID_CLASS } from '#lib/constants/index.ts';
+	import { ModelsDiscoverList } from '#lib/components/app/models/discover/index.ts';
+	import { DISCOVER_ICON } from '#lib/constants/index.ts';
 	import { modelsDiscoverStore, uiStore } from '#lib/stores/index.ts';
 
 	interface Props {
@@ -20,7 +16,6 @@
 		modelsDiscoverStore.searching || query.trim() !== modelsDiscoverStore.query
 	);
 	let results = $derived(modelsDiscoverStore.searchResults);
-	let isGrid = $derived(uiStore.isModelsGrid);
 
 	/** Placeholders while a search is on its way. */
 	const SKELETON_COUNT = 4;
@@ -31,14 +26,13 @@
 {/snippet}
 
 <ModelsSection
-	collapsible={!isGrid}
 	count={pending ? undefined : results.length}
 	error={Boolean(modelsDiscoverStore.searchError)}
 	{icon}
 	label="On Hugging Face"
 	loading={pending}
 	persistKey="hub-results"
-	sectionHeaderClass="m-0 rounded-lg px-2 py-2 text-caption-lg font-semibold text-foreground/85 select-none transition-colors hover:bg-muted max-md:px-3"
+	sectionHeaderClass="m-0 rounded-lg px-2 py-2 text-body-sm font-semibold text-foreground/85 select-none transition-colors hover:bg-muted max-md:px-3"
 	sticky
 	stickyClass="sticky z-10 bg-muted/70 backdrop-blur-lg"
 >
@@ -51,22 +45,6 @@
 			<p class="px-2 py-3 text-body-sm text-muted-foreground max-md:px-3">
 				No GGUF models on Hugging Face match this search.
 			</p>
-		{:else if isGrid}
-			<div class="{MODEL_CARD_GRID_CLASS} px-2 pt-1 max-md:px-3">
-				{#if pending}
-					{#each Array(SKELETON_COUNT) as _, index (index)}
-						<ModelCardSkeleton description />
-					{/each}
-				{:else}
-					{#each results as model (model.id)}
-						<ModelsDiscoverCard
-							active={uiStore.hubModelFocus === model.id}
-							{model}
-							onSelect={(id) => uiStore.openHubModelDetails(id)}
-						/>
-					{/each}
-				{/if}
-			</div>
 		{:else}
 			<ModelsDiscoverList
 				activeId={uiStore.hubModelFocus}

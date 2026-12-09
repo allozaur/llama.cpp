@@ -238,6 +238,13 @@
 		);
 	}
 
+	/* A page whose title sits in the corner row, beside the menu key, keeps its own top still
+	   (only its list scrolls), so the fade shrinks to the status bar rather than wash out the title */
+	:root:has([data-title-in-corner-row]) .status-bar-fade {
+		height: var(--safe-area-top);
+		background: var(--surface-page);
+	}
+
 	/* iOS Safari colours the screen's top, above the page, from a solid fixed element at the
 	   page's top edge (theme-color no longer), and shows the page through it otherwise. The
 	   fade above is a gradient, which it does not take, so this strip under it carries the
