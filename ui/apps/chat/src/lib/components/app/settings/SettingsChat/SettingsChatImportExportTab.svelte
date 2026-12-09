@@ -251,9 +251,9 @@
 		{/if}
 	</div>
 {:else}
-	<div in:fade={{ duration: FADE_MS }} class="space-y-5">
+	<div in:fade={{ duration: FADE_MS }} class="space-y-6">
 		{#if parts.includes('import')}
-			<div class="grid gap-2">
+			<div class="grid gap-3">
 				<h4 class="text-label">{TEXT.IMPORT}</h4>
 
 				<SettingsChatImportDropZone />

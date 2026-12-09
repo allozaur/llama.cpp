@@ -45,7 +45,7 @@
 </script>
 
 <!-- min-h-9.5: a row without a description is as tall as one with a description -->
-<div class="flex flex-col gap-5">
+<div class="flex flex-col gap-6">
 	{#each fields as field (field.key)}
 		{#if field.type === SettingsFieldType.SELECT}
 			<div class="flex min-h-9.5 items-center justify-between gap-6">
@@ -92,7 +92,7 @@
 				/>
 			</div>
 		{:else if field.type === SettingsFieldType.TEXTAREA}
-			<div class="grid gap-2">
+			<div class="grid gap-3">
 				<div class="flex items-start justify-between gap-4">
 					<div class="grid gap-0.5">
 						<Label class="text-label" for={field.key}>{field.label}</Label>
