@@ -9,7 +9,8 @@
 
 import {
 	MODELS_DISCOVER_CATALOG_BATCH,
-	MODELS_DISCOVER_SEARCH_LIMIT
+	MODELS_DISCOVER_SEARCH_LIMIT,
+	MODELS_DISCOVER_SEARCH_SORTS
 } from '#lib/constants/index.ts';
 import { HuggingFaceService } from '#lib/services/index.ts';
 import type {
@@ -18,7 +19,7 @@ import type {
 	HfModelInfo,
 	HfModelSibling
 } from '#lib/types/huggingface.js';
-import { isAuxSidecar, orgOf } from '#lib/utils/index.ts';
+import { isAuxSidecar, rankByPopularity } from '#lib/utils/index.ts';
 import { SvelteMap } from 'svelte/reactivity';
 
 /** Min/max GGUF file size (bytes) across the quants of one repo. */
@@ -54,24 +55,6 @@ class ModelsDiscoverStore {
 	/** The curated catalog repos as they land, whatever a search shows right now. */
 	get catalogModels(): HfModelInfo[] {
 		return this.suggested;
-	}
-
-	/**
-	 * Repos published by their base model's own org first (e.g. `Qwen/Qwen3-8B-GGUF`
-	 * ahead of third-party quants of `Qwen/Qwen3-8B`); the hub's order holds otherwise.
-	 * Every Hub search ranks its results this way.
-	 */
-	baseOrgFirst(models: HfModelInfo[]): HfModelInfo[] {
-		// org names are case-insensitive on the hub, and base_model tags are not always canonical
-		const isBaseOrg = (model: HfModelInfo) => {
-			const org = orgOf(model.id).toLowerCase();
-
-			return HuggingFaceService.getBaseModels(model).some(
-				(base) => orgOf(base).toLowerCase() === org
-			);
-		};
-
-		return [...models.filter(isBaseOrg), ...models.filter((model) => !isBaseOrg(model))];
 	}
 
 	/**
@@ -199,13 +182,19 @@ class ModelsDiscoverStore {
 	}
 
 	/**
-	 * One Hub search in the order every search surface lists it. Keeps no state, so a
-	 * second surface (the search dialog) never disturbs the models page's results.
+	 * One Hub search in the order every search surface lists it: the repos trending, liked
+	 * and downloaded the most for the query first. The Hub sorts by one of these at a time,
+	 * so each is asked for and the answers are ranked together. Keeps no state, so a second
+	 * surface (the search dialog) never disturbs the models page's results.
 	 */
-	async searchHub(query: string): Promise<HfModelInfo[]> {
-		return this.baseOrgFirst(
-			await HuggingFaceService.searchByQuery(query.trim(), { limit: MODELS_DISCOVER_SEARCH_LIMIT })
+	async searchHub(query: string, limit = MODELS_DISCOVER_SEARCH_LIMIT): Promise<HfModelInfo[]> {
+		const answers = await Promise.all(
+			MODELS_DISCOVER_SEARCH_SORTS.map((sort) =>
+				HuggingFaceService.searchByQuery(query.trim(), { limit, sort })
+			)
 		);
+
+		return rankByPopularity(answers.flat()).slice(0, limit);
 	}
 
 	/**

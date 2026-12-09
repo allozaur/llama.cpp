@@ -52,7 +52,8 @@ export const HF_MODEL_LIST_EXPAND: readonly string[] = [
 	'siblings',
 	// `base_model:` tags, so search rows can show the base org's avatar as the
 	// main avatar with the quant org as the corner badge, like catalog rows.
-	'tags'
+	'tags',
+	'trendingScore'
 ];
 
 // Repo file conventions
