@@ -76,6 +76,7 @@
 		parseClipboardContent,
 		uuid
 	} from '#lib/utils/index.ts';
+	import { page } from '$app/state';
 	import { onMount, tick, untrack } from 'svelte';
 	import type { ClassValue } from 'svelte/elements';
 	import { toast } from 'svelte-sonner';
@@ -1142,6 +1143,8 @@
 							onClose={pickers.handleWorkingDirectoryClose}
 							onOpen={pickers.handleWorkingDirectoryOpen}
 							showChip={showWorkingDirectoryChip}
+							showWorktreeToggle={!page.params.id}
+							worktree={conversationsStore.activeConversation?.worktree}
 						/>
 					</div>
 				{/if}

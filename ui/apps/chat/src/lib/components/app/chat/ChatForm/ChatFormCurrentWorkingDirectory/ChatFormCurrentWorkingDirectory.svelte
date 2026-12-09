@@ -6,6 +6,7 @@
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import * as Popover from '@ggml-org/llama-ui/ui/popover';
 	import { FolderOpen, X } from '@lucide/svelte';
+	import { ChatFormWorktreeToggle } from '#lib/components/app/chat/index.ts';
 	import {
 		CHAT_FORM_CHIP_SPLIT,
 		CHAT_FORM_CHIP_TRANSITION_MS,
@@ -39,6 +40,8 @@
 		class?: string;
 		disabled?: boolean;
 		directory?: string | null;
+		/** The session's own worktree, which the chip's hover names. */
+		worktree?: string | null;
 		/** Controlled open state; the host owns it so the chip, the + menu and the
 		 * `/cwd` slash command open the picker through the same path. */
 		isOpen: boolean;
@@ -58,6 +61,8 @@
 		showChip?: boolean;
 		/** Draws the picker in place, as a page of the host's own sheet: no drawer or popover. */
 		embedded?: boolean;
+		/** Offers the Worktree switch in the picker's footer: a chat not started yet can still choose it. */
+		showWorktreeToggle?: boolean;
 	}
 
 	let {
@@ -72,7 +77,9 @@
 		onClose,
 		onOpen,
 		query = $bindable(''),
-		showChip = true
+		showChip = true,
+		showWorktreeToggle = false,
+		worktree = null
 	}: Props = $props();
 
 	// File System Access API is opt-in (Chrome / Edge / Opera): the popover
@@ -420,6 +427,7 @@
 				directory={showChip ? directory : chipDirectory}
 				{homeBase}
 				{showTooltip}
+				{worktree}
 			/>
 		</button>
 	</div>
@@ -493,8 +501,9 @@
 			</button>
 		{/if}
 
-		<!-- the footer: where it searches -->
-		{#if showsScope}
+		<!-- the footer: where it searches, and the Worktree switch
+		     in the bottom right corner while the chat has not started -->
+		{#if showsScope || showWorktreeToggle}
 			<!-- a line only under something: an inline `/cwd` with nothing typed shows the footer alone -->
 			<!-- with the rows' gap, it stands as far under the last row as the rows are from the sides -->
 			{#if hasRowsAbove}
@@ -504,18 +513,26 @@
 				></div>
 			{/if}
 
-			<span
-				class={[
-					'min-w-0 truncate px-2 font-mono',
-					inDrawer ? 'py-2 text-caption' : 'py-1.5 text-caption-sm'
-				]}
-			>
-				Searching in:
+			<div class={['flex min-w-0 items-center gap-3 px-2', inDrawer ? 'py-2' : 'py-1.5']}>
+				{#if showsScope}
+					<span
+						class={['min-w-0 truncate font-mono', inDrawer ? 'text-caption' : 'text-caption-sm']}
+					>
+						Searching in:
 
-				<span class="text-muted-foreground/70" title={searchScope}
-					>{abbreviateHome(searchScope, homeBase)}</span
-				>
-			</span>
+						<span class="text-muted-foreground/70" title={searchScope}
+							>{abbreviateHome(searchScope, homeBase)}</span
+						>
+					</span>
+				{/if}
+
+				{#if showWorktreeToggle}
+					<ChatFormWorktreeToggle
+						class={['ml-auto shrink-0', inDrawer ? 'text-body' : 'text-body-sm']}
+						{disabled}
+					/>
+				{/if}
+			</div>
 		{/if}
 	</div>
 {/snippet}

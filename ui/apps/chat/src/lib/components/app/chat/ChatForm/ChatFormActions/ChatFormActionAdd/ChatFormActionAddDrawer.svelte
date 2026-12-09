@@ -30,6 +30,7 @@
 	import { toolsStore } from '#lib/stores/index.ts';
 	import type { ToolGroup } from '#lib/types/index.ts';
 	import { getToolDisplay } from '#lib/utils/index.ts';
+	import { page as appPage } from '$app/state';
 	import type { Snippet } from 'svelte';
 
 	interface Props {
@@ -212,6 +213,7 @@
 						onChange={(directory) => chatFormActions.onWorkingDirectoryChange?.(directory)}
 						onClose={pages.pop}
 						showChip={false}
+						showWorktreeToggle={!appPage.params.id}
 					/>
 				{:else if currentGroup}
 					{@render groupPage(currentGroup)}
