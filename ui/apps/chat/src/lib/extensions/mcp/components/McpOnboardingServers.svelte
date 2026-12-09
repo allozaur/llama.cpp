@@ -1,23 +1,20 @@
+<!-- the onboarding's MCP step: a switch per recommended server that needs no token -->
 <script lang="ts">
 	import { Label } from '@ggml-org/llama-ui/ui/label';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
-	import { ONBOARDING_MCP_SERVERS, SETTINGS_KEYS } from '#lib/constants/index.ts';
-	import { mcpStore, settingsStore } from '#lib/stores/index.ts';
-	import type { RecommendedMCPServer } from '#lib/types/index.ts';
-	import { canonicalizeServerUrl } from '#lib/utils/index.ts';
+	import { SETTINGS_KEYS } from '#lib/constants/index.ts';
+	import { ONBOARDING_MCP_SERVERS } from '#lib/extensions/mcp/constants/index.ts';
+	import { findAddedServer } from '#lib/extensions/mcp/onboarding.ts';
+	import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
+	import type { RecommendedMCPServer } from '#lib/extensions/mcp/types.ts';
+	import type { OnboardingStepProps } from '#lib/extensions/points/onboarding.ts';
+	import { settingsStore } from '#lib/stores/index.ts';
 
-	interface Props {
-		/** Says what is turned on, for the conversation to keep as the user's answer. */
-		onAnswer?: (answer: string | undefined) => void;
-	}
-
-	let { onAnswer }: Props = $props();
+	let { onAnswer }: OnboardingStepProps = $props();
 
 	/** The server entry a recommendation was added as, if it was. */
 	function addedEntry(server: RecommendedMCPServer) {
-		const url = canonicalizeServerUrl(server.url);
-
-		return mcpStore.getServers().find((entry) => canonicalizeServerUrl(entry.url) === url);
+		return findAddedServer(server.url);
 	}
 
 	function handleToggle(server: RecommendedMCPServer, checked: boolean) {
@@ -64,5 +61,5 @@
 
 <p class="text-caption text-muted-foreground">
 	A server you turn on is contacted from this browser. More servers, and ones that need a token, can
-	be added in Settings, under Agent.
+	be added from MCP in the sidebar.
 </p>
