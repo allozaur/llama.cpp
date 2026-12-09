@@ -12,8 +12,7 @@
 		OnboardingConnection,
 		OnboardingDone,
 		OnboardingIntro,
-		OnboardingModels,
-		OnboardingPowerUps
+		OnboardingModels
 	} from '#lib/components/app/onboarding/index.ts';
 	import {
 		ONBOARDING_INTRO_STEPS,
@@ -22,7 +21,9 @@
 		type OnboardingTask
 	} from '#lib/constants/index.ts';
 	import { OnboardingStep } from '#lib/enums/index.ts';
+	import type { OnboardingStepProps } from '#lib/extensions/index.ts';
 	import { firstSetupStep } from '#lib/utils/onboarding.ts';
+	import type { Component } from 'svelte';
 
 	interface Props {
 		/** The steps to show, in order. */
@@ -35,6 +36,8 @@
 		/** A first task was picked on the last step. */
 		onPrompt?: (prompt: string) => void;
 		onStepChange?: (step: OnboardingStep) => void;
+		/** What extensions draw for the steps they fill, e.g. MCP's power-ups. */
+		stepBodies?: Partial<Record<OnboardingStep, Component<OnboardingStepProps>>>;
 	}
 
 	let {
@@ -42,6 +45,7 @@
 		onPrompt,
 		onStepChange,
 		open = $bindable(false),
+		stepBodies = {},
 		steps,
 		tasks = []
 	}: Props = $props();
@@ -149,8 +153,10 @@
 							<OnboardingModels onAnswer={(answer) => (answers[step] = answer)} />
 						{:else if step === OnboardingStep.VOICE}
 							<OnboardingModels audioOnly onAnswer={(answer) => (answers[step] = answer)} />
-						{:else if step === OnboardingStep.POWER_UPS}
-							<OnboardingPowerUps onAnswer={(answer) => (answers[step] = answer)} />
+						{:else if stepBodies[step]}
+							{@const Body = stepBodies[step]}
+
+							<Body onAnswer={(answer) => (answers[step] = answer)} />
 						{:else}
 							<OnboardingDone onPrompt={handlePrompt} {tasks} />
 						{/if}

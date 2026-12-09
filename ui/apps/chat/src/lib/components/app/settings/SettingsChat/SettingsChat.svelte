@@ -33,7 +33,13 @@
 	import { SettingsFieldType } from '#lib/enums/settings.enums.ts';
 	import { useSettingsForm } from '#lib/hooks/use-settings-form.svelte.ts';
 	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
-	import { deviceStore, modelsStore, serverStore, settingsStore, uiStore } from '#lib/stores/index.ts';
+	import {
+		deviceStore,
+		modelsStore,
+		serverStore,
+		settingsStore,
+		uiStore
+	} from '#lib/stores/index.ts';
 	import { settingsReverts } from '#lib/stores/settings-reverts.svelte.ts';
 	import type { SettingsSection, SettingsSectionTitle } from '#lib/types/index.ts';
 	import { isSettingShownOn, revealSetting } from '#lib/utils/index.ts';

@@ -33,3 +33,11 @@ export const RECOMMENDED_MCP_SERVERS: RecommendedMCPServer[] = [
 		url: 'https://mcp.context7.com/mcp'
 	}
 ];
+
+/** The recommended MCP server that brings web search, for the onboarding's first tasks. */
+export const ONBOARDING_WEB_SEARCH_SERVER_ID = 'exa';
+
+/** Recommended MCP servers the onboarding adds with a single switch: the ones that need no token. */
+export const ONBOARDING_MCP_SERVERS = RECOMMENDED_MCP_SERVERS.filter(
+	(server) => !server.needsAuthorization
+);

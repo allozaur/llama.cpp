@@ -3,14 +3,18 @@
 	import OnboardingDialog from '#lib/components/app/onboarding/OnboardingDialog.svelte';
 	import { ONBOARDING_STEP_ORDER } from '#lib/constants/index.ts';
 	import { OnboardingStep } from '#lib/enums/index.ts';
+	import McpOnboardingServers from '#lib/extensions/mcp/components/McpOnboardingServers.svelte';
 	import { resolveOnboardingTasks } from '#lib/utils/onboarding.ts';
 
 	const tasks = resolveOnboardingTasks({ serverTools: true, webSearch: true });
+	// what the MCP extension draws for the power-ups step in the app
+	const stepBodies = { [OnboardingStep.POWER_UPS]: McpOnboardingServers };
 
 	// the dialog with a given list of steps; the app decides the list with resolveOnboardingSteps
 	const { Story } = defineMeta({
 		args: {
 			open: true,
+			stepBodies,
 			steps: ONBOARDING_STEP_ORDER,
 			tasks
 		},

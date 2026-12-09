@@ -523,7 +523,10 @@
 					{SETTINGS_SHEET_TEXT.RELOAD_APP}
 				</InsetListRow>
 
-				<InsetListRow icon={GraduationCap} onclick={() => closeThen(() => uiStore.openOnboarding())}>
+				<InsetListRow
+					icon={GraduationCap}
+					onclick={() => closeThen(() => uiStore.openOnboarding())}
+				>
 					{SETTINGS_SHEET_TEXT.SHOW_ONBOARDING}
 				</InsetListRow>
 

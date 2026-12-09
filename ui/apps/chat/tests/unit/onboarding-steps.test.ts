@@ -11,9 +11,9 @@ import { describe, expect, it } from 'vitest';
 // a router with a chat model that hears and every recommended MCP server added
 const SETTLED: OnboardingStepsInput = {
 	apiKeyRequired: false,
+	contributedSteps: [],
 	hasAudioModel: true,
 	isRouter: true,
-	mcpSuggestionCount: 0,
 	modelCount: 2,
 	serverReady: true
 };
@@ -69,26 +69,26 @@ describe('resolveOnboardingSteps', () => {
 	});
 
 	it('offers MCP servers while some are not added', () => {
-		expect(setupSteps({ mcpSuggestionCount: 2 })).toEqual([
+		expect(setupSteps({ contributedSteps: [OnboardingStep.POWER_UPS] })).toEqual([
 			OnboardingStep.POWER_UPS,
 			OnboardingStep.DONE
 		]);
 	});
 
 	it('keeps a visited step after its condition is gone, in the flow order', () => {
-		expect(setupSteps({ mcpSuggestionCount: 1 }, [OnboardingStep.MODEL])).toEqual([
-			OnboardingStep.MODEL,
-			OnboardingStep.POWER_UPS,
-			OnboardingStep.DONE
-		]);
+		expect(
+			setupSteps({ contributedSteps: [OnboardingStep.POWER_UPS] }, [OnboardingStep.MODEL])
+		).toEqual([OnboardingStep.MODEL, OnboardingStep.POWER_UPS, OnboardingStep.DONE]);
 	});
 });
 
 describe('firstSetupStep', () => {
 	it('is the first step after the intro slides', () => {
-		expect(firstSetupStep(resolveOnboardingSteps({ ...SETTLED, mcpSuggestionCount: 1 }))).toBe(
-			OnboardingStep.POWER_UPS
-		);
+		expect(
+			firstSetupStep(
+				resolveOnboardingSteps({ ...SETTLED, contributedSteps: [OnboardingStep.POWER_UPS] })
+			)
+		).toBe(OnboardingStep.POWER_UPS);
 		expect(firstSetupStep(resolveOnboardingSteps(SETTLED))).toBe(OnboardingStep.DONE);
 	});
 });
