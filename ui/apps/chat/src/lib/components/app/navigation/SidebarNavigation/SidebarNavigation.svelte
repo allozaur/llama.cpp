@@ -32,6 +32,7 @@
 		SIDEBAR_MAX_WIDTH,
 		SIDEBAR_MIN_WIDTH,
 		SIDEBAR_OVERSTRETCH_PX,
+		SIDEBAR_PEEK_HOLD_ATTRIBUTE,
 		SIDEBAR_PEEK_QUIET_MS,
 		SIDEBAR_REVEAL_ACTION_DELAY_MS,
 		SIDEBAR_REVEAL_DRAWN_WAIT_MAX_MS,
@@ -174,6 +175,32 @@
 		side: 'left',
 		width: () => uiStore.sidebarWidth ?? remToPx(SIDEBAR_DEFAULT_WIDTH)
 	});
+
+	function peekHold(target: EventTarget | null): Element | null {
+		return target instanceof Element ? target.closest(`[${SIDEBAR_PEEK_HOLD_ATTRIBUTE}]`) : null;
+	}
+
+	// a peeked sidebar stays while the pointer is on what it opened beside itself (a session's
+	// miniature), and goes once the pointer has left both
+	function handleAsideMouseLeave(event: MouseEvent) {
+		const hold = peekHold(event.relatedTarget);
+
+		if (!hold) {
+			isPeeking = false;
+
+			return;
+		}
+
+		hold.addEventListener(
+			'mouseleave',
+			(leave) => {
+				const to = (leave as MouseEvent).relatedTarget;
+
+				if (!asideEl?.contains(to as Node | null) && !peekHold(to)) isPeeking = false;
+			},
+			{ once: true }
+		);
+	}
 
 	function handleAsideFocusOut(event: FocusEvent) {
 		if (!asideEl?.contains(event.relatedTarget as Node | null)) {
@@ -725,7 +752,7 @@
 		inert={isHiddenByChatForm || (isOnMobile && !uiStore.isSidebarExpanded)}
 		onfocusin={peek}
 		onfocusout={handleAsideFocusOut}
-		onmouseleave={() => (isPeeking = false)}
+		onmouseleave={handleAsideMouseLeave}
 	>
 		<!-- phone: inset so the logo lands where the page's menu toggle sits -->
 		<div

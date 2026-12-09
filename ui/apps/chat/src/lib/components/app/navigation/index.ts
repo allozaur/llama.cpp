@@ -131,6 +131,14 @@ export { default as SidebarNavigation } from './SidebarNavigation/SidebarNavigat
 export { default as SidebarNavigationConversationItem } from './SidebarNavigation/SidebarNavigationConversationItem.svelte';
 
 /**
+ * **SidebarNavigationSessionPreview** - A session's chat in miniature, beside its sidebar row.
+ *
+ * Opens while the pointer rests on the row: the latest messages of the session's current branch,
+ * zoomed out and not scrollable.
+ */
+export { default as SidebarNavigationSessionPreview } from './SidebarNavigation/SidebarNavigationSessionPreview.svelte';
+
+/**
  * **SidebarNavigationSelectionBar** - Bulk action toolbar for selection mode
  *
  * Rendered above the conversation list when the sidebar enters selection mode.
