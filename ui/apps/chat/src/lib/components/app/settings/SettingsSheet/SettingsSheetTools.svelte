@@ -15,6 +15,7 @@
 	import { InsetList, InsetListRow, InsetListSplitRow } from '@ggml-org/llama-ui/app/sheets';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
 	import { Check, Server } from '@lucide/svelte';
+	import { ToolGroupLogo } from '#lib/components/app/misc/index.ts';
 	import {
 		ICON_CLASS_DEFAULT,
 		TOOL_SETTINGS_TEXT,
@@ -89,7 +90,9 @@
 						{#if favicon}
 							<img alt="" class="{ICON_CLASS_DEFAULT} shrink-0 rounded-sm" src={favicon} />
 						{:else}
-							<Server class="{ICON_CLASS_DEFAULT} shrink-0" />
+							<ToolGroupLogo {group}>
+								<Server class="{ICON_CLASS_DEFAULT} shrink-0" />
+							</ToolGroupLogo>
 						{/if}
 					{/snippet}
 

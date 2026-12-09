@@ -36,8 +36,9 @@ export function initStores(): Promise<void> {
 
 		settingsStore.initialize();
 		permissionsStore.initialize();
-		toolsStore.initialize();
+		// before the tools store: its first listing names the agent
 		harnessStore.initialize();
+		toolsStore.initialize();
 
 		// extensions start once the settings they read are in place, without holding
 		// the app back: what they contribute shows up as it lands, and a flow waits for it

@@ -17,6 +17,7 @@ import { conversationCwd } from '#lib/extensions/built-in-tools/cwd.ts';
 import type { ToolProvider } from '#lib/extensions/points/tools.ts';
 import { SandboxService, SearchChatsService } from '#lib/services/index.ts';
 import { ReadMediaService } from '#lib/services/read-media.service.ts';
+import { harnessStore } from '#lib/stores/harness.svelte.ts';
 import { modelsStore, settingsStore, toolsStore } from '#lib/stores/index.ts';
 import type { OpenAIToolDefinition } from '#lib/types/index.ts';
 import {
@@ -31,6 +32,9 @@ import {
  * call: it does not know which model the conversation uses.
  */
 function readMediaTool(): OpenAIToolDefinition | null {
+	// a coding agent reads media with its own tools, and takes only text from the browser's
+	if (harnessStore.isHosted) return null;
+
 	if (!toolsStore.hasServerTool(BuiltInTool.SERVER_READ_FILE)) return null;
 
 	const model = modelsStore.selectedModelName ?? modelsStore.models[0]?.model ?? '';

@@ -23,7 +23,9 @@ import type {
 	ToolResult,
 	TurnStats
 } from '@ggml-org/llama-harness';
+import { shownToolArgs, shownToolName } from '#lib/agents/pi/equivalents.ts';
 import {
+	PI_CLIENT_TOOL_DIALOG_TITLE,
 	PI_PERMISSION_DIALOG_TITLE,
 	PI_PROVIDER,
 	type PiContentPart,
@@ -51,6 +53,8 @@ export const PI_STOPPED_ERROR = 'Pi stopped before the run ended.';
 export interface PiHarnessOptions {
 	/** Asked before each of Pi's tool calls runs. Resolve false to block the call. */
 	authorize: (toolCall: ToolCall, signal?: AbortSignal) => Promise<boolean>;
+	/** Whether a tool is the app's own, e.g. the browser's: Pi has the app run its calls. */
+	isClientTool?: (name: string) => boolean;
 	/** The llama-server model Pi runs, set before each prompt. */
 	model?: string;
 	/** Opens the conversation's Pi session. Aborting the signal closes it. */
@@ -165,7 +169,7 @@ export function createPiHarness(options: PiHarnessOptions): Harness {
 }
 
 async function* run(
-	{ authorize, model, open }: PiHarnessOptions,
+	{ authorize, isClientTool = () => false, model, open }: PiHarnessOptions,
 	messages: Message[],
 	tools: Tool[],
 	signal?: AbortSignal,
@@ -216,7 +220,12 @@ async function* run(
 		if (model) await session.command({ modelId: model, provider: PI_PROVIDER, type: 'set_model' });
 
 		await session.command({
-			message: piToolsPrompt(tools.map((tool) => tool.definition.function.name)),
+			message: piToolsPrompt({
+				active: tools.map((tool) => tool.definition.function.name),
+				client: tools
+					.map((tool) => tool.definition.function)
+					.filter(({ name }) => isClientTool(name))
+			}),
 			type: 'prompt'
 		});
 
@@ -286,15 +295,50 @@ async function* run(
 		timings: runTimings(),
 		type: 'message'
 	});
+	/** The call under Pi's own name, for the permission gate and the app's own tools. */
+	const piToolCall = (id: string, name: string, args: Record<string, unknown>): ToolCall => ({
+		function: { arguments: JSON.stringify(args ?? {}), name },
+		id,
+		type: 'function'
+	});
+	/** The call as the chat shows it. */
 	const toolCallOf = (id: string, name: string, args: Record<string, unknown>): ToolCall =>
-		callsById.get(id) ?? {
-			function: { arguments: JSON.stringify(args ?? {}), name },
-			id,
-			type: 'function'
-		};
+		callsById.get(id) ?? piToolCall(id, shownToolName(name), shownToolArgs(name, args));
+
+	/** Runs one of the app's own tools for Pi: the tool asks for permission itself. */
+	async function runClientTool(request: PiDialogRequest): Promise<void> {
+		try {
+			const { input, toolCallId, toolName } = JSON.parse(
+				request.placeholder ?? ''
+			) as PiPermissionRequest;
+			const tool = tools.find(({ definition }) => definition.function.name === toolName);
+
+			if (!tool) throw new Error(`Unknown tool: ${toolName}`);
+
+			const { content, isError = false } = await tool.execute(
+				piToolCall(toolCallId, toolName, input),
+				{ signal, update: () => {} }
+			);
+
+			await pi.respond({
+				id: request.id,
+				type: 'extension_ui_response',
+				value: JSON.stringify({ content, isError })
+			});
+		} catch {
+			// a call that cannot be read, or that was stopped, did not run
+			await pi.respond({ cancelled: true, id: request.id, type: 'extension_ui_response' });
+		}
+	}
 
 	async function answerDialog(request: PiDialogRequest): Promise<void> {
 		if (!DIALOG_METHODS.has(request.method)) return;
+
+		if (request.method === 'input' && request.title === PI_CLIENT_TOOL_DIALOG_TITLE) {
+			await runClientTool(request);
+
+			return;
+		}
 
 		if (request.method !== 'confirm' || request.title !== PI_PERMISSION_DIALOG_TITLE) {
 			// the app has no interface for an extension's own dialogs
@@ -310,7 +354,7 @@ async function* run(
 				request.message ?? ''
 			) as PiPermissionRequest;
 
-			confirmed = await authorize(toolCallOf(toolCallId, toolName, input), signal);
+			confirmed = await authorize(piToolCall(toolCallId, toolName, input), signal);
 		} catch {
 			// a request that cannot be read or decided does not run
 		}
@@ -362,7 +406,7 @@ async function* run(
 
 						if (update.type === 'toolcall_start') {
 							call.id = update.id;
-							call.function = { arguments: '', name: update.toolName };
+							call.function = { arguments: '', name: shownToolName(update.toolName) };
 						} else if (update.type === 'toolcall_delta') {
 							call.function = {
 								...call.function,
@@ -370,10 +414,11 @@ async function* run(
 							};
 						} else {
 							call.id = update.toolCall.id;
-							call.function = {
-								arguments: JSON.stringify(update.toolCall.arguments ?? {}),
-								name: update.toolCall.name
-							};
+							call.function = piToolCall(
+								update.toolCall.id,
+								shownToolName(update.toolCall.name),
+								shownToolArgs(update.toolCall.name, update.toolCall.arguments)
+							).function;
 						}
 
 						partialCalls.set(update.contentIndex, call);
@@ -421,14 +466,11 @@ async function* run(
 						: blocks.flatMap((part) =>
 								part.type === 'toolCall'
 									? [
-											{
-												function: {
-													arguments: JSON.stringify(part.arguments ?? {}),
-													name: part.name
-												},
-												id: part.id,
-												type: 'function' as const
-											}
+											piToolCall(
+												part.id,
+												shownToolName(part.name),
+												shownToolArgs(part.name, part.arguments)
+											)
 										]
 									: []
 							);

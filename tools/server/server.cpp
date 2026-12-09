@@ -314,7 +314,7 @@ static bool server_setup_features(
         const std::string & host = params.hostnames.empty() ? std::string() : params.hostnames.front();
         const bool any_addr = host.empty() || host == "0.0.0.0" || host == "::" || string_ends_with(host, ".sock");
         agent = std::make_unique<server_agent>(params.agent_harness, "http://" + (any_addr ? std::string("127.0.0.1") : host) + ":" + std::to_string(params.port));
-        ctx_http.get ("/agent",                      ex_wrapper(agent->handle_status));
+        tools.agent = agent->to_json();
         ctx_http.get ("/agent/sessions/:id/events",  ex_wrapper(agent->handle_events));
         ctx_http.post("/agent/sessions/:id/command", ex_wrapper(agent->handle_command));
         warn_names.push_back("coding agent: " + params.agent_harness + " (experimental)");

@@ -84,6 +84,9 @@ export const UI_DATA_ATTRS = {
 	THUMBNAIL_INDEX: 'data-thumbnail-index'
 } as const;
 
+// the Llama icon as a glyph of the app's font, as tall as its capitals
+export const LLAMA_ICON_GLYPH = '\uE000';
+
 export const TOOL_GROUP_LABELS = {
 	[ToolSource.BROWSER]: 'Browser',
 	[ToolSource.CUSTOM]: 'JSON Schema',

@@ -3,13 +3,11 @@
  *
  * Llama Harness, in the browser, unless llama-server was started with a coding agent
  * (`llama serve --agent pi`, experimental): then the agent runs every conversation on the
- * server's machine, with its own tools. The choice is the server's, so the app only asks.
+ * server's machine, with its own tools. The choice is the server's: its tools listing names the agent.
  */
 
 import { AGENT_ENABLED } from '#lib/constants/app.constants.ts';
-import { API_AGENT, SERVER_AGENTS } from '#lib/constants/index.ts';
-import { getJsonHeaders } from '#lib/utils/api-headers.ts';
-import { serverUrl } from '#lib/utils/server-config.ts';
+import { SERVER_AGENTS } from '#lib/constants/index.ts';
 import { browser } from '$app/env';
 
 export interface ServerAgent {
@@ -18,10 +16,11 @@ export interface ServerAgent {
 }
 
 class HarnessStore {
-	/** Settles once the server has answered. A flow waits for it. */
+	/** Settles once the server has listed its tools, the agent among them. A flow waits for it. */
 	ready: Promise<void> = Promise.resolve();
 
 	private _agent = $state<ServerAgent | null>(null);
+	private resolveReady: () => void = () => {};
 
 	/** The agent that runs the conversations, or null for Llama Harness. */
 	get agent(): ServerAgent | null {
@@ -40,22 +39,20 @@ class HarnessStore {
 	initialize(): void {
 		if (!browser || !AGENT_ENABLED) return;
 
-		this.ready = this.load();
+		this.ready = new Promise((resolve) => {
+			this.resolveReady = resolve;
+		});
 	}
 
-	private async load(): Promise<void> {
-		try {
-			// a server without an agent has no such route
-			const response = await fetch(serverUrl(API_AGENT), { headers: getJsonHeaders() });
-			const { agent } = response.ok
-				? ((await response.json()) as { agent?: ServerAgent })
-				: { agent: undefined };
+	/** Called by the tools store with the agent the server's tools listing names. */
+	set(agent: ServerAgent | null): void {
+		// an agent the app has no adapter for runs nothing
+		this._agent = agent && SERVER_AGENTS.includes(agent.id) ? agent : null;
+	}
 
-			// an agent the app has no adapter for runs nothing
-			this._agent = agent && SERVER_AGENTS.includes(agent.id) ? agent : null;
-		} catch {
-			this._agent = null;
-		}
+	/** Called by the tools store once the server has answered, either way. */
+	settle(): void {
+		this.resolveReady();
 	}
 }
 

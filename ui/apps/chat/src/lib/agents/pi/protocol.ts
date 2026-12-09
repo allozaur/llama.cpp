@@ -5,6 +5,8 @@
 
 // the extension's confirm dialog before a tool call, and its command that reports and sets the tools
 export const PI_PERMISSION_DIALOG_TITLE = 'llama-harness:tool-permission';
+// the extension's input dialog that has the app run one of its own tools, e.g. the browser's
+export const PI_CLIENT_TOOL_DIALOG_TITLE = 'llama-harness:client-tool';
 export const PI_TOOLS_COMMAND = 'llama-harness-tools';
 export const PI_TOOLS_NOTIFICATION_PREFIX = 'llama-harness:tools ';
 // Pi's built-in provider for llama-server
@@ -56,6 +58,7 @@ export interface PiDialogRequest {
 	id: string;
 	message?: string;
 	method: string;
+	placeholder?: string;
 	title?: string;
 	type: 'extension_ui_request';
 }
@@ -93,6 +96,7 @@ export type PiCommand =
 export type PiDialogResponse = { id: string; type: 'extension_ui_response' } & (
 	| { cancelled: true }
 	| { confirmed: boolean }
+	| { value: string }
 );
 
 /** One Pi process behind llama-server: its records, and its commands. */
@@ -115,6 +119,13 @@ export interface PiToolsReport {
 	tools: PiToolInfo[];
 }
 
+/** The tools to offer the model: Pi's own by name, and the app's own for Pi to register. */
+export interface PiToolSelection {
+	active: string[];
+	client: PiToolInfo[];
+}
+
+/** A tool call, in the extension's permission dialog and in its client tool dialog. */
 export interface PiPermissionRequest {
 	input: Record<string, unknown>;
 	toolCallId: string;

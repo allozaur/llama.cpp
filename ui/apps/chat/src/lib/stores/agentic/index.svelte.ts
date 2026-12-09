@@ -38,7 +38,7 @@ import {
 	IMAGE_MIME_TO_EXTENSION,
 	MCP_ATTACHMENT_NAME_PREFIX
 } from '#lib/constants/index.ts';
-import { ToolPermissionDecision } from '#lib/enums/index.ts';
+import { ToolPermissionDecision, ToolSource } from '#lib/enums/index.ts';
 import {
 	AttachmentType,
 	HarnessEventType,
@@ -813,7 +813,8 @@ class AgenticStore {
 	 * llama-server's coding agent, Pi, as the loop of a conversation: one Pi session each, in the
 	 * conversation's working folder, on the model the chat runs. Pi runs its own tools, each
 	 * behind the permission gate: the run's tools, which the harness tools provider lists, only
-	 * name the ones it offers the model.
+	 * name the ones it offers the model. The browser's tools are the exception: Pi offers them
+	 * too, and has the app run their calls.
 	 */
 	private hostedHarness(conversationId: string, model: string): Harness {
 		const cwd = conversationsStore.conversations.find(({ id }) => id === conversationId)?.cwd;
@@ -833,6 +834,7 @@ class AgenticStore {
 
 				return decision !== ToolPermissionDecision.DENY;
 			},
+			isClientTool: (name) => toolsStore.getToolSource(name) !== ToolSource.HARNESS,
 			model: model || undefined,
 			open: (signal) =>
 				openPiSession(conversationId, { cwd: cwd ?? undefined, model: model || undefined }, signal)
