@@ -7,6 +7,8 @@
 export const PI_PERMISSION_DIALOG_TITLE = 'llama-harness:tool-permission';
 // the extension's input dialog that has the app run one of its own tools, e.g. the browser's
 export const PI_CLIENT_TOOL_DIALOG_TITLE = 'llama-harness:client-tool';
+// a prompt that starts with it runs one of Pi's commands
+export const PI_COMMAND_PREFIX = '/';
 export const PI_TOOLS_COMMAND = 'llama-harness-tools';
 export const PI_TOOLS_NOTIFICATION_PREFIX = 'llama-harness:tools ';
 // Pi's built-in provider for llama-server

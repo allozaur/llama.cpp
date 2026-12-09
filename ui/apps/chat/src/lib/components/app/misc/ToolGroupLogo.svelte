@@ -1,5 +1,6 @@
 <script lang="ts">
-	import PiLogo from '#lib/components/app/misc/PiLogo.svelte';
+	import piLogo from '#lib/assets/pi-logo.svg?raw';
+	import SvgLogo from '#lib/components/app/misc/SvgLogo.svelte';
 	import {
 		BUILT_IN_TOOLS_GROUP_KEY,
 		ICON_CLASS_DEFAULT,
@@ -22,7 +23,7 @@
 {#if group.key === BUILT_IN_TOOLS_GROUP_KEY}
 	<span aria-hidden="true" class="shrink-0">{LLAMA_ICON_GLYPH}</span>
 {:else if group.members[0]?.source === ToolSource.HARNESS}
-	<PiLogo class="{ICON_CLASS_DEFAULT} shrink-0" />
+	<SvgLogo class="{ICON_CLASS_DEFAULT} shrink-0" svg={piLogo} />
 {:else}
 	{@render children?.()}
 {/if}

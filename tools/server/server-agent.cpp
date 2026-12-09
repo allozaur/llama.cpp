@@ -8,30 +8,26 @@
 #include <queue>
 #include <unordered_set>
 
-#ifdef _WIN32
-#include <process.h>
-#define agent_getpid _getpid
-#else
-#include <unistd.h>
-#define agent_getpid getpid
-#endif
-
 static constexpr const char * AGENT_PI          = "pi";
 static constexpr const char * AGENT_PI_LABEL    = "Pi";
 static constexpr const char * AGENT_PI_COMMAND  = "pi";
 // Pi's built-in provider for llama-server, which reads the server from LLAMA_BASE_URL
 static constexpr const char * AGENT_PI_PROVIDER = "llama.cpp";
-static constexpr int AGENT_IDLE_SECONDS = 600; // a session nobody listens to is stopped after this long
+static constexpr size_t AGENT_MAX_SESSIONS  = 8;                // children at once: one more stops the one unused longest
+static constexpr size_t AGENT_LOG_MAX_BYTES = 64 * 1024 * 1024; // a run that wrote more cannot be replayed
 
 // what the app may send the agent. Pi's `bash` command, a shell with no model and no permission prompt, is not one of them
+static constexpr const char * AGENT_PI_DIALOG_RESPONSE = "extension_ui_response";
+static constexpr const char * AGENT_PI_SET_MODEL       = "set_model";
 static const std::unordered_set<std::string> AGENT_PI_COMMANDS = {
-    "abort", "extension_ui_response", "get_messages", "get_state", "new_session", "prompt", "set_model",
+    "abort", AGENT_PI_DIALOG_RESPONSE, "get_messages", "new_session", "prompt", AGENT_PI_SET_MODEL,
 };
 
 // A Pi extension loaded into every session, for what Pi's RPC mode has no command for. The app reads both by name.
 // - permissions: Pi has no permission system, so this asks the client before each tool call, in a confirm dialog
-// - tools: the `llama-harness-tools` command reports Pi's tools in a notification, after it made the tools named in
-//   its argument (a JSON array) the active ones, when it has one
+// - tools: the `llama-harness-tools` command reports Pi's tools in a notification. With an argument, the JSON
+//   {"active": [names], "client": [definitions]}, it first registers the client's own tools, which the client runs
+//   when asked in an input dialog, and makes the named tools the active ones
 static constexpr const char * AGENT_PI_EXTENSION = R"JS(
 const PERMISSION_DIALOG_TITLE = 'llama-harness:tool-permission';
 const CLIENT_TOOL_DIALOG_TITLE = 'llama-harness:client-tool';
@@ -40,12 +36,15 @@ const TOOLS_NOTIFICATION_PREFIX = 'llama-harness:tools ';
 
 export default function llamaChat(pi) {
 	// the tools the client runs itself, e.g. the browser's: it also asks for permission itself
-	const clientTools = new Set();
+	const clientTools = new Map();
 
 	function registerClientTool({ description, name, parameters }) {
-		if (clientTools.has(name)) return;
+		const definition = JSON.stringify({ description, parameters });
 
-		clientTools.add(name);
+		// a tool whose description or schema changed is registered again
+		if (clientTools.get(name) === definition) return;
+
+		clientTools.set(name, definition);
 		pi.registerTool({
 			description,
 			label: name,
@@ -72,7 +71,7 @@ export default function llamaChat(pi) {
 		description: 'Report the tools to the client, and set the active ones and the client\'s own',
 		handler: async (args, ctx) => {
 			if (args?.trim()) {
-				const { active, client } = JSON.parse(args);
+				const { active, client = [] } = JSON.parse(args);
 
 				client.forEach(registerClientTool);
 				pi.setActiveTools(active);
@@ -121,12 +120,13 @@ static bool agent_valid_session_id(const std::string & id) {
     });
 }
 
-static std::string agent_session_dir() {
+// the user's own folder for what the agent reads and stores: nobody else can write there
+static std::filesystem::path agent_home() {
     std::string home = common_get_env("HOME");
     if (home.empty()) {
         home = common_get_env("USERPROFILE");
     }
-    return (std::filesystem::path(home) / ".llama" / "pi-sessions").string();
+    return std::filesystem::path(home) / ".llama";
 }
 
 json server_agent::to_json() const {
@@ -140,52 +140,60 @@ bool server_agent::is_known(const std::string & name) {
 server_agent::server_agent(const std::string & name, const std::string & base_url) : name(name), base_url(base_url) {
     // Pi loads an extension from a file
     std::error_code ec;
-    auto path = std::filesystem::temp_directory_path(ec) / ("llama-server-pi-extension-" + std::to_string(agent_getpid()) + ".ts");
-    std::ofstream(path) << AGENT_PI_EXTENSION;
-    extension_path = path.string();
-
+    std::filesystem::create_directories(agent_home(), ec);
+    extension_path = (agent_home() / "pi-extension.ts").string();
+    std::ofstream(extension_path, std::ios::trunc) << AGENT_PI_EXTENSION;
 
     handle_events = [this](const server_http_req & req) -> server_http_res_ptr {
         const std::string id = req.get_param("id");
         if (!agent_valid_session_id(id)) {
             return agent_error(400, "invalid session id");
         }
-        auto session = get_or_start(id, req.get_param("cwd"), req.get_param("model"), !req.get_param("ephemeral").empty());
+        // ?replay=1 follows a run from its first record, e.g. after the page was reloaded, and starts nothing
+        const bool replay = !req.get_param("replay").empty();
+        auto session = replay ? find(id) : start(id, req.get_param("cwd"), req.get_param("model"), !req.get_param("ephemeral").empty());
+        if (replay && (!session || session->log_lost)) {
+            return agent_error(404, "the session has no run to follow");
+        }
         if (!session) {
             return agent_error(500, "Pi did not start. Install it with: npm install -g @earendil-works/pi-coding-agent");
         }
 
-        // one listener per session: this one takes over, and starts from what the agent writes from now on
+        // one listener per session: this one takes over
         const uint64_t gen = ++session->listener;
-        {
-            auto & pipe = session->proc->from_server;
-            std::lock_guard<std::mutex> lk(pipe.mutex);
-            std::queue<std::string>().swap(pipe.queue);
-        }
         session->listening.store(true);
 
         auto res = std::make_unique<server_http_res>();
         res->status       = 200;
         res->content_type = "application/x-ndjson; charset=utf-8";
-        res->next = [session, gen, first = true, &req](std::string & output) mutable -> bool {
+        res->next = [session, gen, cursor = size_t(0), first = true, &req](std::string & output) mutable -> bool {
             if (first) {
                 // sends the headers, so the app can go on to its first command
                 first  = false;
                 output = "\n";
                 return true;
             }
-            const bool current = session->listener.load() == gen;
-            auto should_stop   = [&] { return req.should_stop() || session->listener.load() != gen; };
+            auto should_stop = [&] { return req.should_stop() || session->listener.load() != gen; };
+            // the listener before this one may still be reading: it stops first
+            std::lock_guard<std::mutex> read_lk(session->read_mutex);
+            {
+                std::lock_guard<std::mutex> lk(session->log_mutex);
+                if (cursor < session->log.size()) {
+                    output = session->log[cursor++] + "\n"; // an answered dialog is an empty line, which the app skips
+                    return true;
+                }
+            }
             std::string line;
-            if (current && session->proc->from_server.read(line, should_stop, /* close_on_stop */ false)) {
-                output = std::move(line);
-                output.push_back('\n');
+            if (!should_stop() && session->proc->from_server.read(line, should_stop, /* close_on_stop */ false)) {
+                output = line + "\n";
+                cursor = session->record(std::move(line));
                 return true;
             }
             if (session->listener.load() == gen) {
                 session->listening.store(false);
-                session->last_used = std::chrono::steady_clock::now();
-                if (!req.should_stop()) {
+                if (session->ephemeral) {
+                    session->proc->close();
+                } else if (!req.should_stop()) {
                     // the pipe is closed: the agent is gone
                     output = safe_json_to_str({{"type", "bridge_error"}, {"message", "Pi exited. " + session->proc->diagnostics()}}) + "\n";
                 }
@@ -196,15 +204,8 @@ server_agent::server_agent(const std::string & name, const std::string & base_ur
     };
 
     handle_command = [this](const server_http_req & req) -> server_http_res_ptr {
-        std::shared_ptr<server_agent_session> session;
-        {
-            std::lock_guard<std::mutex> lk(mutex);
-            auto it = sessions.find(req.get_param("id"));
-            if (it != sessions.end()) {
-                session = it->second;
-            }
-        }
-        if (!session || !session->proc->is_alive()) {
+        auto session = find(req.get_param("id"));
+        if (!session) {
             return agent_error(409, "the session has no agent running");
         }
         json body;
@@ -213,8 +214,13 @@ server_agent::server_agent(const std::string & name, const std::string & base_ur
         } catch (const std::exception &) {
             return agent_error(400, "the command is not JSON");
         }
-        if (!body.is_object() || !AGENT_PI_COMMANDS.count(json_value(body, "type", std::string()))) {
+        const std::string type = body.is_object() ? json_value(body, "type", std::string()) : "";
+        // the agent has other providers set up, with the user's own keys: it only runs this server's models
+        if (!AGENT_PI_COMMANDS.count(type) || (type == AGENT_PI_SET_MODEL && json_value(body, "provider", std::string()) != AGENT_PI_PROVIDER)) {
             return agent_error(400, "the server does not relay this command");
+        }
+        if (type == AGENT_PI_DIALOG_RESPONSE) {
+            session->answered(json_value(body, "id", std::string()));
         }
         // one record per line
         if (!session->proc->to_server.write(body.dump())) {
@@ -225,51 +231,92 @@ server_agent::server_agent(const std::string & name, const std::string & base_ur
 }
 
 server_agent::~server_agent() {
-    {
-        std::lock_guard<std::mutex> lk(mutex);
-        for (auto & [id, session] : sessions) {
-            session->listener++;
-            session->proc->close();
-        }
-        sessions.clear();
-    }
-    std::error_code ec;
-    std::filesystem::remove(extension_path, ec);
-}
-
-void server_agent::reap() {
-    const auto now = std::chrono::steady_clock::now();
-    for (auto it = sessions.begin(); it != sessions.end();) {
-        auto & session = it->second;
-        const bool idle = !session->listening.load()
-            && (session->ephemeral || now - session->last_used > std::chrono::seconds(AGENT_IDLE_SECONDS));
-        if (idle || !session->proc->is_alive()) {
-            session->listener++;
-            session->proc->close();
-            it = sessions.erase(it);
-        } else {
-            ++it;
-        }
+    std::lock_guard<std::mutex> lk(mutex);
+    for (auto & [id, session] : sessions) {
+        session->listener++;
+        session->proc->close();
     }
 }
 
-std::shared_ptr<server_agent_session> server_agent::get_or_start(const std::string & id, const std::string & cwd, const std::string & model, bool ephemeral) {
+size_t server_agent_session::record(std::string line) {
+    std::lock_guard<std::mutex> lk(log_mutex);
+    log_bytes += line.size();
+    if (log_bytes > AGENT_LOG_MAX_BYTES) {
+        // the listener still gets the line, but nobody can follow the run from its start anymore
+        log.clear();
+        log_bytes = 0;
+        log_lost  = true;
+    }
+    log.push_back(std::move(line));
+    return log.size();
+}
+
+void server_agent_session::answered(const std::string & id) {
+    // a replay must not ask again: the request's line is emptied, which keeps the listener's place in the log
+    const std::string key = "\"id\":\"" + id + "\"";
+    std::lock_guard<std::mutex> lk(log_mutex);
+    for (auto & line : log) {
+        if (!id.empty() && line.find(key) != std::string::npos && line.find("extension_ui_request") != std::string::npos) {
+            line.clear();
+        }
+    }
+}
+
+std::shared_ptr<server_agent_session> server_agent::find(const std::string & id) {
+    std::lock_guard<std::mutex> lk(mutex);
+    auto it = sessions.find(id);
+    if (it == sessions.end() || !it->second->proc->is_alive()) {
+        return nullptr;
+    }
+    it->second->used = ++uses;
+    return it->second;
+}
+
+std::shared_ptr<server_agent_session> server_agent::start(const std::string & id, const std::string & cwd, const std::string & model, bool ephemeral) {
     std::error_code ec;
     const bool has_cwd = !cwd.empty() && std::filesystem::path(cwd).is_absolute() && std::filesystem::is_directory(cwd, ec);
     const std::string dir = has_cwd ? cwd : "";
 
     std::lock_guard<std::mutex> lk(mutex);
-    auto it = sessions.find(id);
-    if (it != sessions.end()) {
-        // the agent works in the folder it started in: a conversation that moved gets a new child
-        if (it->second->proc->is_alive() && it->second->cwd == dir) {
-            return it->second;
-        }
+    auto stop = [this](decltype(sessions)::iterator it) {
         it->second->listener++;
         it->second->proc->close();
-        sessions.erase(it);
+        return sessions.erase(it);
+    };
+    for (auto it = sessions.begin(); it != sessions.end();) {
+        it = it->second->proc->is_alive() ? std::next(it) : stop(it);
     }
-    reap();
+    auto it = sessions.find(id);
+    if (it != sessions.end()) {
+        auto & session = it->second;
+        // the agent works in the folder it started in: a conversation that moved gets a new child
+        if (session->cwd == dir) {
+            // a new run: what the last one wrote is not replayed
+            std::lock_guard<std::mutex> log_lk(session->log_mutex);
+            auto & pipe = session->proc->from_server;
+            std::lock_guard<std::mutex> pipe_lk(pipe.mutex);
+            std::queue<std::string>().swap(pipe.queue);
+            session->log.clear();
+            session->log_bytes = 0;
+            session->log_lost  = false;
+            session->used      = ++uses;
+            return session;
+        }
+        stop(it);
+    }
+    if (sessions.size() >= AGENT_MAX_SESSIONS) {
+        // the one unused longest that nobody listens to makes room: its conversation gets a new child later
+        auto oldest = sessions.end();
+        for (it = sessions.begin(); it != sessions.end(); ++it) {
+            if (!it->second->listening.load() && (oldest == sessions.end() || it->second->used < oldest->second->used)) {
+                oldest = it;
+            }
+        }
+        if (oldest == sessions.end()) {
+            return nullptr;
+        }
+        stop(oldest);
+    }
 
     server_mcp_server_config config;
     config.name    = "agent:" + id;
@@ -278,7 +325,7 @@ std::shared_ptr<server_agent_session> server_agent::get_or_start(const std::stri
     if (ephemeral) {
         config.args.push_back("--no-session");
     } else {
-        config.args.insert(config.args.end(), {"--session-dir", agent_session_dir(), "--session-id", id});
+        config.args.insert(config.args.end(), {"--session-dir", (agent_home() / "pi-sessions").string(), "--session-id", id});
     }
     if (!model.empty()) {
         config.args.insert(config.args.end(), {"--provider", AGENT_PI_PROVIDER, "--model", model});
@@ -290,7 +337,7 @@ std::shared_ptr<server_agent_session> server_agent::get_or_start(const std::stri
     session->proc      = std::make_shared<server_mcp_stdio>(config);
     session->cwd       = dir;
     session->ephemeral = ephemeral;
-    session->last_used = std::chrono::steady_clock::now();
+    session->used      = ++uses;
     if (!session->proc->start()) {
         return nullptr;
     }

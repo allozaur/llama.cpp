@@ -5,11 +5,11 @@
 #include "server-mcp.h"
 
 #include <atomic>
-#include <chrono>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <string>
+#include <vector>
 
 //
 // server_agent: a coding agent as the loop behind Llama Chat, in place of the app's own (EXPERIMENTAL)
@@ -17,9 +17,10 @@
 // `--agent pi` runs Pi (https://pi.dev), one `pi --mode rpc` child per conversation, with this server as its model
 // provider. A page cannot start a process, so the server does, and relays the child's JSONL over HTTP as it is:
 //
-//   GET  /agent/sessions/:id/events      every record the child writes, as NDJSON. the first request for a session
-//                                        starts the child: ?cwd= is its folder, ?model= its model and ?ephemeral=1
-//                                        keeps the agent from storing the session
+//   GET  /agent/sessions/:id/events      every record the child writes, as NDJSON. it starts the session's child when
+//                                        there is none: ?cwd= is its folder, ?model= its model and ?ephemeral=1 keeps
+//                                        the agent from storing the session. ?replay=1 starts nothing: it follows
+//                                        the run in progress from its first record, e.g. after a page reload
 //   POST /agent/sessions/:id/command     one record for the child, written as it is
 //
 // the app knows the agent's protocol; the server only knows how to start it.
@@ -28,10 +29,20 @@
 struct server_agent_session {
     std::shared_ptr<server_mcp_stdio> proc;
     std::string cwd;
-    bool ephemeral = false;
+    bool     ephemeral = false;
+    uint64_t used      = 0;              // when it was last asked for, guarded by the agent's mutex
     std::atomic<uint64_t> listener{0};   // the latest /events request; an older one ends
     std::atomic<bool>     listening{false};
-    std::chrono::steady_clock::time_point last_used;
+
+    // what the child wrote since the run started, for a listener that comes back
+    std::mutex read_mutex; // one listener reads the child at a time
+    std::mutex log_mutex;
+    std::vector<std::string> log;
+    size_t log_bytes = 0;
+    bool   log_lost  = false;
+
+    size_t record(std::string line); // returns the log's size, the place of the next line
+    void answered(const std::string & dialog_id);
 };
 
 class server_agent {
@@ -52,11 +63,14 @@ public:
 private:
     std::string name;
     std::string base_url;
-    std::string extension_path; // the agent-side glue, written to a temporary file
+    std::string extension_path; // the agent-side glue, a file in the user's own folder
 
-    std::mutex mutex; // guards sessions
+    std::mutex mutex; // guards sessions and uses
     std::map<std::string, std::shared_ptr<server_agent_session>> sessions;
+    uint64_t uses = 0;
 
-    std::shared_ptr<server_agent_session> get_or_start(const std::string & id, const std::string & cwd, const std::string & model, bool ephemeral);
-    void reap(); // assumes mutex is held
+    // the session's running child, if any
+    std::shared_ptr<server_agent_session> find(const std::string & id);
+    // the session's child for a new run, started when there is none
+    std::shared_ptr<server_agent_session> start(const std::string & id, const std::string & cwd, const std::string & model, bool ephemeral);
 };

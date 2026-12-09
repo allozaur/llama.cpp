@@ -23,10 +23,11 @@ import {
 	type ToolContext,
 	type ToolResult
 } from '@ggml-org/llama-harness';
-import { createPiHarness, openPiSession } from '#lib/agents/pi/index.ts';
+import { createPiHarness, hasPiRun, openPiSession } from '#lib/agents/pi/index.ts';
 import {
 	COMPACTION,
 	DEFAULT_AGENTIC_CONFIG,
+	HARNESS_RUN_LOCALSTORAGE_KEY,
 	NEWLINE,
 	SETTINGS_KEYS
 } from '#lib/constants/index.ts';
@@ -79,7 +80,7 @@ import type {
 import { createAsyncQueue } from '#lib/utils/async-queue.ts';
 import { isAbortError, throwIfAborted, timingsTokens } from '#lib/utils/index.ts';
 import { toolResultMediaParts } from '#lib/utils/media-content-parts.ts';
-import { SvelteMap } from 'svelte/reactivity';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
 /** A server error about the context's size, as the harness's overflow error a run recovers from. */
 function asContextOverflow(error: unknown): unknown {
@@ -167,9 +168,16 @@ function withTotalTime<T extends ChatMessageTimings | undefined>(timings: T, sta
 	return { ...timings, agentic: { ...timings.agentic, totalMs: Date.now() - startedAt } };
 }
 
+function hostedRunKey(conversationId: string): string {
+	return `${HARNESS_RUN_LOCALSTORAGE_KEY}.${conversationId}`;
+}
+
 class AgenticStore {
 	// permission, continue and steering gates the loop waits on between turns
 	private gates = new AgenticGates();
+	// conversations whose next flow follows the agent's run in progress
+	private replays = new SvelteSet<string>();
+
 	private sessions = new SvelteMap<string, AgenticSession>();
 
 	clearError(conversationId: string): void {
@@ -403,6 +411,26 @@ class AgenticStore {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Whether the coding agent was running the conversation when the page went away and the server
+	 * can still replay that run. The next flow of the conversation then follows it from its start.
+	 */
+	async takeInterruptedRun(conversationId: string): Promise<boolean> {
+		const runKey = hostedRunKey(conversationId);
+
+		if (!localStorage.getItem(runKey)) return false;
+
+		if (await hasPiRun(conversationId)) {
+			this.replays.add(conversationId);
+
+			return true;
+		}
+
+		localStorage.removeItem(runKey);
+
+		return false;
 	}
 
 	private buildAttachmentName(mimeType: string, index: number): string {
@@ -818,8 +846,15 @@ class AgenticStore {
 	 */
 	private hostedHarness(conversationId: string, model: string): Harness {
 		const cwd = conversationsStore.conversations.find(({ id }) => id === conversationId)?.cwd;
-
-		return createPiHarness({
+		const replay = this.replays.delete(conversationId);
+		// a tool Pi has under the same name stays Pi's, behind its permission prompt
+		const piTools = new Set(
+			(toolsStore.providerFor(ToolSource.HARNESS)?.entries() ?? []).map(
+				({ definition }) => definition.function.name
+			)
+		);
+		const runKey = hostedRunKey(conversationId);
+		const pi = createPiHarness({
 			authorize: async (toolCall, signal) => {
 				const decision = await this.gates.requestPermission(
 					conversationId,
@@ -834,11 +869,29 @@ class AgenticStore {
 
 				return decision !== ToolPermissionDecision.DENY;
 			},
-			isClientTool: (name) => toolsStore.getToolSource(name) !== ToolSource.HARNESS,
+			isClientTool: (name) => !piTools.has(name),
 			model: model || undefined,
 			open: (signal) =>
-				openPiSession(conversationId, { cwd: cwd ?? undefined, model: model || undefined }, signal)
+				openPiSession(
+					conversationId,
+					{ cwd: cwd ?? undefined, model: model || undefined, replay },
+					signal
+				),
+			replay
 		});
+
+		return {
+			async *run(...args) {
+				localStorage.setItem(runKey, String(Date.now()));
+
+				for await (const event of pi.run(...args)) {
+					// only a run that ended: a stream cut by a reload is one to follow again
+					if (event.type === HarnessEventType.DONE) localStorage.removeItem(runKey);
+
+					yield event;
+				}
+			}
+		};
 	}
 
 	/**

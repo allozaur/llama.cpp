@@ -26,6 +26,7 @@ import type {
 import { shownToolArgs, shownToolName } from '#lib/agents/pi/equivalents.ts';
 import {
 	PI_CLIENT_TOOL_DIALOG_TITLE,
+	PI_COMMAND_PREFIX,
 	PI_PERMISSION_DIALOG_TITLE,
 	PI_PROVIDER,
 	type PiContentPart,
@@ -57,6 +58,8 @@ export interface PiHarnessOptions {
 	isClientTool?: (name: string) => boolean;
 	/** The llama-server model Pi runs, set before each prompt. */
 	model?: string;
+	/** Follows the run Pi is in, from its start, in place of prompting it. */
+	replay?: boolean;
 	/** Opens the conversation's Pi session. Aborting the signal closes it. */
 	open: (signal: AbortSignal) => Promise<PiSession>;
 }
@@ -169,7 +172,7 @@ export function createPiHarness(options: PiHarnessOptions): Harness {
 }
 
 async function* run(
-	{ authorize, isClientTool = () => false, model, open }: PiHarnessOptions,
+	{ authorize, isClientTool = () => false, model, open, replay = false }: PiHarnessOptions,
 	messages: Message[],
 	tools: Tool[],
 	signal?: AbortSignal,
@@ -206,6 +209,29 @@ async function* run(
 		type: 'error'
 	});
 
+	async function prompt(pi: PiSession): Promise<void> {
+		if (model) await pi.command({ modelId: model, provider: PI_PROVIDER, type: 'set_model' });
+
+		await pi.command({
+			message: piToolsPrompt({
+				active: tools.map((tool) => tool.definition.function.name),
+				client: tools
+					.map((tool) => tool.definition.function)
+					.filter(({ name }) => isClientTool(name))
+			}),
+			type: 'prompt'
+		});
+
+		const { images, message } = await nextPrompt(pi, messages);
+
+		await pi.command({
+			images: images.length > 0 ? images : undefined,
+			// Pi reads a leading slash as one of its commands: the user's words are never one
+			message: message.startsWith(PI_COMMAND_PREFIX) ? ` ${message}` : message,
+			type: 'prompt'
+		});
+	}
+
 	if (signal?.aborted) {
 		yield done('aborted');
 
@@ -217,25 +243,7 @@ async function* run(
 	try {
 		session = await open(stream.signal);
 
-		if (model) await session.command({ modelId: model, provider: PI_PROVIDER, type: 'set_model' });
-
-		await session.command({
-			message: piToolsPrompt({
-				active: tools.map((tool) => tool.definition.function.name),
-				client: tools
-					.map((tool) => tool.definition.function)
-					.filter(({ name }) => isClientTool(name))
-			}),
-			type: 'prompt'
-		});
-
-		const { images, message } = await nextPrompt(session, messages);
-
-		await session.command({
-			images: images.length > 0 ? images : undefined,
-			message,
-			type: 'prompt'
-		});
+		if (!replay) await prompt(session);
 	} catch (error) {
 		signal?.removeEventListener('abort', onAbort);
 		stream.abort();
