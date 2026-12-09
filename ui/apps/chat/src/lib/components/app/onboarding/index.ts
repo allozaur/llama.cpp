@@ -23,8 +23,5 @@ export { default as OnboardingConnection } from './OnboardingConnection.svelte';
 /** Setup step: pick a model to download, from the catalog or a Hugging Face search. */
 export { default as OnboardingModels } from './OnboardingModels.svelte';
 
-/** Setup step: switch recommended MCP servers on. */
-export { default as OnboardingPowerUps } from './OnboardingPowerUps.svelte';
-
 /** Last step: example prompts that start a first chat. */
 export { default as OnboardingDone } from './OnboardingDone.svelte';

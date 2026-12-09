@@ -1,4 +1,3 @@
-import { RECOMMENDED_MCP_SERVERS } from './recommended-mcp-servers.constants';
 import { CalendarDays, FolderOpen, Globe, Lightbulb, MessageCircle, PenLine } from '@lucide/svelte';
 import { AgenticSectionType } from '#lib/enums/agentic.enums.ts';
 import { OnboardingStep } from '#lib/enums/onboarding.enums.ts';
@@ -104,14 +103,6 @@ export const ONBOARDING_TASKS: OnboardingTask[] = [
 		prompt: 'Write a short poem about running AI on my own computer.'
 	}
 ];
-
-/** The recommended MCP server that brings web search. */
-export const ONBOARDING_WEB_SEARCH_SERVER_ID = 'exa';
-
-/** Recommended MCP servers a single switch can add: the ones that need no token. */
-export const ONBOARDING_MCP_SERVERS = RECOMMENDED_MCP_SERVERS.filter(
-	(server) => !server.needsAuthorization
-);
 
 /** Hugging Face tasks of embedding models: they take audio in the catalog but cannot transcribe. */
 export const ONBOARDING_EMBEDDING_PIPELINE_TAGS: string[] = [
