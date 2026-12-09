@@ -74,7 +74,6 @@ const connectedTools = [
 	{ description: 'Fetch one page by path', name: 'get_page' },
 	{ description: 'List the table of contents', name: 'list_sections' }
 ];
-
 const states: Record<string, McpServerState> = {
 	[servers.connected.id]: {
 		capabilities,

@@ -33,7 +33,6 @@ import { mcpServerInfoOf } from '#lib/extensions/mcp/utils.ts';
 
 /** How many servers are connected at once when many are asked for together. */
 const CONNECT_BATCH_SIZE = 5;
-
 const IDLE: McpServerState = { status: McpServerStatus.IDLE };
 
 // module-level so the timestamp is not flagged as reactive state by prefer-svelte-reactivity
@@ -108,9 +107,12 @@ async function closeQuietly(serverId: string, connection: MCPConnection): Promis
 
 export class McpServerConnections {
 	private _states = $state.raw<Record<string, McpServerState>>({});
-	/** The config each server last connected with, and its key to compare a new one with. */
-	private configs = new Map<string, { config: MCPServerConfig; key: string }>();
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- bookkeeping, never read by a view
 	private claims = new Map<string, number>();
+	/** The config each server last connected with, and its key to compare a new one with. */
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- bookkeeping, never read by a view
+	private configs = new Map<string, { config: MCPServerConfig; key: string }>();
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- bookkeeping, never read by a view
 	private pending = new Map<string, { key: string; promise: Promise<void> }>();
 
 	/** Every server's state, by id; a server never tried has none. */
@@ -120,6 +122,7 @@ export class McpServerConnections {
 
 	/** Close every connection and forget every server; reconnects on their way end. */
 	async closeAll(): Promise<void> {
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- a local, read once here
 		const ids = new Set([...Object.keys(this._states), ...this.claims.keys()]);
 
 		await Promise.all([...ids].map((id) => this.forget(id)));
@@ -180,6 +183,14 @@ export class McpServerConnections {
 		return state.status === McpServerStatus.CONNECTED ? state.connection : undefined;
 	}
 
+	/** Mark a server as failed without trying it, e.g. one saved without a URL. */
+	fail(serverId: string, message: string): void {
+		const serverInfo = mcpServerInfoOf(this.get(serverId));
+
+		this.claim(serverId);
+		this.setState(serverId, { logs: [], message, serverInfo, status: McpServerStatus.ERROR });
+	}
+
 	/** Close a server's connection and forget it, e.g. once it is removed; a reconnect on its way ends. */
 	async forget(serverId: string): Promise<void> {
 		const connection = this.connection(serverId);
@@ -193,14 +204,6 @@ export class McpServerConnections {
 		this._states = rest;
 
 		if (connection) await closeQuietly(serverId, connection);
-	}
-
-	/** Mark a server as failed without trying it, e.g. one saved without a URL. */
-	fail(serverId: string, message: string): void {
-		const serverInfo = mcpServerInfoOf(this.get(serverId));
-
-		this.claim(serverId);
-		this.setState(serverId, { logs: [], message, serverInfo, status: McpServerStatus.ERROR });
 	}
 
 	get(serverId: string): McpServerState {
@@ -222,7 +225,8 @@ export class McpServerConnections {
 		claim: number,
 		onConnecting?: (phase: MCPConnectionPhase, log: MCPConnectionLog) => void
 	): Promise<MCPConnection> {
-		let opened: MCPConnection | undefined;
+		// set once connected: phases before that are the handshake's
+		let opened: MCPConnection | undefined = undefined;
 
 		const isLive = () =>
 			opened !== undefined && this.holds(serverId, claim) && this.connection(serverId) === opened;

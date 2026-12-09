@@ -71,7 +71,6 @@ import { mode } from 'mode-watcher';
 
 /** What a server saved without a URL shows on its card. */
 const NO_URL_MESSAGE = 'Please enter a server URL first.';
-
 /** The name a probe of a server not saved yet connects under, in logs and its OAuth lookups. */
 const PROBE_SERVER_NAME = 'probe';
 
@@ -263,6 +262,45 @@ class MCPStore {
 	}
 
 	/**
+	 * Connect a saved server and keep the connection: see McpServerConnections.connect for what
+	 * `mode` does with one already connected.
+	 */
+	async connectServer(
+		server: McpServerParams,
+		mode: McpConnectMode = McpConnectMode.ENSURE
+	): Promise<void> {
+		const url = server.url.trim();
+
+		if (!url) {
+			this.servers.fail(server.id, NO_URL_MESSAGE);
+
+			return;
+		}
+
+		// a server set to use the Hugging Face account is signed in with its token, renewed when due
+		await refreshHuggingFaceAccount(server);
+
+		return this.servers.connect(server.id, this.buildServerConfig({ ...server, url })!, mode);
+	}
+
+	/** Connect each saved server with a URL not tried yet, e.g. at startup or when one is added. */
+	async connectServers(servers: McpServerParams[]): Promise<void> {
+		const idle = servers.filter(
+			(server) =>
+				server.url.trim() && this.getServerState(server.id).status === McpServerStatus.IDLE
+		);
+
+		for (const server of idle) await refreshHuggingFaceAccount(server);
+
+		return this.servers.connectIdle(
+			idle.map((server) => ({
+				config: this.buildServerConfig({ ...server, url: server.url.trim() })!,
+				id: server.id
+			}))
+		);
+	}
+
+	/**
 	 * Convert current resource attachments to DatabaseMessageExtra[] and clear them.
 	 * Called during message send to persist resources with the user message.
 	 */
@@ -305,7 +343,6 @@ class MCPStore {
 			signal
 		);
 	}
-
 	async executeToolByName(
 		toolName: string,
 		args: Record<string, unknown>,
@@ -381,6 +418,7 @@ class MCPStore {
 			mcpResourceStore.setLoading(false);
 		}
 	}
+
 	/**
 	 * Fetch resources from a specific server.
 	 * Updates mcpResourceStore with the results.
@@ -428,11 +466,6 @@ class MCPStore {
 		}
 
 		return results;
-	}
-
-	/** Where a saved server stands: idle, connecting, connected with what it offers, or failed. */
-	getServerState(serverId: string): McpServerState {
-		return this.servers.get(serverId);
 	}
 
 	async getPrompt(
@@ -607,6 +640,11 @@ class MCPStore {
 		return servers;
 	}
 
+	/** Where a saved server stands: idle, connecting, connected with what it offers, or failed. */
+	getServerState(serverId: string): McpServerState {
+		return this.servers.get(serverId);
+	}
+
 	/** The connected servers that offer resources. */
 	getServersWithResources(): string[] {
 		return this.getServers()
@@ -643,6 +681,26 @@ class MCPStore {
 
 	hasEnabledServers(): boolean {
 		return Boolean(this.buildMcpClientConfig(settingsStore.config));
+	}
+
+	/**
+	 * What a server not saved yet reports about itself, e.g. its name for the add form; the
+	 * connection closes right after. Undefined when it could not be reached.
+	 */
+	async probeServer(server: Omit<McpServerParams, 'id'>): Promise<MCPServerInfo | undefined> {
+		const config = this.buildServerConfig(server);
+
+		if (!config) return undefined;
+
+		try {
+			const connection = await MCPService.connect(PROBE_SERVER_NAME, config);
+
+			await MCPService.disconnect(connection).catch(() => {});
+
+			return connection.serverInfo;
+		} catch {
+			return undefined;
+		}
 	}
 
 	/**
@@ -763,65 +821,6 @@ class MCPStore {
 		);
 		// its connection closes and a reconnect on its way ends
 		void this.servers.forget(id);
-	}
-
-	/**
-	 * Connect a saved server and keep the connection: see McpServerConnections.connect for what
-	 * `mode` does with one already connected.
-	 */
-	async connectServer(
-		server: McpServerParams,
-		mode: McpConnectMode = McpConnectMode.ENSURE
-	): Promise<void> {
-		const url = server.url.trim();
-
-		if (!url) {
-			this.servers.fail(server.id, NO_URL_MESSAGE);
-
-			return;
-		}
-
-		// a server set to use the Hugging Face account is signed in with its token, renewed when due
-		await refreshHuggingFaceAccount(server);
-
-		return this.servers.connect(server.id, this.buildServerConfig({ ...server, url })!, mode);
-	}
-
-	/** Connect each saved server with a URL not tried yet, e.g. at startup or when one is added. */
-	async connectServers(servers: McpServerParams[]): Promise<void> {
-		const idle = servers.filter(
-			(server) =>
-				server.url.trim() && this.getServerState(server.id).status === McpServerStatus.IDLE
-		);
-
-		for (const server of idle) await refreshHuggingFaceAccount(server);
-
-		return this.servers.connectIdle(
-			idle.map((server) => ({
-				config: this.buildServerConfig({ ...server, url: server.url.trim() })!,
-				id: server.id
-			}))
-		);
-	}
-
-	/**
-	 * What a server not saved yet reports about itself, e.g. its name for the add form; the
-	 * connection closes right after. Undefined when it could not be reached.
-	 */
-	async probeServer(server: Omit<McpServerParams, 'id'>): Promise<MCPServerInfo | undefined> {
-		const config = this.buildServerConfig(server);
-
-		if (!config) return undefined;
-
-		try {
-			const connection = await MCPService.connect(PROBE_SERVER_NAME, config);
-
-			await MCPService.disconnect(connection).catch(() => {});
-
-			return connection.serverInfo;
-		} catch {
-			return undefined;
-		}
 	}
 
 	/** Close every server's connection, e.g. once Enable MCP is turned off. */
