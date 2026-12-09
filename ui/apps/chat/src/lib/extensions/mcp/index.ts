@@ -9,6 +9,7 @@
  */
 
 import { contributeComposer } from '#lib/extensions/mcp/composer.ts';
+import { contributeOnboarding } from '#lib/extensions/mcp/onboarding.ts';
 import { contributeRenderers } from '#lib/extensions/mcp/renderers.ts';
 import { contributeSettings } from '#lib/extensions/mcp/settings.ts';
 import { startSignIn } from '#lib/extensions/mcp/sign-in.ts';
@@ -19,6 +20,7 @@ import type { Extension } from '#lib/extensions/types.ts';
 const mcp: Extension = {
 	activate(ctx) {
 		contributeComposer(ctx);
+		contributeOnboarding(ctx);
 		contributeRenderers(ctx);
 		contributeSettings(ctx);
 		contributeTools(ctx);

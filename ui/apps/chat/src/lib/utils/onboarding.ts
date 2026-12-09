@@ -17,8 +17,8 @@ export interface OnboardingStepsInput {
 	modelCount: number;
 	/** A model with audio input is on the server. */
 	hasAudioModel: boolean;
-	/** Recommended MCP servers that are not added yet. */
-	mcpSuggestionCount: number;
+	/** Steps extensions fill that still have something to offer, e.g. MCP's power-ups. */
+	contributedSteps: OnboardingStep[];
 }
 
 /**
@@ -39,7 +39,7 @@ export function resolveOnboardingSteps(
 		[OnboardingStep.INTRO_TOOLS]: true,
 		[OnboardingStep.INTRO_VOICE]: true,
 		[OnboardingStep.MODEL]: canAddModels && input.modelCount === 0,
-		[OnboardingStep.POWER_UPS]: input.mcpSuggestionCount > 0,
+		[OnboardingStep.POWER_UPS]: input.contributedSteps.includes(OnboardingStep.POWER_UPS),
 		[OnboardingStep.VOICE]: canAddModels && input.modelCount > 0 && !input.hasAudioModel
 	};
 

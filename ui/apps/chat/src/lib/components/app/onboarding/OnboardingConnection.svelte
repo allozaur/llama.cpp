@@ -7,7 +7,8 @@
 	import { MimeTypeApplication } from '#lib/enums/index.ts';
 	import { serverStore, settingsStore } from '#lib/stores/index.ts';
 	import { withBase } from '#lib/utils/base-path.ts';
-	import { goto } from '$app/navigation';
+	import { goto } from '#lib/utils/navigation.ts';
+	import { resolve } from '$app/paths';
 
 	interface Props {
 		/** Says what was done, for the conversation to keep as the user's answer. */
@@ -54,7 +55,7 @@
 			onAnswer?.('Connected with my API key');
 
 			// leaves the access-denied page under the dialog, and loads what the key unlocks
-			await goto(ROUTES.START, { invalidateAll: true });
+			await goto(resolve(ROUTES.START), { invalidateAll: true });
 			await serverStore.fetch();
 		} catch {
 			status = 'idle';

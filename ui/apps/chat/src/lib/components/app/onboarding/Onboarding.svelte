@@ -4,24 +4,20 @@
 -->
 <script lang="ts">
 	import { OnboardingDialog } from '#lib/components/app/onboarding/index.ts';
-	import {
-		ONBOARDING_MCP_SERVERS,
-		ONBOARDING_WEB_SEARCH_SERVER_ID,
-		ROUTES
-	} from '#lib/constants/index.ts';
+	import { ROUTES } from '#lib/constants/index.ts';
 	import type { OnboardingStep } from '#lib/enums/index.ts';
+	import { extensions } from '#lib/extensions/index.ts';
 	import {
 		chatStore,
 		conversationsStore,
-		mcpStore,
 		modelsStore,
 		serverStore,
 		toolsStore,
 		uiStore
 	} from '#lib/stores/index.ts';
-	import { canonicalizeServerUrl } from '#lib/utils/index.ts';
+	import { goto } from '#lib/utils/navigation.ts';
 	import { resolveOnboardingSteps, resolveOnboardingTasks } from '#lib/utils/onboarding.ts';
-	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 
@@ -35,21 +31,18 @@
 		return modelsStore.models.some((model) => modelsStore.props.modelSupportsAudio(model.model));
 	});
 
-	// recommended MCP servers that are added, by id
-	let addedMcpIds = $derived.by(() => {
-		const added = new Set(mcpStore.getServers().map((server) => canonicalizeServerUrl(server.url)));
-
-		return ONBOARDING_MCP_SERVERS.filter((server) =>
-			added.has(canonicalizeServerUrl(server.url))
-		).map((server) => server.id);
-	});
+	// setup steps extensions fill, e.g. MCP's recommended servers
+	let contributions = $derived(extensions.contributions('onboardingSteps'));
+	let stepBodies = $derived(
+		Object.fromEntries(contributions.map(({ body, step }) => [step, body]))
+	);
 
 	// no first task without a model to answer it
 	let tasks = $derived(
 		modelsStore.models.length > 0
 			? resolveOnboardingTasks({
 					serverTools: toolsStore.serverTools.length > 0,
-					webSearch: addedMcpIds.includes(ONBOARDING_WEB_SEARCH_SERVER_ID)
+					webSearch: contributions.some((contribution) => contribution.webSearch?.())
 				})
 			: []
 	);
@@ -58,9 +51,11 @@
 		resolveOnboardingSteps(
 			{
 				apiKeyRequired: page.status === 401 || page.status === 403,
+				contributedSteps: contributions
+					.filter((contribution) => contribution.applies())
+					.map(({ step }) => step),
 				hasAudioModel,
 				isRouter: serverStore.isRouterMode,
-				mcpSuggestionCount: ONBOARDING_MCP_SERVERS.length - addedMcpIds.length,
 				modelCount: modelsStore.models.length,
 				serverReady: serverStore.props !== null && modelsFetched
 			},
@@ -81,7 +76,7 @@
 	}
 
 	async function handlePrompt(prompt: string) {
-		await goto(ROUTES.START);
+		await goto(resolve(ROUTES.START));
 
 		conversationsStore.clearActiveConversation();
 
@@ -95,6 +90,7 @@
 	onPrompt={handlePrompt}
 	onStepChange={(step) => (visited = [...visited, step])}
 	open={uiStore.onboardingOpen}
+	{stepBodies}
 	{steps}
 	{tasks}
 />

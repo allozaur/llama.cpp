@@ -145,9 +145,9 @@ class UiStore {
 	modelsReturnRoute: ResolvedPathname = resolve(ROUTES.START);
 	/** Bumped to close every open models selector; a counter, so no selector has to reset it. */
 	modelsSelectorCloseSignal = $state(0);
-	settingsSectionRequest = $state<string | null>(null);
 	/** Open state of the onboarding dialog. */
 	onboardingOpen = $state(false);
+	settingsSectionRequest = $state<string | null>(null);
 
 	/** Section ids in the order the user dragged them into, kept across reloads. */
 	sidebarSectionOrder = $state<string[]>(loadSidebarSectionOrder());
@@ -331,14 +331,14 @@ class UiStore {
 		void goto(resolve(ROUTES.MODELS));
 	}
 
-	/** Asks for the settings dialog open on a section; the sidebar, which owns the dialog, takes it. */
-	openSettingsSection(slug: string): void {
-		this.settingsSectionRequest = slug;
-	}
-
 	/** Open the onboarding, from its first step. */
 	openOnboarding(): void {
 		this.onboardingOpen = true;
+	}
+
+	/** Asks for the settings dialog open on a section; the sidebar, which owns the dialog, takes it. */
+	openSettingsSection(slug: string): void {
+		this.settingsSectionRequest = slug;
 	}
 
 	/**
