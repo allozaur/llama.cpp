@@ -74,7 +74,13 @@ import type {
 	ToolExecutionResult
 } from '#lib/types/index.ts';
 import { createAsyncQueue } from '#lib/utils/async-queue.ts';
-import { isAbortError, throwIfAborted, timingsTokens, toolCwdOf } from '#lib/utils/index.ts';
+import {
+	isAbortError,
+	throwIfAborted,
+	timingsTokens,
+	toolCwdOf,
+	withSessionSummaryInstruction
+} from '#lib/utils/index.ts';
 import { toolResultMediaParts } from '#lib/utils/media-content-parts.ts';
 import { SvelteMap } from 'svelte/reactivity';
 
@@ -306,7 +312,12 @@ class AgenticStore {
 		const tools = await this.toolsFor(toolPolicy);
 
 		return {
-			messages: tools.length > 0 ? (toAgenticMessages(messages) as ApiChatMessageData[]) : messages,
+			messages:
+				tools.length > 0
+					? (toAgenticMessages(
+							withSessionSummaryInstruction(messages, tools)
+						) as ApiChatMessageData[])
+					: messages,
 			tools
 		};
 	}
@@ -342,9 +353,9 @@ class AgenticStore {
 
 		console.log(`[AgenticStore] Starting agentic flow with ${tools.length} tools`);
 
-		const normalizedMessages: ApiChatMessageData[] = await ChatService.normalizeMessagesForApi(
-			messages,
-			options.model
+		const normalizedMessages = withSessionSummaryInstruction(
+			await ChatService.normalizeMessagesForApi(messages, options.model),
+			tools
 		);
 
 		this.updateSession(conversationId, {

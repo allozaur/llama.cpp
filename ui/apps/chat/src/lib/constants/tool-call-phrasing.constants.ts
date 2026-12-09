@@ -47,6 +47,12 @@ export const TOOL_CALL_PHRASING: Readonly<Record<string, ToolCallPhrasing>> = {
 		quoteTarget: true,
 		summary: ToolCallSummaryKind.SEARCH,
 		targetObject: 'chats for'
+	},
+	[BuiltInTool.BROWSER_UPDATE_SESSION]: {
+		object: 'the session',
+		past: 'Updated',
+		present: 'Updating',
+		summary: ToolCallSummaryKind.OTHER
 	}
 };
 

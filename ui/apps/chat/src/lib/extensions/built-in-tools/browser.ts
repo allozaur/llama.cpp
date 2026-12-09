@@ -1,6 +1,6 @@
 /**
  * The tools that run in the browser: the time, the JavaScript sandbox, searching earlier
- * chats, reading media from the working folder, and the browser's `get_info` where
+ * chats, managing sessions, reading media from the working folder, and the browser's `get_info` where
  * llama-server has none.
  */
 
@@ -9,13 +9,14 @@ import {
 	buildGetDatetimeToolDefinition,
 	buildReadMediaToolDefinition,
 	buildSearchChatsToolDefinition,
+	buildUpdateSessionToolDefinition,
 	TOOL_SERVER_LABELS
 } from '#lib/constants/index.ts';
 import { BuiltInTool, ToolSource } from '#lib/enums/index.ts';
 import { parseToolArguments } from '#lib/extensions/built-in-tools/arguments.ts';
 import { conversationCwd } from '#lib/extensions/built-in-tools/cwd.ts';
 import type { ToolProvider } from '#lib/extensions/points/tools.ts';
-import { SandboxService, SearchChatsService } from '#lib/services/index.ts';
+import { SandboxService, SearchChatsService, UpdateSessionService } from '#lib/services/index.ts';
 import { ReadMediaService } from '#lib/services/read-media.service.ts';
 import { modelsStore, settingsStore, toolsStore } from '#lib/stores/index.ts';
 import type { OpenAIToolDefinition } from '#lib/types/index.ts';
@@ -49,7 +50,8 @@ function definitions(): OpenAIToolDefinition[] {
 	const tools: OpenAIToolDefinition[] = [
 		buildGetDatetimeToolDefinition(),
 		buildSandboxToolDefinition(!!settingsStore.config.symbolicMathEnabled),
-		buildSearchChatsToolDefinition()
+		buildSearchChatsToolDefinition(),
+		buildUpdateSessionToolDefinition()
 	];
 	const readMedia = readMediaTool();
 
@@ -76,6 +78,8 @@ export const browserToolProvider: ToolProvider = {
 				return executeBrowserInfoTool();
 			case BuiltInTool.BROWSER_SEARCH_CHATS:
 				return SearchChatsService.executeTool(args, conversationId);
+			case BuiltInTool.BROWSER_UPDATE_SESSION:
+				return UpdateSessionService.executeTool(args, conversationId);
 			case BuiltInTool.BROWSER_READ_MEDIA:
 				return ReadMediaService.executeTool(
 					args,
