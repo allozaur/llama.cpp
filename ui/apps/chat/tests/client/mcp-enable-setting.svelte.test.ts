@@ -3,17 +3,17 @@
 import { SETTINGS_KEYS } from '#lib/constants/index.ts';
 import { ToolSource } from '#lib/enums/index.ts';
 import { BUILT_IN_EXTENSIONS } from '#lib/extensions/builtin.ts';
-import { HealthCheckStatus } from '#lib/extensions/mcp/enums.ts';
+import { McpServerStatus } from '#lib/extensions/mcp/enums.ts';
 import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
 import { policyEnabledServerIds } from '#lib/extensions/mcp/tools.ts';
-import type { HealthCheckState } from '#lib/extensions/mcp/types.ts';
+import type { McpServerState } from '#lib/extensions/mcp/types.ts';
 import { extensions } from '#lib/extensions/registry.svelte.ts';
 import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
 import { toolsStore } from '#lib/stores/tools.svelte.ts';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const HEALTH_CHECKED_TOOL = 'lookup';
+const CONNECTED_TOOL = 'lookup';
 const MCP_EXTENSION_ID = 'mcp';
 const mcpToolNames = () =>
 	toolsStore.allTools
@@ -71,16 +71,16 @@ describe('Enable MCP setting', () => {
 		expect(mcpStore.getServers()).toHaveLength(1);
 	});
 
-	it("offers no server's tools while it is off, not even those a health check listed", () => {
-		vi.spyOn(mcpStore, 'getHealthCheckState').mockReturnValue({
-			status: HealthCheckStatus.SUCCESS,
-			tools: [{ name: HEALTH_CHECKED_TOOL }]
-		} as HealthCheckState);
+	it("offers no server's tools while it is off, not even a connected one's", () => {
+		vi.spyOn(mcpStore, 'getServerState').mockReturnValue({
+			status: McpServerStatus.CONNECTED,
+			tools: [{ name: CONNECTED_TOOL }]
+		} as McpServerState);
 
 		expect(mcpToolNames()).toEqual([]);
 
 		settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_MCP, true);
 
-		expect(mcpToolNames()).toEqual([HEALTH_CHECKED_TOOL]);
+		expect(mcpToolNames()).toEqual([CONNECTED_TOOL]);
 	});
 });

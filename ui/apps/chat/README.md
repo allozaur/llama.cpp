@@ -166,17 +166,19 @@ Llama Chat's own tools are an extension too, `built-in-tools/`, listed first: ll
 
 MCP is the built-in extension that adds to every point. Its protocol client is the package `ui/lib/mcp`; everything else is in `src/lib/extensions/mcp/`:
 
-| Part                     | Responsibility                                                                                       |
-| ------------------------ | ---------------------------------------------------------------------------------------------------- |
-| `index.ts` and glue      | The extension: what MCP adds to each extension point (`tools.ts`, `composer.ts`, `settings.ts`, ...) |
-| `stores/` (`mcpStore`)   | MCP host role: multi-server lifecycle, tool routing, server icons; composes `health`, `resources`    |
-| `client.ts`              | The MCP client (`@ggml-org/llama-mcp`) set up for llama-server: CORS proxy, API key, base path       |
-| `oauth/flow.svelte.ts`   | Signing in from a server card: the popup, the callback, sign-out, and its state as runes             |
-| `components/`            | Server cards and forms, resource browser, dialogs, the prompt picker and the chat renderers          |
-| `types.ts`, `enums.ts`   | The extension's own types and enums: health checks, resources as the UI holds them, prompts          |
-| `constants/`, `utils.ts` | Transport labels, recommended servers, resource display, server labels and log levels                |
+| Part                     | Responsibility                                                                                            |
+| ------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `index.ts` and glue      | The extension: what MCP adds to each extension point (`tools.ts`, `composer.ts`, `settings.ts`, ...)      |
+| `stores/` (`mcpStore`)   | MCP host role: tool routing, prompts, server icons; composes `servers` (each server's state), `resources` |
+| `client.ts`              | The MCP client (`@ggml-org/llama-mcp`) set up for llama-server: CORS proxy, API key, base path            |
+| `oauth/flow.svelte.ts`   | Signing in from a server card: the popup, the callback, sign-out, and its state as runes                  |
+| `components/`            | Server cards and forms, resource browser, dialogs, the prompt picker and the chat renderers               |
+| `types.ts`, `enums.ts`   | The extension's own types and enums: server states, resources as the UI holds them, prompts               |
+| `constants/`, `utils.ts` | Transport labels, recommended servers, resource display, server labels and log levels                     |
 
 A server that answers 401 and publishes an OAuth authorization server shows **Sign in** on its card: the browser registers the app with it (dynamic client registration, or the client ID of an app the user registered there by hand), opens the authorization page in a popup, and keeps the tokens per server in localStorage, apart from the settings, so a settings export never carries them. An Authorization header set on the server wins over a sign-in. With **Use llama-server proxy** on, the discovery, registration and token requests go through the proxy too.
+
+Each saved server has one state (`stores/servers.svelte.ts`): idle, connecting, connected or failed. A connected server holds its live connection and what it offers, and its card, its tools in a chat and its tool calls all read that one state. Saved servers connect once the extension is on and keep their connection; a dropped one reconnects with backoff, and a sign-in, an edit or an expired session replaces it. A server not saved yet, in the add form, is only probed for its name.
 
 The core keeps only what it uses itself: the server settings shape and `parseMcpServerSettings`, the client defaults and CORS proxy constants, settings keys and the stored message formats. Tool types the core runs every tool through (`OpenAIToolDefinition`, `ToolExecutionResult`) are in `types/tools.d.ts`. The protocol's own types, enums and helpers (transport from a URL, icon choice, resource content, token revocation, reconnect backoff) come from `@ggml-org/llama-mcp`, never through the app.
 

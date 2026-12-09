@@ -13,7 +13,7 @@
 	import McpServerDetails from '#lib/extensions/mcp/components/McpServerCard/McpServerDetails.svelte';
 	import { mcpConfigFile } from '#lib/extensions/mcp/config-file.svelte.ts';
 	import { MCP_CONFIG_FILE_TEXT } from '#lib/extensions/mcp/constants/index.ts';
-	import { HealthCheckStatus } from '#lib/extensions/mcp/enums.ts';
+	import { McpServerStatus } from '#lib/extensions/mcp/enums.ts';
 	import { llamaServerMcpServers } from '#lib/extensions/mcp/llama-server.ts';
 	import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
 	import { goto } from '#lib/utils/navigation.ts';
@@ -68,12 +68,12 @@
 	});
 
 	// Each card decides for itself whether to render based on its own
-	// health-check state, so adding a server only flashes the new card
-	// (not every other already-loaded card) until its health check resolves.
+	// state, so adding a server only flashes the new card (not every other
+	// already-loaded card) until its first connection settles.
 	function isServerPending(serverId: string): boolean {
-		const status = mcpStore.getHealthCheckState(serverId).status;
+		const status = mcpStore.getServerState(serverId).status;
 
-		return status === HealthCheckStatus.CONNECTING || status === HealthCheckStatus.IDLE;
+		return status === McpServerStatus.CONNECTING || status === McpServerStatus.IDLE;
 	}
 </script>
 

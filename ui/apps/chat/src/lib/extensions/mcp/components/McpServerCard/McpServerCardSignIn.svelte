@@ -9,6 +9,7 @@
 	import { mcpOAuthRedirectUrl } from '#lib/extensions/mcp/client.ts';
 	import McpServerCardSignInRow from '#lib/extensions/mcp/components/McpServerCard/McpServerCardSignInRow.svelte';
 	import { MCP_SIGN_IN_TEXT as TEXT } from '#lib/extensions/mcp/constants/index.ts';
+	import { McpConnectMode } from '#lib/extensions/mcp/enums.ts';
 	import { mcpOAuthFlow } from '#lib/extensions/mcp/oauth/flow.svelte.ts';
 	import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
 	import type { MCPServerSettingsEntry } from '#lib/types/index.ts';
@@ -71,10 +72,8 @@
 
 		try {
 			await mcpOAuthFlow.signOut(target);
-			// its tools go with the tokens; the check that follows shows the sign-in again
-			await mcpStore.disconnectServer(server.id);
-			mcpStore.clearHealthCheck(server.id);
-			await mcpStore.runHealthCheck(server, true);
+			// its tools go with the tokens; the connection that follows shows the sign-in again
+			await mcpStore.connectServer(server, McpConnectMode.FRESH);
 		} finally {
 			signingOut = false;
 		}

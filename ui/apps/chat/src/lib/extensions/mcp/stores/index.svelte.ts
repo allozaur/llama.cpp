@@ -1,34 +1,30 @@
 /**
  * mcpStore - MCP host: server connections and tool operations
  *
- * Implements the MCP "Host" role, coordinating multiple server connections
- * and exposing a unified tool interface: lifecycle, name-conflict detection
- * and automatic tool-to-server routing. Owns connection state and raw
- * `Tool[]` per server; the OpenAI-compatible wire format is built in the
- * MCP extension's tool provider. Composes the health-check manager; uses
- * MCPService for the protocol layer.
+ * Implements the MCP "Host" role over the saved servers: their settings and
+ * mcp.json entries, tool calls routed to the server that offers the tool,
+ * prompts and resources. Each server's connection and what it offers live in
+ * one per-server state (McpServerConnections); the OpenAI-compatible wire
+ * format is built in the MCP extension's tool provider. Uses MCPService for
+ * the protocol layer.
  */
 
 import { isHuggingFaceMcpUrl } from '@ggml-org/llama-huggingface';
 import {
 	getMcpIconUrl,
 	type GetPromptResult,
-	type ListChangedHandlers,
-	type MCPConnection,
-	MCPConnectionPhase,
-	type MCPPhaseCallback,
 	MCPRefType,
 	type MCPServerConfig,
-	type Tool
+	type MCPServerInfo
 } from '@ggml-org/llama-mcp';
 import { SETTINGS_KEYS } from '#lib/constants/index.ts';
 import { CACHE, DEFAULT_MCP_CONFIG, MCP_SERVER_ID_PREFIX } from '#lib/constants/index.ts';
 import { ColorMode, ServerToolType } from '#lib/enums/index.ts';
 import { bearerTokenOf } from '#lib/extensions/mcp/bearer-token.ts';
-import { mcpOAuthStorage, MCPService, reconnectWithBackoff } from '#lib/extensions/mcp/client.ts';
+import { mcpOAuthStorage, MCPService } from '#lib/extensions/mcp/client.ts';
 import { mcpConfigFile, type McpConfigFileServer } from '#lib/extensions/mcp/config-file.svelte.ts';
 import { MCP_CONFIG_NAME_FALLBACK } from '#lib/extensions/mcp/constants/index.ts';
-import { HealthCheckStatus } from '#lib/extensions/mcp/enums.ts';
+import { McpConnectMode, McpServerStatus } from '#lib/extensions/mcp/enums.ts';
 import {
 	currentHuggingFaceAccountHeaders,
 	refreshHuggingFaceAccount,
@@ -37,23 +33,24 @@ import {
 } from '#lib/extensions/mcp/hf-account.ts';
 import { mcpOAuthFlow } from '#lib/extensions/mcp/oauth/flow.svelte.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
-import {
-	MCPHealthCheckManager,
-	type McpHealthHost
-} from '#lib/extensions/mcp/stores/health.svelte.ts';
 import { mcpResourceStore } from '#lib/extensions/mcp/stores/resources.svelte.ts';
+import { McpServerConnections } from '#lib/extensions/mcp/stores/servers.svelte.ts';
 import type {
-	HealthCheckParams,
-	HealthCheckState,
 	MCPClientConfig,
 	MCPPromptInfo,
 	MCPResource,
 	MCPResourceAttachment,
 	MCPResourceContent,
 	MCPResourceTemplate,
+	McpServerParams,
+	McpServerState,
 	MCPToolCall
 } from '#lib/extensions/mcp/types.ts';
-import { getMcpServerFaviconFallback, getMcpServerLabel } from '#lib/extensions/mcp/utils.ts';
+import {
+	getMcpServerFaviconFallback,
+	getMcpServerLabel,
+	mcpServerInfoOf
+} from '#lib/extensions/mcp/utils.ts';
 import { serverStore, settingsStore, toolsStore } from '#lib/stores/index.ts';
 import type { DatabaseMessageExtraMcpResource } from '#lib/types/database.js';
 import type {
@@ -71,6 +68,12 @@ import {
 } from '#lib/utils/index.ts';
 import { browser } from '$app/env';
 import { mode } from 'mode-watcher';
+
+/** What a server saved without a URL shows on its card. */
+const NO_URL_MESSAGE = 'Please enter a server URL first.';
+
+/** The name a probe of a server not saved yet connects under, in logs and its OAuth lookups. */
+const PROBE_SERVER_NAME = 'probe';
 
 /** The server as llama-server's mcp.json keeps it, under `name`. */
 function toConfigFileServer(server: MCPServerSettingsEntry, name: string): McpConfigFileServer {
@@ -107,38 +110,10 @@ function saveToConfigFile(change: Promise<void>): void {
 	change.catch((error) => console.warn('[MCP] Could not save to mcp.json:', error));
 }
 
-class MCPStore implements McpHealthHost {
-	private _error = $state<string | null>(null);
-	private _isInitializing = $state(false);
-	private _toolCount = $state(0);
+class MCPStore {
 	private activeFlowCount = 0;
-
-	private configSignature: string | null = null;
-	private connectedServers = $state<string[]>([]);
-	private connections = new Map<string, MCPConnection>();
-	// health checks: per-server connectivity probes with optional promotion to active connections
-	private health = new MCPHealthCheckManager(this);
-	private initPromise: Promise<boolean> | null = null;
-	private reconnectingServers = new Set<string>(); // Guard against concurrent reconnections
-	private serverConfigs = new Map<string, MCPServerConfig>(); // Store configs for reconnection
+	private servers = new McpServerConnections();
 	private serversCache: { raw: unknown; servers: MCPServerSettingsEntry[] } | null = null;
-	private toolsIndex = new Map<string, string>();
-
-	get availableTools(): string[] {
-		return Array.from(this.toolsIndex.keys());
-	}
-
-	get connectedServerCount(): number {
-		return this.connectedServers.length;
-	}
-
-	get connectedServerNames(): string[] {
-		return this.connectedServers;
-	}
-
-	get error(): string | null {
-		return this._error;
-	}
 
 	get isEnabled(): boolean {
 		const mcpConfig = this.buildMcpClientConfig(settingsStore.config);
@@ -157,14 +132,6 @@ class MCPStore implements McpHealthHost {
 		return this.serverRunsMcp || settingsStore.config[SETTINGS_KEYS.ENABLE_MCP] !== false;
 	}
 
-	get isInitialized(): boolean {
-		return this.connections.size > 0;
-	}
-
-	get isInitializing(): boolean {
-		return this._isInitializing;
-	}
-
 	get isProxyAvailable(): boolean {
 		return serverStore.props?.cors_proxy_enabled ?? false;
 	}
@@ -177,10 +144,6 @@ class MCPStore implements McpHealthHost {
 	/** llama-server runs MCP servers of its own, from its `--mcp-servers-config`. */
 	get serverRunsMcp(): boolean {
 		return toolsStore.hasServerToolsOfType(ServerToolType.MCP);
-	}
-
-	get toolCount(): number {
-		return this._toolCount;
 	}
 
 	acquireConnection(): void {
@@ -252,101 +215,6 @@ class MCPStore implements McpHealthHost {
 	}
 
 	/**
-	 * Auto-reconnect to a server with exponential backoff.
-	 * Continues indefinitely until successful.
-	 *
-	 * Race-condition safety: when the phase callback fires a DISCONNECTED event
-	 * while we are still inside this function (e.g., the server drops right after
-	 * a successful connect()), a naive inner `autoReconnect()` call would be
-	 * swallowed by the `reconnectingServers` guard, leaving the server
-	 * permanently disconnected once the outer call exits. We solve this by
-	 * deferring the new reconnection via the `needsReconnect` flag: the flag is
-	 * set inside the phase callback and honoured in the `finally` block after
-	 * the guard entry has been removed.
-	 */
-	async autoReconnect(serverName: string): Promise<void> {
-		// Guard against concurrent reconnections
-		if (this.reconnectingServers.has(serverName)) {
-			console.log(`[MCPStore][${serverName}] Reconnection already in progress, skipping`);
-
-			return;
-		}
-
-		const serverConfig = this.serverConfigs.get(serverName);
-
-		if (!serverConfig) {
-			console.error(`[MCPStore] No config found for ${serverName}, cannot reconnect`);
-
-			return;
-		}
-
-		this.reconnectingServers.add(serverName);
-		// Flag set by the phase callback when a DISCONNECTED event fires while
-		// reconnectingServers still holds this server (see JSDoc above).
-		let needsReconnect = false;
-
-		// the server was removed or the store shut down while this waited; a config a health
-		// check or a new initialization stored meanwhile is still this server's
-		const abandoned = () => !this.serverConfigs.has(serverName);
-
-		try {
-			const connection = await reconnectWithBackoff(
-				() => {
-					console.log(`[MCPStore][${serverName}] Auto-reconnecting...`);
-					needsReconnect = false;
-
-					// the config as it is now, e.g. after the server was edited
-					const currentConfig = this.serverConfigs.get(serverName) ?? serverConfig;
-
-					return this.connectServer(serverName, currentConfig, (phase) => {
-						if (phase !== MCPConnectionPhase.DISCONNECTED) return;
-
-						if (this.reconnectingServers.has(serverName)) {
-							// Reconnect loop is active; defer to after it exits.
-							needsReconnect = true;
-						} else {
-							console.log(`[MCPStore][${serverName}] Connection lost, restarting auto-reconnect`);
-							this.autoReconnect(serverName);
-						}
-					});
-				},
-				{
-					cancelled: abandoned,
-					onFailure: (error) =>
-						console.warn(`[MCPStore][${serverName}] Reconnection failed:`, error)
-				}
-			);
-
-			if (!connection) return;
-
-			// same check after the connect: a connection nobody asked for any more is closed
-			if (abandoned()) {
-				await MCPService.disconnect(connection).catch(() => {});
-
-				return;
-			}
-
-			this.connections.set(serverName, connection);
-
-			// Rebuild tool index for this server
-			this.indexServerTools(serverName, connection.tools);
-
-			console.log(`[MCPStore][${serverName}] Reconnected successfully`);
-		} finally {
-			this.reconnectingServers.delete(serverName);
-
-			// If the phase callback signalled a disconnect while this function held
-			// the guard, kick off a fresh reconnect now that the guard is released.
-			if (needsReconnect) {
-				console.log(
-					`[MCPStore][${serverName}] Deferred disconnect detected, restarting auto-reconnect`
-				);
-				this.autoReconnect(serverName);
-			}
-		}
-	}
-
-	/**
 	 * Builds server configuration from a settings entry; the client picks the transport from the URL.
 	 */
 	buildServerConfig(
@@ -387,14 +255,6 @@ class MCPStore implements McpHealthHost {
 		};
 	}
 
-	clearError(): void {
-		this._error = null;
-	}
-
-	clearHealthCheck(serverId: string): void {
-		this.health.clear(serverId);
-	}
-
 	/**
 	 * Clear all resource attachments.
 	 */
@@ -417,63 +277,25 @@ class MCPStore implements McpHealthHost {
 	}
 
 	/**
-	 * Close a server's live connection and take its tools out, e.g. once its
-	 * tokens are revoked: its next health check connects afresh.
-	 */
-	async disconnectServer(serverId: string): Promise<void> {
-		const connection = this.connections.get(serverId);
-
-		if (!connection) return;
-
-		this.connections.delete(serverId);
-
-		for (const [toolName, ownerServer] of this.toolsIndex.entries()) {
-			if (ownerServer === serverId) this.toolsIndex.delete(toolName);
-		}
-
-		this.updateState({ toolCount: this.toolsIndex.size });
-
-		await MCPService.disconnect(connection).catch((error) =>
-			console.warn(`[MCPStore] Error disconnecting ${serverId}:`, error)
-		);
-	}
-
-	/**
-	 * Initialize every settings-enabled server. Policy filtering happens at tool
-	 * collection time, so switching conversation policies never re-initializes.
+	 * Connect every saved server a flow may use, before it starts: those not tried yet or saved
+	 * with another config since, and the failed ones while none is connected. Policy filtering
+	 * happens at tool collection time, so switching conversation policies never reconnects.
 	 */
 	async ensureInitialized(): Promise<boolean> {
-		if (!browser) {
-			return false;
-		}
+		if (!browser || !this.hasEnabledServers()) return false;
 
-		// the Hugging Face account's token is renewed when due, before a config carries it
-		const hubServer = this.getServers().find(
-			(server) => server.enabled && isHuggingFaceMcpUrl(server.url)
+		const servers = this.getServers().filter((server) => server.enabled && server.url.trim());
+		const retryFailed = !servers.some((server) => this.servers.connection(server.id));
+
+		await Promise.all(
+			servers
+				.filter(
+					(server) => retryFailed || this.getServerState(server.id).status !== McpServerStatus.ERROR
+				)
+				.map((server) => this.connectServer(server))
 		);
 
-		if (hubServer) await refreshHuggingFaceAccount(hubServer);
-
-		const mcpConfig = this.buildMcpClientConfig(settingsStore.config);
-		const signature = mcpConfig ? JSON.stringify(mcpConfig) : null;
-
-		if (!signature) {
-			await this.shutdown();
-
-			return false;
-		}
-
-		if (this.isInitialized && this.configSignature === signature) {
-			return true;
-		}
-
-		if (this.initPromise && this.configSignature === signature) {
-			return this.initPromise;
-		}
-
-		if (this.connections.size > 0 || this.initPromise) await this.shutdown();
-
-		return this.initialize(signature, mcpConfig!);
+		return servers.some((server) => this.servers.connection(server.id));
 	}
 
 	async executeTool(toolCall: MCPToolCall, signal?: AbortSignal): Promise<ToolExecutionResult> {
@@ -489,30 +311,29 @@ class MCPStore implements McpHealthHost {
 		args: Record<string, unknown>,
 		signal?: AbortSignal
 	): Promise<ToolExecutionResult> {
-		const serverName = this.toolsIndex.get(toolName);
+		const serverId = this.getToolServer(toolName);
 
-		if (!serverName) throw new Error(`Unknown tool: ${toolName}`);
+		if (!serverId) throw new Error(`Unknown tool: ${toolName}`);
 
-		const connection = this.connections.get(serverName);
-
-		if (!connection) throw new Error(`Server "${serverName}" is not connected`);
+		const connection = this.servers.connection(serverId)!;
 
 		try {
 			return await MCPService.callTool(connection, { arguments: args, name: toolName }, signal);
 		} catch (error) {
-			if (MCPService.isSessionExpiredError(error, connection)) {
-				await this.reconnectServer(serverName);
+			const server = this.getServerById(serverId);
 
-				const newConnection = this.connections.get(serverName);
+			if (!server || !MCPService.isSessionExpiredError(error, connection)) throw error;
 
-				if (!newConnection) {
-					throw new Error(`Failed to reconnect to "${serverName}"`, { cause: error });
-				}
+			// per MCP spec 2025-11-25 the client discards the expired session and initializes anew;
+			// only a connection with a session gets here, a stateless one has none to expire
+			console.log(`[MCPStore][${serverId}] Session expired, reconnecting with a fresh session...`);
+			await this.connectServer(server, McpConnectMode.FRESH);
 
-				return MCPService.callTool(newConnection, { arguments: args, name: toolName }, signal);
-			}
+			const fresh = this.servers.connection(serverId);
 
-			throw error;
+			if (!fresh) throw new Error(`Failed to reconnect to "${serverId}"`, { cause: error });
+
+			return MCPService.callTool(fresh, { arguments: args, name: toolName }, signal);
 		}
 	}
 
@@ -565,7 +386,7 @@ class MCPStore implements McpHealthHost {
 	 * Updates mcpResourceStore with the results.
 	 */
 	async fetchServerResources(serverName: string): Promise<void> {
-		const connection = this.connections.get(serverName);
+		const connection = this.servers.connection(serverName);
 
 		if (!connection) {
 			console.warn(`[MCPStore] No connection found for server: ${serverName}`);
@@ -599,107 +420,19 @@ class MCPStore implements McpHealthHost {
 		}
 	}
 
-	/**
-	 * Resolve which configured MCP server owns a given tool name. Looks at
-	 * active connections first (fast path), then falls back to per-server
-	 * health-check data so server-side MCP proxies (where llama-server
-	 * executes MCP tools but the browser does not hold a direct connection)
-	 * still resolve tool names to their owning server.
-	 */
-	findServerForTool(toolName: string): string | undefined {
-		const fromIndex = this.toolsIndex.get(toolName);
-
-		if (fromIndex) return fromIndex;
-
-		for (const server of this.getServers()) {
-			const health = this.health.checks[server.id];
-
-			if (!health || health.status !== HealthCheckStatus.SUCCESS) continue;
-
-			if (health.tools.some((tool) => tool.name === toolName)) {
-				return server.id;
-			}
-		}
-
-		return undefined;
-	}
-
-	getActiveFlowCount(): number {
-		return this.activeFlowCount;
-	}
-
 	async getAllPrompts(): Promise<MCPPromptInfo[]> {
 		const results: MCPPromptInfo[] = [];
 
-		for (const [serverName, connection] of this.connections) {
-			if (!connection.serverCapabilities?.prompts) continue;
-
-			const prompts = await MCPService.listPrompts(connection);
-
-			for (const prompt of prompts) {
-				results.push({
-					arguments: prompt.arguments?.map((arg) => ({
-						description: arg.description,
-						name: arg.name,
-						required: arg.required
-					})),
-					description: prompt.description,
-					name: prompt.name,
-					serverName,
-					title: prompt.title
-				});
-			}
+		for (const server of this.getServers()) {
+			results.push(...(await this.getServerPrompts(server.id)));
 		}
 
 		return results;
 	}
 
-	/**
-	 * Get all active MCP connections.
-	 * @returns Map of server names to connections
-	 */
-	getConnections(): Map<string, MCPConnection> {
-		return this.connections;
-	}
-
-	/**
-	 * Check if a server already has an active connection that can be reused.
-	 * Returns the existing connection if available.
-	 */
-	getExistingConnection(serverId: string): MCPConnection | undefined {
-		return this.connections.get(serverId);
-	}
-
-	/**
-	 * Get server instructions from health check results (for display before active connection).
-	 * Useful for showing instructions in settings UI.
-	 */
-	getHealthCheckInstructions(): Array<{
-		serverId: string;
-		serverTitle?: string;
-		instructions: string;
-	}> {
-		const results: Array<{ serverId: string; serverTitle?: string; instructions: string }> = [];
-
-		for (const [serverId, state] of Object.entries(this.health.checks)) {
-			if (state.status === HealthCheckStatus.SUCCESS && state.instructions) {
-				results.push({
-					instructions: state.instructions,
-					serverId,
-					serverTitle: state.serverInfo?.title || state.serverInfo?.name
-				});
-			}
-		}
-
-		return results;
-	}
-
-	/**
-	 * Health checks live in MCPHealthCheckManager; these delegate so
-	 * consumers keep a single entry point.
-	 */
-	getHealthCheckState(serverId: string): HealthCheckState {
-		return this.health.getState(serverId);
+	/** Where a saved server stands: idle, connecting, connected with what it offers, or failed. */
+	getServerState(serverId: string): McpServerState {
+		return this.servers.get(serverId);
 	}
 
 	async getPrompt(
@@ -707,7 +440,7 @@ class MCPStore implements McpHealthHost {
 		promptName: string,
 		args?: Record<string, string>
 	): Promise<GetPromptResult> {
-		const connection = this.connections.get(serverName);
+		const connection = this.servers.connection(serverName);
 
 		if (!connection) throw new Error(`Server "${serverName}" not found for prompt "${promptName}"`);
 
@@ -720,7 +453,7 @@ class MCPStore implements McpHealthHost {
 		argumentName: string,
 		argumentValue: string
 	): Promise<{ values: string[]; total?: number; hasMore?: boolean } | null> {
-		const connection = this.connections.get(serverName);
+		const connection = this.servers.connection(serverName);
 
 		if (!connection) {
 			console.warn(`[MCPStore] Server "${serverName}" is not connected`);
@@ -761,7 +494,7 @@ class MCPStore implements McpHealthHost {
 		argumentName: string,
 		argumentValue: string
 	): Promise<{ values: string[]; total?: number; hasMore?: boolean } | null> {
-		const connection = this.connections.get(serverName);
+		const connection = this.servers.connection(serverName);
 
 		if (!connection) {
 			console.warn(`[MCPStore] Server "${serverName}" is not connected`);
@@ -814,68 +547,32 @@ class MCPStore implements McpHealthHost {
 			return null;
 		}
 
-		const isDark = mode.current === ColorMode.DARK;
-		const healthState = this.health.getState(serverId);
+		const icons = mcpServerInfoOf(this.servers.get(serverId))?.icons;
+		const mcpIconUrl = icons && getMcpIconUrl(icons, mode.current === ColorMode.DARK);
 
-		if (healthState.status === HealthCheckStatus.SUCCESS && healthState.serverInfo?.icons) {
-			const mcpIconUrl = getMcpIconUrl(healthState.serverInfo.icons, isDark);
-
-			if (mcpIconUrl) {
-				return mcpIconUrl;
-			}
-		}
-
-		return getMcpServerFaviconFallback(server.url);
+		return mcpIconUrl || getMcpServerFaviconFallback(server.url);
 	}
 
 	/**
 	 * @deprecated No caller any more: the tool call rows dropped their icons.
 	 * Resolve the favicon URL for an MCP server by one of its tool names.
-	 * Returns `null` if the tool is not provided by any configured MCP server,
+	 * Returns `null` if no connected MCP server offers the tool,
 	 * or if the owning server has no icon to show.
 	 * Pair with {@link getServerFavicon} for direct server-id lookup.
 	 */
 	getServerFaviconForTool(toolName: string | undefined): string | null {
-		if (!toolName) return null;
+		const serverId = toolName ? this.getToolServer(toolName) : undefined;
 
-		const serverId = this.findServerForTool(toolName);
-
-		if (!serverId) return null;
-
-		return this.getServerFavicon(serverId);
-	}
-
-	/**
-	 * Get aggregated server instructions from all connected servers.
-	 * Returns an array of { serverName, serverTitle, instructions } objects.
-	 */
-	getServerInstructions(): Array<{
-		serverName: string;
-		serverTitle?: string;
-		instructions: string;
-	}> {
-		const results: Array<{ serverName: string; serverTitle?: string; instructions: string }> = [];
-
-		for (const [serverName, connection] of this.connections) {
-			if (connection.instructions) {
-				results.push({
-					instructions: connection.instructions,
-					serverName,
-					serverTitle: connection.serverInfo?.title || connection.serverInfo?.name
-				});
-			}
-		}
-
-		return results;
+		return serverId ? this.getServerFavicon(serverId) : null;
 	}
 
 	getServerLabel(server: MCPServerDisplayInfo): string {
-		return getMcpServerLabel(server, this.getServers(), this.health.checks);
+		return getMcpServerLabel(server, this.getServers(), this.servers.states);
 	}
 
 	/** The prompts one connected server offers; empty when it offers none or is not connected. */
 	async getServerPrompts(serverId: string): Promise<MCPPromptInfo[]> {
-		const connection = this.connections.get(serverId);
+		const connection = this.servers.connection(serverId);
 
 		if (!connection?.serverCapabilities?.prompts) return [];
 
@@ -910,48 +607,30 @@ class MCPStore implements McpHealthHost {
 		return servers;
 	}
 
-	/**
-	 * Get list of enabled servers that support resources.
-	 * Checks active connections first, then health check state as fallback.
-	 */
+	/** The connected servers that offer resources. */
 	getServersWithResources(): string[] {
-		const enabledServerIds = new Set(
-			this.getServers()
-				.filter((s) => s.enabled)
-				.map((s) => s.id)
-		);
-		const servers: string[] = [];
+		return this.getServers()
+			.filter((server) => {
+				const connection = this.servers.connection(server.id);
 
-		for (const [name, connection] of this.connections) {
-			if (!enabledServerIds.has(name)) continue;
-
-			if (MCPService.supportsResources(connection) && !servers.includes(name)) {
-				servers.push(name);
-			}
-		}
-
-		// Also check health check states for servers not yet connected
-		for (const [serverId, state] of Object.entries(this.health.checks)) {
-			if (!enabledServerIds.has(serverId)) continue;
-
-			if (
-				!servers.includes(serverId) &&
-				state.status === HealthCheckStatus.SUCCESS &&
-				state.capabilities?.server?.resources !== undefined
-			) {
-				servers.push(serverId);
-			}
-		}
-
-		return servers;
+				return connection !== undefined && MCPService.supportsResources(connection);
+			})
+			.map((server) => server.id);
 	}
 
-	getToolNames(): string[] {
-		return Array.from(this.toolsIndex.keys());
-	}
-
+	/**
+	 * The connected server that runs a tool. Two servers offering the same name: the first saved,
+	 * the one whose tool is listed (see the MCP extension's tool provider).
+	 */
 	getToolServer(toolName: string): string | undefined {
-		return this.toolsIndex.get(toolName);
+		return this.getServers().find((server) => {
+			const state = this.servers.get(server.id);
+
+			return (
+				state.status === McpServerStatus.CONNECTED &&
+				state.tools.some((tool) => tool.name === toolName)
+			);
+		})?.id;
 	}
 
 	hasAvailableServers(): boolean {
@@ -964,38 +643,6 @@ class MCPStore implements McpHealthHost {
 
 	hasEnabledServers(): boolean {
 		return Boolean(this.buildMcpClientConfig(settingsStore.config));
-	}
-
-	/**
-	 * Check if any connected server has instructions.
-	 */
-	hasServerInstructions(): boolean {
-		for (const connection of this.connections.values()) {
-			if (connection.instructions) {
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	hasTool(toolName: string): boolean {
-		return this.toolsIndex.has(toolName);
-	}
-
-	/**
-	 * Promote a health check connection to an active connection.
-	 * This avoids the need to reconnect when the server is needed for agentic flows.
-	 */
-	promoteHealthCheckToConnection(serverId: string, connection: MCPConnection): void {
-		this.indexServerTools(serverId, connection.tools);
-
-		this.connections.set(serverId, connection);
-
-		this.updateState({
-			connectedServers: Array.from(this.connections.keys()),
-			toolCount: this.toolsIndex.size
-		});
 	}
 
 	/**
@@ -1018,7 +665,7 @@ class MCPStore implements McpHealthHost {
 			return null;
 		}
 
-		const connection = this.connections.get(serverName);
+		const connection = this.servers.connection(serverName);
 
 		if (!connection) {
 			console.error(`[MCPStore] No connection found for server: ${serverName}`);
@@ -1048,7 +695,7 @@ class MCPStore implements McpHealthHost {
 	 * Unlike readResource(), this does not require the URI to be in the resources list.
 	 */
 	async readResourceByUri(serverName: string, uri: string): Promise<MCPResourceContent[] | null> {
-		const connection = this.connections.get(serverName);
+		const connection = this.servers.connection(serverName);
 
 		if (!connection) {
 			console.error(`[MCPStore] No connection found for server: ${serverName}`);
@@ -1067,11 +714,6 @@ class MCPStore implements McpHealthHost {
 		}
 	}
 
-	/** Store a server config so auto-reconnect can rebuild the connection. */
-	registerServerConfig(name: string, config: MCPServerConfig): void {
-		this.serverConfigs.set(name, config);
-	}
-
 	/**
 	 * Release a connection reference.
 	 * By default, keeps connections alive for reuse (shutdownIfUnused=false).
@@ -1083,14 +725,6 @@ class MCPStore implements McpHealthHost {
 		if (shutdownIfUnused && this.activeFlowCount === 0) {
 			await this.shutdown();
 		}
-	}
-
-	/**
-	 * Drop a connection without disconnecting, e.g. when a health check finds
-	 * it stale and recreates it.
-	 */
-	removeConnection(serverId: string): void {
-		this.connections.delete(serverId);
 	}
 
 	/**
@@ -1127,61 +761,72 @@ class MCPStore implements McpHealthHost {
 			SETTINGS_KEYS.MCP_SERVERS,
 			JSON.stringify(servers.filter((s) => s.id !== id))
 		);
-		this.clearHealthCheck(id);
-		// a reconnect loop waiting on the server ends
-		this.serverConfigs.delete(id);
-		void this.disconnectServer(id);
+		// its connection closes and a reconnect on its way ends
+		void this.servers.forget(id);
 	}
 
-	async runHealthCheck(server: HealthCheckParams, promoteToActive = false): Promise<void> {
-		return this.health.run(server, promoteToActive);
-	}
-
-	async runHealthChecksForServers(
-		servers: {
-			id: string;
-			enabled: boolean;
-			url: string;
-			headers?: string;
-		}[],
-		skipIfChecked = true,
-		promoteToActive = false
+	/**
+	 * Connect a saved server and keep the connection: see McpServerConnections.connect for what
+	 * `mode` does with one already connected.
+	 */
+	async connectServer(
+		server: McpServerParams,
+		mode: McpConnectMode = McpConnectMode.ENSURE
 	): Promise<void> {
-		return this.health.runForServers(servers, skipIfChecked, promoteToActive);
-	}
+		const url = server.url.trim();
 
-	async shutdown(): Promise<void> {
-		if (this.initPromise) {
-			await this.initPromise.catch(() => {});
-			this.initPromise = null;
-		}
-
-		if (this.connections.size === 0) {
-			// nothing to close, but a reconnect loop may still be waiting on these
-			this.serverConfigs.clear();
-			this.configSignature = null;
+		if (!url) {
+			this.servers.fail(server.id, NO_URL_MESSAGE);
 
 			return;
 		}
 
-		await Promise.all(
-			Array.from(this.connections.values()).map((conn) =>
-				MCPService.disconnect(conn).catch((error) =>
-					console.warn(`[MCPStore] Error disconnecting ${conn.serverName}:`, error)
-				)
-			)
+		// a server set to use the Hugging Face account is signed in with its token, renewed when due
+		await refreshHuggingFaceAccount(server);
+
+		return this.servers.connect(server.id, this.buildServerConfig({ ...server, url })!, mode);
+	}
+
+	/** Connect each saved server with a URL not tried yet, e.g. at startup or when one is added. */
+	async connectServers(servers: McpServerParams[]): Promise<void> {
+		const idle = servers.filter(
+			(server) =>
+				server.url.trim() && this.getServerState(server.id).status === McpServerStatus.IDLE
 		);
 
-		this.connections.clear();
-		this.toolsIndex.clear();
-		this.serverConfigs.clear();
-		this.configSignature = null;
-		this.updateState({
-			connectedServers: [],
-			error: null,
-			isInitializing: false,
-			toolCount: 0
-		});
+		for (const server of idle) await refreshHuggingFaceAccount(server);
+
+		return this.servers.connectIdle(
+			idle.map((server) => ({
+				config: this.buildServerConfig({ ...server, url: server.url.trim() })!,
+				id: server.id
+			}))
+		);
+	}
+
+	/**
+	 * What a server not saved yet reports about itself, e.g. its name for the add form; the
+	 * connection closes right after. Undefined when it could not be reached.
+	 */
+	async probeServer(server: Omit<McpServerParams, 'id'>): Promise<MCPServerInfo | undefined> {
+		const config = this.buildServerConfig(server);
+
+		if (!config) return undefined;
+
+		try {
+			const connection = await MCPService.connect(PROBE_SERVER_NAME, config);
+
+			await MCPService.disconnect(connection).catch(() => {});
+
+			return connection.serverInfo;
+		} catch {
+			return undefined;
+		}
+	}
+
+	/** Close every server's connection, e.g. once Enable MCP is turned off. */
+	async shutdown(): Promise<void> {
+		await this.servers.closeAll();
 	}
 
 	/**
@@ -1196,7 +841,7 @@ class MCPStore implements McpHealthHost {
 			return false;
 		}
 
-		const connection = this.connections.get(serverName);
+		const connection = this.servers.connection(serverName);
 
 		if (!connection) {
 			console.error(`[MCPStore] No connection found for server: ${serverName}`);
@@ -1305,8 +950,7 @@ class MCPStore implements McpHealthHost {
 		for (const server of moved) this.addToConfigFile(server);
 
 		for (const id of gone) {
-			this.clearHealthCheck(id);
-			void this.disconnectServer(id);
+			void this.servers.forget(id);
 			mcpOAuthStorage.remove(id);
 		}
 
@@ -1325,7 +969,7 @@ class MCPStore implements McpHealthHost {
 			return false;
 		}
 
-		const connection = this.connections.get(serverName);
+		const connection = this.servers.connection(serverName);
 
 		if (!connection) {
 			console.error(`[MCPStore] No connection found for server: ${serverName}`);
@@ -1409,111 +1053,6 @@ class MCPStore implements McpHealthHost {
 	}
 
 	/**
-	 * Connect to a server with the store's list-changed handlers. A dropped connection starts
-	 * auto-reconnect, unless `onPhase` is given to handle the phases itself.
-	 */
-	private connectServer(
-		serverName: string,
-		serverConfig: MCPServerConfig,
-		onPhase: MCPPhaseCallback = (phase) => {
-			if (phase !== MCPConnectionPhase.DISCONNECTED) return;
-
-			console.log(`[MCPStore][${serverName}] Connection lost, starting auto-reconnect`);
-			this.autoReconnect(serverName);
-		}
-	): Promise<MCPConnection> {
-		return MCPService.connect(serverName, serverConfig, {
-			listChangedHandlers: this.createListChangedHandlers(serverName),
-			onPhase
-		});
-	}
-
-	private createListChangedHandlers(serverName: string): ListChangedHandlers {
-		return {
-			prompts: {
-				onChanged: (error: Error | null) => {
-					if (error) {
-						console.warn(`[MCPStore][${serverName}] Prompts list changed error:`, error);
-
-						return;
-					}
-				}
-			},
-			tools: {
-				onChanged: (error: Error | null, tools: Tool[] | null) => {
-					if (error) {
-						console.warn(`[MCPStore][${serverName}] Tools list changed error:`, error);
-
-						return;
-					}
-
-					this.handleToolsListChanged(serverName, tools ?? []);
-				}
-			}
-		};
-	}
-
-	private async doInitialize(
-		signature: string,
-		serverEntries: [string, MCPClientConfig['servers'][string]][]
-	): Promise<boolean> {
-		const results = await Promise.allSettled(
-			serverEntries.map(async ([name, serverConfig]) => {
-				this.serverConfigs.set(name, serverConfig);
-
-				const connection = await this.connectServer(name, serverConfig);
-
-				return { connection, name };
-			})
-		);
-
-		if (this.configSignature !== signature) {
-			for (const result of results) {
-				if (result.status === 'fulfilled')
-					await MCPService.disconnect(result.value.connection).catch(console.warn);
-			}
-
-			return false;
-		}
-
-		for (const result of results) {
-			if (result.status === 'fulfilled') {
-				const { connection, name } = result.value;
-
-				this.connections.set(name, connection);
-
-				this.indexServerTools(name, connection.tools);
-			} else {
-				console.error(`[MCPStore] Failed to connect:`, result.reason);
-			}
-		}
-
-		const successCount = this.connections.size;
-
-		if (successCount === 0 && serverEntries.length > 0) {
-			this.updateState({
-				connectedServers: [],
-				error: 'All MCP server connections failed',
-				isInitializing: false,
-				toolCount: 0
-			});
-			this.initPromise = null;
-
-			return false;
-		}
-
-		this.updateState({
-			connectedServers: Array.from(this.connections.keys()),
-			error: null,
-			isInitializing: false,
-			toolCount: this.toolsIndex.size
-		});
-		this.initPromise = null;
-
-		return true;
-	}
-
-	/**
 	 * Generates a unique server ID from an optional ID string or index.
 	 */
 	private generateServerId(id: unknown, index: number): string {
@@ -1522,73 +1061,6 @@ class MCPStore implements McpHealthHost {
 		}
 
 		return `${MCP_SERVER_ID_PREFIX}-${index + 1}`;
-	}
-
-	/** Server ids that are usable right now: globally enabled ones. */
-	private globalEnabledServerIds(): Set<string> {
-		if (!this.isFeatureEnabled) return new Set();
-
-		return new Set(
-			this.getServers()
-				.filter((s) => s.enabled)
-				.map((s) => s.id)
-		);
-	}
-
-	private handleToolsListChanged(serverName: string, tools: Tool[]): void {
-		const connection = this.connections.get(serverName);
-
-		if (!connection) {
-			return;
-		}
-
-		for (const [toolName, ownerServer] of this.toolsIndex.entries()) {
-			if (ownerServer === serverName) this.toolsIndex.delete(toolName);
-		}
-
-		connection.tools = tools;
-
-		for (const tool of tools) {
-			if (this.toolsIndex.has(tool.name))
-				console.warn(
-					`[MCPStore] Tool name conflict after list change: "${tool.name}" exists in "${this.toolsIndex.get(tool.name)}" and "${serverName}". Using tool from "${serverName}".`
-				);
-
-			this.toolsIndex.set(tool.name, serverName);
-		}
-		this.updateState({ toolCount: this.toolsIndex.size });
-	}
-
-	/**
-	 * Registers the tools exposed by a server into the global name->server index,
-	 * warning on conflicts. Shared by connect, reconnect and auto-reconnect.
-	 */
-	private indexServerTools(serverName: string, tools: Tool[]): void {
-		for (const tool of tools) {
-			if (this.toolsIndex.has(tool.name))
-				console.warn(
-					`[MCPStore] Tool name conflict: "${tool.name}" exists in "${this.toolsIndex.get(tool.name)}" and "${serverName}". Using tool from "${serverName}".`
-				);
-
-			this.toolsIndex.set(tool.name, serverName);
-		}
-	}
-
-	private async initialize(signature: string, mcpConfig: MCPClientConfig): Promise<boolean> {
-		this.updateState({ error: null, isInitializing: true });
-		this.configSignature = signature;
-
-		const serverEntries = Object.entries(mcpConfig.servers);
-
-		if (serverEntries.length === 0) {
-			this.updateState({ connectedServers: [], isInitializing: false, toolCount: 0 });
-
-			return false;
-		}
-
-		this.initPromise = this.doInitialize(signature, serverEntries);
-
-		return this.initPromise;
 	}
 
 	private parseToolArguments(args: string | Record<string, unknown>): Record<string, unknown> {
@@ -1620,64 +1092,6 @@ class MCPStore implements McpHealthHost {
 		}
 
 		throw new Error(`Invalid tool arguments type: ${typeof args}`);
-	}
-
-	/**
-	 * Immediately reconnect to a server by creating a fresh transport and session.
-	 * Used when a session-expired error (HTTP 404) is detected during tool execution.
-	 * Per MCP spec 2025-11-25: client MUST discard session ID and re-initialize.
-	 * Only connections with a session get here, a stateless connection has none to expire.
-	 *
-	 * Unlike autoReconnect (which uses exponential backoff for connectivity issues),
-	 * this performs a single immediate reconnection attempt since the server is known
-	 * to be reachable (it responded with 404).
-	 */
-	private async reconnectServer(serverName: string): Promise<void> {
-		const serverConfig = this.serverConfigs.get(serverName);
-
-		if (!serverConfig) {
-			throw new Error(`[MCPStore] No config found for ${serverName}, cannot reconnect`);
-		}
-
-		// Disconnect stale connection (clears old transport + session ID)
-		const oldConnection = this.connections.get(serverName);
-
-		if (oldConnection) {
-			await MCPService.disconnect(oldConnection).catch(console.warn);
-			this.connections.delete(serverName);
-		}
-
-		console.log(`[MCPStore][${serverName}] Session expired, reconnecting with fresh session...`);
-
-		const connection = await this.connectServer(serverName, serverConfig);
-
-		this.connections.set(serverName, connection);
-		this.indexServerTools(serverName, connection.tools);
-
-		console.log(`[MCPStore][${serverName}] Session recovered successfully`);
-	}
-
-	private updateState(state: {
-		isInitializing?: boolean;
-		error?: string | null;
-		toolCount?: number;
-		connectedServers?: string[];
-	}): void {
-		if (state.isInitializing !== undefined) {
-			this._isInitializing = state.isInitializing;
-		}
-
-		if (state.error !== undefined) {
-			this._error = state.error;
-		}
-
-		if (state.toolCount !== undefined) {
-			this._toolCount = state.toolCount;
-		}
-
-		if (state.connectedServers !== undefined) {
-			this.connectedServers = state.connectedServers;
-		}
 	}
 }
 

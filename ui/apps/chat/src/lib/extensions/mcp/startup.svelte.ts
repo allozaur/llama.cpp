@@ -6,14 +6,13 @@ import { toolsStore } from '#lib/stores/tools.svelte.ts';
 import { untrack } from 'svelte';
 
 /**
- * Background MCP server health checks, from the moment the extension is activated
- * until the returned function stops them.
- * Every saved server with a URL is checked: none is switched off, only its tools are.
- * Only IDLE servers are checked; already-resolved (SUCCESS / ERROR) servers
- * keep their existing state, so adding or removing a server does not flash
- * every other card back through skeleton state.
+ * Connect the saved MCP servers in the background, from the moment the extension is activated
+ * until the returned function stops it, and keep the connections: a chat uses the same ones.
+ * Every saved server with a URL connects: none is switched off, only its tools are.
+ * Only servers not tried yet connect; connected and failed ones keep their state, so adding or
+ * removing a server does not flash every other card back through its skeleton.
  */
-export function startHealthChecks(): () => void {
+export function startConnections(): () => void {
 	// outside any component, so the effect needs a root of its own; it runs again when the server list changes
 	return $effect.root(() => {
 		$effect(() => {
@@ -38,9 +37,8 @@ export function startHealthChecks(): () => void {
 
 			if (serversWithUrls.length > 0) {
 				untrack(() => {
-					// Run health checks in background (don't await)
-					mcpStore.runHealthChecksForServers(serversWithUrls, true).catch((error) => {
-						console.warn('[mcp] MCP health checks failed:', error);
+					mcpStore.connectServers(serversWithUrls).catch((error) => {
+						console.warn('[mcp] Could not connect the MCP servers:', error);
 					});
 				});
 			}
@@ -55,6 +53,6 @@ export async function loadConfigFile(): Promise<void> {
 	for (const server of mcpStore.syncConfigFile()) {
 		if (!mcpStore.isFeatureEnabled) continue;
 
-		void mcpStore.runHealthCheck(server, true).then(() => enableAllToolsForServer(server.id));
+		void mcpStore.connectServer(server).then(() => enableAllToolsForServer(server.id));
 	}
 }

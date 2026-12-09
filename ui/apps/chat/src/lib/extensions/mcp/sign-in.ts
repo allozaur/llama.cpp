@@ -5,6 +5,7 @@
  * popup) connects again with its new tokens.
  */
 
+import { McpConnectMode } from '#lib/extensions/mcp/enums.ts';
 import { mcpOAuthFlow } from '#lib/extensions/mcp/oauth/flow.svelte.ts';
 import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
 import { toast } from 'svelte-sonner';
@@ -23,8 +24,7 @@ export function startSignIn(): () => void {
 
 		// a connection made before the sign-in keeps the tools it listed then: connect afresh
 		void mcpStore
-			.disconnectServer(server.id)
-			.then(() => mcpStore.runHealthCheck(server, true))
+			.connectServer(server, McpConnectMode.FRESH)
 			.catch((error) => console.warn(`[mcp] Could not reconnect ${server.id}:`, error));
 	});
 

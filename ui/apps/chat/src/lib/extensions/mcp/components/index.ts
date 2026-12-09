@@ -6,7 +6,7 @@
  * MCP enables agentic workflows by connecting to external tool servers.
  *
  * The MCP system integrates with:
- * - `mcpStore` for server CRUD operations and health checks
+ * - `mcpStore` for server CRUD operations and connections
  * - `conversationsStore` for per-conversation server enable/disable
  *
  * These are the MCP extension's own components. The core does not import
@@ -26,7 +26,7 @@
  * - Manages add server form state locally
  * - Delegates server display to McpServerCard components
  * - Integrates with mcpStore for server operations
- * - Shows skeleton loading states during health checks
+ * - Shows skeleton loading states while a server first connects
  *
  * **Features:**
  * - Add new MCP servers by URL with validation
@@ -53,7 +53,7 @@ export { default as SettingsMcpServers } from './settings/SettingsMcpServers.sve
  * Clickable to open MCP settings dialog.
  *
  * **Architecture:**
- * - Filters servers by enabled status and health check
+ * - Filters servers by enabled status and connection state
  * - Fetches favicons from server URLs
  * - Integrates with conversationsStore for per-chat server state
  *
@@ -62,7 +62,7 @@ export { default as SettingsMcpServers } from './settings/SettingsMcpServers.sve
  * - "+N" counter for additional servers
  * - Click handler for settings navigation
  * - Disabled state support
- * - Only shows healthy, enabled servers
+ * - Only shows enabled servers that have not failed
  *
  * @example
  * ```svelte
@@ -141,13 +141,13 @@ export { default as McpServerForm } from './McpServerForm.svelte';
  * **McpServerCard** - Individual server display card
  *
  * Main component for displaying a single MCP server with all its details.
- * Manages edit mode, delete confirmation, and health check actions.
+ * Manages edit mode, delete confirmation, and reconnect actions.
  *
  * **Architecture:**
  * - Composes header, tools list, logs, and actions sub-components
  * - Manages local edit/delete state
- * - Reads health state from mcpStore
- * - Triggers health checks via mcpStore
+ * - Reads the server's state from mcpStore
+ * - Reconnects via mcpStore
  *
  * **Features:**
  * - Server header with favicon, name, version, and toggle
@@ -175,7 +175,7 @@ export { default as McpServerCardEditForm } from './McpServerCard/McpServerCardE
 /** Delete confirmation dialog with server name display. */
 export { default as McpServerCardDeleteDialog } from './McpServerCard/McpServerCardDeleteDialog.svelte';
 
-/** Skeleton loading state for server card during health checks. */
+/** Skeleton loading state for server card while it first connects. */
 export { default as McpServerCardSkeleton } from './McpServerCardSkeleton.svelte';
 
 /**

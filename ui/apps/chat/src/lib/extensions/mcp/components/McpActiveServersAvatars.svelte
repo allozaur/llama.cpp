@@ -4,7 +4,7 @@
 	import { ICON_CLASS_DEFAULT } from '#lib/constants/index.ts';
 	import { ToolSource } from '#lib/enums/index.ts';
 	import { MAX_DISPLAYED_MCP_AVATARS } from '#lib/extensions/mcp/constants/index.ts';
-	import { HealthCheckStatus } from '#lib/extensions/mcp/enums.ts';
+	import { McpServerStatus } from '#lib/extensions/mcp/enums.ts';
 	import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
 	import { conversationsStore } from '#lib/stores/index.ts';
 
@@ -27,9 +27,7 @@
 	);
 	let healthyEnabledMcpServers = $derived(
 		enabledMcpServersForChat.filter((s) => {
-			const healthState = mcpStore.getHealthCheckState(s.id);
-
-			return healthState.status !== HealthCheckStatus.ERROR;
+			return mcpStore.getServerState(s.id).status !== McpServerStatus.ERROR;
 		})
 	);
 	let hasEnabledMcpServers = $derived(enabledMcpServersForChat.length > 0);

@@ -1,4 +1,5 @@
 import {
+	type MCPConnection,
 	type MCPConnectionLog,
 	MCPConnectionPhase,
 	MCPLogLevel,
@@ -6,10 +7,10 @@ import {
 } from '@ggml-org/llama-mcp';
 import type { OAuthDiscoveryState } from '@modelcontextprotocol/client';
 import { mcpOAuthRedirectUrl, mcpOAuthStorage } from '#lib/extensions/mcp/client.ts';
-import { HealthCheckStatus } from '#lib/extensions/mcp/enums.ts';
+import { McpServerStatus } from '#lib/extensions/mcp/enums.ts';
 import { mcpOAuthFlow } from '#lib/extensions/mcp/oauth/flow.svelte.ts';
 import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
-import type { HealthCheckState, MCPCapabilitiesInfo } from '#lib/extensions/mcp/types.ts';
+import type { MCPCapabilitiesInfo, McpServerState } from '#lib/extensions/mcp/types.ts';
 import type { MCPServerSettingsEntry } from '#lib/types/index.ts';
 
 const startedAt = new Date('2026-10-29T09:00:00Z');
@@ -68,47 +69,56 @@ export const servers = {
 	error: server('tracker', 'Issue tracker')
 };
 
-const states: Record<string, HealthCheckState> = {
+const connectedTools = [
+	{ description: 'Full text search over the docs', name: 'search_docs' },
+	{ description: 'Fetch one page by path', name: 'get_page' },
+	{ description: 'List the table of contents', name: 'list_sections' }
+];
+
+const states: Record<string, McpServerState> = {
 	[servers.connected.id]: {
 		capabilities,
-		connectionTimeMs: 301,
+		// what the card reads of a live connection
+		connection: {
+			connectionTimeMs: 301,
+			protocolVersion: '2026-07-28',
+			serverInfo: { name: 'docs-search', version: '1.4.0' },
+			tools: connectedTools,
+			transportType: MCPTransportType.STREAMABLE_HTTP
+		} as unknown as MCPConnection,
 		logs: connectionLogs,
-		protocolVersion: '2026-07-28',
-		serverInfo: { name: 'docs-search', version: '1.4.0' },
-		status: HealthCheckStatus.SUCCESS,
-		tools: [
-			{ description: 'Full text search over the docs', name: 'search_docs' },
-			{ description: 'Fetch one page by path', name: 'get_page' },
-			{ description: 'List the table of contents', name: 'list_sections' }
-		],
-		transportType: MCPTransportType.STREAMABLE_HTTP
+		status: McpServerStatus.CONNECTED,
+		tools: connectedTools as Extract<McpServerState, { tools: unknown }>['tools']
 	},
 	[servers.connecting.id]: {
 		logs: connectionLogs.slice(0, 3),
 		phase: MCPConnectionPhase.INITIALIZING,
-		status: HealthCheckStatus.CONNECTING
+		status: McpServerStatus.CONNECTING
 	},
 	[servers.error.id]: {
 		logs: errorLogs,
 		message: 'Request timed out after 5000 ms',
 		phase: MCPConnectionPhase.ERROR,
-		status: HealthCheckStatus.ERROR
+		status: McpServerStatus.ERROR
 	}
 };
 
-// health states normally come from a live probe; the setter is private, so reach it directly
-type HealthAccess = {
-	health: { clear: (id: string) => void; setState: (id: string, state: HealthCheckState) => void };
+// server states normally come from a live connection; the setter is private, so reach it directly
+type ServersAccess = {
+	servers: {
+		forget: (id: string) => Promise<void>;
+		setState: (id: string, state: McpServerState) => void;
+	};
 };
 
-/** Seeds one health state per fixture server; returns the cleanup. */
-export function seedServerHealth(): () => void {
-	const { health } = mcpStore as unknown as HealthAccess;
+/** Seeds one state per fixture server; returns the cleanup. */
+export function seedServerStates(): () => void {
+	const { servers: serverStates } = mcpStore as unknown as ServersAccess;
 
-	for (const [id, state] of Object.entries(states)) health.setState(id, state);
+	for (const [id, state] of Object.entries(states)) serverStates.setState(id, state);
 
 	return () => {
-		for (const id of Object.keys(states)) health.clear(id);
+		for (const id of Object.keys(states)) void serverStates.forget(id);
 	};
 }
 
@@ -136,7 +146,7 @@ const signInLogs: MCPConnectionLog[] = [
 
 /** Seeds a server in each sign-in state; returns the cleanup. */
 export function seedSignInStates(): () => void {
-	const { health } = mcpStore as unknown as HealthAccess;
+	const { servers: serverStates } = mcpStore as unknown as ServersAccess;
 	const flow = mcpOAuthFlow as unknown as FlowAccess;
 	const redirectUrl = mcpOAuthRedirectUrl();
 	const discovered = { authorizationServerUrl: 'https://auth.example.com' } as OAuthDiscoveryState;
@@ -154,11 +164,11 @@ export function seedSignInStates(): () => void {
 		signInServers.signingIn,
 		signInServers.needsClientId
 	]) {
-		health.setState(target.id, {
+		serverStates.setState(target.id, {
 			logs: signInLogs,
 			message: 'Sign in to use this server',
 			phase: MCPConnectionPhase.ERROR,
-			status: HealthCheckStatus.ERROR
+			status: McpServerStatus.ERROR
 		});
 	}
 
@@ -177,11 +187,11 @@ export function seedSignInStates(): () => void {
 			tokens: { access_token: 'story-token', token_type: 'Bearer' }
 		})
 	);
-	health.setState(signInServers.signedIn.id, states[servers.connected.id]);
+	serverStates.setState(signInServers.signedIn.id, states[servers.connected.id]);
 
 	return () => {
 		for (const target of all) {
-			health.clear(target.id);
+			void serverStates.forget(target.id);
 			mcpOAuthStorage.remove(target.id);
 			flow.signInRequired.delete(target.id);
 			flow.signingIn.delete(target.id);

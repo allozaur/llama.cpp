@@ -1,11 +1,11 @@
 // What the MCP extension gives Settings and startup: the MCP servers page in
-// MCP servers, and the background health checks, which stop while Enable MCP
-// is off.
+// MCP servers, and the background connections to the saved servers, which
+// close while Enable MCP is off.
 
 import { SETTINGS_KEYS } from '#lib/constants/index.ts';
 import type { ExtensionContext, SettingsAction } from '#lib/extensions/index.ts';
 import { contributeSettings } from '#lib/extensions/mcp/settings.ts';
-import { startHealthChecks } from '#lib/extensions/mcp/startup.svelte.ts';
+import { startConnections } from '#lib/extensions/mcp/startup.svelte.ts';
 import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
 import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
 import { flushSync } from 'svelte';
@@ -41,12 +41,10 @@ describe('MCP settings glue', () => {
 		expect(action.page).toBeDefined();
 	});
 
-	it('health-checks every server with a URL, again when the list changes, until stopped', () => {
+	it('connects every server with a URL, again when the list changes, until stopped', () => {
 		const original = settingsStore.config[SETTINGS_KEYS.MCP_SERVERS];
 		const wasEnabled = settingsStore.config[SETTINGS_KEYS.ENABLE_MCP];
-		const runHealthChecks = vi
-			.spyOn(mcpStore, 'runHealthChecksForServers')
-			.mockResolvedValue(undefined);
+		const connect = vi.spyOn(mcpStore, 'connectServers').mockResolvedValue(undefined);
 
 		let stop: (() => void) | undefined;
 
@@ -57,45 +55,42 @@ describe('MCP settings glue', () => {
 				{ enabled: false, id: 'off', url: 'http://localhost:9002/mcp' },
 				{ enabled: true, id: 'blank', url: '  ' }
 			]);
-			runHealthChecks.mockClear();
+			connect.mockClear();
 
-			stop = startHealthChecks();
+			stop = startConnections();
 			flushSync();
 
 			// disabled servers too, so their cards show health; none without a URL
-			expect(runHealthChecks).toHaveBeenCalledTimes(1);
-			expect(runHealthChecks.mock.calls[0][0].map((server) => server.id)).toEqual(['on', 'off']);
-			expect(runHealthChecks.mock.calls[0][1]).toBe(true);
+			expect(connect).toHaveBeenCalledTimes(1);
+			expect(connect.mock.calls[0][0].map((server) => server.id)).toEqual(['on', 'off']);
 
 			setServers([{ enabled: true, id: 'new', url: 'http://localhost:9003/mcp' }]);
 
-			expect(runHealthChecks).toHaveBeenCalledTimes(2);
-			expect(runHealthChecks.mock.calls[1][0].map((server) => server.id)).toEqual(['new']);
+			expect(connect).toHaveBeenCalledTimes(2);
+			expect(connect.mock.calls[1][0].map((server) => server.id)).toEqual(['new']);
 
 			// nothing to check, nothing run
 			setServers([]);
 
-			expect(runHealthChecks).toHaveBeenCalledTimes(2);
+			expect(connect).toHaveBeenCalledTimes(2);
 
 			stop();
 			stop = undefined;
 			setServers([{ enabled: true, id: 'late', url: 'http://localhost:9004/mcp' }]);
 
-			expect(runHealthChecks).toHaveBeenCalledTimes(2);
+			expect(connect).toHaveBeenCalledTimes(2);
 		} finally {
 			stop?.();
-			runHealthChecks.mockRestore();
+			connect.mockRestore();
 			settingsStore.updateConfig(SETTINGS_KEYS.MCP_SERVERS, original);
 			settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_MCP, wasEnabled);
 		}
 	});
 
-	it('checks no server and closes the connections while Enable MCP is off', () => {
+	it('connects no server and closes the connections while Enable MCP is off', () => {
 		const original = settingsStore.config[SETTINGS_KEYS.MCP_SERVERS];
 		const wasEnabled = settingsStore.config[SETTINGS_KEYS.ENABLE_MCP];
-		const runHealthChecks = vi
-			.spyOn(mcpStore, 'runHealthChecksForServers')
-			.mockResolvedValue(undefined);
+		const connect = vi.spyOn(mcpStore, 'connectServers').mockResolvedValue(undefined);
 		const shutdown = vi.spyOn(mcpStore, 'shutdown').mockResolvedValue(undefined);
 
 		let stop: (() => void) | undefined;
@@ -103,22 +98,22 @@ describe('MCP settings glue', () => {
 		try {
 			settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_MCP, false);
 			setServers([{ enabled: true, id: 'on', url: 'http://localhost:9001/mcp' }]);
-			runHealthChecks.mockClear();
+			connect.mockClear();
 			shutdown.mockClear();
 
-			stop = startHealthChecks();
+			stop = startConnections();
 			flushSync();
 
-			expect(runHealthChecks).not.toHaveBeenCalled();
+			expect(connect).not.toHaveBeenCalled();
 			expect(shutdown).toHaveBeenCalled();
 
 			settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_MCP, true);
 			flushSync();
 
-			expect(runHealthChecks).toHaveBeenCalledTimes(1);
+			expect(connect).toHaveBeenCalledTimes(1);
 		} finally {
 			stop?.();
-			runHealthChecks.mockRestore();
+			connect.mockRestore();
 			shutdown.mockRestore();
 			settingsStore.updateConfig(SETTINGS_KEYS.MCP_SERVERS, original);
 			settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_MCP, wasEnabled);

@@ -2,9 +2,9 @@
 // contributes: a tool provider built on mcpStore and a flow hook that holds
 // the connections while a flow runs.
 
-import type { MCPConnection } from '@ggml-org/llama-mcp';
-import { HealthCheckStatus } from '#lib/extensions/mcp/enums.ts';
-import type { HealthCheckState } from '#lib/extensions/mcp/types.ts';
+import { type MCPConnection, MCPConnectionPhase, type Tool } from '@ggml-org/llama-mcp';
+import { McpServerStatus } from '#lib/extensions/mcp/enums.ts';
+import type { McpServerState } from '#lib/extensions/mcp/types.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('#lib/services/database.service.ts', () => ({
@@ -50,12 +50,20 @@ function contributed(): { hook: FlowHook; provider: ToolProvider } {
 	return { hook: made.hook!, provider: made.provider! };
 }
 
-function connection(...tools: { description?: string; inputSchema?: unknown; name: string }[]) {
-	return { tools } as unknown as MCPConnection;
+function connected(...tools: { description?: string; inputSchema?: unknown; name: string }[]) {
+	return {
+		capabilities: { client: {}, server: {} },
+		connection: { tools } as unknown as MCPConnection,
+		logs: [],
+		status: McpServerStatus.CONNECTED,
+		tools: tools as Tool[]
+	} as McpServerState;
 }
 
-function mockConnections(connections: Record<string, MCPConnection>) {
-	vi.spyOn(mcpStore, 'getConnections').mockReturnValue(new Map(Object.entries(connections)));
+function mockStates(states: Record<string, McpServerState>) {
+	vi.spyOn(mcpStore, 'getServerState').mockImplementation(
+		(serverId) => states[serverId] ?? { status: McpServerStatus.IDLE }
+	);
 }
 
 beforeEach(() => {
@@ -63,7 +71,7 @@ beforeEach(() => {
 	// MCP is off by default
 	settingsStore.updateConfig(SETTINGS_KEYS.ENABLE_MCP, true);
 	vi.spyOn(mcpStore, 'getServers').mockReturnValue(SERVERS);
-	mockConnections({});
+	mockStates({});
 });
 
 afterEach(() => {
@@ -78,9 +86,9 @@ describe('MCP tool provider', () => {
 		expect(hook).toBeTypeOf('function');
 	});
 
-	it('lists the tools of the live connections, grouped by server', () => {
-		mockConnections({
-			'srv-1': connection(
+	it('lists the tools of the connected servers, grouped by server', () => {
+		mockStates({
+			'srv-1': connected(
 				{ description: 'Search the docs', inputSchema: { type: 'object' }, name: 'search' },
 				{ name: 'ping' }
 			)
@@ -129,7 +137,7 @@ describe('MCP tool provider', () => {
 			type: 'object'
 		};
 
-		mockConnections({ 'srv-1': connection({ inputSchema, name: 'search' }) });
+		mockStates({ 'srv-1': connected({ inputSchema, name: 'search' }) });
 
 		const [{ definition }] = contributed().provider.entries();
 
@@ -151,35 +159,18 @@ describe('MCP tool provider', () => {
 		expect(inputSchema.properties.limit).toEqual({ default: 5 });
 	});
 
-	it('falls back to the tools the health checks found while nothing is connected', () => {
-		const health: Record<string, HealthCheckState> = {
+	it('lists no tools of a server that is not connected, whatever it listed before', () => {
+		mockStates({
 			'srv-1': {
 				logs: [],
-				status: HealthCheckStatus.SUCCESS,
-				tools: [{ description: 'Search the docs', name: 'search' }]
+				phase: MCPConnectionPhase.DISCONNECTED,
+				status: McpServerStatus.CONNECTING
 			},
-			// a server that is switched off is not listed, whatever its last check said
-			'srv-2': { logs: [], status: HealthCheckStatus.SUCCESS, tools: [{ name: 'hidden' }] }
-		};
+			// a server that is switched off is not listed, connected or not
+			'srv-2': connected({ name: 'hidden' })
+		});
 
-		vi.spyOn(mcpStore, 'getHealthCheckState').mockImplementation(
-			(serverId) => health[serverId] ?? { status: HealthCheckStatus.IDLE }
-		);
-
-		expect(contributed().provider.entries()).toEqual([
-			{
-				definition: {
-					function: {
-						description: 'Search the docs',
-						name: 'search',
-						parameters: { properties: {}, required: [], type: 'object' }
-					},
-					type: 'function'
-				},
-				groupId: 'srv-1',
-				groupLabel: 'Docs'
-			}
-		]);
+		expect(contributed().provider.entries()).toEqual([]);
 	});
 
 	it('runs a call through mcpStore and hands back its text', async () => {
@@ -220,7 +211,7 @@ describe('MCP tool provider', () => {
 	});
 
 	it('checks the enabled servers again when asked to refresh', () => {
-		const run = vi.spyOn(mcpStore, 'runHealthChecksForServers').mockResolvedValue();
+		const run = vi.spyOn(mcpStore, 'connectServers').mockResolvedValue();
 
 		void contributed().provider.refresh?.();
 
@@ -296,7 +287,7 @@ describe('MCP servers under the tool policy', () => {
 	});
 
 	it('enables the group and every tool of a connected server', () => {
-		mockConnections({ 'srv-1': connection({ name: 'search' }, { name: 'ping' }) });
+		mockStates({ 'srv-1': connected({ name: 'search' }, { name: 'ping' }) });
 		toolsStore.setToolEnabled('mcp:srv-1', false);
 		toolsStore.setToolEnabled('mcp-srv-1:search', false);
 		toolsStore.setToolEnabled('mcp-srv-2:search', false);
