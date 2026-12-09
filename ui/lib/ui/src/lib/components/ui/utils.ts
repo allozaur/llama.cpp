@@ -1,20 +1,31 @@
-import { type ClassValue, clsx } from 'clsx';
-import { extendTailwindMerge } from 'tailwind-merge';
-import { createTV } from 'tailwind-variants';
+import { type ClassValue, clsx } from "clsx";
+import { extendTailwindMerge } from "tailwind-merge";
+import { createTV } from "tailwind-variants";
 
 // the type, motion, icon and height roles from src/lib/styles/tokens/semantic.css, so text-label is merged as a
 // font size and ease-sheet as an easing rather than dropped or kept twice
 const mergeConfig = {
-	extend: {
-		classGroups: {
-			h: [{ h: ['control-sm', 'control-md', 'control-lg'] }],
-			size: [{ size: ['icon-xs', 'icon-sm', 'icon-md', 'icon-lg'] }]
-		},
-		theme: {
-			ease: ['out-quint', 'sheet'],
-			text: ['body', 'body-sm', 'label', 'label-sm', 'caption', 'caption-sm', 'caption-lg', 'title', 'heading', 'display']
-		}
-	}
+  extend: {
+    classGroups: {
+      h: [{ h: ["control-sm", "control-md", "control-lg"] }],
+      size: [{ size: ["icon-xs", "icon-sm", "icon-md", "icon-lg"] }],
+    },
+    theme: {
+      ease: ["out-quint", "sheet"],
+      text: [
+        "body",
+        "body-sm",
+        "label",
+        "label-sm",
+        "caption",
+        "caption-sm",
+        "caption-lg",
+        "title",
+        "heading",
+        "display",
+      ],
+    },
+  },
 };
 const twMerge = extendTailwindMerge(mergeConfig);
 
@@ -22,14 +33,24 @@ const twMerge = extendTailwindMerge(mergeConfig);
 export const tv = createTV({ twMergeConfig: mergeConfig });
 
 export function cn(...inputs: ClassValue[]) {
-	return twMerge(clsx(inputs));
+  return twMerge(clsx(inputs));
 }
 
-export { smoothHeight } from './smooth-height';
+export { smoothHeight } from "./smooth-height";
+export {
+  isHeadingToBox,
+  isInBox,
+  type Box,
+  type Point,
+} from "./pointer-intent";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type WithoutChild<T> = T extends { child?: any } ? Omit<T, 'child'> : T;
+export type WithoutChild<T> = T extends { child?: any } ? Omit<T, "child"> : T;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type WithoutChildren<T> = T extends { children?: any } ? Omit<T, 'children'> : T;
+export type WithoutChildren<T> = T extends { children?: any }
+  ? Omit<T, "children">
+  : T;
 export type WithoutChildrenOrChild<T> = WithoutChildren<WithoutChild<T>>;
-export type WithElementRef<T, U extends HTMLElement = HTMLElement> = T & { ref?: U | null };
+export type WithElementRef<T, U extends HTMLElement = HTMLElement> = T & {
+  ref?: U | null;
+};

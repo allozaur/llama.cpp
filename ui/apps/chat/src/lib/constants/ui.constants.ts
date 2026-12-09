@@ -53,12 +53,24 @@ export const SIDEBAR_ROW_SLIDE_MS = 200;
  */
 export const SIDEBAR_SECTION_PREVIEW_COUNT = 6;
 
+/** How long the pointer rests on a sidebar session before its miniature opens beside it. */
+export const SESSION_PREVIEW_OPEN_DELAY_MS = 500;
+
+/** The latest messages a session's miniature shows, of its current branch. */
+export const SESSION_PREVIEW_MESSAGE_LIMIT = 24;
+
+/** How much smaller than in the chat a session's miniature draws its messages. */
+export const SESSION_PREVIEW_ZOOM = 0.5;
+
 /** How long "Show more" takes to uncover a section's rows, and "Show less" to cover them. */
 export const SIDEBAR_SECTION_REVEAL_MS = 200;
 export const SIDEBAR_SECTION_REVEAL_EASING = 'cubic-bezier(0.23, 1, 0.32, 1)';
 
 /** The element the sidebar's conversations scroll in. */
 export const SIDEBAR_LIST_SCROLLER_ATTRIBUTE = 'data-sidebar-list-scroller';
+
+/** Marks what the sidebar opens beside itself (a session's miniature): a peeked sidebar stays while the pointer is on it. */
+export const SIDEBAR_PEEK_HOLD_ATTRIBUTE = 'data-sidebar-peek-hold';
 
 /** A section's slot in the list, holding the section's id. */
 export const SIDEBAR_SECTION_SLOT_ATTRIBUTE = 'data-sidebar-slot';
