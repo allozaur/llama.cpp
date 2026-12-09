@@ -450,3 +450,10 @@ export {
 	voiceModelRole,
 	type VoiceModeResolution
 } from './voice-mode';
+
+// update_session parameters
+export {
+	parseUpdateSessionParams,
+	UpdateSessionError,
+	withSessionSummaryInstruction
+} from './update-session';

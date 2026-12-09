@@ -810,6 +810,19 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	}
 
 	/**
+	 * Saves what a session is about, as its agent wrote it with update_session: the line under
+	 * its title in the sidebar. Leaves its place in the list as it is.
+	 * @param summary - The summary, empty to clear it
+	 */
+	async setSessionSummary(convId: string, summary: string): Promise<void> {
+		const updates = { summary: summary || undefined };
+
+		await DatabaseService.updateSession(convId, updates);
+
+		this.applyConversationUpdate(convId, updates);
+	}
+
+	/**
 	 * Removes messages from active messages starting at an index
 	 */
 	sliceActiveMessages(startIndex: number): void {

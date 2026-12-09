@@ -260,6 +260,15 @@ export { SandboxService } from './sandbox.service';
  * @see utils/search-chats - parameter parsing, matching and formatting
  */
 export { SearchChatsService } from './search-chats.service';
+
+/**
+ * **UpdateSessionService** - Executor of the update_session browser tool: a session's title,
+ * summary, group, pin and archive
+ *
+ * @see buildUpdateSessionToolDefinition in constants/update-session - tool schema sent to the LLM
+ * @see utils/update-session - parameter parsing
+ */
+export { UpdateSessionService } from './update-session.service';
 export {
 	type ConversationContentMatch,
 	ConversationSearchService
