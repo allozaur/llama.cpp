@@ -12,16 +12,7 @@
 	import * as Collapsible from '@ggml-org/llama-ui/ui/collapsible';
 	import * as Empty from '@ggml-org/llama-ui/ui/empty';
 	import * as Select from '@ggml-org/llama-ui/ui/select';
-	import {
-		ArrowDown,
-		ArrowUp,
-		ChevronDown,
-		ChevronUp,
-		Download,
-		EyeOff,
-		Heart,
-		Power
-	} from '@lucide/svelte';
+	import { ChevronDown, ChevronUp, Download, EyeOff, Heart, Power } from '@lucide/svelte';
 	import { DialogConfirmDownload } from '#lib/components/app/dialogs/index.ts';
 	import {
 		GroupedList,
@@ -31,12 +22,10 @@
 		ModelAvatar,
 		ModelsSection
 	} from '#lib/components/app/index.ts';
-	import ModelsManagerModelCard from '#lib/components/app/models/ModelsManager/ModelsManagerModelCard.svelte';
 	import {
 		FAMILY_ROW_WINDOW,
 		FILTER_TRIGGER_CLASS,
 		type ModalityKey,
-		MODEL_CARD_GRID_CLASS,
 		MODEL_ICON,
 		MODEL_ROW_GRID_CLASS,
 		MODEL_ROW_TRAILING_CELL_CLASS,
@@ -51,7 +40,7 @@
 		ModelsTableGroupKind,
 		ModelsTableSortKey
 	} from '#lib/enums/index.ts';
-	import { deviceStore, modelsStore, settingsStore, uiStore } from '#lib/stores/index.ts';
+	import { deviceStore, modelsStore, settingsStore } from '#lib/stores/index.ts';
 	import type { ModelOption, ModelRowDress } from '#lib/types/models.js';
 	import {
 		groupModelFamilies,
@@ -59,7 +48,7 @@
 		modelsUnderSharedFamilies
 	} from '#lib/utils/index.ts';
 	import type { Snippet } from 'svelte';
-	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+	import { SvelteSet } from 'svelte/reactivity';
 
 	interface Props {
 		/** Capabilities a model must have every one of. */
@@ -67,11 +56,9 @@
 		/** Smallest context a model must support; 0 keeps every model. */
 		contextLimit?: number;
 		filter?: string;
-		/** Rendered after the sections, inside the scroll area: the Hub results. */
+		/** Rendered after the sections, inside the scroll area: what Hugging Face has. */
 		footer?: Snippet;
 		groups: ModelsTableGroup[];
-		/** Rendered under the toolbar, ahead of the sections: the suggested models. */
-		header?: Snippet;
 		isFavorite: (option: ModelOption) => boolean;
 		onSelect: (option: ModelOption) => void;
 		/** Modalities a model must support at least one of. */
@@ -87,7 +74,6 @@
 		filter = $bindable(''),
 		footer,
 		groups,
-		header,
 		isFavorite,
 		modalities = $bindable<ModalityKey[]>([]),
 		onSelect,
@@ -96,9 +82,6 @@
 	}: Props = $props();
 
 	let isEmpty = $derived(groups.every((group) => group.items.length === 0));
-	let isGrid = $derived(uiStore.isModelsGrid);
-	/** Cards a grid section shows before its show-more button, per section key. */
-	const gridWindows = new SvelteMap<string, number>();
 	let hasFilters = $derived(hasActiveFilters(contextLimit, modalities, capabilities));
 	// organization names on every id, rather than only where they tell models apart
 	const showOrgName = $derived(
@@ -198,7 +181,7 @@
 		}
 	}
 
-	/** Column the table is ordered by; unset keeps the manager's own order. */
+	/** What the list is ordered by; unset keeps the manager's own order. */
 	let sortKey = $state<ModelsTableSortKey | null>(null);
 	let sortAsc = $state(true);
 
@@ -225,33 +208,7 @@
 		return [...entries].sort((a, b) => direction * compareEntries(a, b));
 	}
 
-	/** A click on a new column sorts lowest first, then highest first, then clears. */
-	function toggleSort(key: ModelsTableSortKey): void {
-		if (sortKey !== key) {
-			sortKey = key;
-			sortAsc = true;
-
-			return;
-		}
-
-		if (sortAsc) {
-			sortAsc = false;
-
-			return;
-		}
-
-		sortKey = null;
-	}
-
-	function sortTitle(key: ModelsTableSortKey, label: string): string {
-		const name = label.toLowerCase();
-
-		if (sortKey !== key) return `Sort by ${name}, lowest first`;
-
-		return sortAsc ? `Sort by ${name}, highest first` : `Stop sorting by ${name}`;
-	}
-
-	/** The grid has no column headers, so its order is picked from one menu. */
+	/** The orders the toolbar's sort menu offers. */
 	const SORT_OPTIONS: { asc: boolean; key: ModelsTableSortKey | null; label: string }[] = [
 		{ asc: true, key: null, label: 'Default' },
 		{ asc: true, key: ModelsTableSortKey.NAME, label: 'Name, A to Z' },
@@ -273,40 +230,12 @@
 		sortAsc = option?.asc ?? true;
 	}
 
-	/** A card per model: a repo's quants are models of their own in the grid. */
-	function gridEntries(items: ModelQuantGroup[]): ModelQuantGroup[] {
-		return items.flatMap((entry) =>
-			entry.quants.length > 1
-				? entry.quants.map((quant) => ({ ...entry, base: quant, key: quant.id, quants: [quant] }))
-				: [entry]
-		);
-	}
-
 	function handleFamilyKeydown(event: KeyboardEvent, toggle: () => void): void {
 		if (event.key === KeyboardKey.SPACE) event.preventDefault();
 
 		if (event.key === KeyboardKey.ENTER || event.key === KeyboardKey.SPACE) toggle();
 	}
 </script>
-
-{#snippet sortHeader(key: ModelsTableSortKey, label: string)}
-	<button
-		class="inline-flex cursor-pointer items-center gap-1 transition-colors hover:text-foreground focus:outline-none"
-		onclick={() => toggleSort(key)}
-		title={sortTitle(key, label)}
-		type="button"
-	>
-		{label}
-
-		{#if sortKey === key}
-			{#if sortAsc}
-				<ArrowUp class="size-icon-xs" />
-			{:else}
-				<ArrowDown class="size-icon-xs" />
-			{/if}
-		{/if}
-	</button>
-{/snippet}
 
 {#snippet entryTree(entry: ModelQuantGroup, indent = 0)}
 	{@const dress = dressOf(entry)}
@@ -386,10 +315,8 @@
 				>
 			</span>
 
-			<!-- the context and status columns stay empty here: the fold control is this
-		     row's last cell, which a phone floats at the row's end -->
-			<span class="max-md:hidden"></span>
-
+			<!-- the status column stays empty here: the fold control is this row's last cell,
+			     which a phone floats at the row's end -->
 			<span class="max-md:hidden"></span>
 
 			<span
@@ -432,51 +359,21 @@
 {/snippet}
 
 {#snippet sortControl()}
-	{#if isGrid}
-		<Select.Root onValueChange={setSort} type="single" value={sortValue(sortKey, sortAsc)}>
-			<Select.Trigger class={FILTER_TRIGGER_CLASS} size="sm">
-				<span class="text-muted-foreground">Sort:</span>
+	<Select.Root onValueChange={setSort} type="single" value={sortValue(sortKey, sortAsc)}>
+		<Select.Trigger class={FILTER_TRIGGER_CLASS} size="sm">
+			<span class="text-muted-foreground">Sort:</span>
 
-				{sortLabel}
-			</Select.Trigger>
+			{sortLabel}
+		</Select.Trigger>
 
-			<Select.Content>
-				{#each SORT_OPTIONS as option (sortValue(option.key, option.asc))}
-					<Select.Item label={option.label} value={sortValue(option.key, option.asc)}>
-						{option.label}
-					</Select.Item>
-				{/each}
-			</Select.Content>
-		</Select.Root>
-	{/if}
-{/snippet}
-
-{#snippet cardGrid(group: (typeof sections)[number])}
-	{@const cards = gridEntries(group.items)}
-	{@const shown = gridWindows.get(group.key) ?? MODEL_ROW_WINDOW}
-
-	<div class="{MODEL_CARD_GRID_CLASS} px-2 pt-1 max-md:px-3">
-		{#each cards.slice(0, shown) as entry (entry.key)}
-			<ModelsManagerModelCard
-				{isFavorite}
-				onDelete={requestDelete}
-				{onSelect}
-				option={entry.base}
-				selected={selectedId === entry.base.id}
-				sidecarBadges={entry.sidecarBadges}
-			/>
-		{/each}
-	</div>
-
-	{#if cards.length > shown}
-		<div class="pt-2">
-			{@render showMore({
-				count: Math.min(MODEL_ROW_WINDOW, cards.length - shown),
-				onMore: () => gridWindows.set(group.key, shown + MODEL_ROW_WINDOW),
-				unit: GroupedListUnit.ENTRIES
-			})}
-		</div>
-	{/if}
+		<Select.Content>
+			{#each SORT_OPTIONS as option (sortValue(option.key, option.asc))}
+				<Select.Item label={option.label} value={sortValue(option.key, option.asc)}>
+					{option.label}
+				</Select.Item>
+			{/each}
+		</Select.Content>
+	</Select.Root>
 {/snippet}
 
 <DialogConfirmDownload
@@ -496,32 +393,7 @@
 		{toolbarEnd}
 	/>
 
-	<!-- the grid has no columns: its order comes from the toolbar's sort menu -->
-	{#if !isGrid}
-		<!-- above the column headers, which belong to the rows under them -->
-		{@render header?.()}
-
-		<div
-			class="{MODEL_ROW_GRID_CLASS} shrink-0 border-b border-divider px-2 pb-2 text-label-sm text-muted-foreground max-md:px-3"
-		>
-			<span>{@render sortHeader(ModelsTableSortKey.NAME, 'Model')}</span>
-
-			<span class="text-right whitespace-nowrap max-md:hidden">
-				{@render sortHeader(ModelsTableSortKey.CONTEXT, 'Context')}
-			</span>
-
-			<span class="justify-self-center max-md:hidden">Status</span>
-
-			<span class="text-center max-md:hidden">Actions</span>
-		</div>
-	{/if}
-
-	<div class="mt-2 min-h-0 flex-1 overflow-y-auto">
-		<!-- the grid scrolls its suggestions away with the cards -->
-		{#if isGrid}
-			{@render header?.()}
-		{/if}
-
+	<div class="min-h-0 flex-1 overflow-y-auto">
 		{#each sections as group (group.key)}
 			{#if group.items.length > 0}
 				{#snippet groupIcon()}
@@ -540,8 +412,7 @@
 
 				<ModelsSection
 					chevronClass="mr-7"
-					collapsible={!isGrid}
-					count={isGrid ? gridEntries(group.items).length : group.items.length}
+					count={group.items.length}
 					defaultOpen={group.kind !== ModelsTableGroupKind.HIDDEN}
 					icon={groupIcon}
 					label={group.label}
@@ -551,28 +422,24 @@
 					sticky
 					stickyClass="sticky z-10 bg-muted/70 backdrop-blur-lg"
 				>
-					<!-- a little air before the next section's band -->
-					<div class="pb-3">
-						{#if isGrid}
-							{@render cardGrid(group)}
-						{:else}
-							<GroupedList
-								group={familyRow}
-								groupWindow={FAMILY_ROW_WINDOW}
-								groups={group.flat ? null : familyGroups(group)}
-								initialCollapsed={modelsStore.collapsedGroupsUnder(group.key)}
-								item={listItem}
-								items={group.flat ? group.items : []}
-								keyOf={(entry) => entry.key}
-								more={showMore}
-								onCollapsedChange={(key, collapsed) =>
-									modelsStore.setGroupCollapsed(group.key, key, collapsed)}
-								sectionWindow={MODEL_ROW_WINDOW}
-								stickyClass="rounded-lg bg-muted/25 backdrop-blur-lg"
-								stickyStyle={MODELS_TABLE_GROUP_STICKY_OFFSET}
-								weightOf={(entry) => entry.quants.length}
-							/>
-						{/if}
+					<!-- as much air above the first model as below the last, before the next band -->
+					<div class="py-3">
+						<GroupedList
+							group={familyRow}
+							groupWindow={FAMILY_ROW_WINDOW}
+							groups={group.flat ? null : familyGroups(group)}
+							initialCollapsed={modelsStore.collapsedGroupsUnder(group.key)}
+							item={listItem}
+							items={group.flat ? group.items : []}
+							keyOf={(entry) => entry.key}
+							more={showMore}
+							onCollapsedChange={(key, collapsed) =>
+								modelsStore.setGroupCollapsed(group.key, key, collapsed)}
+							sectionWindow={MODEL_ROW_WINDOW}
+							stickyClass="rounded-lg bg-muted/25 backdrop-blur-lg"
+							stickyStyle={MODELS_TABLE_GROUP_STICKY_OFFSET}
+							weightOf={(entry) => entry.quants.length}
+						/>
 					</div>
 				</ModelsSection>
 			{/if}

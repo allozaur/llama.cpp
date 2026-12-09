@@ -3,13 +3,11 @@
 	import ModelsDiscoverDetailsHfHubStats from './ModelsDiscoverDetailsHfHubStats.svelte';
 	import ModelsDiscoverDetailsMetadata from './ModelsDiscoverDetailsMetadata.svelte';
 	import { ModelCapabilityIcons } from '@ggml-org/llama-ui/models';
-	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import { ExternalLink } from '@lucide/svelte';
 	import { HuggingFaceService } from '#lib/services/index.ts';
 	import type { HfModelDetailInfo, HfModelGguf } from '#lib/types/huggingface.js';
 	import type { ModelModalities } from '#lib/types/models.js';
 	import { orgOf } from '#lib/utils/index.ts';
-	import { asset } from '$app/paths';
 
 	interface Props {
 		modelId: string;
@@ -45,7 +43,7 @@
 </script>
 
 <header class="space-y-3">
-	<div class="flex flex-wrap items-start justify-between gap-3">
+	<div class="flex items-start gap-3">
 		<div class="flex min-w-0 items-center gap-2">
 			<ModelOrgAvatar
 				org={avatarOrg}
@@ -56,7 +54,21 @@
 			/>
 
 			<div class="min-w-0">
-				<h1 class="truncate text-title">{details.id ?? modelId}</h1>
+				<div class="flex min-w-0 items-center gap-1.5">
+					<h1 class="truncate text-title">{details.id ?? modelId}</h1>
+
+					{#if !compact}
+						<a
+							aria-label="Open on Hugging Face"
+							class="shrink-0 text-muted-foreground transition-colors hover:text-foreground"
+							href={HuggingFaceService.getModelUrl(modelId)}
+							rel="external noopener noreferrer"
+							target="_blank"
+						>
+							<ExternalLink class="size-icon-sm" />
+						</a>
+					{/if}
+				</div>
 
 				{#if baseModels.length}
 					<div class="flex items-center gap-1">
@@ -75,23 +87,6 @@
 				{/if}
 			</div>
 		</div>
-
-		{#if !compact}
-			<Button
-				class="h-auto gap-1.5 px-2.5 py-1.5 text-caption"
-				href={HuggingFaceService.getModelUrl(modelId)}
-				rel="external noopener noreferrer"
-				size="sm"
-				target="_blank"
-				variant="secondary"
-			>
-				<img alt="" class="size-3.5" src={asset('recommended-mcp/huggingface.ico')} />
-
-				View on Hugging Face
-
-				<ExternalLink class="size-3.5" />
-			</Button>
-		{/if}
 	</div>
 
 	<!-- capabilities named in badges, the way the model cards and MCP servers show them -->

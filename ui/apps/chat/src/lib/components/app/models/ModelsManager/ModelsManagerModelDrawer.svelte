@@ -9,6 +9,7 @@
 		type ModelOverride,
 		saveOverrides
 	} from '#lib/components/app/models/ModelsManager/utils.ts';
+	import { MODEL_DETAILS_DRAWER_CLASS } from '#lib/constants/index.ts';
 	import {
 		conversationsStore,
 		deviceStore,
@@ -159,9 +160,7 @@
 	direction={deviceStore.isMobile ? 'bottom' : 'right'}
 	shouldScaleBackground={false}
 >
-	<Drawer.Content
-		class="data-[vaul-drawer-direction=bottom]:h-[85dvh] data-[vaul-drawer-direction=bottom]:max-h-[85dvh] data-[vaul-drawer-direction=right]:w-120 data-[vaul-drawer-direction=right]:max-w-[calc(100vw-2rem)] data-[vaul-drawer-direction=right]:sm:max-w-120"
-	>
+	<Drawer.Content class={MODEL_DETAILS_DRAWER_CLASS}>
 		<Drawer.Title class="sr-only">Model details</Drawer.Title>
 
 		<Drawer.Description class="sr-only">

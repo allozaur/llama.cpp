@@ -6,7 +6,6 @@
  * controls and the chat tab bar reacts to).
  */
 import {
-	MODELS_VIEW_MODE_LOCALSTORAGE_KEY,
 	ROUTES,
 	SETTINGS_KEYS,
 	SIDEBAR_COLLAPSED_SECTIONS_LOCALSTORAGE_KEY,
@@ -16,7 +15,7 @@ import {
 	SIDEBAR_SECTION_ORDER_LOCALSTORAGE_KEY,
 	SIDEBAR_WIDTH_LOCALSTORAGE_KEY
 } from '#lib/constants/index.ts';
-import { ChatFormMovePhase, ModelsViewMode, SidebarAction, ToolSource } from '#lib/enums/index.ts';
+import { ChatFormMovePhase, SidebarAction, ToolSource } from '#lib/enums/index.ts';
 import { deviceStore } from '#lib/stores/device.svelte.ts';
 import { isHuggingFaceHubOn } from '#lib/stores/huggingface.svelte.ts';
 import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
@@ -145,8 +144,6 @@ class UiStore {
 	modelsReturnRoute: ResolvedPathname = resolve(ROUTES.START);
 	/** Bumped to close every open models selector; a counter, so no selector has to reset it. */
 	modelsSelectorCloseSignal = $state(0);
-	/** Table or grid of cards on the models page; remembered across reloads. */
-	modelsViewMode = $state<ModelsViewMode>(this.loadModelsViewMode());
 	settingsSectionRequest = $state<string | null>(null);
 	/** Section ids in the order the user dragged them into, kept across reloads. */
 	sidebarSectionOrder = $state<string[]>(loadSidebarSectionOrder());
@@ -172,11 +169,6 @@ class UiStore {
 	/** Whether the model details drawer is open. */
 	get isModelDetailsOpen(): boolean {
 		return this.modelDetailsFocus !== null;
-	}
-
-	/** Whether the models page shows cards: its sections then are plain headings, not folds. */
-	get isModelsGrid(): boolean {
-		return this.modelsViewMode === ModelsViewMode.GRID;
 	}
 
 	/**
@@ -363,13 +355,6 @@ class UiStore {
 		this.composerFocusRequested = true;
 	}
 
-	/** Lay the models page out as a table or a grid of cards. */
-	setModelsViewMode(mode: ModelsViewMode): void {
-		this.modelsViewMode = mode;
-
-		if (browser) localStorage.setItem(MODELS_VIEW_MODE_LOCALSTORAGE_KEY, mode);
-	}
-
 	/**
 	 * Remembers the order the user dragged the sections into.
 	 *
@@ -430,14 +415,6 @@ class UiStore {
 		} else {
 			this.expandedSidebarSections.add(id);
 		}
-	}
-
-	private loadModelsViewMode(): ModelsViewMode {
-		if (!browser) return ModelsViewMode.TABLE;
-
-		const saved = localStorage.getItem(MODELS_VIEW_MODE_LOCALSTORAGE_KEY);
-
-		return saved === ModelsViewMode.GRID ? ModelsViewMode.GRID : ModelsViewMode.TABLE;
 	}
 
 	private loadSidebarExpanded(): boolean {
