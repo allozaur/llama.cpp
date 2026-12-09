@@ -40,7 +40,7 @@
 				conversation,
 				href: view.hrefFor(id),
 				id,
-				name: conversation?.name ?? UNNAMED_CHAT_LABEL
+				name: conversation?.title ?? UNNAMED_CHAT_LABEL
 			};
 		})
 	);

@@ -85,7 +85,7 @@ export type {
 // Database types
 export type {
 	McpServerOverride,
-	DatabaseConversation,
+	DatabaseSession,
 	DatabaseMessageExtraAudioFile,
 	DatabaseMessageExtraVideoFile,
 	DatabaseMessageExtraImageFile,
@@ -96,8 +96,8 @@ export type {
 	DatabaseMessageExtraTextFile,
 	DatabaseMessageExtra,
 	DatabaseMessage,
-	ExportedConversation,
-	ExportedConversations
+	ExportedSession,
+	ExportedSessions
 } from './database';
 
 // Model types

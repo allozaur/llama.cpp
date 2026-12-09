@@ -6,7 +6,7 @@
  * PropsService for the /props fetch.
  */
 
-import { HTTP_STATUS } from '#lib/constants/index.ts';
+import { HTTP_STATUS, RENAMED_SETTINGS_KEYS } from '#lib/constants/index.ts';
 import { ServerRole } from '#lib/enums/index.ts';
 import { PropsService } from '#lib/services/props.service.ts';
 import { ApiError } from '#lib/utils/index.ts';
@@ -43,7 +43,22 @@ class ServerStore {
 	}
 
 	get uiSettings(): Record<string, string | number | boolean> | undefined {
-		return this.props?.ui_settings ?? this.props?.webui_settings;
+		const settings = this.props?.ui_settings ?? this.props?.webui_settings;
+
+		if (!settings) return undefined;
+
+		// a config written before a setting was renamed still applies; the current key wins
+		const current = { ...settings };
+
+		for (const [legacy, key] of Object.entries(RENAMED_SETTINGS_KEYS)) {
+			if (!(legacy in current)) continue;
+
+			if (!(key in current)) current[key] = current[legacy];
+
+			delete current[legacy];
+		}
+
+		return current;
 	}
 
 	clear(): void {
