@@ -16,12 +16,13 @@ function hasEveryWord(words: string[], texts: (string | undefined)[]): boolean {
  * The sections, groups and settings a query finds, in the order given, or none for an empty query.
  * A setting matches on its label, its help, its group's title and its section's title, so "voice"
  * finds every voice setting; a section that draws its own page matches on its title. A setting
- * for another kind of device is left out.
+ * for another kind of device, or for agent mode where llama-server does not offer it, is left out.
  */
 export function searchSettingsSections(
 	sections: SettingsAdvancedSection[],
 	query: string,
-	isMobile: boolean
+	isMobile: boolean,
+	serverOffersAgent: boolean
 ): SettingsAdvancedSection[] {
 	const words = queryWords(query);
 
@@ -37,7 +38,7 @@ export function searchSettingsSections(
 				...group,
 				fields: group.fields.filter(
 					(field) =>
-						isSettingShownOn(field, isMobile) &&
+						isSettingShownOn(field, isMobile, serverOffersAgent) &&
 						hasEveryWord(words, [section.title, group.title, field.label, field.help])
 				)
 			}))

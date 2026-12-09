@@ -24,6 +24,8 @@ import {
 import { serverUrl } from '#lib/utils/server-config.ts';
 
 export class ModelsService {
+	/** A server that keeps refusing the feed (restarting) is retried less and less often, up to this. */
+	private static readonly SSE_RECONNECT_MAX_MS = 15000;
 	private static readonly SSE_RECONNECT_MS = 1000;
 
 	/**
@@ -354,9 +356,12 @@ export class ModelsService {
 	 */
 	static async watchModelEvents(
 		signal: AbortSignal,
-		onEvent: (event: ApiModelsSseEvent) => void
+		onEvent: (event: ApiModelsSseEvent) => void,
+		onDrop?: () => void
 	): Promise<void> {
 		const decoder = new TextDecoder();
+
+		let retryMs = ModelsService.SSE_RECONNECT_MS;
 
 		while (!signal.aborted) {
 			try {
@@ -366,6 +371,8 @@ export class ModelsService {
 				});
 
 				if (response.ok && response.body) {
+					retryMs = ModelsService.SSE_RECONNECT_MS;
+
 					const reader = response.body.getReader();
 
 					let buffer = '';
@@ -394,7 +401,10 @@ export class ModelsService {
 
 			if (signal.aborted) return;
 
-			await new Promise((resolve) => setTimeout(resolve, ModelsService.SSE_RECONNECT_MS));
+			onDrop?.();
+
+			await new Promise((resolve) => setTimeout(resolve, retryMs));
+			retryMs = Math.min(ModelsService.SSE_RECONNECT_MAX_MS, retryMs * 2);
 		}
 	}
 
