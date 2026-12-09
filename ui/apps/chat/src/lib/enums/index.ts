@@ -122,7 +122,8 @@ export {
 	ToolSource,
 	ToolPermissionDecision,
 	ToolPermissionMode,
-	ToolResponseField
+	ToolResponseField,
+	WorktreeRemoval
 } from './tools.enums';
 
 export { SplashOrientation } from './splash.enums';
