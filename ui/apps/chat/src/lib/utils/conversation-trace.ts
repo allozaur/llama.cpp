@@ -28,9 +28,9 @@ export interface ConversationTraceOptions {
  * @returns The trace as an exported conversation, ready for the JSONL serializer
  */
 export function buildConversationTrace(
-	data: ExportedConversation,
+	data: ExportedSession,
 	options: ConversationTraceOptions = {}
-): ExportedConversation {
+): ExportedSession {
 	const { conv, messages } = data;
 	const leafId = options.upToMessageId ?? conv.currNode ?? '';
 	const path = filterByLeafNodeId(messages, leafId);
@@ -59,7 +59,7 @@ export function buildConversationTrace(
  * what the user and the assistant said, in one line each, without code blocks. Tool calls,
  * reasoning, a compaction and messages the app made itself have no place in it.
  */
-export function buildTracePreview(trace: ExportedConversation): HfTracePreviewLine[] {
+export function buildTracePreview(trace: ExportedSession): HfTracePreviewLine[] {
 	const lines: HfTracePreviewLine[] = [];
 
 	for (const message of trace.messages) {

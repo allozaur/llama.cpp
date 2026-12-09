@@ -2,17 +2,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('#lib/utils/navigation.ts', () => ({ goto: vi.fn() }));
 
-import { CONVERSATION_TABS_LOCALSTORAGE_KEY, NEW_CHAT_TAB_ID } from '#lib/constants/index.ts';
+import { NEW_CHAT_TAB_ID, SESSION_TABS_LOCALSTORAGE_KEY } from '#lib/constants/index.ts';
 import { TabsStore } from '#lib/stores/tabs.svelte.ts';
 import { goto } from '#lib/utils/navigation.ts';
 
 const gotoMock = vi.mocked(goto);
 
 function freshStore(persisted?: unknown, validIds: string[] = []) {
-	localStorage.removeItem(CONVERSATION_TABS_LOCALSTORAGE_KEY);
+	localStorage.removeItem(SESSION_TABS_LOCALSTORAGE_KEY);
 
 	if (persisted !== undefined) {
-		localStorage.setItem(CONVERSATION_TABS_LOCALSTORAGE_KEY, JSON.stringify(persisted));
+		localStorage.setItem(SESSION_TABS_LOCALSTORAGE_KEY, JSON.stringify(persisted));
 	}
 
 	const tabs = new TabsStore();
@@ -62,7 +62,7 @@ describe('tabsStore route sync', () => {
 	});
 
 	it('waits for init before applying the route', () => {
-		localStorage.setItem(CONVERSATION_TABS_LOCALSTORAGE_KEY, JSON.stringify(['a', 'b']));
+		localStorage.setItem(SESSION_TABS_LOCALSTORAGE_KEY, JSON.stringify(['a', 'b']));
 
 		const tabs = new TabsStore();
 

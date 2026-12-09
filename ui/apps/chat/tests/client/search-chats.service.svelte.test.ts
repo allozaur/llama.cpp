@@ -4,7 +4,7 @@
 import { MessageRole, MessageType } from '#lib/enums/index.ts';
 import { DatabaseService } from '#lib/services/database.service.ts';
 import { SearchChatsService } from '#lib/services/search-chats.service.ts';
-import type { ExportedConversation } from '#lib/types/database.js';
+import type { ExportedSession } from '#lib/types/database.js';
 import { formatLocalIso } from '#lib/utils/formatters.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -13,7 +13,7 @@ function makeConversation(
 	name: string,
 	turns: [MessageRole, string][],
 	lastModified: number
-): ExportedConversation {
+): ExportedSession {
 	const messages = turns.map(([role, content], i) => ({
 		children: i + 1 < turns.length ? [`${id}-m${i + 1}`] : [],
 		content,
@@ -28,11 +28,11 @@ function makeConversation(
 	return {
 		conv: { currNode: messages.at(-1)!.id, id, lastModified, name },
 		messages
-	} as unknown as ExportedConversation;
+	} as unknown as ExportedSession;
 }
 
 beforeEach(async () => {
-	await DatabaseService.importConversations([
+	await DatabaseService.importSessions([
 		makeConversation(
 			'paris',
 			"let's think about paris",
@@ -58,9 +58,9 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-	const conversations = await DatabaseService.getAllConversations();
+	const conversations = await DatabaseService.getAllSessions();
 
-	await DatabaseService.bulkDeleteConversations(conversations.map((conv) => conv.id));
+	await DatabaseService.bulkDeleteSessions(conversations.map((conv) => conv.id));
 });
 
 describe('search_chats service', () => {
@@ -108,6 +108,6 @@ describe('search_chats service', () => {
 		await expect(
 			DatabaseService.readOnly(({ messages }) => messages.delete('paris-m0'))
 		).rejects.toThrow();
-		expect(await DatabaseService.getConversationMessages('paris')).toHaveLength(4);
+		expect(await DatabaseService.getSessionMessages('paris')).toHaveLength(4);
 	});
 });

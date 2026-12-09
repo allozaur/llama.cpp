@@ -9,9 +9,9 @@
 	} from '#lib/hooks/use-conversation-search.svelte.ts';
 
 	interface Props {
-		conversations: DatabaseConversation[];
+		conversations: DatabaseSession[];
 		messageCountMap?: Map<string, number>;
-		onOpen: (conversation: DatabaseConversation) => void;
+		onOpen: (conversation: DatabaseSession) => void;
 		onClose: () => void;
 		open?: boolean;
 	}

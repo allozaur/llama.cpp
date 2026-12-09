@@ -11,7 +11,7 @@ import { DatabaseService } from '#lib/services/database.service.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
 import { uiStore } from '#lib/stores/ui.svelte.ts';
-import type { DatabaseConversation, Group } from '#lib/types/index.ts';
+import type { DatabaseSession, Group } from '#lib/types/index.ts';
 import { uuid } from '#lib/utils/index.ts';
 import { browser } from '$app/env';
 
@@ -62,7 +62,7 @@ class GroupsStore {
 	}
 
 	/** The group a conversation is in, null when it is in none or its group is gone. */
-	groupIdOf(conversation: Pick<DatabaseConversation, 'groupId'>): string | null {
+	groupIdOf(conversation: Pick<DatabaseSession, 'groupId'>): string | null {
 		const { groupId } = conversation;
 
 		return groupId && this.byId.has(groupId) ? groupId : null;

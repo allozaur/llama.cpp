@@ -3,11 +3,11 @@
 	import { ConversationSelection } from '#lib/components/app/index.ts';
 
 	interface Props {
-		conversations: DatabaseConversation[];
+		conversations: DatabaseSession[];
 		messageCountMap?: Map<string, number>;
 		mode: 'export' | 'import';
 		onCancel: () => void;
-		onConfirm: (selectedConversations: DatabaseConversation[]) => void;
+		onConfirm: (selectedConversations: DatabaseSession[]) => void;
 		open?: boolean;
 	}
 

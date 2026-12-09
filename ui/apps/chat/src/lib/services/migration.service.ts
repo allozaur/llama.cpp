@@ -12,19 +12,19 @@ import {
 	CONFIG_LOCALSTORAGE_KEY,
 	DB_APP_NAME_DEPRECATED,
 	DISABLED_TOOL_KEYS_LOCALSTORAGE_KEY,
-	IDXDB_STORES,
 	IDXDB_STORES_V1,
 	IDXDB_TABLES,
-	IDXDB_VERSION,
 	LEGACY_AGENTIC_REGEX,
 	LEGACY_REASONING_TAGS,
 	NEW_TO_DEPRECATED_MAP,
 	SEARCH_CHATS_TOOL_KEY,
+	SESSION_TABS_LOCALSTORAGE_KEY,
 	SETTINGS_KEYS,
 	STORAGE_APP_NAME,
 	STORAGE_APP_NAME_DEPRECATED
 } from '#lib/constants/index.ts';
 import { BooleanString, MessageRole } from '#lib/enums/index.ts';
+import { LlamaUiDatabase, sessionFromLegacyConversation } from '#lib/services/database.service.ts';
 import type { McpServerOverride } from '#lib/types/database.js';
 import Dexie from 'dexie';
 
@@ -166,13 +166,12 @@ const idxdbMigration: Migration = {
 			return;
 		}
 
-		// Check if new database already has data
-		const newDb = new Dexie(STORAGE_APP_NAME);
+		// Open the current database through the app's own version chain and hooks,
+		// so the copied rows are written as the app writes sessions.
+		const newDb = new LlamaUiDatabase();
+		const existingSessions = await newDb[IDXDB_TABLES.sessions].count();
 
-		newDb.version(IDXDB_VERSION).stores(IDXDB_STORES);
-		const existingConvs = await newDb.table(IDXDB_TABLES.conversations).count();
-
-		if (existingConvs > 0) {
+		if (existingSessions > 0) {
 			if (import.meta.env.DEV && import.meta.env.VITE_DEBUG)
 				console.log('[Migration] IndexedDB: new database already has data, skipping');
 
@@ -182,15 +181,17 @@ const idxdbMigration: Migration = {
 		if (import.meta.env.DEV && import.meta.env.VITE_DEBUG)
 			console.log('[Migration] IndexedDB: copying from', DB_APP_NAME_DEPRECATED);
 
+		// The deprecated database holds conversations with their label in `name`;
+		// they are shaped into sessions before the write.
 		const oldDb = new Dexie(DB_APP_NAME_DEPRECATED);
 
 		oldDb.version(1).stores(IDXDB_STORES_V1);
 
-		const conversations = await oldDb.table(IDXDB_TABLES.conversations).toArray();
+		const conversations = await oldDb.table(IDXDB_TABLES.sessions).toArray();
 		const messages = await oldDb.table(IDXDB_TABLES.messages).toArray();
 
 		if (conversations.length > 0) {
-			await newDb.table(IDXDB_TABLES.conversations).bulkAdd(conversations);
+			await newDb[IDXDB_TABLES.sessions].bulkAdd(conversations.map(sessionFromLegacyConversation));
 
 			if (import.meta.env.DEV && import.meta.env.VITE_DEBUG)
 				console.log(`[Migration] IndexedDB: copied ${conversations.length} conversations`);
@@ -310,12 +311,12 @@ const legacyMessageMigration: Migration = {
 
 	async run(): Promise<void> {
 		const db = await getDatabaseService();
-		const conversations = await db.getAllConversations();
+		const conversations = await db.getAllSessions();
 
 		let migratedCount = 0;
 
 		for (const conv of conversations) {
-			const allMessages = await db.getConversationMessages(conv.id);
+			const allMessages = await db.getSessionMessages(conv.id);
 
 			for (const message of allMessages) {
 				if (message.role !== MessageRole.ASSISTANT) {
@@ -802,7 +803,7 @@ const mcpServerOverridesToToolPolicyMigration: Migration = {
 		}
 
 		const db = await getDatabaseService();
-		const conversations = await db.getAllConversations();
+		const conversations = await db.getAllSessions();
 
 		let migratedCount = 0;
 
@@ -820,7 +821,7 @@ const mcpServerOverridesToToolPolicyMigration: Migration = {
 
 			if (disabledTools.length === 0) continue;
 
-			await db.updateConversation(conv.id, { disabledTools });
+			await db.updateSession(conv.id, { disabledTools });
 			migratedCount++;
 		}
 
@@ -863,14 +864,14 @@ const searchChatsDefaultEnabledMigration: Migration = {
 		}
 
 		const db = await getDatabaseService();
-		const conversations = await db.getAllConversations();
+		const conversations = await db.getAllSessions();
 
 		for (const conv of conversations) {
 			if (!conv.disabledTools?.includes(SEARCH_CHATS_TOOL_KEY)) continue;
 
 			const disabledTools = withoutSearchChats(conv.disabledTools) as string[];
 
-			await db.updateConversation(conv.id, {
+			await db.updateSession(conv.id, {
 				disabledTools: disabledTools.length ? disabledTools : undefined
 			});
 		}
@@ -951,6 +952,59 @@ const fullHeightBlocksRenameMigration: Migration = {
 		localStorage.setItem(CONFIG_LOCALSTORAGE_KEY, JSON.stringify(config));
 	}
 };
+const SESSION_TABS_RENAME_MIGRATION_ID = 'session-tabs-rename-v1';
+/** The tabs setting and the open tabs list as they were named before conversations became sessions. */
+const LEGACY_CONVERSATION_TABS_SETTING_KEY = 'conversationTabs';
+const LEGACY_CONVERSATION_TABS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.conversationTabs`;
+/**
+ * Conversations became sessions, and the tabs follow the name: the setting's key in the config
+ * and the key the open tabs are kept under. A saved off keeps its off, and the tabs that were
+ * open stay open. Values already under the new names win.
+ */
+const sessionTabsRenameMigration: Migration = {
+	description: 'Carry conversationTabs over to sessionTabs, the setting and the open tabs',
+	id: SESSION_TABS_RENAME_MIGRATION_ID,
+
+	async run(): Promise<void> {
+		const openTabs = localStorage.getItem(LEGACY_CONVERSATION_TABS_LOCALSTORAGE_KEY);
+
+		if (openTabs !== null) {
+			if (localStorage.getItem(SESSION_TABS_LOCALSTORAGE_KEY) === null) {
+				localStorage.setItem(SESSION_TABS_LOCALSTORAGE_KEY, openTabs);
+			}
+
+			localStorage.removeItem(LEGACY_CONVERSATION_TABS_LOCALSTORAGE_KEY);
+		}
+
+		const configRaw = localStorage.getItem(CONFIG_LOCALSTORAGE_KEY);
+
+		if (configRaw === null) return;
+
+		let config: Record<string, unknown>;
+
+		try {
+			config = JSON.parse(configRaw);
+		} catch {
+			// an unreadable config has no saved value to carry; without this
+			// the migration would fail and run again on every start
+			return;
+		}
+
+		if (!config || typeof config !== 'object') return;
+
+		if (!(LEGACY_CONVERSATION_TABS_SETTING_KEY in config)) return;
+
+		const carried = config[LEGACY_CONVERSATION_TABS_SETTING_KEY];
+
+		delete config[LEGACY_CONVERSATION_TABS_SETTING_KEY];
+
+		if (carried !== undefined && !(SETTINGS_KEYS.SESSION_TABS in config)) {
+			config[SETTINGS_KEYS.SESSION_TABS] = carried;
+		}
+
+		localStorage.setItem(CONFIG_LOCALSTORAGE_KEY, JSON.stringify(config));
+	}
+};
 const RETIRED_SETTINGS_KEYS_MIGRATION_ID = 'retired-settings-keys-v1';
 /**
  * Settings the design retired: the quantization switch went over to the quantization and
@@ -1014,7 +1068,8 @@ const migrations: Migration[] = [
 	inProgressCollapsedMigration,
 	fullHeightBlocksRenameMigration,
 	retiredSettingsKeysMigration,
-	searchChatsDefaultEnabledMigration
+	searchChatsDefaultEnabledMigration,
+	sessionTabsRenameMigration
 ];
 
 export const MigrationService = {
