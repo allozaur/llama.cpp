@@ -9,8 +9,10 @@
  */
 
 import {
+	ALWAYS_ALLOWED_TOOLS_LOCALSTORAGE_KEY,
 	CONFIG_LOCALSTORAGE_KEY,
 	DB_APP_NAME_DEPRECATED,
+	DEFAULT_ALWAYS_ALLOWED_TOOL_KEYS,
 	DISABLED_TOOL_KEYS_LOCALSTORAGE_KEY,
 	IDXDB_STORES_V1,
 	IDXDB_TABLES,
@@ -877,6 +879,37 @@ const searchChatsDefaultEnabledMigration: Migration = {
 		}
 	}
 };
+const DEFAULT_ALWAYS_ALLOWED_TOOLS_MIGRATION_ID = 'default-always-allowed-tools-v1';
+/**
+ * Current time, Runtime info and Search chats run without asking by default. The always allowed
+ * list holds only what someone allowed, so the defaults are added to it once, on a fresh install
+ * as well: a default revoked later in Tools then stays revoked.
+ */
+const defaultAlwaysAllowedToolsMigration: Migration = {
+	description: 'Always allow the tools that only read the time, runtime info and chats',
+	id: DEFAULT_ALWAYS_ALLOWED_TOOLS_MIGRATION_ID,
+
+	async run(): Promise<void> {
+		let allowed: string[] = [];
+
+		try {
+			const parsed: unknown = JSON.parse(
+				localStorage.getItem(ALWAYS_ALLOWED_TOOLS_LOCALSTORAGE_KEY) ?? '[]'
+			);
+
+			if (Array.isArray(parsed)) {
+				allowed = parsed.filter((key): key is string => typeof key === 'string');
+			}
+		} catch {
+			// an unreadable list allows nothing: the defaults start it anew
+		}
+
+		localStorage.setItem(
+			ALWAYS_ALLOWED_TOOLS_LOCALSTORAGE_KEY,
+			JSON.stringify([...new Set([...allowed, ...DEFAULT_ALWAYS_ALLOWED_TOOL_KEYS])])
+		);
+	}
+};
 const IN_PROGRESS_COLLAPSED_MIGRATION_ID = 'in-progress-collapsed-default-v1';
 /**
  * Thoughts and tool calls now stay collapsed while a reply generates. The
@@ -1069,7 +1102,8 @@ const migrations: Migration[] = [
 	fullHeightBlocksRenameMigration,
 	retiredSettingsKeysMigration,
 	searchChatsDefaultEnabledMigration,
-	sessionTabsRenameMigration
+	sessionTabsRenameMigration,
+	defaultAlwaysAllowedToolsMigration
 ];
 
 export const MigrationService = {

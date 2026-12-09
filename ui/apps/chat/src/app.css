@@ -27,12 +27,21 @@
 	--corner-control-top: calc(1rem + var(--safe-area-top));
 	/* where a phone page's title starts: a row below the corner controls */
 	--page-top: calc(var(--corner-control-top) + 3.75rem);
-	/* expanded desktop sidebar width, overridden once the user drags its edge */
-	--sidebar-width: 18rem;
+	/* how far the desktop sidebar and the chat screen's side panel stand from the window's edges, and
+	   the side panel's cards from one another */
+	--sidebar-inset: 0.625rem;
+	/* expanded desktop sidebar width (SIDEBAR_DEFAULT_WIDTH), overridden once the user drags its edge */
+	--sidebar-width: 20rem;
+	/* the chat screen's side panel, as wide as the sidebar until its own edge is dragged */
+	--chat-side-panel-width: 20rem;
 	/* phone sidebar width, which the page slides aside to reveal */
 	--sidebar-reveal: min(80dvw, 20rem);
-	/* the desktop sidebar's muted/60 over the page, made opaque so the slid page's corners can match it */
-	--sidebar-reveal-tint: color-mix(in oklab, var(--surface-muted) 60%, var(--surface-page));
+	/* the desktop sidebar's ground over the page, made opaque so the slid page's corners can match it */
+	--sidebar-reveal-tint: color-mix(
+		in oklab,
+		var(--surface-muted) var(--sidebar-tint),
+		var(--surface-page)
+	);
 	/* how far the phone sidebar is open, 0 to 1, stepped every frame by useSidebarReveal */
 	--sidebar-reveal-progress: 0;
 	/* the same on a log curve: the sidebar's contents hold on until the page nearly covers them */
@@ -49,13 +58,12 @@
 	--chat-form-area-offset: 2rem;
 	--chat-form-padding-top: 6rem;
 
-	/* Nested surfaces, outermost first: the page, the sidebar on it, and an action row inset in the
-	   sidebar. A row keeps its corners concentric with the sidebar's: its radius is the sidebar's less
-	   the 0.5rem (px-2) between their edges, so the rows read as the panel turned under rather than as
-	   tiles laid on it. See "Nested surfaces" in the README;
-	   tests/client/nested-surfaces.svelte.test.ts holds the rule */
+	/* Nested surfaces, outermost first: the page, the sidebar on it, and a row inset in the sidebar.
+	   Every row of the sidebar has one corner, an action's and a chat's alike, so the two read as one
+	   list: the scale's lg, a little rounder than the sidebar's less the 0.5rem (px-2) between their
+	   edges would be. tests/client/nested-surfaces.svelte.test.ts holds the rule */
 	--surface-sidebar-radius: 1rem;
-	--surface-row-radius: calc(var(--surface-sidebar-radius) - 0.5rem);
+	--surface-row-radius: var(--radius-lg);
 
 	/* the chat form card holding one line of text, as it rests on a new chat */
 	--chat-form-collapsed-height: 6.375rem;
@@ -262,9 +270,10 @@
 
 	/* The sidebar's "Show more" row, stuck to its bottom: an opaque copy of the
 	   panel's translucent muted tint, and a fade above it, like the one under
-	   the tab bar, so the rows scrolling beneath end softly */
+	   the tab bar, so the rows scrolling beneath end softly. The fade is tall
+	   enough to reach a row's text wherever the row is cut */
 	.sidebar-show-more {
-		--sidebar-surface: color-mix(in oklab, var(--surface-muted) 60%, var(--surface-page));
+		--sidebar-surface: var(--sidebar-reveal-tint);
 		background: var(--sidebar-surface);
 
 		&::before {
@@ -272,7 +281,7 @@
 			position: absolute;
 			inset-inline: 0;
 			bottom: 100%;
-			height: 1rem;
+			height: 1.5rem;
 			pointer-events: none;
 			background: linear-gradient(
 				to top,
@@ -287,7 +296,7 @@
 	   over the other sections while dragged */
 	.sidebar-drag-surface,
 	.sidebar-drag-overlay {
-		background: color-mix(in oklab, var(--surface-muted) 60%, var(--surface-page));
+		background: var(--sidebar-reveal-tint);
 	}
 
 	/* the copy of a chat row that follows the pointer, raised above the page */

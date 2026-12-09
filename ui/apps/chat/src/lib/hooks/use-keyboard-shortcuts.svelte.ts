@@ -68,8 +68,8 @@ export function useKeyboardShortcuts(callbacks: KeyboardShortcutsCallbacks) {
 			// act so the synchronous navigation does not cascade-close every tab
 			if (event.defaultPrevented) return;
 
-			// close-tab only makes sense with conversation tabs enabled
-			if (!settingsStore.config.sessionTabs) return;
+			// close-tab only makes sense with session tabs enabled
+			if (!settingsStore.sessionTabs) return;
 
 			event.preventDefault();
 
@@ -89,7 +89,7 @@ export function useKeyboardShortcuts(callbacks: KeyboardShortcutsCallbacks) {
 			event.key === KeyboardKey.W_LOWER;
 
 		// the tab strip is hidden on mobile, where the shortcut keeps closing the window
-		if (isWindowClose && settingsStore.config.sessionTabs && !deviceStore.isMobile) {
+		if (isWindowClose && settingsStore.sessionTabs && !deviceStore.isMobile) {
 			if (event.defaultPrevented) return;
 
 			const tabId = resolveWindowCloseTab(page, tabsStore.openTabs);

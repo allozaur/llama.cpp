@@ -1,18 +1,23 @@
 <script lang="ts">
+	import { SheetHeader } from '@ggml-org/llama-ui/app/sheets';
+	import { SHEET_CONTENT_CLASS } from '@ggml-org/llama-ui/constants';
 	import * as Dialog from '@ggml-org/llama-ui/ui/dialog';
+	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import {
 		Archive,
 		ArrowDown,
 		ArrowLeft,
 		ArrowUp,
+		Blocks,
 		ChevronDown,
 		CornerDownLeft,
 		Loader2,
 		MessageSquare,
 		Pin,
+		Search,
 		X
 	} from '@lucide/svelte';
-	import { ActionIcon, KeyboardShortcutInfo, ModelOrgAvatar } from '#lib/components/app/index.ts';
+	import { ActionIcon, ModelOrgAvatar } from '#lib/components/app/index.ts';
 	import { ModelsDiscoverDetailsContainer } from '#lib/components/app/models/discover/index.ts';
 	import type { SettingsAdvancedSection } from '#lib/constants/index.ts';
 	import {
@@ -27,14 +32,21 @@
 		ICON_CLASS_DEFAULT,
 		ICON_CLASS_SM,
 		ICON_CLASS_XS,
+		SEARCH_CLOSE_TEXT,
+		SEARCH_HUB_FILTER_PREFIX,
+		SEARCH_HUB_SECTION_IDS,
+		SEARCH_MCP_SERVER_STATE_TEXT,
+		SEARCH_SECTION_IDS,
+		SEARCH_SHEET_TEXT,
 		SETTINGS_SEARCH_TEXT,
 		SETTINGS_SECTION_SLUGS,
 		settingsChatSections,
 		settingsSearchSections,
-		SIDEBAR_ACTIONS_ITEMS
+		SHEET_FULL_HEIGHT_CLASS
 	} from '#lib/constants/index.ts';
-	import { KeyboardKey, SidebarAction, ToolSource } from '#lib/enums/index.ts';
+	import { KeyboardKey, ToolSource } from '#lib/enums/index.ts';
 	import { useDebouncedSearch } from '#lib/hooks/use-debounced-search.svelte.ts';
+	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
 	import {
 		type ConversationContentMatch,
 		ConversationSearchService,
@@ -65,14 +77,14 @@
 	import { SvelteMap } from 'svelte/reactivity';
 
 	interface Props {
+		/** Goes to a picked chat; the sidebar passes its own, which steps it aside on a phone. */
+		navigate?: (go: () => Promise<unknown>) => void;
 		open: boolean;
-		/** Runs a sidebar action picked from the actions section. */
-		onAction?: (action: SidebarAction) => void;
 		/** Opens the settings on a setting picked from the settings section. */
 		onOpenSetting?: (target: SettingsTarget) => void;
 	}
 
-	let { onAction, onOpenSetting, open = $bindable() }: Props = $props();
+	let { navigate = (go) => void go(), onOpenSetting, open = $bindable() }: Props = $props();
 
 	/** A setting the search found, the section it sits in and where it opens. */
 	interface SettingHit {
@@ -84,7 +96,8 @@
 	interface SearchEntry {
 		icon: Component;
 		id: string;
-		keys?: string[];
+		/** A logo shown in place of the icon, e.g. an MCP server's. */
+		image?: string;
 		label: string;
 		meta?: string;
 		/** Org whose avatar stands in for the icon, e.g. a Hub model's base org. */
@@ -117,8 +130,45 @@
 	let selectedModel = $state<SearchEntry | null>(null);
 	/** The category "Show more" opened, alone; without it every category shows its top few. */
 	let expandedSection = $state<string | null>(null);
+	/** The results' box and its height: what a category on its own fills. */
+	let resultsRef = $state<HTMLElement | null>(null);
+	let resultsHeight = $state(0);
+	/** Rows that box holds under one heading, with "Show more" as its last row. */
+	let fitCount = $state(CONVERSATION_SEARCH_SECTION_LIMIT);
 
-	const needle = $derived(query.trim().toLowerCase());
+	const SECTION_SELECTOR = '[role="group"]';
+	const SECTION_HEADING_SELECTOR = 'p';
+	const ROW_SELECTOR = '[role="option"]';
+
+	// "hf:" before the query keeps the search to the models on Hugging Face, as a filter does
+	const isHubOnly = $derived(query.trimStart().toLowerCase().startsWith(SEARCH_HUB_FILTER_PREFIX));
+	const searchTerm = $derived(
+		(isHubOnly ? query.trimStart().slice(SEARCH_HUB_FILTER_PREFIX.length) : query).trim()
+	);
+	const needle = $derived(searchTerm.toLowerCase());
+
+	// the filter stands before the field as a chip, and the field holds what comes after it: the
+	// query, or the repo picked with it
+	const hasFilterChip = $derived(Boolean(selectedModel) || isHubOnly);
+	const fieldText = $derived.by(() => {
+		if (selectedModel) return selectedModel.label;
+
+		return isHubOnly ? query.trimStart().slice(SEARCH_HUB_FILTER_PREFIX.length) : query;
+	});
+
+	/** Backspace at the start of the field takes the filter away, as it would a letter. */
+	function removesFilterChip(event: KeyboardEvent): boolean {
+		const field = event.currentTarget;
+
+		return (
+			hasFilterChip &&
+			event.key === KeyboardKey.BACKSPACE &&
+			field instanceof HTMLInputElement &&
+			field.selectionStart === 0 &&
+			field.selectionEnd === 0
+		);
+	}
+
 	const limit = $derived(
 		needle ? CONVERSATION_SEARCH_MATCH_LIMIT : CONVERSATION_SEARCH_RECENT_LIMIT
 	);
@@ -137,7 +187,7 @@
 			label: conversation.title,
 			meta: formatRelativeTime(conversation.lastModified),
 			pinned: conversation.pinned,
-			run: () => close(() => goto(RouterService.chat(conversation.id))),
+			run: () => close(() => navigate(() => goto(RouterService.chat(conversation.id)))),
 			snippet
 		};
 	}
@@ -182,7 +232,8 @@
 	const chatEntries = $derived(
 		titleMatches
 			.filter((conversation) => !conversation.archived)
-			.slice(0, expandedSection === 'chats' ? titleMatches.length : limit)
+			// one more than the area holds, so "Show more" knows there is more
+			.slice(0, expandedSection === 'chats' ? titleMatches.length : Math.max(limit, fitCount + 1))
 			.map((conversation) => chatEntry(conversation))
 	);
 
@@ -203,7 +254,7 @@
 	const contentSearch = useDebouncedSearch({
 		canRun: () => open,
 		debounceMs: CONVERSATION_SEARCH_CONTENT_DEBOUNCE_MS,
-		getQuery: () => query.trim(),
+		getQuery: () => searchTerm,
 		run: async (term, _signal, isCurrent) => {
 			// a chat already listed by its title is not scanned again
 			const byTitle = new Set(titleMatches.map((conversation) => conversation.id));
@@ -261,10 +312,15 @@
 		return entry;
 	}
 
+	/** Back to the field, for the keys; a phone's keyboard stays down until the field is tapped. */
+	function focusField() {
+		if (!deviceStore.isMobile) inputRef?.focus();
+	}
+
 	/** Back from a picked repo to the results it was picked from. */
 	function clearSelectedModel() {
 		selectedModel = null;
-		inputRef?.focus();
+		focusField();
 	}
 
 	/** One category on its own, to read past the few it shows beside the others. */
@@ -277,7 +333,13 @@
 	function collapseSection() {
 		expandedSection = null;
 		highlighted = 0;
-		inputRef?.focus();
+		focusField();
+	}
+
+	/** A phone sheet's back key: from a picked repo, then from a single category. */
+	function stepBack() {
+		if (selectedModel) clearSelectedModel();
+		else collapseSection();
 	}
 
 	const suggestedEntries = $derived.by((): SearchEntry[] => {
@@ -286,7 +348,7 @@
 		const inCatalog = modelsDiscoverStore.catalogModels.filter((model) => matches(model.id));
 
 		return inCatalog
-			.slice(0, expandedSection === 'suggested' ? inCatalog.length : limit)
+			.slice(0, expandedSection === SEARCH_SECTION_IDS.SUGGESTED ? inCatalog.length : limit)
 			.map((model) => modelEntry(model, 'suggested'));
 	});
 
@@ -296,7 +358,7 @@
 	const hubSearch = useDebouncedSearch({
 		canRun: () => open && isDiscoverEnabled,
 		debounceMs: CONVERSATION_SEARCH_HUB_DEBOUNCE_MS,
-		getQuery: () => query.trim(),
+		getQuery: () => searchTerm,
 		run: async (term, _signal, isCurrent) => {
 			try {
 				const results = await HuggingFaceService.searchByQuery(term, {
@@ -312,7 +374,7 @@
 	});
 
 	$effect(() => {
-		const term = query.trim();
+		const term = searchTerm;
 		const isOpen = open;
 		const withHub = isDiscoverEnabled;
 
@@ -352,24 +414,49 @@
 			.map((model) => modelEntry(model, 'hub'));
 	});
 
-	const actionEntries = $derived.by((): SearchEntry[] =>
-		// every sidebar action the sidebar shows but Search itself, which is what opened this
-		// dialog, and the models manager on a phone, which picks its models in the selector
-		SIDEBAR_ACTIONS_ITEMS.filter(
-			(item) =>
-				item.action &&
-				item.action !== SidebarAction.SEARCH &&
-				uiStore.isSidebarActionShown(item.action) &&
-				(item.action !== SidebarAction.MANAGE_MODELS || !deviceStore.isMobile)
-		)
-			.map((item) => ({
-				icon: item.icon,
-				id: `action-${item.action}`,
-				keys: item.keys,
-				label: item.tooltip,
-				run: () => close(() => onAction?.(item.action!))
-			}))
-			.filter((entry) => matches(entry.label))
+	// the MCP servers set up here, on or off; the list is asked for when the search opens.
+	// untracked: the refresh sets the loading flags it reads
+	const toolsPanel = useToolsPanel();
+
+	$effect(() => {
+		if (open) untrack(() => toolsPanel.handleOpen());
+	});
+
+	/** An MCP server as a result; picking it goes to where MCP servers are set up. */
+	function mcpServerEntry(key: string, label: string, image: string | null, on: boolean) {
+		return {
+			icon: Blocks,
+			id: `mcp-server-${key}`,
+			image: image ?? undefined,
+			label,
+			meta: on ? SEARCH_MCP_SERVER_STATE_TEXT.ON : SEARCH_MCP_SERVER_STATE_TEXT.OFF,
+			run: () => close(() => uiStore.openSettingsSection(SETTINGS_SECTION_SLUGS.EXTENSIONS))
+		};
+	}
+
+	const mcpServerEntries = $derived.by((): SearchEntry[] => {
+		if (!needle) return [];
+
+		return [
+			...toolsPanel.providerGroups.map((group) =>
+				mcpServerEntry(
+					group.key,
+					group.label,
+					toolsStore.getGroupIcon(group),
+					toolsPanel.isGroupChecked(group)
+				)
+			),
+			...toolsPanel.offGroups.map((group) =>
+				mcpServerEntry(group.key, group.label, group.icon, false)
+			)
+		].filter((entry) => matches(entry.label));
+	});
+
+	// a model whose repo is named by the query counts for more than a chat that only mentions it:
+	// with no chat titled so, the models come before the matches in messages
+	const modelsLead = $derived(
+		chatEntries.length === 0 &&
+			[...suggestedEntries, ...hubEntries].some((entry) => matches(entry.label))
 	);
 
 	// the settings a query finds, as the settings show them for this server: those named by it
@@ -414,36 +501,80 @@
 			}));
 	});
 
-	// your own chats first; the Hub answers last, so it comes last and never moves a row above it
-	const sections = $derived<SearchSection[]>(
-		[
-			{
-				archivedToggle: hasArchivedMatches,
-				entries: chatEntries,
-				id: 'chats',
-				title: needle ? 'Chats' : 'Recents'
-			},
-			...(archivedEntries.length > 0
-				? [{ entries: archivedEntries, id: 'archived', title: 'Archived' }]
-				: []),
-			{
-				entries: contentEntries,
-				id: 'messages',
-				loading: contentSearch.isSearching && !!needle,
-				title: 'In messages'
-			},
-			{ entries: suggestedEntries, id: 'suggested', title: 'Suggested models' },
-			{ entries: actionEntries, id: 'actions', title: 'Actions' },
-			{ entries: settingEntries, id: 'settings', title: SETTINGS_SEARCH_TEXT.SECTION },
+	// what the query finds, and nothing else: your own chats first, then what is set up here; the
+	// Hub answers last, so it comes last and never moves a row above it, unless its models lead.
+	// Prompts, media and projects join as sections of their own
+	const sections = $derived.by((): SearchSection[] => {
+		const chats = {
+			archivedToggle: hasArchivedMatches,
+			entries: chatEntries,
+			id: 'chats',
+			title: needle ? 'Chats' : 'Recents'
+		};
+		const archived = { entries: archivedEntries, id: 'archived', title: 'Archived' };
+		const messages = {
+			entries: contentEntries,
+			id: 'messages',
+			loading: contentSearch.isSearching && !!needle,
+			title: 'In messages'
+		};
+		const mcpServers = { entries: mcpServerEntries, id: 'mcp-servers', title: 'MCP servers' };
+		const settings = {
+			entries: settingEntries,
+			id: 'settings',
+			title: SETTINGS_SEARCH_TEXT.SECTION
+		};
+		const models = [
+			{ entries: suggestedEntries, id: SEARCH_SECTION_IDS.SUGGESTED, title: 'Suggested models' },
 			{
 				entries: hubEntries,
-				id: 'hub',
+				id: SEARCH_SECTION_IDS.HUB,
 				loading: hubSearch.isSearching && !!needle,
 				title: 'On Hugging Face'
 			}
-			// the Chats section stays for its archive toggle even with no chat of its own to show
-		].filter((section) => section.entries.length > 0 || section.loading || section.archivedToggle)
-	);
+		];
+		const ordered: SearchSection[] = modelsLead
+			? [chats, archived, mcpServers, settings, ...models, messages]
+			: [chats, archived, messages, mcpServers, settings, ...models];
+
+		// the Chats section stays for its archive toggle even with no chat of its own to show
+		return ordered.filter(
+			(section) =>
+				(section.entries.length > 0 || section.loading || section.archivedToggle) &&
+				(!isHubOnly || SEARCH_HUB_SECTION_IDS.includes(section.id))
+		);
+	});
+
+	// before typing there are only the recent chats: they take the whole area, as many as it holds,
+	// with "Show more" at its end
+	const fillsArea = $derived(!needle && !expandedSection && sections.length === 1);
+	const sectionLimit = $derived(fillsArea ? fitCount : CONVERSATION_SEARCH_SECTION_LIMIT);
+
+	// the rows that area holds under its heading, the last of them left to "Show more"
+	$effect(() => {
+		void resultsHeight;
+
+		if (!fillsArea || !resultsRef) return;
+
+		const group = resultsRef.querySelector<HTMLElement>(SECTION_SELECTOR);
+		const heading = group?.querySelector<HTMLElement>(SECTION_HEADING_SELECTOR);
+		const row = group?.querySelector<HTMLElement>(ROW_SELECTOR);
+
+		if (!group || !heading || !row) return;
+
+		const box = getComputedStyle(resultsRef);
+		const gap = parseFloat(getComputedStyle(group).rowGap) || 0;
+		const room =
+			resultsRef.clientHeight -
+			parseFloat(box.paddingTop) -
+			parseFloat(box.paddingBottom) -
+			heading.offsetHeight;
+
+		fitCount = Math.max(
+			CONVERSATION_SEARCH_SECTION_LIMIT,
+			Math.floor(room / (row.offsetHeight + gap)) - 1
+		);
+	});
 
 	// every category keeps its top few beside the others; the one opened by "Show more" stands
 	// alone with all of its results
@@ -463,8 +594,8 @@
 
 		return sections.map((section) => ({
 			...section,
-			entries: section.entries.slice(0, CONVERSATION_SEARCH_SECTION_LIMIT),
-			hasMore: section.entries.length > CONVERSATION_SEARCH_SECTION_LIMIT
+			entries: section.entries.slice(0, sectionLimit),
+			hasMore: section.entries.length > sectionLimit
 		}));
 	});
 
@@ -489,6 +620,14 @@
 	function handleKeydown(event: KeyboardEvent) {
 		// while an IME is composing, Enter confirms a candidate and the arrows move through them
 		if (isIMEComposing(event)) return;
+
+		if (removesFilterChip(event)) {
+			event.preventDefault();
+			query = fieldText;
+			selectedModel = null;
+
+			return;
+		}
 
 		// a picked repo replaces the results: there is nothing to move through or open
 		if (selectedModel) return;
@@ -555,6 +694,8 @@
 	>
 		{#if entry.org && HuggingFaceService.isEnabled()}
 			<ModelOrgAvatar class="shrink-0" org={entry.org} size="size-icon-md" />
+		{:else if entry.image}
+			<img alt="" class="{ICON_CLASS_DEFAULT} shrink-0 rounded-sm" src={entry.image} />
 		{:else}
 			<entry.icon class="{ICON_CLASS_DEFAULT} shrink-0 text-muted-foreground" />
 		{/if}
@@ -583,10 +724,6 @@
 			</span>
 		{/if}
 
-		{#if entry.keys && !deviceStore.isMobile}
-			<KeyboardShortcutInfo class="opacity-100" keys={entry.keys} />
-		{/if}
-
 		{#if index !== null}
 			<CornerDownLeft
 				class="{ICON_CLASS_SM} shrink-0 max-md:hidden text-muted-foreground {isActive
@@ -597,56 +734,67 @@
 	</button>
 {/snippet}
 
-{#snippet search()}
-	<div class="border-b border-divider px-4 py-3">
-		<div class="flex items-center gap-2">
-			<input
-				bind:this={inputRef}
-				bind:value={query}
-				aria-activedescendant={entries.length > 0 && !selectedModel
-					? `search-result-${activeIndex}`
-					: undefined}
-				aria-controls="search-results"
-				aria-expanded="true"
-				autocomplete="off"
-				class="h-10 min-w-0 flex-1 border-0 bg-transparent px-1 text-title font-normal outline-none placeholder:text-muted-foreground focus:outline-none focus-visible:ring-0"
-				oninput={() => {
-					highlighted = 0;
-					selectedModel = null;
-					expandedSection = null;
-				}}
-				onkeydown={handleKeydown}
-				placeholder="Search"
-				role="combobox"
-				spellcheck={false}
-			/>
+{#snippet field()}
+	{#if hasFilterChip}
+		<!-- the filter, set apart from the words it narrows; they start right at its edge, the
+		     row's gap and the field's own inset taken back -->
+		<span
+			class="-mr-2.5 shrink-0 rounded-md bg-surface-info px-1.5 py-0.5 text-title font-normal text-fg-info"
+		>
+			{SEARCH_HUB_FILTER_PREFIX}
+		</span>
+	{/if}
 
-			<ActionIcon
-				ariaLabel="Close search"
-				class="size-8 shrink-0 text-muted-foreground"
-				icon={X}
-				iconSize={ICON_CLASS_DEFAULT}
-				onclick={() => handleOpenChange(false)}
-			/>
-		</div>
-	</div>
+	<input
+		bind:this={inputRef}
+		aria-activedescendant={entries.length > 0 && !selectedModel
+			? `search-result-${activeIndex}`
+			: undefined}
+		aria-controls="search-results"
+		aria-expanded="true"
+		autocomplete="off"
+		class="h-10 min-w-0 flex-1 border-0 bg-transparent px-1 text-title font-normal outline-none placeholder:text-muted-foreground focus:outline-none focus-visible:ring-0"
+		oninput={(event) => {
+			// typing over a picked repo's name searches again, still among the models
+			query = `${hasFilterChip ? SEARCH_HUB_FILTER_PREFIX : ''}${event.currentTarget.value}`;
+			highlighted = 0;
+			selectedModel = null;
+			expandedSection = null;
+		}}
+		onkeydown={handleKeydown}
+		placeholder="Search"
+		role="combobox"
+		spellcheck={false}
+		value={fieldText}
+	/>
+{/snippet}
 
+{#snippet results()}
 	{#if selectedModel}
-		<!-- the picked repo stays in sight; picking it again goes back to the results -->
-		<div class="border-b border-divider p-2" role="listbox">
-			{@render row({ ...selectedModel, run: clearSelectedModel }, null, true)}
-		</div>
-
 		<!-- the details pane leaves its right edge to its host, as Discover pads it -->
-		<div class="min-h-0 flex-1 overflow-y-auto pr-6">
+		<div
+			class={[
+				'min-h-0 flex-1 overflow-y-auto',
+				deviceStore.isMobile ? 'px-4 pb-[max(1rem,var(--safe-area-bottom))]' : 'pr-6'
+			]}
+		>
 			<ModelsDiscoverDetailsContainer compact modelId={selectedModel.label} />
 		</div>
 	{:else}
-		<div class="min-h-0 flex-1 overflow-y-auto p-2" id="search-results" role="listbox">
+		<div
+			bind:clientHeight={resultsHeight}
+			bind:this={resultsRef}
+			class={[
+				'flex min-h-0 flex-1 flex-col overflow-y-auto',
+				deviceStore.isMobile ? 'px-2 pb-[max(1rem,var(--safe-area-bottom))]' : 'p-2'
+			]}
+			id="search-results"
+			role="listbox"
+		>
 			{#if expandedSection}
-				<!-- the other categories are a click away again -->
+				<!-- the other categories are a click away again; a phone sheet's back key leads there -->
 				<button
-					class="mb-1 flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-body-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground max-md:rounded-xl max-md:py-3 max-md:text-body"
+					class="mb-1 flex w-full shrink-0 cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-body-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground max-md:hidden"
 					onclick={collapseSection}
 					type="button"
 				>
@@ -661,7 +809,15 @@
 					.slice(0, sectionIndex)
 					.reduce((total, previous) => total + previous.entries.length, 0)}
 
-				<div class="flex flex-col gap-0.5 {sectionIndex > 0 ? 'mt-3' : ''}" role="group">
+				<div
+					class={[
+						'flex flex-col gap-0.5',
+						sectionIndex > 0 && 'mt-3',
+						// alone before typing, it reaches the end of the area, where "Show more" sits
+						fillsArea ? 'flex-1' : 'shrink-0'
+					]}
+					role="group"
+				>
 					<p
 						class="flex items-center gap-1.5 px-2.5 pt-1 pb-1.5 text-label-sm text-muted-foreground"
 					>
@@ -683,7 +839,10 @@
 					{#if section.hasMore}
 						<!-- the rest of this category, on its own, with the way back above it -->
 						<button
-							class="mt-0.5 flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-body-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground max-md:rounded-xl max-md:py-3 max-md:text-body"
+							class={[
+								'flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-body-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground max-md:rounded-xl max-md:py-3 max-md:text-body',
+								fillsArea ? 'mt-auto' : 'mt-0.5'
+							]}
 							onclick={() => showSection(section.id)}
 							type="button"
 						>
@@ -720,9 +879,11 @@
 			{/each}
 		</div>
 	{/if}
+{/snippet}
 
+{#snippet hints()}
 	<div
-		class="flex items-center gap-5 border-t border-divider px-4 py-2.5 text-caption text-muted-foreground max-md:hidden"
+		class="flex items-center gap-5 border-t border-divider px-4 py-2.5 text-caption text-muted-foreground"
 	>
 		{#if selectedModel}
 			{@render hint('Back', ['Esc'])}
@@ -736,26 +897,77 @@
 	</div>
 {/snippet}
 
-<!-- like every dialog, a phone shows it full screen -->
-<Dialog.Root onOpenChange={handleOpenChange} {open}>
-	<Dialog.Content
-		class="top-[12%] flex h-[min(36rem,76dvh)]! w-full max-w-3xl! md:w-[calc(100%-2rem)] translate-y-0 flex-col gap-0 overflow-hidden rounded-xl p-0"
-		onEscapeKeydown={(event) => {
-			// Esc steps back from a picked repo, then from a single category, before it closes
-			if (!selectedModel && !expandedSection) return;
-
-			event.preventDefault();
-
-			if (selectedModel) clearSelectedModel();
-			else collapseSection();
-		}}
-		onOpenAutoFocus={(event) => {
-			event.preventDefault();
-			inputRef?.focus();
-		}}
+<!-- a phone lists the results in a sheet with the field on top, under its title: at the foot,
+     iOS Safari scrolls the page to keep the focused field above the keyboard; elsewhere a dialog
+     with the field over the results -->
+{#if deviceStore.isMobile}
+	<Drawer.Root
+		bind:open={() => open, (next) => handleOpenChange(next)}
+		shouldScaleBackground={false}
 	>
-		<Dialog.Title class="sr-only">Search</Dialog.Title>
+		<Drawer.Content
+			class={['gap-0 overflow-hidden', SHEET_FULL_HEIGHT_CLASS, SHEET_CONTENT_CLASS]}
+			onOpenAutoFocus={(event) => event.preventDefault()}
+		>
+			<SheetHeader
+				canGoBack={Boolean(selectedModel || expandedSection)}
+				class="pb-5"
+				onBack={stepBack}
+				title={SEARCH_SHEET_TEXT.TITLE}
+			/>
 
-		{@render search()}
-	</Dialog.Content>
-</Dialog.Root>
+			<Drawer.Description class="sr-only">{SEARCH_SHEET_TEXT.DESCRIPTION}</Drawer.Description>
+
+			<!-- as far from the results' first heading (its own top inset counted) as from the title -->
+			<div class="shrink-0 px-4 pb-4">
+				<div
+					class="flex h-12 items-center gap-2 rounded-(--chat-form-single-row-radius) bg-(--surface-glass) px-4"
+				>
+					<Search class="{ICON_CLASS_DEFAULT} shrink-0 text-muted-foreground" />
+
+					{@render field()}
+				</div>
+			</div>
+
+			{@render results()}
+		</Drawer.Content>
+	</Drawer.Root>
+{:else}
+	<Dialog.Root onOpenChange={handleOpenChange} {open}>
+		<Dialog.Content
+			class="top-[12%] flex h-[min(36rem,76dvh)]! w-[calc(100%-2rem)]! max-w-3xl! translate-y-0 flex-col gap-0 overflow-hidden rounded-xl p-0"
+			onEscapeKeydown={(event) => {
+				// Esc steps back from a picked repo, then from a single category, before it closes
+				if (!selectedModel && !expandedSection) return;
+
+				event.preventDefault();
+				stepBack();
+			}}
+			onOpenAutoFocus={(event) => {
+				event.preventDefault();
+				inputRef?.focus();
+			}}
+		>
+			<Dialog.Title class="sr-only">Search</Dialog.Title>
+
+			<div class="border-b border-divider px-4 py-3">
+				<div class="flex items-center gap-2">
+					{@render field()}
+
+					<!-- from a picked repo it leads back to the results, and from them out of the search -->
+					<ActionIcon
+						ariaLabel={selectedModel ? SEARCH_CLOSE_TEXT.BACK : SEARCH_CLOSE_TEXT.CLOSE}
+						class="size-8 shrink-0 text-muted-foreground"
+						icon={X}
+						iconSize={ICON_CLASS_DEFAULT}
+						onclick={() => (selectedModel ? clearSelectedModel() : handleOpenChange(false))}
+					/>
+				</div>
+			</div>
+
+			{@render results()}
+
+			{@render hints()}
+		</Dialog.Content>
+	</Dialog.Root>
+{/if}

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Checkbox } from '@ggml-org/llama-ui/ui/checkbox';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
-	import { GitBranch, Loader2, MoreHorizontal, Square } from '@lucide/svelte';
+	import { Folder, GitBranch, Loader2, MoreHorizontal, Square } from '@lucide/svelte';
 	import {
 		ContextMenuActions,
 		ConversationActions,
@@ -11,7 +11,10 @@
 	import {
 		FORK_TREE_DEPTH_PADDING,
 		ICON_CLASS_DEFAULT,
-		ROW_LONG_PRESS_MS,
+		ROW_PRESS_SINK_MS,
+		SESSION_UNAVAILABLE_MESSAGES_OPACITY,
+		SIDEBAR_ROW_INSET_CLASS,
+		SIDEBAR_ROW_RADIUS_CLASS,
 		UI_DATA_ATTRS
 	} from '#lib/constants/index.ts';
 	import { useLongPress } from '#lib/hooks/use-long-press.svelte.ts';
@@ -32,28 +35,37 @@
 		isActive?: boolean;
 		depth?: number;
 		conversation: DatabaseSession;
+		/** Name of the folder the session works in, at the end of the line under its title. */
+		folder?: string;
 		isSelectionMode?: boolean;
 		isSelected?: boolean;
+		/** An agent session llama-server cannot run now: its row is dimmed, as faint as its messages. */
+		isUnavailable?: boolean;
 		onSelect?: (id: string) => void;
 		onStop?: (id: string) => void;
 		onToggleSelect?: (id: string) => void;
 		onEnterSelectionMode?: (id: string) => void;
 		onSelectionClick?: (id: string, options: { shiftKey: boolean }) => void;
 		onRowMouseDown?: (id: string, event: MouseEvent) => void;
+		/** What the session is about, as its agent last wrote it, on a line under its title. */
+		summary?: string;
 	}
 
 	let {
 		conversation,
 		depth = 0,
+		folder,
 		isActive = false,
 		isSelected = false,
 		isSelectionMode = false,
+		isUnavailable = false,
 		onEnterSelectionMode,
 		onRowMouseDown,
 		onSelect,
 		onSelectionClick,
 		onStop,
-		onToggleSelect
+		onToggleSelect,
+		summary
 	}: Props = $props();
 
 	let renderActionsDropdown = $state(false);
@@ -61,11 +73,17 @@
 	let contextMenuOpen = $state(false);
 	let rowElement = $state<HTMLButtonElement | null>(null);
 
-	// a phone has no three-dot trigger: holding the row opens its menu, anchored to the row
+	// a phone has no three-dot trigger and no mouse to drag with: holding the row lifts it, so
+	// moving on drags the chat into another section, and letting go opens its menu, anchored to
+	// the row
 	const longPress = useLongPress({
 		enabled: () => deviceStore.isMobile && !isSelectionMode,
-		onLongPress: openHoldMenu
+		onLongPress: (point) => {
+			if (rowElement)
+				sidebarDragStore.holdConversation(point, conversation.id, rowElement, openHoldMenu);
+		}
 	});
+	let isHeld = $derived(sidebarDragStore.heldId === conversation.id);
 
 	// the hold itself taps the haptic engine
 	async function openHoldMenu() {
@@ -74,6 +92,8 @@
 		dropdownOpen = true;
 	}
 
+	// a line under the title: what the session is about, and the folder it works in
+	let hasDetails = $derived(Boolean(summary) || Boolean(folder));
 	let isLoading = $derived(chatStore.getAllLoadingChats().includes(conversation.id));
 	let isLanding = $derived(sidebarDragStore.landingConvId === conversation.id);
 
@@ -95,7 +115,7 @@
 		onStop?.(conversation.id);
 	}
 
-	let canOpenInNewTab = $derived(Boolean(settingsStore.config.sessionTabs));
+	let canOpenInNewTab = $derived(settingsStore.sessionTabs);
 
 	function openInNewTab() {
 		void tabsStore.openInNewTab(conversation.id);
@@ -204,16 +224,24 @@
 	<ContextMenuActions bind:open={contextMenuOpen} {actions} disabled={isSelectionMode}>
 		<button
 			bind:this={rowElement}
-			style:--row-hold-ms="{ROW_LONG_PRESS_MS}ms"
+			style:--row-hold-ms="{ROW_PRESS_SINK_MS}ms"
+			style:opacity={isUnavailable ? SESSION_UNAVAILABLE_MESSAGES_OPACITY : undefined}
 			class={[
-				'group flex min-h-9 w-full cursor-pointer items-center justify-between space-x-3 rounded-lg px-2 py-1.5 text-left select-none [-webkit-touch-callout:none] transition-[background-color,color,scale] hover:bg-foreground/10 hover:text-foreground max-md:min-h-12 max-md:rounded-2xl max-md:px-3.5 max-md:py-3 md:min-h-8 md:py-1',
+				// the highlight follows the pointer at once, however fast it moves: only a held row eases
+				'group flex min-h-9 w-full cursor-pointer items-center justify-between space-x-3 py-1.5 text-left select-none [-webkit-touch-callout:none] transition-[scale] hover:bg-foreground/10 hover:text-foreground max-md:min-h-12 max-md:py-3 md:min-h-8',
+				SIDEBAR_ROW_RADIUS_CLASS,
+				SIDEBAR_ROW_INSET_CLASS,
+				// a row of two lines has a little more room around them
+				hasDetails ? 'md:py-2' : 'md:py-1',
 				isLanding && 'invisible',
 				isActive ? 'selected-row-surface text-accent-foreground' : 'text-foreground/75',
 				contextMenuOpen && 'bg-foreground/10',
 				isSelected && 'bg-primary/10 hover:bg-primary/15',
 				isSelectionMode && 'is-selection-mode',
-				// the row sinks while a finger holds it, and stays lit while its menu is open
+				// the row sinks while a finger holds it, rises once the hold lifts it, and stays lit
+				// while its menu is open
 				longPress.isPressing && 'scale-97 bg-foreground/10 duration-(--row-hold-ms) ease-out',
+				isHeld && 'bg-foreground/10 shadow-(--elevation-raised)',
 				deviceStore.isMobile && dropdownOpen && 'bg-foreground/10'
 			]}
 			{...{ [UI_DATA_ATTRS.CONVERSATION_ROW]: conversation.id }}
@@ -233,7 +261,7 @@
 			onmouseover={handleMouseOver}
 			onpointercancel={longPress.handlePointerEnd}
 			onpointerdown={(e) => {
-				// a mouse drags the row, a finger holds it for its menu
+				// a mouse drags the row, a finger holds it first (to drag it, or for its menu)
 				handlePointerDown(e);
 				longPress.handlePointerDown(e);
 			}}
@@ -265,69 +293,95 @@
 					</div>
 				{/if}
 
-				{#if depth > 0}
-					<Tooltip.Root>
-						<Tooltip.Trigger>
-							<!-- prevent another nested button element -->
-							{#snippet child({ props })}
-								<a
-									{...props}
-									class="flex shrink-0 items-center text-muted-foreground transition-colors hover:text-foreground"
-									href={RouterService.chat(conversation.forkedFromConversationId)}
-								>
-									<GitBranch class="h-3.5 w-3.5" />
-								</a>
-							{/snippet}
-						</Tooltip.Trigger>
+				<div class="flex min-w-0 flex-1 flex-col gap-1">
+					<div class="flex min-w-0 items-center gap-2">
+						{#if depth > 0}
+							<Tooltip.Root>
+								<Tooltip.Trigger>
+									<!-- prevent another nested button element -->
+									{#snippet child({ props })}
+										<a
+											{...props}
+											class="flex shrink-0 items-center text-muted-foreground transition-colors hover:text-foreground"
+											href={RouterService.chat(conversation.forkedFromConversationId)}
+										>
+											<GitBranch class="h-3.5 w-3.5" />
+										</a>
+									{/snippet}
+								</Tooltip.Trigger>
 
-						<Tooltip.Content>
-							<p>See parent conversation</p>
-						</Tooltip.Content>
-					</Tooltip.Root>
-				{/if}
+								<Tooltip.Content>
+									<p>See parent conversation</p>
+								</Tooltip.Content>
+							</Tooltip.Root>
+						{/if}
 
-				{#if isLoading}
-					<Tooltip.Root>
-						<Tooltip.Trigger>
+						{#if isLoading}
+							<Tooltip.Root>
+								<Tooltip.Trigger>
+									<div
+										aria-label="Stop generation"
+										class="stop-button flex {ICON_CLASS_DEFAULT} shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground"
+										onclick={handleStop}
+										onkeydown={(e) => e.key === 'Enter' && handleStop(e)}
+										role="button"
+										tabindex="0"
+									>
+										<Loader2 class="loading-icon h-3.5 w-3.5 animate-spin" />
+
+										<Square class="stop-icon hidden h-3 w-3 fill-current text-destructive" />
+									</div>
+								</Tooltip.Trigger>
+
+								<Tooltip.Content>
+									<p>Stop generation</p>
+								</Tooltip.Content>
+							</Tooltip.Root>
+						{/if}
+
+						<TruncatedText
+							class="text-body-sm text-foreground max-md:text-body"
+							showTooltip={false}
+							text={conversation.title}
+						/>
+
+						<!-- on the title's line, so the line under it keeps its whole width; a phone opens the
+						     menu by holding the row, so it shows no trigger -->
+						{#if !isSelectionMode && renderActionsDropdown}
 							<div
-								aria-label="Stop generation"
-								class="stop-button flex {ICON_CLASS_DEFAULT} shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground"
-								onclick={handleStop}
-								onkeydown={(e) => e.key === 'Enter' && handleStop(e)}
-								role="button"
-								tabindex="0"
+								class="actions -my-1 ml-auto flex shrink-0 items-center"
+								hidden={deviceStore.isMobile}
 							>
-								<Loader2 class="loading-icon h-3.5 w-3.5 animate-spin" />
-
-								<Square class="stop-icon hidden h-3 w-3 fill-current text-destructive" />
+								<DropdownMenuActions
+									bind:open={dropdownOpen}
+									{actions}
+									anchor={deviceStore.isMobile ? rowElement : null}
+									triggerIcon={MoreHorizontal}
+									triggerTooltip="More actions"
+								/>
 							</div>
-						</Tooltip.Trigger>
+						{/if}
+					</div>
 
-						<Tooltip.Content>
-							<p>Stop generation</p>
-						</Tooltip.Content>
-					</Tooltip.Root>
-				{/if}
+					<!-- what the session is about and, in the corner, the folder it works in, quieter than
+					     its title -->
+					{#if hasDetails}
+						<div
+							class="flex min-h-4 min-w-0 items-center justify-between gap-2 text-caption leading-4 text-muted-foreground"
+						>
+							<span class="min-w-0 truncate">{summary}</span>
 
-				<TruncatedText
-					class="text-body-sm max-md:text-body"
-					showTooltip={false}
-					text={conversation.name}
-				/>
-			</div>
+							{#if folder}
+								<span class="flex max-w-2/5 shrink-0 items-center gap-1">
+									<Folder aria-hidden="true" class="size-3 shrink-0" />
 
-			{#if !isSelectionMode && renderActionsDropdown}
-				<!-- a phone opens the menu by holding the row, so it shows no trigger -->
-				<div class="actions flex items-center" hidden={deviceStore.isMobile}>
-					<DropdownMenuActions
-						bind:open={dropdownOpen}
-						{actions}
-						anchor={deviceStore.isMobile ? rowElement : null}
-						triggerIcon={MoreHorizontal}
-						triggerTooltip="More actions"
-					/>
+									<span class="min-w-0 truncate">{folder}</span>
+								</span>
+							{/if}
+						</div>
+					{/if}
 				</div>
-			{/if}
+			</div>
 		</button>
 	</ContextMenuActions>
 {/snippet}

@@ -8,6 +8,25 @@ export enum ScrollCarouselVariant {
 	TOP = 'top'
 }
 
+/** A panel that can leave its popover and dock in the chat screen's side panel. */
+/** Where the chat form is in its move between the new-chat screen's middle and a chat's bottom. */
+export enum ChatFormMovePhase {
+	/** Fading in at its new place. */
+	ENTERING = 'entering',
+	/** Out of sight: what changes the page's width does it now. */
+	HIDDEN = 'hidden',
+	/** Fading out of the place it leaves. */
+	LEAVING = 'leaving'
+}
+
+export enum ChatSidePanel {
+	BACKGROUND_TASKS = 'background-tasks',
+	CONTEXT = 'context',
+	ENVIRONMENT = 'environment',
+	MCP_SERVERS = 'mcp-servers',
+	SYSTEM_MESSAGE = 'system-message'
+}
+
 /**
  * Sidebar icon strip actions handled directly by the sidebar.
  */

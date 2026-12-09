@@ -192,74 +192,16 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 		return message;
 	}
 	async addSystemPrompt(draft?: { message: string; files: ChatUploadedFile[] }): Promise<void> {
-		let activeConv = conversationsStore.activeConversation;
-
-		if (!activeConv) {
+		if (!conversationsStore.activeConversation) {
 			await conversationsStore.createConversation(undefined, draft);
-			activeConv = conversationsStore.activeConversation;
 		}
 
-		if (!activeConv) return;
+		const id = await this.ensureSystemMessage(SYSTEM_MESSAGE_PLACEHOLDER);
 
-		try {
-			const allMessages = await conversationsStore.getConversationMessages(activeConv.id);
-			const rootMessage = allMessages.find((m) => m.type === 'root' && m.parent === null);
-			const rootId = rootMessage
-				? rootMessage.id
-				: await DatabaseService.createRootMessage(activeConv.id);
-			const existingSystemMessage = allMessages.find(
-				(m) => m.role === MessageRole.SYSTEM && m.parent === rootId
-			);
-
-			if (existingSystemMessage) {
-				this.pendingEditMessageId = existingSystemMessage.id;
-
-				if (!conversationsStore.activeMessages.some((m) => m.id === existingSystemMessage.id))
-					conversationsStore.activeMessages.unshift(existingSystemMessage);
-
-				return;
-			}
-
-			const am = conversationsStore.activeMessages;
-			const firstActiveMessage = am.find((m) => m.parent === rootId);
-			const systemMessage = await DatabaseService.createSystemMessage(
-				activeConv.id,
-				SYSTEM_MESSAGE_PLACEHOLDER,
-				rootId
-			);
-
-			if (firstActiveMessage) {
-				await DatabaseService.updateMessage(firstActiveMessage.id, {
-					parent: systemMessage.id
-				});
-				await DatabaseService.updateMessage(systemMessage.id, {
-					children: [firstActiveMessage.id]
-				});
-				const updatedRootChildren = rootMessage
-					? rootMessage.children.filter((id: string) => id !== firstActiveMessage.id)
-					: [];
-
-				await DatabaseService.updateMessage(rootId, {
-					children: [
-						...updatedRootChildren.filter((id: string) => id !== systemMessage.id),
-						systemMessage.id
-					]
-				});
-				const firstMsgIndex = conversationsStore.findMessageIndex(firstActiveMessage.id);
-
-				if (firstMsgIndex !== -1)
-					conversationsStore.updateMessageAtIndex(firstMsgIndex, {
-						parent: systemMessage.id
-					});
-			}
-
-			conversationsStore.activeMessages.unshift(systemMessage);
-			this.pendingEditMessageId = systemMessage.id;
-			conversationsStore.updateConversationTimestamp();
-		} catch (error) {
-			console.error('Failed to add system prompt:', error);
-		}
+		// the message opens in its editor in the chat
+		if (id) this.pendingEditMessageId = id;
 	}
+
 	cancelPreEncode(): void {
 		if (this.preEncodeAbortController) {
 			this.preEncodeAbortController.abort();
@@ -273,7 +215,6 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 	canCompact(messages: DatabaseMessage[]): boolean {
 		return canCompactMessages(messages, this.stepsToKeep(sliceAtLastCompaction(messages)));
 	}
-
 	/**
 	 * Resets the loading, streaming and processing state for a conversation
 	 * after a generation ends or errors. Shared by the flows' exit paths.
@@ -295,6 +236,7 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 
 		this.chatStreamingStates.delete(convId);
 	}
+
 	clearEditMode(): void {
 		this.isEditModeActive = false;
 		this.addFilesHandler = null;
@@ -302,7 +244,6 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 	clearPendingEditMessageId(): void {
 		this.pendingEditMessageId = null;
 	}
-
 	clearPendingMessage(convId: string): void {
 		this.pendingMessages.delete(convId);
 	}
@@ -752,11 +693,8 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 			return;
 		}
 
-		await this.addSystemPrompt();
-
-		const id = this.pendingEditMessageId;
-
-		this.pendingEditMessageId = null;
+		// written here, not in the chat: the message does not open in its editor there
+		const id = await this.ensureSystemMessage(content);
 
 		if (!id) return;
 
@@ -915,6 +853,7 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 			});
 		}
 	}
+
 	setChatLoading(convId: string, loading: boolean): void {
 		if (loading) {
 			this.activity.markLocal(convId);
@@ -923,7 +862,6 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 			this.setChatReasoning(convId, false);
 		}
 	}
-
 	setChatReasoning(convId: string, reasoning: boolean): void {
 		if (reasoning) this.chatReasoningStates.set(convId, true);
 		else this.chatReasoningStates.delete(convId);
@@ -1623,6 +1561,76 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 		);
 
 		return stored ? node : null;
+	}
+
+	/**
+	 * The id of the active conversation's system message, written with that content first when it
+	 * has none: put between the root and the first message, which becomes its child.
+	 */
+	private async ensureSystemMessage(content: string): Promise<string | null> {
+		const activeConv = conversationsStore.activeConversation;
+
+		if (!activeConv) return null;
+
+		try {
+			const allMessages = await conversationsStore.getConversationMessages(activeConv.id);
+			const rootMessage = allMessages.find((m) => m.type === 'root' && m.parent === null);
+			const rootId = rootMessage
+				? rootMessage.id
+				: await DatabaseService.createRootMessage(activeConv.id);
+			const existingSystemMessage = allMessages.find(
+				(m) => m.role === MessageRole.SYSTEM && m.parent === rootId
+			);
+
+			if (existingSystemMessage) {
+				if (!conversationsStore.activeMessages.some((m) => m.id === existingSystemMessage.id))
+					conversationsStore.activeMessages.unshift(existingSystemMessage);
+
+				return existingSystemMessage.id;
+			}
+
+			const am = conversationsStore.activeMessages;
+			const firstActiveMessage = am.find((m) => m.parent === rootId);
+			const systemMessage = await DatabaseService.createSystemMessage(
+				activeConv.id,
+				content,
+				rootId
+			);
+
+			if (firstActiveMessage) {
+				await DatabaseService.updateMessage(firstActiveMessage.id, {
+					parent: systemMessage.id
+				});
+				await DatabaseService.updateMessage(systemMessage.id, {
+					children: [firstActiveMessage.id]
+				});
+				const updatedRootChildren = rootMessage
+					? rootMessage.children.filter((id: string) => id !== firstActiveMessage.id)
+					: [];
+
+				await DatabaseService.updateMessage(rootId, {
+					children: [
+						...updatedRootChildren.filter((id: string) => id !== systemMessage.id),
+						systemMessage.id
+					]
+				});
+				const firstMsgIndex = conversationsStore.findMessageIndex(firstActiveMessage.id);
+
+				if (firstMsgIndex !== -1)
+					conversationsStore.updateMessageAtIndex(firstMsgIndex, {
+						parent: systemMessage.id
+					});
+			}
+
+			conversationsStore.activeMessages.unshift(systemMessage);
+			conversationsStore.updateConversationTimestamp();
+
+			return systemMessage.id;
+		} catch (error) {
+			console.error('Failed to add system prompt:', error);
+
+			return null;
+		}
 	}
 
 	private async generateTitleWithLLM(

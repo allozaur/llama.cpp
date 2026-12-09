@@ -59,6 +59,7 @@ export { serverStore } from './llama-server.svelte';
 
 // UI / LAYOUT
 export { uiStore } from './ui.svelte';
+export { chatSidePanelStore } from './chat-side-panel.svelte';
 
 // SETTINGS / UI PREFERENCES
 export { settingsStore } from './settings/index.svelte';

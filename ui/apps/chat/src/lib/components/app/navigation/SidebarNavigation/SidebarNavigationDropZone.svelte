@@ -21,13 +21,17 @@
 	$effect(() => sidebarDragStore.registerZone(sectionId, { holds, onDrop }));
 
 	let isOver = $derived(sidebarDragStore.targetSectionId === sectionId);
-	// the section being moved follows the pointer, marked like a section a chat is dragged over
-	let isLifted = $derived(sidebarDragStore.sectionId === sectionId);
+	// the section being moved follows the pointer, marked like a section a chat is dragged over,
+	// as is one a finger holds before it moves
+	let isLifted = $derived(
+		sidebarDragStore.sectionId === sectionId || sidebarDragStore.heldId === sectionId
+	);
 </script>
 
 <div
 	class={[
-		'rounded-lg transition-[background-color,box-shadow] duration-200 ease-out motion-reduce:transition-none',
+		// a group: its heading lights up while the pointer or the focus is anywhere in the section
+		'group/section rounded-lg transition-[background-color,box-shadow] duration-200 ease-out motion-reduce:transition-none',
 		className,
 		(isOver || isLifted) && SIDEBAR_DRAG_HIGHLIGHT_CLASS
 	]}

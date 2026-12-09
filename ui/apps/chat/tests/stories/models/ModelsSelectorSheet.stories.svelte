@@ -60,7 +60,8 @@
 		await userEvent.click(
 			await screen.findByRole('button', { name: MODELS_SHEET_TEXT.ALL_MODELS })
 		);
-		await screen.findByRole('heading', { name: MODELS_SHEET_TEXT.LOADED });
+		// the loaded model is the chat's, so it leads under Selected and Loaded has no rows left
+		await screen.findByRole('heading', { name: MODELS_SHEET_TEXT.FAVORITES });
 	}}
 />
 
@@ -79,7 +80,7 @@
 	args={{ ...args, searchTerm: 'phi' }}
 	name="Search results"
 	play={async () => {
-		await screen.findByRole('heading', { name: MODELS_SHEET_TEXT.LOADED });
+		await screen.findByRole('heading', { name: MODELS_SHEET_TEXT.FAVORITES });
 		await expect(screen.queryByRole('button', { name: REASONING_ROW_NAME })).toBeNull();
 	}}
 />
