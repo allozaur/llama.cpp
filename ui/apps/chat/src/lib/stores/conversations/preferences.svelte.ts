@@ -15,6 +15,7 @@ import { REASONING_EFFORT_DEFAULT_LOCALSTORAGE_KEY } from '#lib/constants/index.
 import { MessageRole, ReasoningEffort, ToolPermissionMode, ToolSource } from '#lib/enums/index.ts';
 import { DatabaseService } from '#lib/services/database.service.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
+import { harnessStore } from '#lib/stores/harness.svelte.ts';
 import { permissionsStore } from '#lib/stores/permissions.svelte.ts';
 import { toolsStore } from '#lib/stores/tools.svelte.ts';
 import type {
@@ -188,6 +189,9 @@ export class ConversationPreferences {
 	}
 
 	hasEnabledCwdTools(): boolean {
+		// a coding agent always works in a folder, whichever of its tools are on
+		if (harnessStore.isHosted) return true;
+
 		return toolsStore.hasEnabledCwdTools(this._disabledTools, this._disabledToolCategories);
 	}
 

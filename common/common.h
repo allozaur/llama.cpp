@@ -708,6 +708,7 @@ struct common_params {
     // UI configs
     bool ui = true;
     bool ui_mcp_proxy = false;
+    std::string agent_harness; // a coding agent that runs the UI's conversations in place of its own loop, e.g. "pi" (--agent pi)
     bool ui_mcp_proxy_allow_private_urls = false; // allow the MCP CORS proxy to reach local or private addresses
     std::string ui_config_json;
 

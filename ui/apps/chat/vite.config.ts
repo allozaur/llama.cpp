@@ -172,6 +172,8 @@ export default defineConfig(({ command, mode }) => {
 				'Cross-Origin-Opener-Policy': 'same-origin'
 			},
 			proxy: {
+				// the coding agent llama-server runs with `--agent pi`
+				'/agent': toServer(),
 				'/cors-proxy': toServer(),
 				'/models': toServer(),
 				'/props': toServer(),

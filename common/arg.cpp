@@ -870,6 +870,10 @@ static bool common_params_parse_ex(int argc, char ** argv, common_params_context
                 }
                 if (opt.handler_bool) {
                     opt.handler_bool(params, is_positive);
+                    // --agent takes the name of a coding agent as an optional value: --agent pi
+                    if (is_positive && (arg == "--agent" || arg == "-ag") && i + 1 < argc && argv[i + 1][0] != '-') {
+                        params.agent_harness = argv[++i];
+                    }
                     continue;
                 }
 
@@ -1260,6 +1264,10 @@ bool common_params_to_map(int argc, char ** argv, llama_example ex, std::map<com
             // bool arg (need to reverse the meaning for negative args)
             bool is_neg = std::find(opt.args_neg.begin(), opt.args_neg.end(), arg) != opt.args_neg.end();
             val = is_neg ? "0" : "1";
+            // --agent takes the name of a coding agent as an optional value, which only the server given it reads
+            if (!is_neg && (arg == "--agent" || arg == "-ag") && i + 1 < argc && argv[i + 1][0] != '-') {
+                i++;
+            }
         }
         if (opt.value_hint != nullptr) {
             // arg with single value
@@ -3494,6 +3502,7 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
         {"-ag", "--agent"},
         {"-no-ag", "--no-agent"},
         "whether to enable CORS proxy and all built-in tools - do not enable in untrusted environments (default: disabled)\n"
+        "experimental: --agent pi also runs the UI's conversations through Pi, the coding agent, when it is installed\n"
         "note: for security reasons, this will limit --cors-origins to localhost by default",
         [](common_params & params, bool value) {
             if (value) {

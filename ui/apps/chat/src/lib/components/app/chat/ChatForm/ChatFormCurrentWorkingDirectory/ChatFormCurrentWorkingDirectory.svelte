@@ -21,6 +21,7 @@
 	import { usePickerNavigation } from '#lib/hooks/use-picker-navigation.svelte.ts';
 	import { useScrollActiveRow } from '#lib/hooks/use-scroll-active-row.svelte.ts';
 	import { ToolsService } from '#lib/services/tools.service.ts';
+	import { harnessStore } from '#lib/stores/harness.svelte.ts';
 	import { conversationsStore, deviceStore, toolsStore } from '#lib/stores/index.ts';
 	import type { GlobSearchChildResult } from '#lib/types/glob.js';
 	import {
@@ -86,10 +87,15 @@
 	// hidden too: it resolves the picked folder name through the same tool.
 	const fileSearchKey = $derived(toolsStore.getPermissionKey(BuiltInTool.SERVER_FILE_GLOB_SEARCH));
 	// effective policy: the active conversation's tool policy, or global defaults
+	// with a coding agent as the harness the tool is not the model's, but the picker still searches with it
+	const fileSearchOnServer = $derived(
+		harnessStore.isHosted && toolsStore.hasServerTool(BuiltInTool.SERVER_FILE_GLOB_SEARCH)
+	);
 	const fileSearchEnabled = $derived(
-		fileSearchKey !== null &&
-			conversationsStore.preferences.isToolEnabled(fileSearchKey) &&
-			conversationsStore.preferences.isCategoryEnabled(ToolSource.SERVER)
+		fileSearchOnServer ||
+			(fileSearchKey !== null &&
+				conversationsStore.preferences.isToolEnabled(fileSearchKey) &&
+				conversationsStore.preferences.isCategoryEnabled(ToolSource.SERVER))
 	);
 	const searchUnavailableMessage = $derived(
 		fileSearchKey === null

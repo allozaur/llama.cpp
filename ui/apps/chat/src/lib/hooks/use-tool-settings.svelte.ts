@@ -10,6 +10,7 @@ import {
 	TOOL_SOURCE_ENVIRONMENT
 } from '#lib/constants/index.ts';
 import type { ToolEnvironment } from '#lib/enums/index.ts';
+import { harnessStore } from '#lib/stores/harness.svelte.ts';
 import { conversationsStore, settingsStore, toolsStore } from '#lib/stores/index.ts';
 import type { ToolEntry, ToolGroup } from '#lib/types/index.ts';
 import { parseToolCallShownArgOverrides } from '#lib/utils/index.ts';
@@ -67,7 +68,7 @@ export function useToolSettings() {
 				? [
 						{
 							key: BUILT_IN_TOOLS_GROUP_KEY,
-							label: BUILT_IN_TOOLS_LABEL,
+							label: harnessStore.label ?? BUILT_IN_TOOLS_LABEL,
 							members: builtIn,
 							tools: builtIn.flatMap((group) => group.tools)
 						}

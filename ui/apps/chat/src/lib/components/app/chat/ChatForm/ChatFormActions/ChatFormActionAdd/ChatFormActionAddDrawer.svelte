@@ -27,6 +27,7 @@
 	import { AddSheetPage, AttachmentAction, SettingsSheetPage } from '#lib/enums/index.ts';
 	import { useAttachmentMenu } from '#lib/hooks/use-attachment-menu.svelte.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
+	import { harnessStore } from '#lib/stores/harness.svelte.ts';
 	import { toolsStore } from '#lib/stores/index.ts';
 	import type { ToolGroup } from '#lib/types/index.ts';
 	import { getToolDisplay } from '#lib/utils/index.ts';
@@ -132,7 +133,7 @@
 
 		if (view.id === SettingsSheetPage.TOOL_GROUP) {
 			return view.groupKey === BUILT_IN_TOOLS_GROUP_KEY
-				? BUILT_IN_TOOLS_LABEL
+				? (harnessStore.label ?? BUILT_IN_TOOLS_LABEL)
 				: (groups.find((group) => group.key === view.groupKey)?.label ??
 						ATTACHMENT_MENU_TEXT.TOOLS);
 		}

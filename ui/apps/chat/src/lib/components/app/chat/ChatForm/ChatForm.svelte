@@ -51,6 +51,7 @@
 		type VoiceRecorderLike
 	} from '#lib/hooks/use-chat-form-voice.svelte.ts';
 	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
+	import { harnessStore } from '#lib/stores/harness.svelte.ts';
 	import {
 		backgroundTasksStore,
 		chatStore,
@@ -255,7 +256,9 @@
 	// + menu repeats it. A phone has no chip: a chat shows the folder in its header (see
 	// ChatScreenMobileHeader), and a new chat, which has no header yet, in the + menu
 	// the mode is for llama-server's own tools: without them, MCP servers' calls ask as in Auto
-	let showPermissionMode = $derived(conversationsStore.preferences.areServerToolsOn());
+	let showPermissionMode = $derived(
+		harnessStore.isHosted || conversationsStore.preferences.areServerToolsOn()
+	);
 	let showWorkingDirectoryChip = $derived(showWorkingDirectory && !deviceStore.isMobile);
 	let isWorkingDirectoryInAddMenu = $derived(
 		showWorkingDirectory && (!deviceStore.isMobile || !conversationsStore.activeConversation)

@@ -24,6 +24,7 @@ import {
 } from '#lib/extensions/index.ts';
 import { ToolsService } from '#lib/services/tools.service.ts';
 import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
+import { harnessStore } from '#lib/stores/harness.svelte.ts';
 import type {
 	OpenAIToolDefinition,
 	ServerToolInfo,
@@ -98,7 +99,12 @@ class ToolsStore {
 
 	/** The providers switched on: the ones whose tools are offered. */
 	get enabledProviders(): ToolProvider[] {
-		return this.providers.filter((provider) => provider.enabled?.() ?? true);
+		// a coding agent that runs the conversations offers its own tools and none of the app's
+		return this.providers.filter(
+			(provider) =>
+				(provider.enabled?.() ?? true) &&
+				(provider.source === ToolSource.HARNESS) === harnessStore.isHosted
+		);
 	}
 
 	get error(): string | null {
@@ -507,6 +513,8 @@ class ToolsStore {
 				return TOOL_GROUP_LABELS[ToolSource.CUSTOM];
 			case ToolSource.BROWSER:
 				return TOOL_GROUP_LABELS[ToolSource.BROWSER];
+			case ToolSource.HARNESS:
+				return harnessStore.label ?? TOOL_GROUP_LABELS[ToolSource.HARNESS];
 			default:
 				return TOOL_GROUP_LABELS[ToolSource.SERVER];
 		}
