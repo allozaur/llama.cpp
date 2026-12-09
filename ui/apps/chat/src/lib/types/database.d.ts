@@ -18,9 +18,9 @@ export interface DatabaseSession {
 	/** Short text the sidebar and search show the session under. */
 	title: string;
 	/**
-	 * One-line gist of what the session is about, written by the model or the
-	 * `session_metadata` tool. Shown under the title in the sidebar and read
-	 * back by the agent; empty when nothing has summarised the session yet.
+	 * One-line gist of what the session is about and where it stands, written by its agent
+	 * with the update_session tool at the end of each turn. Shown under the title in the
+	 * sidebar and by search_chats; empty until the agent has written one.
 	 */
 	summary?: string;
 	id: string;

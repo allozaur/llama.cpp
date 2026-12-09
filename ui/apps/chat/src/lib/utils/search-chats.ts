@@ -432,6 +432,10 @@ function formatChat(
 ): ChatBlock {
 	const { conv, inRange, matched, messages, titleMatched } = hit;
 	const summary = [`conv_id: ${conv.id}`, `updated ${formatDate(conv.lastModified)}`];
+
+	// what the session's agent last said it is about, JSON quoted like the title below
+	if (conv.summary) summary.push(`summary: ${JSON.stringify(conv.summary)}`);
+
 	// titles are user data, JSON quoting escapes quotes and newlines
 	const title = JSON.stringify(conv.title ?? '');
 
