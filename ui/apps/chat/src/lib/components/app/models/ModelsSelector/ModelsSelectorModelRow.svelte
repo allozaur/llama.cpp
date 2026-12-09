@@ -30,8 +30,6 @@
 		expanded: boolean;
 		/** The file a folded line wears: the conversation's, else the one that is up. */
 		badgeFile?: ModelOption | null;
-		/** The base organization's avatar, for a model no family heading stands over. */
-		baseOrgAvatar?: boolean;
 		hideOrgName?: boolean;
 		/** Fold the files away, or let them out. */
 		onToggle: () => void;
@@ -41,7 +39,6 @@
 
 	let {
 		badgeFile = null,
-		baseOrgAvatar,
 		expanded,
 		hideOrgName = false,
 		isFav,
@@ -107,9 +104,9 @@
 		<span aria-hidden="true" class="absolute top-1/2 left-4.5 bottom-0 w-px bg-border/70"></span>
 	{/if}
 
-	<!-- a family heading already carries the base org, so a model under it wears the quantizer's; a
-	     model standing alone wears the base org itself -->
-	<ModelAvatar {option} showBaseModelAvatar={baseOrgAvatar} size="size-5 max-md:size-7" />
+	<!-- the line names the model, so it wears the base org with the quantizer's badge, as a
+	     model's own row does -->
+	<ModelAvatar {option} showBaseModelAvatar size="size-5 max-md:size-7" />
 
 	<span class="flex min-w-0 flex-1 items-center gap-1.5">
 		<!-- no quant and no draft of its own: those belong to the files, except folded below -->
