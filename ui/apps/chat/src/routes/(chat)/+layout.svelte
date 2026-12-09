@@ -10,14 +10,14 @@
 	let showCenteredEmpty = $derived(!page.params.id);
 
 	let showTabs = $derived(
-		Boolean(settingsStore.config.conversationTabs) &&
+		Boolean(settingsStore.config.sessionTabs) &&
 			(page.params.id || tabsStore.openTabs.some((id) => id !== NEW_CHAT_TAB_ID))
 	);
 
 	$effect(() => {
 		const id = page.params.id ?? (page.route.id === '/(chat)' ? NEW_CHAT_TAB_ID : undefined);
 
-		if (id && settingsStore.config.conversationTabs) {
+		if (id && settingsStore.config.sessionTabs) {
 			tabsStore.syncWithRoute(id);
 		}
 	});

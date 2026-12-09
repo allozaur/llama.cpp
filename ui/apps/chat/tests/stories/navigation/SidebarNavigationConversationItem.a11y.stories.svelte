@@ -3,12 +3,12 @@
 	import SidebarNavigationConversationItem from '#lib/components/app/navigation/SidebarNavigation/SidebarNavigationConversationItem.svelte';
 	import { expect } from 'storybook/test';
 
-	const mockForkedConversation: DatabaseConversation = {
+	const mockForkedConversation: DatabaseSession = {
 		currNode: 'msg-2',
 		forkedFromConversationId: 'conv-1',
 		id: 'conv-2',
 		lastModified: Date.now(),
-		name: 'Forked Conversation'
+		title: 'Forked Conversation'
 	};
 
 	const { Story } = defineMeta({

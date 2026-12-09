@@ -31,7 +31,7 @@
 	interface Props {
 		isActive?: boolean;
 		depth?: number;
-		conversation: DatabaseConversation;
+		conversation: DatabaseSession;
 		isSelectionMode?: boolean;
 		isSelected?: boolean;
 		onSelect?: (id: string) => void;
@@ -95,7 +95,7 @@
 		onStop?.(conversation.id);
 	}
 
-	let canOpenInNewTab = $derived(Boolean(settingsStore.config.conversationTabs));
+	let canOpenInNewTab = $derived(Boolean(settingsStore.config.sessionTabs));
 
 	function openInNewTab() {
 		void tabsStore.openInNewTab(conversation.id);
@@ -248,8 +248,8 @@
 					<div
 						aria-checked={isSelected}
 						aria-label={isSelected
-							? `Deselect ${conversation.name}`
-							: `Select ${conversation.name}`}
+							? `Deselect ${conversation.title}`
+							: `Select ${conversation.title}`}
 						class="shrink-0"
 						onclick={(e) => handleCheckboxClick(e)}
 						onkeydown={handleCheckboxKeydown}
@@ -258,8 +258,8 @@
 					>
 						<Checkbox
 							aria-label={isSelected
-								? `Deselect ${conversation.name}`
-								: `Select ${conversation.name}`}
+								? `Deselect ${conversation.title}`
+								: `Select ${conversation.title}`}
 							checked={isSelected}
 						/>
 					</div>

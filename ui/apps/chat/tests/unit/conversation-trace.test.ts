@@ -24,7 +24,7 @@ function message(
 
 // root -> m1 -> m2 -> m3
 //                  \-> m4 (another branch, current)
-const exported: ExportedConversation = {
+const exported: ExportedSession = {
 	conv: {
 		currNode: 'm4',
 		cwd: '/home/me/project',
@@ -91,7 +91,7 @@ describe('buildConversationTrace', () => {
 });
 
 describe('buildTracePreview', () => {
-	function talk(overrides: Record<string, Partial<DatabaseMessage>>): ExportedConversation {
+	function talk(overrides: Record<string, Partial<DatabaseMessage>>): ExportedSession {
 		const ids = ['u1', 'a1', 'u2', 'a2', 'u3', 'a3'];
 
 		return {
