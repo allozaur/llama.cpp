@@ -65,13 +65,13 @@
 			/>
 
 			<span class="truncate text-body-sm text-muted-foreground">{option.model}</span>
-		</button>
 
-		<ModelContext
-			class="justify-self-end max-md:hidden"
-			configured={configuredContext(option)}
-			{option}
-		/>
+			<ModelContext
+				class="shrink-0 text-caption max-md:hidden"
+				configured={configuredContext(option)}
+				{option}
+			/>
+		</button>
 
 		<ModelsManagerStatusCell class="max-md:hidden" {option} />
 
