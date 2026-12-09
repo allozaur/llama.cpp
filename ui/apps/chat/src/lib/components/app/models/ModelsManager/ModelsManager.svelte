@@ -10,8 +10,8 @@
 		type ModelsTableGroup,
 		splitHiddenQuants
 	} from './utils';
-	import { ModelsDiscoverCarousel } from '#lib/components/app/models/discover/index.ts';
 	import ModelsManagerHubResults from '#lib/components/app/models/ModelsManager/ModelsManagerHubResults.svelte';
+	import ModelsManagerSuggested from '#lib/components/app/models/ModelsManager/ModelsManagerSuggested.svelte';
 	import {
 		LOCAL_BACKEND_ID,
 		type ModalityKey,
@@ -210,18 +210,13 @@
 			{selectedId}
 			{toolbarEnd}
 		>
-			{#snippet header()}
-				<!-- a search owns the page: the suggestions step aside for its results -->
-				{#if uiStore.isDiscoverEnabled && !filter.trim()}
-					<div class="shrink-0 pb-2">
-						<ModelsDiscoverCarousel />
-					</div>
-				{/if}
-			{/snippet}
-
+			<!-- what Hugging Face has, under the models already here: a search's results, or the
+			     suggestions while nothing is typed -->
 			{#snippet footer()}
 				{#if isHubSearch}
 					<ModelsManagerHubResults query={filter} />
+				{:else if uiStore.isDiscoverEnabled}
+					<ModelsManagerSuggested />
 				{/if}
 			{/snippet}
 		</ModelsManagerModelsTable>

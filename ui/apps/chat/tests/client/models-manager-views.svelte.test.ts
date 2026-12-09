@@ -1,10 +1,9 @@
-// Guards the models page layouts: the table/grid switch, and the one search that
-// lists local matches and Hugging Face matches in a section of their own.
+// Guards the models page's list, and the one search that lists local matches and
+// Hugging Face matches in a section of their own.
 
 import { activateMcp } from '../helpers/mcp';
 import ModelsManagerWrapper from './components/ModelsManagerWrapper.svelte';
-import { MODELS_VIEW_MODE_LOCALSTORAGE_KEY, SETTINGS_KEYS } from '#lib/constants/index.ts';
-import { ModelsViewMode } from '#lib/enums/index.ts';
+import { SETTINGS_KEYS } from '#lib/constants/index.ts';
 import { HuggingFaceService } from '#lib/services/index.ts';
 import { modelsDiscoverStore, modelsStore, settingsStore, uiStore } from '#lib/stores/index.ts';
 import type { HfModelInfo } from '#lib/types/index.ts';
@@ -47,7 +46,6 @@ beforeEach(() => {
 	settingsStore.config[SETTINGS_KEYS.SHOW_MODELS_MANAGER] = false;
 	// no Hugging Face MCP server: the Hub is off
 	settingsStore.config[SETTINGS_KEYS.MCP_SERVERS] = '';
-	uiStore.setModelsViewMode(ModelsViewMode.TABLE);
 	uiStore.closeHubModelDetails();
 	// no network: the catalog is empty and every repo has no files
 	vi.spyOn(HuggingFaceService, 'getCatalog').mockResolvedValue([]);
@@ -66,23 +64,13 @@ async function renderManager() {
 	return screen;
 }
 
-it('switches to a grid of cards, one per quant, and remembers it', async () => {
+it('lists a model with several quants as one row, ordered from a menu', async () => {
 	const screen = await renderManager();
 
-	// the table folds the two alpha quants under their repo
 	expect(screen.container.textContent).toContain('2 quants available');
-
-	await screen.getByRole('radio', { name: 'Grid' }).click();
-
-	expect(uiStore.modelsViewMode).toBe(ModelsViewMode.GRID);
-	expect(localStorage.getItem(MODELS_VIEW_MODE_LOCALSTORAGE_KEY)).toBe(ModelsViewMode.GRID);
-
-	// every quant is a card of its own, and the grid orders from a menu
-	await vi.waitFor(() => {
-		expect(screen.container.querySelectorAll('.grid button[aria-pressed]')).toHaveLength(3);
-	});
-	expect(screen.container.textContent).not.toContain('2 quants available');
 	await expect.element(screen.getByText('Sort:')).toBeVisible();
+	// one layout: no switch to another, and no column headings to sort by
+	expect(screen.getByRole('radio', { name: 'Grid' }).query()).toBeNull();
 	expect(screen.getByTitle('Sort by model, lowest first').query()).toBeNull();
 });
 
@@ -99,8 +87,8 @@ it('searches the Hub with the same term and opens a result in the drawer', async
 		.mockResolvedValue([hubRecord('hub-org/delta-8B-GGUF')]);
 	const screen = await renderManager();
 
-	// the suggestions lead the page until a search takes it
-	await expect.element(screen.getByText('Suggested models')).toBeVisible();
+	// the suggestions follow the installed models until a search takes their place
+	await expect.element(screen.getByText('Recommended models')).toBeVisible();
 
 	await screen.getByPlaceholder('Search models or Hugging Face').fill('alpha');
 
@@ -108,7 +96,7 @@ it('searches the Hub with the same term and opens a result in the drawer', async
 	await expect.element(screen.getByText(/gamma\s+8B/)).not.toBeInTheDocument();
 	await expect.element(screen.getByText('On Hugging Face')).toBeVisible();
 	await expect.element(screen.getByText(/delta\s+8B/)).toBeVisible();
-	expect(screen.getByText('Suggested models').query()).toBeNull();
+	expect(screen.getByText('Recommended models').query()).toBeNull();
 	expect(search).toHaveBeenCalledWith('alpha', { limit: 50 });
 
 	await screen.getByText(/delta\s+8B/).click();
@@ -128,6 +116,6 @@ it('keeps the Hub out of the search while Discover is off', async () => {
 
 	await expect.element(screen.getByText(/gamma\s+8B/)).not.toBeInTheDocument();
 	expect(screen.getByText('On Hugging Face').query()).toBeNull();
-	expect(screen.getByText('Suggested models').query()).toBeNull();
+	expect(screen.getByText('Recommended models').query()).toBeNull();
 	expect(search).not.toHaveBeenCalled();
 });
