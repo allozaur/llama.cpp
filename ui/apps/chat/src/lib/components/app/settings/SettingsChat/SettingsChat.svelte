@@ -214,7 +214,9 @@
 
 	// a setting for another kind of device is left out
 	let sectionFields = $derived(
-		SETTINGS_ESSENTIAL_FIELDS.filter((field) => isSettingShownOn(field, deviceStore.isMobile))
+		SETTINGS_ESSENTIAL_FIELDS.filter((field) =>
+			isSettingShownOn(field, deviceStore.isMobile, agentMode.fromServer)
+		)
 	);
 	// General shows the look first, then the texts, and the features last
 	let displayFields = $derived(
@@ -228,7 +230,7 @@
 	// offer wherever there are any
 	let featureFields = $derived(
 		[...(AGENT_ENABLED ? SETTINGS_FEATURE_FIELDS : []), ...SETTINGS_MODELS_MANAGER_FIELDS].filter(
-			(field) => isSettingShownOn(field, deviceStore.isMobile)
+			(field) => isSettingShownOn(field, deviceStore.isMobile, agentMode.fromServer)
 		)
 	);
 

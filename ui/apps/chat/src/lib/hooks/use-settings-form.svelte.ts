@@ -23,7 +23,8 @@ export function useSettingsForm(mcpServersShown: () => boolean) {
 				serverOffersTools: agentMode.fromServer
 			}),
 			searchQuery,
-			deviceStore.isMobile
+			deviceStore.isMobile,
+			agentMode.fromServer
 		)
 	);
 
@@ -31,7 +32,9 @@ export function useSettingsForm(mcpServersShown: () => boolean) {
 	function shownOnThisDevice(group: SettingsFieldGroup): SettingsFieldGroup {
 		return {
 			...group,
-			fields: group.fields.filter((field) => isSettingShownOn(field, deviceStore.isMobile))
+			fields: group.fields.filter((field) =>
+				isSettingShownOn(field, deviceStore.isMobile, agentMode.fromServer)
+			)
 		};
 	}
 

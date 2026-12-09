@@ -25,7 +25,8 @@ import {
 	collectForkFamily,
 	filterByLeafNodeId,
 	findLeafNode,
-	generateConversationTitle
+	generateConversationTitle,
+	isAgentSession
 } from '#lib/utils/index.ts';
 import { goto } from '#lib/utils/navigation.ts';
 import { browser } from '$app/env';
@@ -593,6 +594,14 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	}
 
 	/**
+	 * An agent session llama-server cannot run now, being without `--agent`: shown, read-only.
+	 * Nothing is until the server has said what it offers.
+	 */
+	isUnavailable(session: DatabaseSession | null | undefined): boolean {
+		return !!session && agentMode.settled && !agentMode.fromServer && isAgentSession(session);
+	}
+
+	/**
 	 * Loads a specific conversation and its messages
 	 * @param convId - The conversation ID to load
 	 * @returns True if conversation was loaded successfully
@@ -688,7 +697,7 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	 *   its own, like the tab bar's "+", so the open chat keeps its tab
 	 */
 	async openNewChat({ inNewTab = false } = {}): Promise<void> {
-		if (inNewTab && settingsStore.config.sessionTabs) await tabsStore.openInNewTab(NEW_CHAT_TAB_ID);
+		if (inNewTab && settingsStore.sessionTabs) await tabsStore.openInNewTab(NEW_CHAT_TAB_ID);
 
 		this.clearActiveConversation();
 		this.preferences.pendingGroupId = null;

@@ -29,6 +29,8 @@ export interface SettingsEntry {
 	defaultValue: SettingsConfigValue;
 	/** Where the setting applies, and so where it is listed; every device when not set. */
 	platform?: SettingsPlatform;
+	/** For agent mode: listed only where llama-server offers its agent features. */
+	agentOnly?: boolean;
 	type: SettingsFieldType;
 	options?: Array<{ value: string; label: string; icon: Component }>;
 	/** Options rendered for RADIO fields. Each entry maps a `value` (the radio's selected value) to the underlying config `key` whose boolean state mirrors it. */
@@ -76,6 +78,8 @@ export interface SettingsFieldConfig {
 	/** Read-only while this other checkbox setting is on. */
 	lockedBy?: string;
 	platform?: SettingsPlatform;
+	/** For agent mode: listed only where llama-server offers its agent features. */
+	agentOnly?: boolean;
 	help?: string;
 	/** The longer explanation, in a tooltip beside the title. */
 	details?: string;
