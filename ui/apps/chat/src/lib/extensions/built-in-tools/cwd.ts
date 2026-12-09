@@ -1,11 +1,11 @@
 import { conversationsStore } from '#lib/stores/index.ts';
-import type { DatabaseSession } from '#lib/types/index.ts';
+import { toolCwdOf } from '#lib/utils/index.ts';
 
-/** The working folder of the conversation a call belongs to, which need not be the one open. */
-export function conversationCwd(conversationId: string): DatabaseSession['cwd'] {
+/** The folder the tools work in for the conversation a call belongs to, which need not be the one open. */
+export function conversationCwd(conversationId: string): string | undefined {
 	const active = conversationsStore.activeConversation;
 
-	if (active?.id === conversationId) return active.cwd;
+	if (active?.id === conversationId) return toolCwdOf(active);
 
-	return conversationsStore.conversations.find(({ id }) => id === conversationId)?.cwd;
+	return toolCwdOf(conversationsStore.conversations.find(({ id }) => id === conversationId));
 }

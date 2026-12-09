@@ -1,16 +1,21 @@
 <script lang="ts">
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
 	import { Folder } from '@lucide/svelte';
-	import { SET_WORKING_DIRECTORY_LABEL } from '#lib/constants/index.ts';
-	import { abbreviateWorkingDir } from '#lib/utils/index.ts';
+	import {
+		ENVIRONMENT_WORKTREE_TOOLTIP,
+		SET_WORKING_DIRECTORY_LABEL
+	} from '#lib/constants/index.ts';
+	import { abbreviateHome, abbreviateWorkingDir } from '#lib/utils/index.ts';
 
 	interface Props {
 		directory?: string | null;
 		homeBase?: string | null;
 		showTooltip?: boolean;
+		/** The session's own worktree, where its tools work: the hover names it under the folder. */
+		worktree?: string | null;
 	}
 
-	let { directory = null, homeBase = null, showTooltip = false }: Props = $props();
+	let { directory = null, homeBase = null, showTooltip = false, worktree = null }: Props = $props();
 
 	const displayLabel = $derived(
 		directory ? abbreviateWorkingDir(directory, homeBase) : SET_WORKING_DIRECTORY_LABEL
@@ -38,6 +43,12 @@
 
 				<Tooltip.Content>
 					<p>{displayLabelTitle}</p>
+
+					{#if worktree}
+						<p class="opacity-70">
+							{ENVIRONMENT_WORKTREE_TOOLTIP(abbreviateHome(worktree, homeBase))}
+						</p>
+					{/if}
 				</Tooltip.Content>
 			</Tooltip.Root>
 		{:else}
