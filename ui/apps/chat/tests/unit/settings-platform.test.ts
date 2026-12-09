@@ -5,14 +5,16 @@ import { describe, expect, it } from 'vitest';
 
 const fields = SETTINGS_CHAT_SECTIONS.flatMap((section) => section.fields ?? []);
 
-function shownKeys(isMobile: boolean): string[] {
-	return fields.filter((field) => isSettingShownOn(field, isMobile)).map((field) => field.key);
+function shownKeys(isMobile: boolean, serverOffersAgent = true): string[] {
+	return fields
+		.filter((field) => isSettingShownOn(field, isMobile, serverOffersAgent))
+		.map((field) => field.key);
 }
 
 describe('settings platform', () => {
 	it('lists a setting without a platform everywhere', () => {
-		expect(isSettingShownOn({}, true)).toBe(true);
-		expect(isSettingShownOn({ platform: SettingsPlatform.ALL }, false)).toBe(true);
+		expect(isSettingShownOn({}, true, false)).toBe(true);
+		expect(isSettingShownOn({ platform: SettingsPlatform.ALL }, false, false)).toBe(true);
 	});
 
 	it('leaves desktop settings off a phone', () => {
@@ -22,6 +24,11 @@ describe('settings platform', () => {
 			expect(onPhone).not.toContain(key);
 			expect(shownKeys(false)).toContain(key);
 		}
+	});
+
+	it('leaves agent mode settings out without agent mode', () => {
+		expect(shownKeys(false, false)).not.toContain(SETTINGS_KEYS.SESSION_TABS);
+		expect(shownKeys(false, true)).toContain(SETTINGS_KEYS.SESSION_TABS);
 	});
 
 	it('leaves phone settings off a desktop', () => {
