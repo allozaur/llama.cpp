@@ -3,6 +3,8 @@
 	import { Settings, SquarePen } from '@lucide/svelte';
 	import {
 		ActionIcon,
+		DialogConnectServer,
+		DialogServers,
 		DialogConversationArchive,
 		DialogConversationDelete,
 		DialogConversationRename,
@@ -967,6 +969,8 @@
 
 <DialogMcpServers bind:open={uiStore.mcpServersOpen} />
 
+<DialogServers bind:open={uiStore.serversOpen} />
+
 <ModelsDiscoverDetailsDrawer />
 
 <DialogGroup />
@@ -976,6 +980,8 @@
 <DialogConversationShare />
 
 <ModelsManagerModelDrawer />
+
+<DialogConnectServer />
 
 <style>
 	aside {

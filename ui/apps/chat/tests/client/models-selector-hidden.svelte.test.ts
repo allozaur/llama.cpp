@@ -3,6 +3,7 @@
 // can be hidden and selected at the same time.
 
 import ModelsSelectorHookHarness from './components/ModelsSelectorHookHarness.svelte';
+import { LOCAL_BACKEND_ID } from '#lib/constants/index.ts';
 import { ServerModelStatus, ServerRole } from '#lib/enums/index.ts';
 import { serverStore } from '#lib/stores/llama-server.svelte.ts';
 import { modelsStore } from '#lib/stores/models/index.svelte.ts';
@@ -11,7 +12,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 
 function option(model: string): ModelOption {
-	return { capabilities: [], id: model, model, name: model };
+	return { capabilities: [], id: model, model, name: model, serverId: LOCAL_BACKEND_ID };
 }
 
 function routerEntry(id: string, status: ServerModelStatus): ApiModelDataEntry {
@@ -32,7 +33,7 @@ const HIDDEN_LOADED = option('org/hidden-loaded:Q4_K_M');
 const HIDDEN_FAVORITE = option('org/hidden-favorite:Q4_K_M');
 
 beforeEach(() => {
-	modelsStore.models = [VISIBLE, HIDDEN, HIDDEN_LOADED, HIDDEN_FAVORITE];
+	modelsStore.activeModels = [VISIBLE, HIDDEN, HIDDEN_LOADED, HIDDEN_FAVORITE];
 	modelsStore.favoriteModelIds = new Set([HIDDEN_FAVORITE.model]);
 	modelsStore.hiddenModelIds = new Set([HIDDEN.id, HIDDEN_LOADED.id, HIDDEN_FAVORITE.id]);
 	modelsStore.routerModels = [routerEntry(HIDDEN_LOADED.model, ServerModelStatus.LOADED)];

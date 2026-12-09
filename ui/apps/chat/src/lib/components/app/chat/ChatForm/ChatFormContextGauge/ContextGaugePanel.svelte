@@ -139,7 +139,7 @@
 {/snippet}
 
 {#snippet body()}
-	{#if gauge.activeModelId !== null && !gauge.isActiveModelLoaded}
+	{#if gauge.canLoadActiveModel && gauge.activeModelId !== null && !gauge.isActiveModelLoaded}
 		<!-- what takes room shows with or without the model: its parts are counted roughly until it
 		     is loaded, as asking the tokenizer of an unloaded model would load it -->
 		{#if !basic && breakdown.used.some((part) => part.tokens > 0)}

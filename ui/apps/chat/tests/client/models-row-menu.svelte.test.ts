@@ -46,7 +46,7 @@ beforeEach(async () => {
 	await page.viewport(1280, 800);
 	previousRole = serverStore.role;
 	previousConfig = settingsStore.config;
-	modelsStore.models = [LOADED, OFF_DISK];
+	modelsStore.activeModels = [LOADED, OFF_DISK];
 	modelsStore.routerModels = [loadedEntry(LOADED.model)];
 	serverStore.role = ServerRole.ROUTER;
 });

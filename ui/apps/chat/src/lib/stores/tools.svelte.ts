@@ -26,6 +26,9 @@ import {
 } from '#lib/extensions/index.ts';
 import { ToolsService } from '#lib/services/tools.service.ts';
 import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
+import { serverStore } from '#lib/stores/llama-server.svelte.ts';
+// direct imports between stores, not via the barrel, to avoid circular deps
+import { serversStore } from '#lib/stores/servers.svelte.ts';
 import type {
 	OpenAIToolDefinition,
 	ServerToolInfo,
@@ -458,6 +461,10 @@ class ToolsStore {
 
 	/** What /tools answers, without applying it: a caller can stage the change (see applyServerTools). */
 	async probeServerTools(): Promise<ServerToolsProbe> {
+		// /tools lives only on the local llama-server, so without it there are no server tools,
+		// whichever server the selected model comes from
+		if (!serverStore.hasLocalServer || !serversStore.local.enabled) return { infos: [] };
+
 		try {
 			return { infos: await ToolsService.list() };
 		} catch (error) {

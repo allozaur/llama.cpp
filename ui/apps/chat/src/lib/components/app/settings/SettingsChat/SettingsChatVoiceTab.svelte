@@ -64,6 +64,8 @@
 	let splitAt = $derived(fields.findIndex((f) => f.key === SETTINGS_KEYS.VOICE_INPUT_MODE) + 1);
 	let showPickers = $derived(splitAt > 0);
 	let isRouter = $derived(serverStore.isRouterMode);
+	// the role arrives with the server's props; until then it is not one model, it is unknown
+	let isRoleKnown = $derived(serverStore.role !== null);
 	let current = $derived(String(localConfig[KEY] ?? VOICE_TRANSCRIPTION_MODEL_AUTO));
 
 	let audioModels = $derived.by(() => {
@@ -245,6 +247,12 @@
 			</Select.Root>
 
 			<p class="mt-1 text-caption text-muted-foreground">{SETTING_CONFIG_INFO[KEY]}</p>
+		{:else if !isRoleKnown}
+			<p class="text-body-sm text-muted-foreground">
+				{serverStore.error
+					? 'No server answered, so the models it runs are not known yet.'
+					: 'Checking which models this server runs...'}
+			</p>
 		{:else}
 			<p class="text-body-sm text-muted-foreground">{@render singleModelNote()}</p>
 		{/if}
