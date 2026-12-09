@@ -99,6 +99,11 @@ class ExtensionRegistry {
 		this._contributions = this._contributions.filter((contribution) => contribution.owner !== id);
 	}
 
+	/** Whether an extension of that id is known. */
+	isRegistered(id: string): boolean {
+		return this.manifests.some((m) => m.id === id);
+	}
+
 	/** Make an extension known. Its code is not loaded until it is activated. */
 	register(manifest: ExtensionManifest): void {
 		if (this.manifests.some((m) => m.id === manifest.id)) {

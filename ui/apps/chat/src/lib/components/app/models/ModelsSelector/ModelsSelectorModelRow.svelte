@@ -1,14 +1,14 @@
 <!--
 	One model of the selector's list, above the files it comes in: its name, what kind of model it is
 	and the heart it shares with every one of them. The line loads nothing itself, so its dot reports
-	what any of its files is doing - the same dot a file's row shows, only without the load action
-	behind it - and it folds those files away on a click. Folded, it wears the badges of the one file
+	what any of its files is doing - the same dot a file's row shows - and it folds those files away
+	on a click. Folded, it also takes the action of the file that is busy (cancel while it loads,
+	unload once it is up), since that file's own row is out of sight. Folded, it wears the badges of the one file
 	that matters here, so it reads as an ordinary option; open, it wears none and a rail drops from
 	under its avatar into the gutter the files are joined by.
 -->
 <script lang="ts">
 	import ModelAvatar from '../ModelAvatar.svelte';
-	import ModelCapabilities from '../ModelCapabilities.svelte';
 	import ModelId from '../ModelId.svelte';
 	import ModelLoadControl from '../ModelLoadControl.svelte';
 	import ModelRowActions from '../ModelRowActions.svelte';
@@ -18,7 +18,7 @@
 	import { KeyboardKey, ServerModelStatus } from '#lib/enums/index.ts';
 	import { modelsStore, settingsStore } from '#lib/stores/index.ts';
 	import type { ModelOption } from '#lib/types/models.js';
-	import { badgedDraftSidecars, quantOf } from '#lib/utils/index.ts';
+	import { badgedDraftSidecars, quantOf, repoOf } from '#lib/utils/index.ts';
 
 	interface Props {
 		/** The model as the listing names it, which every file of it shares. */
@@ -66,8 +66,17 @@
 	let anyFailed = $derived(
 		!anyLoaded && !anyLoading && models.some((model) => isOfStatus(model, ServerModelStatus.FAILED))
 	);
-	let showCapabilities = $derived(
-		settingsStore.config[SETTINGS_KEYS.SHOW_MODEL_CAPABILITIES_IN_SELECTOR] ?? false
+	// folded, the line answers for the file that is busy: the one coming up, else the one that is
+	// up or asleep. Its action (cancel, unload) is on the line, as the file's own row would have it
+	let activeFile = $derived(
+		models.find(
+			(model) =>
+				isOfStatus(model, ServerModelStatus.LOADING) ||
+				modelsStore.status.isOperationInProgress(model.model)
+		) ??
+			models.find((model) => modelsStore.isModelRunning(model.model)) ??
+			models.find((model) => isOfStatus(model, ServerModelStatus.SLEEPING)) ??
+			null
 	);
 	// the parameters, the quant and the drafts by default; the tags and aliases on request
 	let showAllBadges = $derived(
@@ -83,7 +92,11 @@
 
 <!-- the line picks the model, in the file it wears folded; its chevron lets the other files out -->
 <div
-	class="group relative flex w-full cursor-pointer items-center gap-2 rounded-md p-2 text-left text-body-sm transition hover:bg-accent/40 focus:outline-none max-md:gap-2.5 max-md:px-2.5"
+	class={[
+		'group relative flex w-full cursor-pointer items-center gap-2 rounded-md p-2 text-left text-body-sm transition hover:bg-accent/40 focus:outline-none max-md:gap-2.5 max-md:px-2.5',
+		// the name is lit only while one of its files is up, as an ordinary option's is
+		anyLoaded ? 'text-popover-foreground' : 'text-muted-foreground'
+	]}
 	onclick={onSelect}
 	onkeydown={handleKeydown}
 	role="button"
@@ -112,7 +125,8 @@
 			modelId={option.model}
 			nameClass={MODELS_SELECTOR_NAME_CLASS}
 			tags={option.tags}
-			title={option.model}
+			title={repoOf(option.model)}
+			tooltip={repoOf(option.model)}
 		/>
 
 		{#if !expanded && badgeFile}
@@ -144,10 +158,6 @@
 		</button>
 	</span>
 
-	{#if showCapabilities}
-		<ModelCapabilities {option} />
-	{/if}
-
 	<span class="flex shrink-0 items-center gap-1 max-md:gap-2.5">
 		<ModelRowActions {isFav} {option} showMic={false} />
 
@@ -156,8 +166,8 @@
 			isLoaded={anyLoaded}
 			isLoading={anyLoading}
 			isSleeping={anySleeping}
-			{option}
-			showAction={false}
+			option={activeFile ?? option}
+			showAction={!expanded && activeFile !== null}
 		/>
 	</span>
 </div>

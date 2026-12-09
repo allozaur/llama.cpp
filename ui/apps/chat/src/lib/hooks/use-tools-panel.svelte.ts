@@ -13,6 +13,18 @@ export interface ToolsPanelOffGroup {
 	label: string;
 }
 
+/** An MCP server as a list of them shows it, on or switched off: one row with one switch. */
+export interface ToolsPanelServerRow {
+	checked: boolean;
+	disabled: boolean;
+	/** The server's tools while it is on: its identity and icon come from them. */
+	group?: ToolGroup;
+	icon: string | null;
+	key: string;
+	label: string;
+	toggle: () => void;
+}
+
 export interface UseToolsPanelReturn {
 	readonly expandedGroups: SvelteSet<string>;
 	readonly categoryGroups: ToolGroup[];
@@ -32,6 +44,10 @@ export interface UseToolsPanelReturn {
 	readonly otherGroups: ToolGroup[];
 	/** MCP servers set up but switched off: listed with their switch off, turned on by `enable`. */
 	readonly offGroups: ToolsPanelOffGroup[];
+	/** Every MCP server set up, those on first and those switched off after them. */
+	readonly serverRows: ToolsPanelServerRow[];
+	/** What the row under the servers says: add the first one, or manage those there are. */
+	readonly serversActionLabel: string;
 	isGroupChecked(group: ToolGroup): boolean;
 	getEnabledToolCount(group: ToolGroup): number;
 	getGroupCheckState(group: ToolGroup): { checked: boolean; indeterminate: boolean };
@@ -198,6 +214,26 @@ export function useToolsPanel(): UseToolsPanelReturn {
 		void conversationsStore.preferences.toggleGroup(group);
 	}
 
+	const serverRows = $derived<ToolsPanelServerRow[]>([
+		...providerGroups.map((group) => ({
+			checked: isGroupChecked(group),
+			disabled: isGroupDisabled(group),
+			group,
+			icon: toolsStore.getGroupIcon(group),
+			key: group.key,
+			label: group.label,
+			toggle: () => toggleGroupByKey(group.key)
+		})),
+		...offGroups.map((group) => ({
+			checked: false,
+			disabled: false,
+			icon: group.icon,
+			key: group.key,
+			label: group.label,
+			toggle: () => void group.enable()
+		}))
+	]);
+
 	function handleOpen(): void {
 		if (!toolsStore.hasServerTools && !toolsStore.loading) {
 			toolsStore.fetchServerTools();
@@ -239,6 +275,14 @@ export function useToolsPanel(): UseToolsPanelReturn {
 		},
 		get providerHints() {
 			return providerHints;
+		},
+		get serverRows() {
+			return serverRows;
+		},
+		get serversActionLabel() {
+			return serverRows.length === 0
+				? ATTACHMENT_MENU_TEXT.ADD_MCP_SERVERS
+				: ATTACHMENT_MENU_TEXT.MANAGE_MCP_SERVERS;
 		},
 		toggleGroupByKey,
 		toggleGroupExpanded,

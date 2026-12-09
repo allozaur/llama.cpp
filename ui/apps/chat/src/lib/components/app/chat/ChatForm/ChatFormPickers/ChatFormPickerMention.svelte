@@ -5,6 +5,7 @@
 	import { ChatFormPickerList, ChatFormPickerListItem } from '#lib/components/app/chat/index.ts';
 	import HighlightedMatch from '#lib/components/app/forms/HighlightedMatch.svelte';
 	import {
+		CHAT_FORM_PANEL_GAP_PX,
 		CHAT_FORM_PATH_PICKER_WIDTH_CLASS,
 		FILE_GLOB_SEARCH_PICKERS,
 		HOME_TILDE,
@@ -260,7 +261,7 @@
 		onkeydown={handleKeydown}
 		preventScroll={false}
 		side="top"
-		sideOffset={12}
+		sideOffset={CHAT_FORM_PANEL_GAP_PX}
 	>
 		<ChatFormPickerList
 			{emptyMessage}

@@ -21,17 +21,18 @@ const option: ModelOption = {
 	model: 'org/Qwen3-8B:Q4_K_M',
 	name: 'Qwen3-8B'
 };
+// another model, not another quant of the chat's: those fold under the chat's model's row
 const other: ModelOption = {
 	capabilities: [],
-	id: 'org/Qwen3-8B:Q8_0',
-	model: 'org/Qwen3-8B:Q8_0',
-	name: 'Qwen3-8B-Q8_0'
+	id: 'org/Gemma3-4B:Q8_0',
+	model: 'org/Gemma3-4B:Q8_0',
+	name: 'Gemma3-4B'
 };
 
 describe('model picker drawer on a phone', () => {
 	beforeEach(async () => {
 		serverStore.role = ServerRole.ROUTER;
-		// the two models differ only by their quantization, so its badge tells them apart
+		// the two models differ in their quantization, so its badge tells their rows apart
 		settingsStore.updateConfig(SETTINGS_KEYS.SHOW_MODEL_BADGES_IN_SELECTOR, true);
 		// the picker mounts a fetch of its own: serve it the same two models, so
 		// the list it rebuilds does not clear the seeded one mid-test

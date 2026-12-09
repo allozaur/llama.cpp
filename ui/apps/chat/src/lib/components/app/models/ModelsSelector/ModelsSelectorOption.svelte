@@ -12,7 +12,6 @@
 	import {
 		ContextMenuActions,
 		ModelAvatar,
-		ModelCapabilities,
 		ModelId,
 		ModelLoadControl,
 		ModelRowActions
@@ -86,9 +85,6 @@
 	// a lone file's own quant, which its row wears beside the name; none when the id names none
 	let fileQuant = $derived(
 		option.parsedId?.quantization ?? ModelsService.parseModelId(option.model).quantization ?? null
-	);
-	let showCapabilities = $derived(
-		settingsStore.config[SETTINGS_KEYS.SHOW_MODEL_CAPABILITIES_IN_SELECTOR] ?? false
 	);
 	// the parameters, the quant and the drafts by default; the tags and aliases on request
 	let showAllBadges = $derived(
@@ -227,7 +223,9 @@
 					modalities={option.modalities}
 					modelId={option.model}
 					nameClass={MODELS_SELECTOR_NAME_CLASS}
+					showRawTooltip
 					tags={option.tags}
+					title={option.model}
 				/>
 
 				<!-- the quant and the drafts as a file's row wears them, each draft with its own quant -->
@@ -239,10 +237,6 @@
 					<ModelDraftSidecars draftSidecars={draftBadges} showQuant />
 				{/if}
 			</span>
-
-			{#if showCapabilities}
-				<ModelCapabilities {option} />
-			{/if}
 		{:else}
 			<span class={MODEL_QUANT_BADGE_CLASS}>{quant}</span>
 

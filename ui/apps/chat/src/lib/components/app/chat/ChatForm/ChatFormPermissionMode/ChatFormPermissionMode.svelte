@@ -14,6 +14,7 @@
 	} from '#lib/constants/index.ts';
 	import { BypassConfirmStep, ToolPermissionMode } from '#lib/enums/index.ts';
 	import { permissionsStore } from '#lib/stores/permissions.svelte.ts';
+	import { sideOffsetToChatFormBottom } from '#lib/utils/index.ts';
 
 	interface Props {
 		class?: string;
@@ -27,6 +28,10 @@
 
 	/** The step of the bypass confirmation on screen; none while the dialog is closed. */
 	let bypassStep = $state<BypassConfirmStep | null>(null);
+	let open = $state(false);
+	let triggerRef = $state<HTMLElement | null>(null);
+	// under the chat form the menu opens upward, its bottom edge level with the form's
+	const formOffset = $derived(open ? sideOffsetToChatFormBottom(triggerRef) : undefined);
 	let typed = $state('');
 
 	const typedMatches = $derived(typed.trim() === BYPASS_CONFIRMATION_PHRASE);
@@ -52,8 +57,9 @@
 </script>
 
 <!-- just the mode's name, muted while it is the default: it stands out once changed -->
-<DropdownMenu.Root>
+<DropdownMenu.Root bind:open>
 	<DropdownMenu.Trigger
+		bind:ref={triggerRef}
 		aria-label={TEXT.TITLE}
 		class={[
 			buttonVariants({ class: CHAT_FORM_CONTROL_TEXT_CLASS, size: 'xs', variant: 'ghost' }),
@@ -70,7 +76,12 @@
 		{/if}
 	</DropdownMenu.Trigger>
 
-	<DropdownMenu.Content align="end" class="w-64">
+	<DropdownMenu.Content
+		align="end"
+		class="w-64"
+		side={formOffset === undefined ? undefined : 'top'}
+		sideOffset={formOffset}
+	>
 		{#each TOOL_PERMISSION_MODES as option (option)}
 			{@const ui = TOOL_PERMISSION_MODE_UI[option]}
 

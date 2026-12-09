@@ -1,4 +1,5 @@
 import {
+	PAGE_SETTLING_ATTRIBUTE,
 	SIDEBAR_REVEAL_COMMIT_RATIO,
 	SIDEBAR_REVEAL_EDGE_PX,
 	SIDEBAR_REVEAL_FLING_PX_PER_MS,
@@ -95,7 +96,7 @@ function syncThemeColor(progress: number) {
  * screen, not that viewport. iOS keeps screen sizes in portrait, so the shorter side is the
  * height in landscape.
  */
-function visibleHeight(): number {
+export function visibleHeight(): number {
 	if (!deviceStore.isIOSDevice || !deviceStore.isStandalone) return window.innerHeight;
 
 	const isLandscape = window.matchMedia('(orientation: landscape)').matches;
@@ -184,6 +185,13 @@ export function useSidebarReveal() {
 		}
 
 		const pin = () => {
+			// measured without the shifts in place: a bar shifted down by the scroll position
+			// reaches past the page's end and keeps the document that tall, so a page that got
+			// shorter under the lock (a short session opened from deep in a long one) would only
+			// shrink by a screen a frame, its bars and messages far off the screen meanwhile
+			root.style.removeProperty('--sidebar-reveal-pin-top');
+			root.style.removeProperty('--sidebar-reveal-pin-bottom');
+
 			const scrollBottom = root.scrollHeight - window.scrollY - visibleHeight();
 
 			root.style.setProperty('--sidebar-reveal-pin-top', `${window.scrollY}px`);
@@ -204,6 +212,34 @@ export function useSidebarReveal() {
 			window.removeEventListener('scroll', pin);
 			observer.disconnect();
 		};
+	});
+
+	// In the installed iOS app the scroll position a locked page is given is not always the one it
+	// shows: a session opened behind the open sidebar can be drawn for a frame where the session
+	// before it stood, and the page and its bars move for a frame as the lock goes. So there it is
+	// kept unseen until the page is back, and what fades in is already where it stays. Elsewhere
+	// a session fades in as its page slides back
+	$effect(() => {
+		const root = document.documentElement;
+
+		if (isRevealed) {
+			if (deviceStore.isIOSDevice && deviceStore.isStandalone) {
+				root.toggleAttribute(PAGE_SETTLING_ATTRIBUTE, true);
+				uiStore.isPageSettling = true;
+			}
+
+			return;
+		}
+
+		if (!untrack(() => uiStore.isPageSettling)) return;
+
+		// a frame on: the lock is gone by then, and the page measures as it stays
+		const frame = requestAnimationFrame(() => {
+			root.removeAttribute(PAGE_SETTLING_ATTRIBUTE);
+			uiStore.isPageSettling = false;
+		});
+
+		return () => cancelAnimationFrame(frame);
 	});
 
 	// A pointer cannot stop a scroll, and a browser that has started one ignores any later
