@@ -13,16 +13,40 @@ export interface McpServerOverride {
 	enabled: boolean;
 }
 
-export interface DatabaseConversation {
+export interface DatabaseSession {
 	currNode: string | null;
+	/** Short text the sidebar and search show the session under. */
+	title: string;
+	/**
+	 * One-line gist of what the session is about, written by the model or the
+	 * `session_metadata` tool. Shown under the title in the sidebar and read
+	 * back by the agent; empty when nothing has summarised the session yet.
+	 */
+	summary?: string;
 	id: string;
 	lastModified: number;
-	name: string;
 	/** @deprecated See {@link McpServerOverride}. Kept on rows for downgrade compatibility. */
 	mcpServerOverrides?: McpServerOverride[];
 	thinkingEnabled?: boolean;
 	reasoningEffort?: ReasoningEffort;
+	/** Working directory tool calls run against, shown on the sidebar row. */
 	cwd?: string;
+	/**
+	 * Started with the agent on: an agent session, where one without the mark is a plain chat.
+	 * A row from before the mark counts as one when it has a working directory.
+	 */
+	agent?: boolean;
+	/**
+	 * A reply finished while the session was not on screen and nobody has read
+	 * it since. Set when a generation ends off-screen, cleared when the session
+	 * is opened; absent for a session that has never been left unread.
+	 */
+	unread?: boolean;
+	/**
+	 * The session's own git worktree, made when it started with the Worktree box ticked; `cwd`
+	 * is the same path. Kept apart so the worktree is removed with the session.
+	 */
+	worktree?: string;
 	/** Tool keys disabled for this conversation, incl. server-scoped MCP group keys (`mcp:<serverId>`) */
 	disabledTools?: string[];
 	/** Tool categories disabled for this conversation */
@@ -157,11 +181,16 @@ export interface DatabaseMessage {
 	model?: string;
 }
 
-export type ExportedConversation = {
-	conv: DatabaseConversation;
-	/** The conversation's group, so an import elsewhere can sort it into one of that name. */
+export type ExportedSession = {
+	/**
+	 * The session row. `conv` is the key the legacy JSON export carries it under
+	 * (the JSONL format inlines its fields into the session record), so the name
+	 * stays for files already written.
+	 */
+	conv: DatabaseSession;
+	/** The session's group, so an import elsewhere can sort it into one of that name. */
 	group?: Pick<Group, 'id' | 'name'>;
 	messages: DatabaseMessage[];
 };
 
-export type ExportedConversations = ExportedConversation | ExportedConversation[];
+export type ExportedSessions = ExportedSession | ExportedSession[];

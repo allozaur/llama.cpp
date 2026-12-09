@@ -13,7 +13,6 @@ export const SETTINGS_KEYS = {
 	BACKEND_SAMPLING: 'backend_sampling',
 	COMPACTION_PRESERVED_STEPS: 'compactionPreservedSteps',
 	COMPACTION_PROMPT: 'compactionPrompt',
-	CONVERSATION_TABS: 'conversationTabs',
 	COPY_TEXT_ATTACHMENTS_AS_PLAIN_TEXT: 'copyTextAttachmentsAsPlainText',
 	CUSTOM_CSS: 'customCss',
 	// PY_INTERPRETER_ENABLED: 'pyInterpreterEnabled',
@@ -55,6 +54,7 @@ export const SETTINGS_KEYS = {
 	REPEAT_PENALTY: 'repeat_penalty',
 	SAMPLERS: 'samplers',
 	SEND_ON_ENTER: 'sendOnEnter',
+	SESSION_TABS: 'sessionTabs',
 	SHOW_ADVANCED_SETTINGS: 'showAdvancedSettings',
 	SHOW_AGENTIC_TURN_STATS: 'showAgenticTurnStats',
 	SHOW_ALL_MODEL_BADGES_IN_SELECTOR: 'showAllModelBadgesInSelector',
@@ -101,3 +101,11 @@ export const SETTINGS_KEYS = {
 	XTC_PROBABILITY: 'xtc_probability',
 	XTC_THRESHOLD: 'xtc_threshold'
 } as const;
+
+/**
+ * Setting keys from before a rename, each with its current key. Settings that come from outside
+ * the browser (llama-server's `--ui-config`) may still use the old one.
+ */
+export const RENAMED_SETTINGS_KEYS: Readonly<Record<string, string>> = {
+	conversationTabs: SETTINGS_KEYS.SESSION_TABS
+};

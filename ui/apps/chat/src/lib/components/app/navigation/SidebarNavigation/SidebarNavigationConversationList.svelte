@@ -28,7 +28,7 @@
 
 	interface Props {
 		class: string;
-		conversations: DatabaseConversation[];
+		conversations: DatabaseSession[];
 		currentChatId: string | undefined;
 		isSelectionMode?: boolean;
 		selectedIds?: Set<string>;
@@ -144,7 +144,7 @@
 	});
 
 	// a section lists its first chats until its "Show more" row opens all of it
-	function previewOf<T extends { conversation: DatabaseConversation }>(
+	function previewOf<T extends { conversation: DatabaseSession }>(
 		sectionId: string,
 		items: T[]
 	): T[] {
@@ -276,7 +276,7 @@
 	{/if}
 {/snippet}
 
-{#snippet conversationItem(conversation: DatabaseConversation, depth = 0)}
+{#snippet conversationItem(conversation: DatabaseSession, depth = 0)}
 	<SidebarNavigationConversationItem
 		conversation={{
 			archived: conversation.archived,

@@ -34,7 +34,7 @@
 	const MOVE_TO_GROUP_LABEL = 'Move to group';
 
 	interface Props {
-		conversation: DatabaseConversation;
+		conversation: DatabaseSession;
 		/** The active conversation's menu shows the shortcuts, which act on it. */
 		isActive?: boolean;
 		/** Offer "Open in new tab"; a tab's own menu leaves it out. */
@@ -56,9 +56,7 @@
 		showOpenInNewTab = true
 	}: Props = $props();
 
-	let canOpenInNewTab = $derived(
-		showOpenInNewTab && Boolean(settingsStore.config.conversationTabs)
-	);
+	let canOpenInNewTab = $derived(showOpenInNewTab && Boolean(settingsStore.config.sessionTabs));
 
 	// a group the chat points at may be gone; then it is in none
 	let groupId = $derived(groupsStore.groupIdOf(conversation));

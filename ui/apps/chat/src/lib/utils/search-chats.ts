@@ -27,7 +27,7 @@ import {
 	SEARCH_CHATS_PATTERN_MAX_CHARS
 } from '#lib/constants/index.ts';
 import { MessageRole, SearchChatsMessageSelection, SearchChatsOrder } from '#lib/enums/index.ts';
-import type { DatabaseConversation, DatabaseMessage } from '#lib/types/database.js';
+import type { DatabaseMessage, DatabaseSession } from '#lib/types/database.js';
 
 export class SearchChatsError extends Error {
 	constructor(message: string) {
@@ -322,10 +322,7 @@ function buildMatcher(patterns: string[]): Matcher {
 }
 
 /** User and assistant text on the visible branch, in chat order */
-function visibleMessages(
-	conv: DatabaseConversation,
-	messages: DatabaseMessage[]
-): DatabaseMessage[] {
+function visibleMessages(conv: DatabaseSession, messages: DatabaseMessage[]): DatabaseMessage[] {
 	if (messages.length === 0) return [];
 
 	return filterByLeafNodeId(messages, conv.currNode ?? '').filter(
@@ -360,7 +357,7 @@ function excerpt(text: string, maxChars: number, matchAt: number): string {
 }
 
 interface ChatHit {
-	conv: DatabaseConversation;
+	conv: DatabaseSession;
 	/** Visible messages of the whole chat, positions are counted on these */
 	messages: DatabaseMessage[];
 	/** Visible messages inside the time window (all of them without one) */
@@ -436,7 +433,7 @@ function formatChat(
 	const { conv, inRange, matched, messages, titleMatched } = hit;
 	const summary = [`conv_id: ${conv.id}`, `updated ${formatDate(conv.lastModified)}`];
 	// titles are user data, JSON quoting escapes quotes and newlines
-	const title = JSON.stringify(conv.name ?? '');
+	const title = JSON.stringify(conv.title ?? '');
 
 	if (params.limitMessages === 0) {
 		return {
@@ -520,7 +517,7 @@ function describeQuery(params: SearchChatsParams): string {
  * `conversations` holds the candidates: all conversations, or only those of by_conv_ids.
  */
 export async function searchChats(
-	conversations: DatabaseConversation[],
+	conversations: DatabaseSession[],
 	params: SearchChatsParams,
 	loader: SearchChatsLoader,
 	currentConversationId?: string
@@ -554,12 +551,12 @@ export async function searchChats(
 	const isInRange = (m: DatabaseMessage) =>
 		(fromTimestamp === undefined || m.timestamp >= fromTimestamp) &&
 		(toTimestamp === undefined || m.timestamp < toTimestamp);
-	const toHit = (conv: DatabaseConversation, raw: DatabaseMessage[]): ChatHit => {
+	const toHit = (conv: DatabaseSession, raw: DatabaseMessage[]): ChatHit => {
 		const messages = visibleMessages(conv, raw);
 		const inRange = timed ? messages.filter(isInRange) : messages;
 		const matched = matcher ? inRange.filter((m) => matcher.test(m.content)) : [];
 
-		return { conv, inRange, matched, messages, titleMatched: !!matcher?.test(conv.name ?? '') };
+		return { conv, inRange, matched, messages, titleMatched: !!matcher?.test(conv.title ?? '') };
 	};
 
 	let hits: ChatHit[];
@@ -578,7 +575,7 @@ export async function searchChats(
 			// cheap check on all messages before building the visible branch
 			if (
 				matcher &&
-				!matcher.test(conv.name ?? '') &&
+				!matcher.test(conv.title ?? '') &&
 				!raw.some((m) => typeof m.content === 'string' && matcher.test(m.content))
 			) {
 				continue;
