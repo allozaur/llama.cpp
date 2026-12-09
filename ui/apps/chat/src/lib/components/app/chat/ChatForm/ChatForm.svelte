@@ -1255,6 +1255,10 @@
 			{...{ [UI_DATA_ATTRS.MENTION_FOCUS]: focusedMentionPath !== null || undefined }}
 			data-single-row={isSingleRow || undefined}
 			data-slot="input-area"
+			onpointerdowncapture={() => {
+				// a press on the form goes to the form: the tools panel under it steps aside
+				isToolsPanelOpen = false;
+			}}
 		>
 			<!-- a single row has no room for it: a message that fits one row stays in it -->
 			{#if canExpand && !isSingleRow}
