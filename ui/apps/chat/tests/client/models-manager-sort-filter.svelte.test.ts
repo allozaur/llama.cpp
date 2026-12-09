@@ -32,7 +32,7 @@ const modelsWithoutContext = models.map((model) => ({ ...model, contextLength: u
 
 beforeEach(() => {
 	modelsStore.routerModels = [];
-	modelsStore.models = modelsWithoutContext;
+	modelsStore.activeModels = modelsWithoutContext;
 	modelsStore.favoriteModelIds = new Set();
 	settingsStore.config[SETTINGS_KEYS.GROUP_MODELS_BY_FAMILY] = false;
 });
@@ -41,7 +41,7 @@ beforeEach(() => {
 async function renderWithModels(rows: ModelOption[] = modelsWithoutContext) {
 	const screen = render(ModelsManagerWrapper);
 
-	modelsStore.models = rows;
+	modelsStore.activeModels = rows;
 
 	await expect.element(screen.getByText(/gamma\s+8B/)).toBeVisible();
 

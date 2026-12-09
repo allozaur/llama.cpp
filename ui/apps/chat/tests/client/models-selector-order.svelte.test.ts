@@ -30,7 +30,7 @@ let previousConfig: typeof settingsStore.config;
 beforeEach(() => {
 	previousConfig = settingsStore.config;
 	serverStore.role = ServerRole.ROUTER;
-	modelsStore.models = [FAVORITE, REST, LOADED, CURRENT];
+	modelsStore.activeModels = [FAVORITE, REST, LOADED, CURRENT];
 });
 
 afterEach(() => {

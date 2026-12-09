@@ -38,9 +38,15 @@
 		ModelCapability,
 		ModelDownloadConfirmAction,
 		ModelsTableGroupKind,
+		ModelsTableServerKind,
 		ModelsTableSortKey
 	} from '#lib/enums/index.ts';
-	import { deviceStore, modelsStore, settingsStore } from '#lib/stores/index.ts';
+	import {
+		deviceStore,
+		modelsStore,
+		serversModelsStore,
+		settingsStore
+	} from '#lib/stores/index.ts';
 	import type { ModelOption, ModelRowDress } from '#lib/types/models.js';
 	import {
 		groupModelFamilies,
@@ -63,6 +69,10 @@
 		onSelect: (option: ModelOption) => void;
 		/** Modalities a model must support at least one of. */
 		modalities?: ModalityKey[];
+		/** Server ids to keep; empty keeps every server. */
+		servers?: string[];
+		/** Repos each server contributes to the current search, for the filter menu. */
+		serverCounts?: Record<string, number>;
 		selectedId: string | null;
 		/** Rendered at the toolbar's right end, past the filters. */
 		toolbarEnd?: Snippet;
@@ -78,11 +88,15 @@
 		modalities = $bindable<ModalityKey[]>([]),
 		onSelect,
 		selectedId,
+		serverCounts = {},
+		servers = $bindable<string[]>([]),
 		toolbarEnd
 	}: Props = $props();
 
 	let isEmpty = $derived(groups.every((group) => group.items.length === 0));
-	let hasFilters = $derived(hasActiveFilters(contextLimit, modalities, capabilities));
+	let hasFilters = $derived(
+		hasActiveFilters(contextLimit, modalities, capabilities) || servers.length > 0
+	);
 	// organization names on every id, rather than only where they tell models apart
 	const showOrgName = $derived(
 		(settingsStore.config[SETTINGS_KEYS.SHOW_MODEL_ORG_NAME] ?? false) &&
@@ -101,7 +115,7 @@
 	/** Repos whose quants are folded away; the rest show them. */
 	const collapsedQuants = new SvelteSet<string>();
 	/** Sections that list their models straight, without folding them into families. */
-	const FLAT_SECTIONS = new Set<ModelsTableGroupKind>([
+	const FLAT_SECTIONS = new Set<ModelsTableGroup['kind']>([
 		ModelsTableGroupKind.DOWNLOADING,
 		ModelsTableGroupKind.FAVORITES,
 		ModelsTableGroupKind.LOADED
@@ -260,6 +274,7 @@
 						{onSelect}
 						option={quant}
 						selected={selectedId === quant.id}
+						showServer={entry.kind === 'servers'}
 					/>
 				{/each}
 			</Collapsible.Content></Collapsible.Root
@@ -389,6 +404,8 @@
 		bind:contextLimit
 		bind:filter
 		bind:modalities
+		bind:servers
+		{serverCounts}
 		{sortControl}
 		{toolbarEnd}
 	/>
@@ -410,15 +427,22 @@
 					{/if}
 				{/snippet}
 
+				{@const serverState = group.serverId ? serversModelsStore.get(group.serverId) : null}
+
 				<ModelsSection
 					chevronClass="mr-7"
 					count={group.items.length}
 					defaultOpen={group.kind !== ModelsTableGroupKind.HIDDEN}
-					icon={groupIcon}
+					error={Boolean(serverState?.error)}
+					icon={group.kind === ModelsTableServerKind.SERVER ? undefined : groupIcon}
 					label={group.label}
+					loading={Boolean(serverState?.loading)}
 					persistKey={group.key}
 					revealChevronOnHover
 					sectionHeaderClass="m-0 rounded-lg px-2 py-2 text-body-sm font-semibold text-foreground/85 select-none transition-colors hover:bg-muted max-md:px-3"
+					serverId={group.kind === ModelsTableServerKind.SERVER
+						? (group.serverId ?? undefined)
+						: undefined}
 					sticky
 					stickyClass="sticky z-10 bg-muted/70 backdrop-blur-lg"
 				>

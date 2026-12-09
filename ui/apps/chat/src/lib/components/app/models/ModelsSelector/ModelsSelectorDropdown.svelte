@@ -37,6 +37,8 @@
 		ms: UseModelsSelectorReturn;
 		currentModel?: string | null;
 		disabled?: boolean;
+		/** The server behind this selector is unreachable. */
+		error?: boolean;
 		/** Model id the list highlights from the keyboard; the owner tracks it. */
 		highlightedId?: string | null;
 		/** Bind the menu's open state, so the owner sees the close too. */
@@ -44,6 +46,7 @@
 		showOrgName?: boolean;
 		/** Draft badges on the trigger's model; the list keeps them regardless. */
 		showTriggerBadges?: boolean;
+		onAddServer?: () => void;
 		onHighlight?: (id: string | null) => void;
 		onManageModels?: () => void;
 		onModelKeyAction?: (modelId: string, unload: boolean) => void;
@@ -57,8 +60,10 @@
 	let {
 		currentModel = null,
 		disabled = false,
+		error = false,
 		highlightedId = null,
 		ms,
+		onAddServer,
 		onHighlight,
 		onManageModels,
 		onModelKeyAction,
@@ -202,9 +207,11 @@
 					class={[
 						triggerClass,
 						'relative max-md:h-8 max-md:px-2.25 max-md:text-body-sm',
-						!ms.isCurrentModelInCache
+						error
 							? 'border-line-danger-soft bg-surface-danger !text-fg-danger hover:bg-surface-danger/80'
-							: 'text-foreground',
+							: !ms.isCurrentModelInCache
+								? 'bg-surface-danger !text-fg-danger hover:bg-surface-danger/80 hover:text-fg-danger'
+								: 'text-foreground',
 						open && 'text-foreground',
 						'max-w-[min(calc(100vw-4rem) md:max-w-[min(calc(100cqw-9rem),25rem)]'
 					]}
@@ -301,7 +308,17 @@ manager's other entry points -->
 		{/if}
 
 		{#if ms.isEmpty}
-			<p class="px-4 py-3 text-body-sm text-muted-foreground">{ms.emptyMessage}</p>
+			{#if ms.searchTerm}
+				<p class="px-4 py-3 text-body-sm text-muted-foreground">{ms.emptyMessage}</p>
+			{:else}
+				<button
+					class="cursor-pointer px-4 py-3 text-left text-body-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+					onclick={() => onAddServer?.()}
+					type="button"
+				>
+					No models yet. Add a server to get started.
+				</button>
+			{/if}
 		{/if}
 
 		<ModelsSelectorList
@@ -311,6 +328,8 @@ manager's other entry points -->
 			groups={ms.groupedFilteredOptions}
 			loaded={ms.loadedItems}
 			onSelect={ms.handleSelect}
+			onServerBack={ms.isServerView ? ms.closeServer : undefined}
+			onServerOpen={ms.openServer}
 			renderOption={modelOption}
 			sectionHeaderClass="[&:not(:first-child)]:mt-1 md:[&:not(:first-child)]:mt-1.5 mb-1 px-2 py-2 text-body-sm font-semibold text-foreground/80 select-none"
 			{showOrgName}

@@ -8,11 +8,51 @@
  */
 
 // API utilities
-export { getAuthHeaders, getJsonHeaders } from './api-headers';
+export {
+	apiChatUrl,
+	apiModelsUrl,
+	apiUrl,
+	getServer,
+	getServerBaseUrl,
+	getServers,
+	type ServersSnapshot
+} from './api-base';
+export { getAuthHeaders, getAuthHeadersForServer, getJsonHeaders } from './api-headers';
 export { ApiError, apiDelete, apiFetch, apiFetchWithParams, apiPost } from './api-fetch';
 export { withBase } from './base-path';
 export { getServerBase, loadServerConfig, serverUrl, setServerBase } from './server-config';
 export { validateApiKey } from './api-key-validation';
+export {
+	serverChatUrl,
+	serverFaviconUrl,
+	serverModelsUrl,
+	serverOrigin,
+	codeOf,
+	createLocalServer,
+	createRemoteServer,
+	createUrlServer,
+	hostOf,
+	isHttpUrl,
+	isLocalServer,
+	isReachableServer,
+	isRemoteServer,
+	normalizeShareCode,
+	parseServersSettings,
+	parseTunnelOrigin,
+	presetServersToAdd,
+	readModelContextLength,
+	tunnelHostLabel,
+	tunnelOrigin
+} from './servers';
+export { serverCardStatusOf } from './server-status';
+export type { ServerCardFacts, ServerCardStatus } from './server-status';
+// Whether an endpoint is a llama.cpp server at all
+export { isLlamaCppProps } from './server-props';
+
+// Camera access code scanning (native BarcodeDetector where the browser has one)
+export { scanFrameForCode, supportsQrScan } from './qr-scan';
+// Access code as a QR code, the other end of the scanner above
+export { qrCodeDataUrl } from './qr-code';
 
 // Attachment utilities
 export { getAttachmentDisplayItems, isMcpPrompt, isMcpResource } from './attachment-display';
@@ -84,6 +124,7 @@ export {
 	badgedDraftSidecars,
 	filterModelOptions,
 	groupModelOptions,
+	groupServerOptions,
 	modelItemGroups,
 	optionsByRepo,
 	pickQuickModels,
@@ -169,6 +210,9 @@ export {
 	repoOf
 } from './model-names';
 
+// Server-qualified model option ids
+export { serverIdFromModelId, qualifyModelId, rawModelId } from './model-option-id';
+
 // Sidecar token utilities
 export {
 	directoryOf,
@@ -212,6 +256,8 @@ export { streamIdentity } from './stream-identity';
 export { parseMcpServerSettings } from './mcp';
 export { mergeById } from './merge-by-id';
 export { mergeSessionMessages, mergeSessionRows } from './session-merge';
+
+export { buildTimingsFromUsage, usageTokenCounts } from './timings';
 
 // URI Template utilities
 export {

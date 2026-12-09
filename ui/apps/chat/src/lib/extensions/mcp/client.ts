@@ -13,6 +13,7 @@ import {
 	CORS_PROXY,
 	CORS_PROXY_ENDPOINT,
 	DEFAULT_MCP_CONFIG,
+	LOCAL_BACKEND_ID,
 	MCP_OAUTH_LOCALSTORAGE_KEY
 } from '#lib/constants/index.ts';
 import { MCP_OAUTH_CLIENT_NAME } from '#lib/extensions/mcp/constants/index.ts';
@@ -28,7 +29,8 @@ configureMcp({
 	},
 	proxy: {
 		headerPrefix: CORS_PROXY.HEADER_PREFIX,
-		headers: getAuthHeaders,
+		// the proxy is the local llama-server, so it takes the local key
+		headers: () => getAuthHeaders(LOCAL_BACKEND_ID),
 		path: CORS_PROXY_ENDPOINT,
 		url: buildProxiedUrl
 	}

@@ -2,13 +2,14 @@
 // desktop menu's search and sections, opening on the models in reach when there are any.
 
 import ModelsSelector from '#lib/components/app/models/ModelsSelector/ModelsSelector.svelte';
-import { SETTING_CONFIG_DEFAULT, SETTINGS_KEYS } from '#lib/constants/index.ts';
+import { LOCAL_BACKEND_ID, SETTING_CONFIG_DEFAULT, SETTINGS_KEYS } from '#lib/constants/index.ts';
 import { ServerRole } from '#lib/enums/index.ts';
 import { ModelsService } from '#lib/services/models.service.ts';
 import { serverStore } from '#lib/stores/llama-server.svelte.ts';
 import { modelsStore } from '#lib/stores/models/index.svelte.ts';
 import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
 import type { ModelOption } from '#lib/types/models.js';
+import { qualifyModelId } from '#lib/utils/model-option-id.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
@@ -39,13 +40,14 @@ describe('model picker drawer on a phone', () => {
 		vi.spyOn(ModelsService, 'list').mockResolvedValue({
 			data: [{ id: option.model }, { id: other.model }]
 		} as never);
-		modelsStore.models = [option, other];
+		// the models read through the servers data layer on this layer of the stack
+		modelsStore.activeModels = [option, other];
 		await modelsStore.selectModelById(option.id);
 		await page.viewport(PHONE.width, PHONE.height);
 	});
 
 	afterEach(async () => {
-		modelsStore.models = [];
+		modelsStore.activeModels = [];
 		modelsStore.recentModelIds = [];
 		settingsStore.updateConfig(
 			SETTINGS_KEYS.SHOW_MODEL_BADGES_IN_SELECTOR,
@@ -74,7 +76,8 @@ describe('model picker drawer on a phone', () => {
 	});
 
 	it("lists the chat's model and a recent one, and all of them on their page", async () => {
-		modelsStore.recentModelIds = [other.id];
+		// options are keyed by the server that serves them
+		modelsStore.recentModelIds = [qualifyModelId(LOCAL_BACKEND_ID, other.id)];
 
 		const screen = render(ModelsSelector);
 

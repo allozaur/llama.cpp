@@ -6,7 +6,7 @@
 	import * as Select from '@ggml-org/llama-ui/ui/select';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
 	import { Textarea } from '@ggml-org/llama-ui/ui/textarea';
-	import { FlaskConical, RotateCcw } from '@lucide/svelte';
+	import { FlaskConical, RotateCcw, ShieldAlert } from '@lucide/svelte';
 	import {
 		SettingsChatParameterSourceIndicator,
 		SettingsInfoTooltip
@@ -353,6 +353,14 @@
 						{#if fieldDefaults.helpOf(field)}
 							<p class="text-caption text-muted-foreground">
 								{fieldDefaults.helpOf(field)}
+							</p>
+						{/if}
+
+						{#if field.note}
+							<p class="flex items-start gap-1.5 text-caption text-amber-600 dark:text-amber-400">
+								<ShieldAlert class="mt-px size-3.5 shrink-0" />
+
+								{field.note}
 							</p>
 						{/if}
 					</div>
