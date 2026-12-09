@@ -1,4 +1,4 @@
-import { isValidMcpIconUri, MCPLogLevel } from '@ggml-org/llama-mcp';
+import { isValidMcpIconUri, MCPLogLevel, type MCPServerInfo } from '@ggml-org/llama-mcp';
 import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
 import Code from '@lucide/svelte/icons/code';
 import Database from '@lucide/svelte/icons/database';
@@ -18,8 +18,8 @@ import {
 	PROTOCOL_PREFIX_REGEX,
 	TEXT_FILE_EXTENSION_REGEX
 } from '#lib/extensions/mcp/constants/index.ts';
-import { HealthCheckStatus } from '#lib/extensions/mcp/enums.ts';
-import type { HealthCheckState, MCPResourceInfo } from '#lib/extensions/mcp/types.ts';
+import { McpServerStatus } from '#lib/extensions/mcp/enums.ts';
+import type { MCPResourceInfo, McpServerState } from '#lib/extensions/mcp/types.ts';
 import type { MimeTypeUnion } from '#lib/types/common.js';
 import type { MCPServerDisplayInfo } from '#lib/types/index.ts';
 import { extractRootDomain } from '#lib/utils/index.ts';
@@ -237,23 +237,24 @@ export function getMcpServerFaviconFallback(serverUrl: string): string | null {
 	return null;
 }
 
+/** What a server reports about itself: from its connection, or from the last one while it has none. */
+export function mcpServerInfoOf(state: McpServerState): MCPServerInfo | undefined {
+	if (state.status === McpServerStatus.CONNECTED) return state.connection.serverInfo;
+
+	return state.status === McpServerStatus.IDLE ? undefined : state.serverInfo;
+}
+
 /**
  * Resolves the raw label for a server: user-defined display name first,
- * then server-reported title or name when the health check succeeded,
+ * then server-reported title or name while it is connected,
  * then the configured name (admin baseline or legacy data), then URL.
  */
-function getMcpServerBaseLabel(
-	server: MCPServerDisplayInfo,
-	healthState?: HealthCheckState
-): string {
+function getMcpServerBaseLabel(server: MCPServerDisplayInfo, state?: McpServerState): string {
 	if (server.displayName) return server.displayName;
 
-	if (healthState?.status === HealthCheckStatus.SUCCESS)
-		return (
-			healthState.serverInfo?.title || healthState.serverInfo?.name || server.name || server.url
-		);
+	const serverInfo = state && mcpServerInfoOf(state);
 
-	return server.name || server.url;
+	return serverInfo?.title || serverInfo?.name || server.name || server.url;
 }
 
 /**
@@ -265,10 +266,10 @@ function getMcpServerBaseLabel(
 export function getMcpServerLabel(
 	server: MCPServerDisplayInfo,
 	servers: MCPServerDisplayInfo[],
-	healthChecks: Record<string, HealthCheckState>
+	states: Record<string, McpServerState>
 ): string {
-	const label = getMcpServerBaseLabel(server, healthChecks[server.id]);
-	const twins = servers.filter((s) => getMcpServerBaseLabel(s, healthChecks[s.id]) === label);
+	const label = getMcpServerBaseLabel(server, states[server.id]);
+	const twins = servers.filter((s) => getMcpServerBaseLabel(s, states[s.id]) === label);
 
 	if (twins.length < 2) return label;
 

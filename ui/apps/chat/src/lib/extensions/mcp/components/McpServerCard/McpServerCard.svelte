@@ -53,7 +53,7 @@
 	>
 		{#snippet actions()}
 			<McpServerCardActions
-				isHealthChecking={view.isConnecting}
+				isConnecting={view.isConnecting}
 				onDelete={() => (showDeleteDialog = true)}
 				{onEdit}
 				onRefresh={view.reconnect}

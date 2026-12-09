@@ -28,7 +28,6 @@
 		MCP_SERVER_CARD_TEXT as TEXT,
 		RECOMMENDED_MCP_SERVERS
 	} from '#lib/extensions/mcp/constants/index.ts';
-	import { HealthCheckStatus } from '#lib/extensions/mcp/enums.ts';
 	import { huggingFaceAccountCanSignIn } from '#lib/extensions/mcp/hf-account.ts';
 	import { llamaServerMcpServers } from '#lib/extensions/mcp/llama-server.ts';
 	import { mcpOAuthFlow } from '#lib/extensions/mcp/oauth/flow.svelte.ts';
@@ -343,7 +342,7 @@
 		}
 	});
 
-	// Debounced preview handshake: once the URL is valid and stable, fetch the
+	// Debounced probe: once the URL is valid and stable, fetch the
 	// server-reported name to prefill the display name field. A manual edit
 	// freezes the autofill for good, and failures stay silent.
 	$effect(() => {
@@ -354,27 +353,16 @@
 		if (newServerUrlError || !url) return;
 
 		const run = ++previewRun;
-		// One throwaway id per run: concurrent previews (URL typed, then the
-		// bearer token pasted) would poison each other's shared health state.
-		const previewId = `${MCP_SERVER_ID_PREFIX}-preview-${run}`;
 		const timer = setTimeout(async () => {
-			await mcpStore.runHealthCheck({
-				enabled: false,
+			const serverInfo = await mcpStore.probeServer({
 				headers: headers || undefined,
-				id: previewId,
 				url,
 				useProxy
 			});
 
-			const state = mcpStore.getHealthCheckState(previewId);
-
-			mcpStore.clearHealthCheck(previewId);
-
 			if (run !== previewRun) return;
 
-			if (state.status !== HealthCheckStatus.SUCCESS) return;
-
-			const autoName = state.serverInfo?.title || state.serverInfo?.name || '';
+			const autoName = serverInfo?.title || serverInfo?.name || '';
 
 			if (autoName && !nameTouched) {
 				newServerName = autoName;
@@ -433,7 +421,7 @@
 		onBack();
 
 		// connect now, as switching an MCP server on does, so its tools are on offer right away
-		void mcpStore.runHealthCheck(server, true).then(() => enableAllToolsForServer(server.id));
+		void mcpStore.connectServer(server).then(() => enableAllToolsForServer(server.id));
 	}
 
 	function handleSubmit(event: SubmitEvent) {
