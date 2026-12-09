@@ -21,6 +21,10 @@ export interface DatabasePrompt {
 	/** Epoch ms of the last edit to the name, description or content. */
 	lastModified: number;
 	description?: string;
+	/** Other lines of its file's frontmatter, kept as written. */
+	frontmatter?: string;
+	/** Its file in the prompts folder, and the file's text when the two were last in step. */
+	file?: { name: string; text: string };
 }
 
 export interface DatabaseSession {

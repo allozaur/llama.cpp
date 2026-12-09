@@ -6,7 +6,7 @@ import ListPlusIcon from '@lucide/svelte/icons/list-plus';
 import MessageSquareIcon from '@lucide/svelte/icons/message-square';
 import ReplaceIcon from '@lucide/svelte/icons/replace';
 import VideoIcon from '@lucide/svelte/icons/video';
-import { AttachmentType, LibraryTab, PromptUse } from '#lib/enums/index.ts';
+import { AttachmentType, LibraryTab, PromptEditorView, PromptUse } from '#lib/enums/index.ts';
 import type { Component } from 'svelte';
 
 /** The Library's tabs, in order. */
@@ -97,3 +97,26 @@ export const LIBRARY_TEXT_PREVIEW_CHARS = 600;
 
 /** How far before the end of the grid the next page starts loading. */
 export const LIBRARY_LOAD_MORE_MARGIN = '600px';
+
+/** The folder library prompts are kept in as markdown files, on the machine llama-server runs on. */
+export const PROMPT_FILES_FOLDER = '~/.llama/prompts';
+
+/** The prompt files of the folder itself; a folder inside it is not read. */
+export const PROMPT_FILES_GLOB = '*.md';
+export const PROMPT_FILES_MAX_DEPTH = 1;
+
+/** How many prompt files a sync reads at most. */
+export const PROMPT_FILES_LIMIT = 500;
+
+/** What `file_glob_search` says of a folder that is not there yet, which has no files. */
+export const PROMPT_FILES_MISSING_FOLDER_ERROR = 'does not exist';
+
+export const PROMPT_FILES_SYNC_LABEL = `Synced with ${PROMPT_FILES_FOLDER}`;
+
+/** The views of the prompt dialog, in order. */
+export const PROMPT_EDITOR_VIEWS: { label: string; value: PromptEditorView }[] = [
+	{ label: 'Editor', value: PromptEditorView.FIELDS },
+	{ label: 'Markdown', value: PromptEditorView.MARKDOWN }
+];
+
+export const PROMPT_CONTENT_PLACEHOLDER = 'Review this change for...';
