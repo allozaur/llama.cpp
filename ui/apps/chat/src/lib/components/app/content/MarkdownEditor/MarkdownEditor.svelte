@@ -19,6 +19,7 @@
 		type MarkdownLivePreviewOptions,
 		markdownPlainText
 	} from './markdown-live-preview';
+	import { markdownSource } from './markdown-source';
 	import {
 		defaultKeymap,
 		history,
@@ -61,6 +62,8 @@
 		placeholder?: string;
 		/** What the rendered blocks depend on besides their text, see MarkdownLivePreviewOptions. */
 		renderKey?: string;
+		/** Without the preview, show the markdown as a code editor does: its syntax in colour. */
+		sourceHighlight?: boolean;
 		value: string;
 	}
 
@@ -74,6 +77,7 @@
 		onChange,
 		placeholder = '',
 		renderKey = '',
+		sourceHighlight = false,
 		value
 	}: Props = $props();
 
@@ -126,7 +130,9 @@
 	}
 
 	function previewExtension(): Extension {
-		if (!livePreview) return markdownPlainText(editingWidgets);
+		if (!livePreview) {
+			return [markdownPlainText(editingWidgets), sourceHighlight ? markdownSource() : []];
+		}
 
 		return [
 			syntaxHighlighting(rawMarkdownStyle),
@@ -261,7 +267,7 @@
 	);
 	// a new preview renders the blocks again when the render key is another one
 	whenChanged(
-		() => [editingWidgets, livePreview, renderKey],
+		() => [editingWidgets, livePreview, renderKey, sourceHighlight],
 		() => reconfigure(previewCompartment, previewExtension())
 	);
 
@@ -406,6 +412,19 @@
 		padding-bottom: 0.75rem;
 		border-bottom: 1px solid color-mix(in oklch, var(--line-default) 30%, transparent);
 		border-radius: 0 0 0.75rem 0.75rem;
+	}
+
+	/* Source view: a frontmatter reads as keys and values, whatever markdown makes of its lines */
+	div :global(.cm-md-frontmatter),
+	div :global(.cm-md-frontmatter span) {
+		color: var(--fg-muted) !important;
+		font-style: normal !important;
+		font-weight: 400 !important;
+	}
+
+	div :global(.cm-md-frontmatter .cm-md-frontmatter-key),
+	div :global(.cm-md-frontmatter .cm-md-frontmatter-key span) {
+		color: var(--fg-info) !important;
 	}
 
 	/* A link reference definition renders to nothing, so it stays raw and muted */
