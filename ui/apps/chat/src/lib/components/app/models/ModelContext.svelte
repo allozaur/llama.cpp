@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isLocalOption } from './ModelsManager/utils';
 	import { cn } from '@ggml-org/llama-ui/utils';
 	import { MODEL_ID } from '#lib/constants/index.ts';
 	import { HuggingFaceService } from '#lib/services/index.ts';
@@ -25,7 +26,7 @@
 	$effect(() => {
 		fetched = null;
 
-		if (reported || !isNearViewport) return;
+		if (reported || !isNearViewport || !isLocalOption(option)) return;
 
 		// a local GGUF carries its trained context in the model metadata
 		const repo = repoOf(option.model);

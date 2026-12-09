@@ -5,12 +5,17 @@
  * No reactive state; consumed by toolsStore.
  */
 
-import { API_TOOLS, HEADERS, HOME_TILDE, SEARCH } from '#lib/constants/index.ts';
+import { API_TOOLS, HEADERS, HOME_TILDE, LOCAL_BACKEND_ID, SEARCH } from '#lib/constants/index.ts';
 import { BuiltInTool, GlobSearchType, ToolResponseField } from '#lib/enums/index.ts';
 import type { GlobEntry, ServerToolInfo, ToolExecutionResult } from '#lib/types/index.ts';
 import { getJsonHeaders } from '#lib/utils/api-headers.ts';
-import { apiFetch, buildCaseInsensitiveGlob, joinPath, lastPathSegment } from '#lib/utils/index.ts';
-import { serverUrl } from '#lib/utils/server-config.ts';
+import {
+	apiFetch,
+	apiUrl,
+	buildCaseInsensitiveGlob,
+	joinPath,
+	lastPathSegment
+} from '#lib/utils/index.ts';
 import { parseSseJsonStream, type SseJsonEvent } from '#lib/utils/sse.ts';
 
 export class ToolsService {
@@ -35,6 +40,7 @@ export class ToolsService {
 			body: JSON.stringify({ params, tool: toolName }),
 			headers: toolHeaders(cwd, conversationId),
 			method: 'POST',
+			serverId: LOCAL_BACKEND_ID,
 			signal
 		});
 
@@ -74,6 +80,7 @@ export class ToolsService {
 			body: JSON.stringify({ params, tool: toolName }),
 			headers: Object.keys(headers).length > 0 ? headers : undefined,
 			method: 'POST',
+			serverId: LOCAL_BACKEND_ID,
 			signal
 		});
 	}
@@ -84,7 +91,8 @@ export class ToolsService {
 	 * @returns Array of tool definitions in OpenAI-compatible format
 	 */
 	static async list(): Promise<ServerToolInfo[]> {
-		return apiFetch<ServerToolInfo[]>(API_TOOLS.LIST);
+		// pinned to the local server: server tools do not exist on other servers
+		return apiFetch<ServerToolInfo[]>(API_TOOLS.LIST, { serverId: LOCAL_BACKEND_ID });
 	}
 
 	/**
@@ -138,8 +146,10 @@ export class ToolsService {
 		cwd?: string,
 		conversationId?: string
 	): AsyncGenerator<ToolStreamEvent> {
-		const headers = { ...getJsonHeaders(), ...toolHeaders(cwd, conversationId) };
-		const response = await fetch(serverUrl(API_TOOLS.EXECUTE), {
+		// pinned to the local server like the tool list and the non-streaming
+		// call: the tools offered to the model are the local server's
+		const headers = { ...getJsonHeaders(LOCAL_BACKEND_ID), ...toolHeaders(cwd, conversationId) };
+		const response = await fetch(apiUrl(API_TOOLS.EXECUTE, LOCAL_BACKEND_ID), {
 			body: JSON.stringify({ params, stream: true, tool: toolName }),
 			headers,
 			method: 'POST',

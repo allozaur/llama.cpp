@@ -49,7 +49,7 @@
 	});
 
 	// the rows read the store for favorites, hidden ids and the load status
-	modelsStore.models = [qwen, qwenQ8, llama, hiddenRepo];
+	modelsStore.activeModels = [qwen, qwenQ8, llama, hiddenRepo];
 	modelsStore.favoriteModelIds = new Set([llama.model]);
 	modelsStore.hiddenModelIds = new Set([hiddenRepo.id]);
 	modelsStore.routerModels = [

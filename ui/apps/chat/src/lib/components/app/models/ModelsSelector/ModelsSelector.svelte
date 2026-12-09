@@ -10,10 +10,12 @@
 		ModelsSelectorDropdown,
 		ModelsSelectorSheet
 	} from '#lib/components/app/index.ts';
+	import { DialogServerForm } from '#lib/components/app/servers/index.ts';
 	import {
 		CHAT_FORM_CONTROL_TEXT_CLASS,
 		CHAT_FORM_KEY_SURFACE_CLASS,
 		DROPDOWN_MENU_CONTENT_SEARCH_SELECTOR,
+		LOCAL_BACKEND_ID,
 		MODEL_ICON,
 		MODEL_TRIGGER_CLEAR_CLASS,
 		MODEL_TRIGGER_CONTENT_CLASS,
@@ -26,12 +28,15 @@
 	import {
 		deviceStore,
 		modelsStore,
+		serversModelsStore,
+		serversStore,
 		serverStore,
 		settingsStore,
 		uiStore,
 		voiceStore
 	} from '#lib/stores/index.ts';
 	import { isDefaultOrgModel, modelLoadFraction, pickQuickModels } from '#lib/utils/index.ts';
+	import { rawModelId } from '#lib/utils/model-option-id.ts';
 	import { untrack } from 'svelte';
 
 	interface Props {
@@ -91,7 +96,14 @@
 			(settingsStore.config[SETTINGS_KEYS.SHOW_MODEL_ORG_NAME] ?? false) &&
 			(!isMobile || settingsStore.config[SETTINGS_KEYS.SHOW_MODEL_ORG_NAME_ON_MOBILE] === true)
 	);
-	let isOffline = $derived(!!serverStore.error);
+	// the server this selector is pointed at, which is the one its colours report
+	let selectorError = $derived.by(() => {
+		const serverId = serversStore.active.id;
+
+		return serverId === LOCAL_BACKEND_ID
+			? Boolean(serverStore.error)
+			: serversModelsStore.get(serverId).error !== null;
+	});
 
 	// the button carries the model's name alone unless asked for more: quantization and draft
 	// badges as a pair, the list keeps them regardless
@@ -112,6 +124,7 @@
 	const PHONE_TAP_SLOP_PX = 10;
 
 	let highlightedId = $state<string | null>(null);
+	let showAddServer = $state(false);
 
 	const formModel = useChatFormModel();
 
@@ -221,6 +234,9 @@
 		for (const group of ms.groupedFilteredOptions.available) {
 			for (const item of group.items) order.push(item.option.id);
 		}
+		for (const server of ms.groupedFilteredOptions.servers ?? []) {
+			for (const item of server.items) order.push(item.option.id);
+		}
 
 		return order;
 	});
@@ -255,11 +271,20 @@
 			return;
 		}
 
-		const status = modelsStore.getModelStatus(modelId);
+		// an option id is server-qualified, the router lists the raw model id
+		const rawId = rawModelId(modelId);
+		const status = modelsStore.getModelStatus(rawId);
 
 		if (status === ServerModelStatus.LOADING) return;
 
-		await modelsStore.status.unload(modelId);
+		await modelsStore.status.unload(rawId);
+	}
+
+	function handleAddServer() {
+		isOpen = false;
+
+		// let the menu finish closing before the dialog takes focus
+		setTimeout(() => (showAddServer = true), 0);
 	}
 
 	function handleSearchKeyDown(event: KeyboardEvent) {
@@ -400,9 +425,11 @@
 		<ModelsSelectorDropdown
 			bind:open={isOpen}
 			currentModel={displayModel}
-			disabled={disabled || isOffline}
+			{disabled}
+			error={selectorError}
 			{highlightedId}
 			{ms}
+			onAddServer={handleAddServer}
 			onHighlight={(id) => (highlightedId = id)}
 			onModelKeyAction={(id, unload) => void handleModelKeyAction(id, unload)}
 			onSearchKeyDown={handleSearchKeyDown}
@@ -495,3 +522,8 @@
 		<ChatFormActionReasoning />
 	{/if}
 {/if}
+
+<DialogServerForm
+	bind:open={showAddServer}
+	onSaved={(server) => void ms.showServerModels(server.id)}
+/>

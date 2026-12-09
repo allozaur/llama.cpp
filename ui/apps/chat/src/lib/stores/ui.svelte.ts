@@ -147,8 +147,10 @@ class UiStore {
 	modelsSelectorCloseSignal = $state(0);
 	/** Open state of the onboarding dialog. */
 	onboardingOpen = $state(false);
-	settingsSectionRequest = $state<string | null>(null);
+	/** Open state of the Servers dialog, opened from the Models page. */
+	serversOpen = $state(false);
 
+	settingsSectionRequest = $state<string | null>(null);
 	/** Section ids in the order the user dragged them into, kept across reloads. */
 	sidebarSectionOrder = $state<string[]>(loadSidebarSectionOrder());
 	/** Expanded desktop sidebar width in px; null keeps the stylesheet default. */
@@ -336,6 +338,11 @@ class UiStore {
 		this.onboardingOpen = true;
 	}
 
+	/** Open the Servers dialog, where a server is added, paired or edited. */
+	openServers(): void {
+		this.serversOpen = true;
+	}
+
 	/** Asks for the settings dialog open on a section; the sidebar, which owns the dialog, takes it. */
 	openSettingsSection(slug: string): void {
 		this.settingsSectionRequest = slug;
@@ -377,6 +384,7 @@ class UiStore {
 		// with the hash router, the page's hash is its resolved URL
 		this.modelsReturnRoute = (page.url.hash as ResolvedPathname) || resolve(ROUTES.START);
 	}
+
 	/** Ask the composer to take focus, e.g. after a dialog closes onto the chat. */
 	requestComposerFocus(): void {
 		this.composerFocusRequested = true;

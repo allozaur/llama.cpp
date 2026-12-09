@@ -44,7 +44,7 @@ beforeAll(activateMcp);
 
 beforeEach(() => {
 	modelsStore.routerModels = [];
-	modelsStore.models = models;
+	modelsStore.activeModels = models;
 	modelsStore.favoriteModelIds = new Set();
 	settingsStore.config[SETTINGS_KEYS.GROUP_MODELS_BY_FAMILY] = false;
 	settingsStore.config[SETTINGS_KEYS.SHOW_MODELS_MANAGER] = false;

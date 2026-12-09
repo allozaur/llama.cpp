@@ -50,7 +50,7 @@ let previousConfig: typeof settingsStore.config;
 
 beforeEach(() => {
 	previousConfig = settingsStore.config;
-	modelsStore.models = [CHAT, OMNI, ASR];
+	modelsStore.activeModels = [CHAT, OMNI, ASR];
 	modelsStore.routerModels = [loadedEntry(CHAT.model), loadedEntry(ASR.model)];
 	serverStore.role = ServerRole.ROUTER;
 	// the confirmation's backdrop captures the pointer of a press on its content

@@ -37,7 +37,7 @@
 		contextLength?: number;
 		/** Min/max GGUF file size (main + draft) across quants; renders a range when set. */
 		sizeRange?: { min: number; max: number } | null;
-		/** Draft sidecars available for the model, badged with their own quant. */
+		/** Draft sidecars available for the model, badged as `+ [KIND] [QUANT]`. */
 		draftSidecars?: ModelSidecarBadge[];
 		/** Write each draft badge's quant into it, the way a row wearing drafts lists them. */
 		showDraftQuant?: boolean;
