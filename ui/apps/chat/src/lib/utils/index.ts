@@ -207,6 +207,8 @@ export { streamIdentity } from './stream-identity';
 
 // MCP server settings
 export { parseMcpServerSettings } from './mcp';
+export { mergeById } from './merge-by-id';
+export { mergeSessionMessages, mergeSessionRows } from './session-merge';
 
 // URI Template utilities
 export {
