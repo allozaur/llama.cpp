@@ -64,3 +64,9 @@ export const CORS_PROXY_ENDPOINT = '/cors-proxy';
 
 /** The URL MCP servers llama-server keeps in its mcp.json: `GET` lists, `POST` saves one, `DELETE ?name=` removes one */
 export const API_MCP_SERVERS = '/mcp/servers';
+
+/** The sessions llama-server keeps on disk (`--ui-storage`): `GET` lists `{ id: { rev, deleted? } }`, `/:id` reads, writes or deletes one */
+export const API_STORAGE_SESSIONS = '/storage/sessions';
+
+/** The sidebar's groups beside the sessions on disk: `GET` reads `{ rev, groups }`, `POST` writes them */
+export const API_STORAGE_GROUPS = '/storage/groups';
