@@ -73,3 +73,9 @@ export const NEW_TO_DEPRECATED_MAP: Record<string, string> = {
 	[FAVORITE_MODELS_LOCALSTORAGE_KEY]: DEPRECATED_FAVORITE_MODELS_LOCALSTORAGE_KEY,
 	[USER_OVERRIDES_LOCALSTORAGE_KEY]: DEPRECATED_USER_OVERRIDES_LOCALSTORAGE_KEY
 };
+
+/** The revision of each session, and of the groups, this browser last had in step with llama-server's copy on disk */
+export const SESSION_SYNC_REVISIONS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.sessionSyncRevisions`;
+
+/** How long the session sync gathers writes before it sends the changed sessions, ms */
+export const SESSION_SYNC_DEBOUNCE_MS = 1000;
