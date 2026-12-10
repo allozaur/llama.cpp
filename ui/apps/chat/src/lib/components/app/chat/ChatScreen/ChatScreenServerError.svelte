@@ -11,7 +11,7 @@
 {#if hasError || isLoadingModel}
 	<div
 		style:margin-bottom="{CHAT_FORM_PANEL_GAP_PX}px"
-		class="pointer-events-auto mx-auto max-w-3xl px-1"
+		class="pointer-events-auto mx-auto max-w-(--chat-column-width) px-1"
 	>
 		<Alert.Root variant={isLoadingModel ? 'default' : 'destructive'}>
 			{#if isLoadingModel}

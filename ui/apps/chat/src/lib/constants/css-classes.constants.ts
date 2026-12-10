@@ -85,7 +85,7 @@ export const MODEL_TRIGGER_CLEAR_CLASS = 'bg-transparent backdrop-blur-none';
 /** The icon of the form's add and send keys: 2px larger on a phone, where the keys are larger too. */
 /** A row of a card in the chat screen's side panel: an icon, then what it says. */
 /** A message in the chat's column, set apart from the one above it. */
-export const CHAT_MESSAGE_ROW_CLASS = 'mx-auto mt-8 w-full max-w-3xl';
+export const CHAT_MESSAGE_ROW_CLASS = 'mx-auto mt-8 w-full max-w-(--chat-column-width)';
 
 /**
  * The rows of such a card: they reach out into its padding, so their icons stand under its title.

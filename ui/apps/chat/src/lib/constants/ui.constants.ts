@@ -203,6 +203,12 @@ export const SIDEBAR_DEFAULT_WIDTH = '20rem';
 /** Bounds either of them can be dragged between. */
 export const SIDEBAR_MIN_WIDTH = '18rem';
 export const SIDEBAR_MAX_WIDTH = '32rem';
+/**
+ * The chat column (the messages and the chat form) is as wide as `--chat-column-width` in app.css
+ * until either of its edges is dragged: down to this, and up to the room between the sidebar and
+ * the side panel.
+ */
+export const CHAT_COLUMN_MIN_WIDTH = '32rem';
 /** Dragging the sidebar edge narrower than this snaps it to the pointer; letting go hides it. */
 export const SIDEBAR_COLLAPSE_WIDTH = '9rem';
 /** How far past its min or max width a drag can stretch the sidebar before it resists fully. */
