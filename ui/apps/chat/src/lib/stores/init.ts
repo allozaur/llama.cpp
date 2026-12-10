@@ -2,6 +2,7 @@
 import { conversationsStore } from './conversations/index.svelte';
 import { groupsStore } from './groups.svelte';
 import { permissionsStore } from './permissions.svelte';
+import { sessionSyncStore } from './session-sync.svelte';
 import { settingsStore } from './settings/index.svelte';
 import { tabsStore } from './tabs.svelte';
 import { toolsStore } from './tools.svelte';
@@ -50,6 +51,8 @@ export function initStores(): Promise<void> {
 		// prune persisted tabs against the conversations that still exist
 		void conversationsStore.initialize().then(() => {
 			tabsStore.init(conversationsStore.conversations.map((c) => c.id));
+			// with --ui-storage, the sessions on disk and the ones here come into step
+			void sessionSyncStore.start();
 		});
 	})();
 
