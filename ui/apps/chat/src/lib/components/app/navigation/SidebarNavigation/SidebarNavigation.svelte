@@ -82,6 +82,10 @@
 		isOnMobile && uiStore.isComposerExpanded && !uiStore.isSidebarExpanded
 	);
 	// the collapsed sidebar shows only its logo until it is peeked at, which fades the rest in
+	// the logo and search keys: a phone's glass key fill; on desktop the sidebar's own neutral
+	// surface, more muted than the hovered row's
+	const CORNER_KEY_FILL =
+		'matte-key max-md:bg-card! max-md:hover:bg-card! max-md:dark:bg-muted-foreground/15! max-md:dark:hover:bg-muted-foreground/15! md:bg-(--surface-muted)! md:hover:bg-(--surface-muted)!';
 	const isStripHidden = $derived(!uiStore.isSidebarExpanded && !isOnMobile && !isPeeking);
 	// once settled, the collapsed sidebar keeps its full width, floating over the page,
 	// so a peek only fades it in instead of resizing it
@@ -789,7 +793,7 @@
 								: 'Go to start'}
 						class="pointer-events-auto size-10 rounded-full! md:size-9 {isStripHidden
 							? 'bg-transparent! hover:bg-transparent!'
-							: 'matte-key bg-card! hover:bg-card! dark:bg-muted-foreground/15! dark:hover:bg-muted-foreground/15!'}"
+							: CORNER_KEY_FILL}"
 						href={uiStore.isSidebarExpanded && !isLogoToggle ? resolve(ROUTES.START) : undefined}
 						icon={isLogoToggle && logoHovered
 							? uiStore.isSidebarExpanded
@@ -808,16 +812,17 @@
 					/>
 				</div>
 
-				<!-- a phone reaches search from a round key across from the logo, in place of the
-				     Search row among the sidebar's actions -->
-				{#if isOnMobile}
+				<!-- search is a round key across from the logo, in place of a Search row among the
+				     sidebar's actions; it hides with the collapsed strip's content -->
+				{#if !isStripHidden}
 					<ActionIcon
 						ariaLabel="Search"
-						class="matte-key size-10 rounded-full! bg-card! hover:bg-card! dark:bg-muted-foreground/15! dark:hover:bg-muted-foreground/15!"
+						class="size-10 rounded-full! md:size-9 {CORNER_KEY_FILL}"
 						icon={Search}
-						iconSize="size-4.5"
+						iconSize="size-4.5 md:size-4"
 						onclick={() => handleSidebarAction(SidebarAction.SEARCH)}
 						size="lg"
+						tooltip={isOnMobile ? undefined : 'Search'}
 					/>
 				{/if}
 			</div>
