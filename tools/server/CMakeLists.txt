@@ -24,6 +24,7 @@ add_library(${TARGET} STATIC
     server-tools.cpp
     server-tools.h
     server-mcp.cpp
+    server-storage.cpp
     server-mcp.h
     server-schema.cpp
     server-schema.h
