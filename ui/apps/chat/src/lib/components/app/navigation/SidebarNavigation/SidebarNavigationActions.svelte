@@ -6,7 +6,7 @@
 		SIDEBAR_ACTIONS_ITEMS,
 		SIDEBAR_ROW_RADIUS_CLASS
 	} from '#lib/constants/index.ts';
-	import { SidebarAction } from '#lib/enums/index.ts';
+	import { SidebarAction, TitlebarLayout } from '#lib/enums/index.ts';
 	import { deviceStore, uiStore } from '#lib/stores/index.ts';
 	import type { DesktopIconStripItem } from '#lib/types/index.ts';
 	import { hapticTap } from '#lib/utils/index.ts';
@@ -25,18 +25,23 @@
 
 	let { class: className, items = SIDEBAR_ACTIONS_ITEMS, onAction, onNavigate }: Props = $props();
 
-	// the models manager stays desktop-only: a phone picks its models in the selector; a phone
-	// reaches search from the round key at the top of the sidebar, and a new chat and the settings
-	// from the keys pinned at its bottom instead. Models and Settings wait behind their settings
+	// search is the round key at the top of the sidebar, or a row here when the title bar holds the
+	// sidebar's toggle and the sidebar has no header for it. The models manager stays desktop-only: a
+	// phone picks its models in the selector, and reaches a new chat and the settings from the keys
+	// pinned at its bottom instead. Models and Settings wait behind their settings
 	const PHONE_HIDDEN_ACTIONS: SidebarAction[] = [
 		SidebarAction.MANAGE_MODELS,
 		SidebarAction.NEW_CHAT,
-		SidebarAction.SEARCH,
 		SidebarAction.SETTINGS
 	];
+	const hasSearchKey = $derived(
+		deviceStore.titlebarLayout !== TitlebarLayout.NATIVE_OVERLAY &&
+			deviceStore.titlebarLayout !== TitlebarLayout.CHROME_OVERLAY
+	);
 	const actions = $derived(
 		items.filter(
 			(item) =>
+				!(hasSearchKey && item.action === SidebarAction.SEARCH) &&
 				uiStore.isSidebarActionShown(item.action) &&
 				!(deviceStore.isMobile && item.action && PHONE_HIDDEN_ACTIONS.includes(item.action))
 		)
