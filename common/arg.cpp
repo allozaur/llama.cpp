@@ -963,8 +963,8 @@ static bool common_params_parse_ex(int argc, char ** argv, common_params_context
     }
 
     const bool mcp_enabled = !params.mcp_servers_config.empty() || !params.mcp_servers_json.empty();
-    if ((!params.server_tools.empty() || mcp_enabled || params.ui_mcp_proxy) && !params.cors_origins_explicit) {
-        LOG_WRN("server tools, MCP servers or MCP proxy are enabled, using localhost as default CORS origin (change via --cors-origins)\n");
+    if ((!params.server_tools.empty() || mcp_enabled || params.ui_mcp_proxy || params.ui_storage) && !params.cors_origins_explicit) {
+        LOG_WRN("server tools, MCP servers, MCP proxy or UI storage are enabled, using localhost as default CORS origin (change via --cors-origins)\n");
         params.cors_origins = "localhost";
     }
 
@@ -3438,6 +3438,22 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
             params.ui_mcp_proxy = value;
         }
     ).set_examples({LLAMA_EXAMPLE_SERVER}).set_env("LLAMA_ARG_UI_MCP_PROXY"));
+    add_opt(common_arg(
+        {"--ui-storage"},
+        {"--no-ui-storage"},
+        "experimental: keep Llama Chat's sessions on disk, synced with the IndexedDB of every browser that opens it; served only on a loopback address or behind an API key, with CORS limited to localhost by default (default: disabled)",
+        [](common_params & params, bool value) {
+            params.ui_storage = value;
+        }
+    ).set_examples({LLAMA_EXAMPLE_SERVER}).set_env("LLAMA_ARG_UI_STORAGE"));
+    add_opt(common_arg(
+        {"--ui-storage-dir"}, "PATH",
+        "directory for --ui-storage, implies it (default: ~/.llama, sessions in its sessions folder)",
+        [](common_params & params, const std::string & value) {
+            params.ui_storage     = true;
+            params.ui_storage_dir = value;
+        }
+    ).set_examples({LLAMA_EXAMPLE_SERVER}).set_env("LLAMA_ARG_UI_STORAGE_DIR"));
     add_opt(common_arg(
         {"--ui-mcp-proxy-allow-private-urls"},
         "allow the MCP CORS proxy to reach local or private addresses (e.g. MCP servers on localhost or LAN) - anyone who can reach the proxy can then reach your local network (default: disabled, only public addresses)\n"
