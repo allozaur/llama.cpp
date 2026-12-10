@@ -257,7 +257,7 @@
 		bind:value={message}
 		{above}
 		{agentControls}
-		class="mx-auto max-w-3xl {className}"
+		class="mx-auto max-w-(--chat-column-width) {className}"
 		{disabled}
 		expandable
 		{inert}

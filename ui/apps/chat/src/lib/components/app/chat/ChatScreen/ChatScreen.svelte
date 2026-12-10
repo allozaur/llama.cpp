@@ -1,5 +1,6 @@
 <script lang="ts">
 	import ChatScreenActionScrollDown from './ChatScreenActionScrollDown.svelte';
+	import ChatScreenColumnHandles from './ChatScreenColumnHandles.svelte';
 	import ChatScreenDialogsAndAlerts from './ChatScreenDialogsAndAlerts.svelte';
 	import ChatScreenGreeting from './ChatScreenGreeting.svelte';
 	import ChatScreenMobileHeader from './ChatScreenMobileHeader.svelte';
@@ -41,6 +42,7 @@
 	import { createStickToBottom } from '#lib/hooks/use-stick-to-bottom.svelte.ts';
 	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import {
+		chatColumnStore,
 		chatStore,
 		conversationsStore,
 		deviceStore,
@@ -445,10 +447,13 @@
 	<ServerLoadingSplash />
 {:else}
 	<div
+		style:--chat-column-width={chatColumnStore.width === null
+			? undefined
+			: `${chatColumnStore.width}px`}
 		style:--chat-form-bottom-position={chatFormBottomPosition}
 		style:--chat-form-side-inset={chatFormSideInset}
 		class={[
-			'chat-screen flex grow flex-col min-h-[calc(100dvh-1rem)] md:min-h-[calc(100dvh-var(--chat-tabs-offset,0px))] px-4 md:py-0 pt-(--page-top) pb-48',
+			'chat-screen relative flex grow flex-col min-h-[calc(100dvh-1rem)] md:min-h-[calc(100dvh-var(--chat-tabs-offset,0px))] px-4 md:py-0 pt-(--page-top) pb-48',
 			// a chat's form row reaches the window's bottom (it pads itself, see ChatForm). By where
 			// the form is drawn, not by the route: that changes while the form is still in view
 			isFormCentered ? 'md:pb-4' : 'md:pb-0',
@@ -462,6 +467,10 @@
 		ondrop={dragAndDrop.dragHandlers.drop}
 		role="main"
 	>
+		{#if !deviceStore.isMobile}
+			<ChatScreenColumnHandles />
+		{/if}
+
 		<!-- a phone pins the gauge to the top right, across from the menu toggle: it opens the
 		     session drawer, so an agent session has it before there is any context to read. Like the
 		     toggle, it steps aside while the expanded chat form covers the screen -->

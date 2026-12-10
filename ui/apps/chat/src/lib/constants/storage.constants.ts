@@ -51,6 +51,8 @@ export const SIDEBAR_WIDTH_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.sidebarWidth`
 /** The panels the user docked in the chat screen's side panel. */
 export const CHAT_SIDE_PANEL_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.chatSidePanel`;
 export const CHAT_SIDE_PANEL_WIDTH_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.chatSidePanelWidth`;
+/** The width the user dragged the chat column to. */
+export const CHAT_COLUMN_WIDTH_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.chatColumnWidth`;
 /** The side panel's cards of each session, by its id. */
 export const CHAT_SIDE_PANEL_LAYOUTS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.chatSidePanelLayouts`;
 /** The sessions whose side panel is closed, its cards kept for when it opens again. */
