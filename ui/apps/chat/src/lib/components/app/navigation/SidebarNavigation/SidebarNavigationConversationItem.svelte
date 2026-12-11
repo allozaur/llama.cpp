@@ -1,17 +1,20 @@
 <script lang="ts">
 	import { Checkbox } from '@ggml-org/llama-ui/ui/checkbox';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
+	import { isHeadingToBox, isInBox, type Point } from '@ggml-org/llama-ui/utils';
 	import { Folder, GitBranch, Loader2, MoreHorizontal, Square } from '@lucide/svelte';
 	import {
 		ContextMenuActions,
 		ConversationActions,
-		DropdownMenuActions
+		DropdownMenuActions,
+		SidebarNavigationSessionPreview
 	} from '#lib/components/app/index.ts';
 	import { TruncatedText } from '#lib/components/app/index.ts';
 	import {
 		FORK_TREE_DEPTH_PADDING,
 		ICON_CLASS_DEFAULT,
 		ROW_PRESS_SINK_MS,
+		SESSION_PREVIEW_OPEN_DELAY_MS,
 		SESSION_UNAVAILABLE_MESSAGES_OPACITY,
 		SIDEBAR_ROW_INSET_CLASS,
 		SIDEBAR_ROW_RADIUS_CLASS,
@@ -72,6 +75,13 @@
 	let dropdownOpen = $state(false);
 	let contextMenuOpen = $state(false);
 	let rowElement = $state<HTMLButtonElement | null>(null);
+	let isPreviewOpen = $state(false);
+	let previewElement = $state<HTMLElement | null>(null);
+	let previewTimer: ReturnType<typeof setTimeout> | undefined;
+	// set while the pointer is off the row but the miniature stays open for it
+	let stopPreviewGrace: (() => void) | undefined;
+	// where the pointer last was on the row: the apex of the safe triangle once it leaves
+	let lastRowPoint: Point | null = null;
 
 	// a phone has no three-dot trigger and no mouse to drag with: holding the row lifts it, so
 	// moving on drags the chat into another section, and letting go opens its menu, anchored to
@@ -96,6 +106,20 @@
 	let hasDetails = $derived(Boolean(summary) || Boolean(folder));
 	let isLoading = $derived(chatStore.getAllLoadingChats().includes(conversation.id));
 	let isLanding = $derived(sidebarDragStore.landingConvId === conversation.id);
+	// the miniature is for a pointer resting on the row, out of the way of its menus and drags
+	let canPreview = $derived(
+		!deviceStore.isMobile &&
+			!isSelectionMode &&
+			!contextMenuOpen &&
+			!dropdownOpen &&
+			sidebarDragStore.convId === null
+	);
+
+	$effect(() => {
+		if (!canPreview) closePreview();
+	});
+
+	$effect(() => closePreview);
 
 	// the row's own controls (the fork link, stop, its menu) keep their press
 	function handlePointerDown(event: PointerEvent) {
@@ -141,7 +165,58 @@
 		}
 	}
 
-	function handleMouseLeave() {
+	function closePreview() {
+		clearTimeout(previewTimer);
+		previewTimer = undefined;
+		stopPreviewGrace?.();
+		isPreviewOpen = false;
+	}
+
+	/**
+	 * Keeps the miniature open while the pointer crosses the gap to it (the safe triangle from
+	 * where it left the row to the card's near edge) and while it rests on the card or the row.
+	 */
+	function holdPreviewOpen(apex: Point, leftAt: Point) {
+		stopPreviewGrace?.();
+
+		let isOnCard = false;
+
+		const follow = (point: Point) => {
+			const card = previewElement?.getBoundingClientRect();
+			const row = rowElement?.getBoundingClientRect();
+
+			if (row && isInBox(point, row)) return;
+
+			if (card && isInBox(point, card)) {
+				isOnCard = true;
+
+				return;
+			}
+
+			if (!isOnCard && card && isHeadingToBox(point, apex, card)) return;
+
+			closePreview();
+		};
+		const handleMove = (event: PointerEvent) => follow({ x: event.clientX, y: event.clientY });
+
+		document.addEventListener('pointermove', handleMove);
+		stopPreviewGrace = () => {
+			document.removeEventListener('pointermove', handleMove);
+			stopPreviewGrace = undefined;
+		};
+		// a fast pointer leaves the row far from its edge: judge where it already is
+		follow(leftAt);
+	}
+
+	function handleMouseLeave(event?: MouseEvent) {
+		if (event && isPreviewOpen && previewElement) {
+			const leftAt = { x: event.clientX, y: event.clientY };
+
+			holdPreviewOpen(lastRowPoint ?? leftAt, leftAt);
+		} else {
+			closePreview();
+		}
+
 		if (!dropdownOpen) {
 			renderActionsDropdown = false;
 		}
@@ -151,6 +226,14 @@
 		if (isSelectionMode) return;
 
 		renderActionsDropdown = true;
+		stopPreviewGrace?.();
+
+		if (canPreview && !isPreviewOpen && previewTimer === undefined) {
+			previewTimer = setTimeout(() => {
+				previewTimer = undefined;
+				isPreviewOpen = canPreview;
+			}, SESSION_PREVIEW_OPEN_DELAY_MS);
+		}
 	}
 
 	function handleSelect(event: MouseEvent) {
@@ -261,11 +344,15 @@
 			onmouseover={handleMouseOver}
 			onpointercancel={longPress.handlePointerEnd}
 			onpointerdown={(e) => {
+				closePreview();
 				// a mouse drags the row, a finger holds it first (to drag it, or for its menu)
 				handlePointerDown(e);
 				longPress.handlePointerDown(e);
 			}}
-			onpointermove={longPress.handlePointerMove}
+			onpointermove={(e) => {
+				lastRowPoint = { x: e.clientX, y: e.clientY };
+				longPress.handlePointerMove(e);
+			}}
 			onpointerup={longPress.handlePointerEnd}
 		>
 			<div
@@ -384,6 +471,13 @@
 			</div>
 		</button>
 	</ContextMenuActions>
+
+	<SidebarNavigationSessionPreview
+		bind:contentRef={previewElement}
+		anchor={rowElement}
+		convId={conversation.id}
+		open={isPreviewOpen}
+	/>
 {/snippet}
 
 <style>
