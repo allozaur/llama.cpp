@@ -1,9 +1,9 @@
 /**
- * DatabaseService - IndexedDB persistence for sessions, messages and groups
+ * DatabaseService - IndexedDB persistence for sessions, messages, groups and prompts
  *
- * Thin Dexie layer over the sessions/messages/groups tables: CRUD, tree
+ * Thin Dexie layer over the sessions/messages/groups/prompts tables: CRUD, tree
  * navigation (descendants, reparenting) and cascading deletes. No reactive
- * state; consumed by conversationsStore, groupsStore and the chat flows.
+ * state; consumed by conversationsStore, groupsStore, promptsStore and the chat flows.
  */
 
 import {
@@ -11,11 +11,16 @@ import {
 	IDXDB_STORES_V1,
 	IDXDB_TABLES,
 	IDXDB_VERSION,
+	IDXDB_VERSION_GROUPS,
 	STORAGE_APP_NAME
 } from '#lib/constants/index.ts';
 import { MessageRole } from '#lib/enums/index.ts';
-import type { McpServerOverride } from '#lib/types/database.js';
-import type { DatabaseSession, ExportedSession } from '#lib/types/database.js';
+import type {
+	DatabasePrompt,
+	DatabaseSession,
+	ExportedSession,
+	McpServerOverride
+} from '#lib/types/database.js';
 import type { Group } from '#lib/types/groups.js';
 import { filterByLeafNodeId, findDescendantMessages, uuid } from '#lib/utils/index.ts';
 import Dexie, {
@@ -166,6 +171,7 @@ const SESSION_CHANGES: Middleware<DBCore> = {
 export class LlamaUiDatabase extends Dexie {
 	[IDXDB_TABLES.groups]!: EntityTable<Group, 'id'>;
 	[IDXDB_TABLES.messages]!: EntityTable<DatabaseMessage, string>;
+	[IDXDB_TABLES.prompts]!: EntityTable<DatabasePrompt, 'id'>;
 	[IDXDB_TABLES.sessions]!: EntityTable<DatabaseSession, 'id'>;
 
 	/** @param name - Database name; the app's own, unless a test opens a copy */
@@ -173,7 +179,7 @@ export class LlamaUiDatabase extends Dexie {
 		super(name);
 
 		this.version(1).stores(IDXDB_STORES_V1);
-		this.version(IDXDB_VERSION).stores({
+		this.version(IDXDB_VERSION_GROUPS).stores({
 			[IDXDB_TABLES.groups]: IDXDB_STORE_SCHEMAS.groups
 		});
 
@@ -188,6 +194,9 @@ export class LlamaUiDatabase extends Dexie {
 			'title' in changes ? { name: changes.title ?? '' } : undefined
 		);
 		this.use(SESSION_QUERY_TITLES);
+		this.version(IDXDB_VERSION).stores({
+			[IDXDB_TABLES.prompts]: IDXDB_STORE_SCHEMAS.prompts
+		});
 	}
 }
 
@@ -432,6 +441,17 @@ export class DatabaseService {
 	}
 
 	/**
+	 * Creates a prompt in the library.
+	 *
+	 * @returns The created prompt
+	 */
+	static async createPrompt(prompt: DatabasePrompt): Promise<DatabasePrompt> {
+		await db[IDXDB_TABLES.prompts].add(prompt);
+
+		return prompt;
+	}
+
+	/**
 	 * Creates a root message for a new conversation.
 	 * Root messages are not displayed but serve as the tree root for branching.
 	 *
@@ -486,13 +506,15 @@ export class DatabaseService {
 	 * @param convId - Conversation ID
 	 * @param systemPrompt - The system prompt content (must be non-empty)
 	 * @param parentId - Parent message ID (typically the root message)
+	 * @param extra - Extras of the message, e.g. the prompt it is made from
 	 * @returns The created system message
 	 * @throws Error if systemPrompt is empty or the parent message does not exist
 	 */
 	static async createSystemMessage(
 		convId: string,
 		systemPrompt: string,
-		parentId: string
+		parentId: string,
+		extra?: DatabaseMessageExtra[]
 	): Promise<DatabaseMessage> {
 		const trimmedPrompt = systemPrompt.trim();
 
@@ -511,6 +533,7 @@ export class DatabaseService {
 				children: [],
 				content: trimmedPrompt,
 				convId,
+				extra,
 				id: uuid(),
 				parent: parentId,
 				role: MessageRole.SYSTEM,
@@ -623,6 +646,15 @@ export class DatabaseService {
 			await db[IDXDB_TABLES.sessions].delete(id);
 			await db[IDXDB_TABLES.messages].where('convId').equals(id).delete();
 		});
+	}
+
+	/**
+	 * Deletes a prompt from the library. Messages made from it keep their content.
+	 *
+	 * @param id - Prompt ID
+	 */
+	static async deletePrompt(id: string): Promise<void> {
+		await db[IDXDB_TABLES.prompts].delete(id);
 	}
 
 	/**
@@ -749,6 +781,15 @@ export class DatabaseService {
 	 */
 	static async getMessagesSince(timestamp: number): Promise<DatabaseMessage[]> {
 		return await db[IDXDB_TABLES.messages].where('timestamp').aboveOrEqual(timestamp).toArray();
+	}
+
+	/**
+	 * Gets all prompts in the library, most recently edited first.
+	 *
+	 * @returns Array of prompts
+	 */
+	static async getAllPrompts(): Promise<DatabasePrompt[]> {
+		return await db[IDXDB_TABLES.prompts].orderBy('lastModified').reverse().toArray();
 	}
 
 	/**
@@ -881,6 +922,7 @@ export class DatabaseService {
 			fn({
 				groups: db[IDXDB_TABLES.groups],
 				messages: db[IDXDB_TABLES.messages],
+				prompts: db[IDXDB_TABLES.prompts],
 				sessions: db[IDXDB_TABLES.sessions]
 			})
 		);
@@ -982,6 +1024,19 @@ export class DatabaseService {
 		updates: Partial<Omit<DatabaseSession, 'id'>>
 	): Promise<void> {
 		await db[IDXDB_TABLES.sessions].update(id, updates);
+	}
+
+	/**
+	 * Updates a prompt in the library.
+	 *
+	 * @param id - Prompt ID
+	 * @param updates - Partial updates to apply
+	 */
+	static async updatePrompt(
+		id: string,
+		updates: Partial<Omit<DatabasePrompt, 'id'>>
+	): Promise<void> {
+		await db[IDXDB_TABLES.prompts].update(id, updates);
 	}
 
 	/**

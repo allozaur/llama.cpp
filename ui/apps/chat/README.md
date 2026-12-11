@@ -94,7 +94,7 @@ The app imports the library as `@ggml-org/llama-ui/ui/<name>` and compiles its s
 
 | Layer          | Lives in                  | What it holds                                                                                             |
 | -------------- | ------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Routes         | `src/routes`              | `/`, `/chat/[id]`, `/models`, `/mcp-servers`, `/settings`, `/search`                                      |
+| Routes         | `src/routes`              | `/`, `/chat/[id]`, `/library`, `/models`, `/mcp-servers`, `/settings`, `/search`                          |
 | App components | `src/lib/components/app`  | Chat, navigation, models, settings and dialogs, grouped by area                                           |
 | UI components  | `ui/lib/ui`               | shadcn-svelte on bits-ui, from Llama UI                                                                   |
 | Voice          | `ui/lib/voice`            | Microphone capture, transcription and dictation, from Llama Voice (`@ggml-org/llama-voice`)               |
@@ -158,7 +158,9 @@ sequenceDiagram
 
 ### Extensions (`src/lib/extensions/`)
 
-An extension is a feature the app is composed with. The registry (`registry.svelte.ts`) activates the built-in extensions (`builtin.ts`) at startup, all of them on by default, and holds what they add to each extension point (`points/`): tools, flow hooks, settings actions, slash commands, pickers, pending attachments, and message and attachment renderers. Contributions come in the order `builtin.ts` lists the extensions.
+An extension is a feature the app is composed with. The registry (`registry.svelte.ts`) activates the built-in extensions (`builtin.ts`) at startup, all of them on by default, and holds what they add to each extension point (`points/`): tools, flow hooks, settings actions, slash commands, pickers, pending attachments, message and attachment renderers, and sources of prompts. Contributions come in the order `builtin.ts` lists the extensions.
+
+A prompt is one kind of item whatever it comes from. The library (`promptsStore`, the Library page) is the app's own source of prompts, and an extension adds another through `promptSources`: MCP lists the prompts of its servers. `/prompt` and the System message list in the chat form's + menu show the prompts of every source together, each with where it comes from, and either sends a prompt with a message or makes it the chat's system message.
 
 The core never imports an extension's own code; an extension may import the core. ESLint enforces this: a file outside `src/lib/extensions/<id>/` cannot import from that folder.
 
@@ -172,7 +174,7 @@ MCP is the built-in extension that adds to every point. Its protocol client is t
 | `stores/` (`mcpStore`)   | MCP host role: multi-server lifecycle, tool routing, server icons; composes `health`, `resources`    |
 | `client.ts`              | The MCP client (`@ggml-org/llama-mcp`) set up for llama-server: CORS proxy, API key, base path       |
 | `oauth/flow.svelte.ts`   | Signing in from a server card: the popup, the callback, sign-out, and its state as runes             |
-| `components/`            | Server cards and forms, resource browser, dialogs, the prompt picker and the chat renderers          |
+| `components/`            | Server cards and forms, resource browser, dialogs, a prompt's arguments form, the chat renderers     |
 | `types.ts`, `enums.ts`   | The extension's own types and enums: health checks, resources as the UI holds them, prompts          |
 | `constants/`, `utils.ts` | Transport labels, recommended servers, resource display, server labels and log levels                |
 

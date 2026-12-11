@@ -30,15 +30,20 @@
 
 	let { class: className, items = SIDEBAR_ACTIONS_ITEMS, onAction, onNavigate }: Props = $props();
 
-	// the models manager stays desktop-only: a phone picks its models in the selector; a phone
-	// reaches search from the round key at the top of the sidebar instead. Models and Settings wait
-	// behind their settings
+	// search is the round key at the top of the sidebar. The models manager stays desktop-only: a
+	// phone picks its models in the selector, and reaches a new chat and the settings from the keys
+	// pinned at its bottom instead. Models and Settings wait behind their settings
+	const PHONE_HIDDEN_ACTIONS: SidebarAction[] = [
+		SidebarAction.MANAGE_MODELS,
+		SidebarAction.NEW_CHAT,
+		SidebarAction.SETTINGS
+	];
 	const actions = $derived(
 		items.filter(
 			(item) =>
+				item.action !== SidebarAction.SEARCH &&
 				uiStore.isSidebarActionShown(item.action) &&
-				(!deviceStore.isMobile ||
-					(item.action !== SidebarAction.MANAGE_MODELS && item.action !== SidebarAction.SEARCH))
+				!(deviceStore.isMobile && item.action && PHONE_HIDDEN_ACTIONS.includes(item.action))
 		)
 	);
 	let initialized = $state(false);

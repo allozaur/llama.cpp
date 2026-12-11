@@ -86,18 +86,21 @@ export type {
 export type {
 	McpServerOverride,
 	DatabaseSession,
+	DatabasePrompt,
 	DatabaseMessageExtraAudioFile,
 	DatabaseMessageExtraVideoFile,
 	DatabaseMessageExtraImageFile,
 	DatabaseMessageExtraLegacyContext,
 	DatabaseMessageExtraMcpPrompt,
+	DatabaseMessageExtraPrompt,
 	DatabaseMessageExtraMcpResource,
 	DatabaseMessageExtraPdfFile,
 	DatabaseMessageExtraTextFile,
 	DatabaseMessageExtra,
 	DatabaseMessage,
 	ExportedSession,
-	ExportedSessions
+	ExportedSessions,
+	PromptLink
 } from './database';
 
 // Model types
