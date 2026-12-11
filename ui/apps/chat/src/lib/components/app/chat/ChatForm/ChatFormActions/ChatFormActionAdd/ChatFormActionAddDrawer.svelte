@@ -22,13 +22,15 @@
 		PROMPT_ICON,
 		PROMPT_SKELETON_ROWS,
 		PROMPT_USE_OPTIONS,
-		SHEET_SHORT_HEIGHT_CLASS
+		SHEET_SHORT_HEIGHT_CLASS,
+		SKILL_ICON
 	} from '#lib/constants/index.ts';
 	import { getChatFormActionsContext } from '#lib/contexts/index.ts';
 	import { AddSheetPage, AttachmentAction, SettingsSheetPage } from '#lib/enums/index.ts';
 	import { useAttachmentMenu } from '#lib/hooks/use-attachment-menu.svelte.ts';
 	import { type PromptItem, usePromptList } from '#lib/hooks/use-prompt-list.svelte.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
+	import { SkillToolsService } from '#lib/services/skill-tools.service.ts';
 	import { chatStore, promptsStore, toolsStore } from '#lib/stores/index.ts';
 	import { getToolDisplay } from '#lib/utils/index.ts';
 	import { page as appPage } from '$app/state';
@@ -44,13 +46,14 @@
 	const chatFormActions = getChatFormActionsContext();
 
 	/**
-	 * The sheet's pages: the root menu, the prompts and what a picked one is used for, the
+	 * The sheet's pages: the root menu, the prompts and what a picked one is used for, the skills, the
 	 * tools settings (their own pages, a level down each) and the working directory picker.
 	 */
 	type Page =
 		| { id: AddSheetPage.PROMPT_USE; item: PromptItem }
 		| { id: AddSheetPage.PROMPTS }
 		| { id: AddSheetPage.ROOT }
+		| { id: AddSheetPage.SKILLS }
 		| { id: AddSheetPage.TOOLS; view: SettingsToolsView }
 		| { id: AddSheetPage.WORKING_DIRECTORY };
 
@@ -92,6 +95,10 @@
 	const promptUses = $derived(
 		PROMPT_USE_OPTIONS.filter((option) => !option.needsSystemMessage || chatStore.systemPrompt)
 	);
+
+	// the Skills page's list, every source's, read each time the page opens
+	let skillListings = $state.raw<Awaited<ReturnType<typeof SkillToolsService.listings>>>([]);
+	let isLoadingSkills = $state(false);
 	const toolsPanel = useToolsPanel();
 	const computerGroup = $derived(toolsPanel.computerGroup);
 	const computerOn = $derived(!!computerGroup && toolsPanel.isGroupChecked(computerGroup));
@@ -102,6 +109,8 @@
 		if (page.id === AddSheetPage.PROMPTS) return ATTACHMENT_MENU_TEXT.PROMPT;
 
 		if (page.id === AddSheetPage.PROMPT_USE) return page.item.entry.title;
+
+		if (page.id === AddSheetPage.SKILLS) return ATTACHMENT_MENU_TEXT.SKILLS;
 
 		if (page.id === AddSheetPage.WORKING_DIRECTORY) return ATTACHMENT_MENU_TEXT.WORKING_DIRECTORY;
 
@@ -118,6 +127,7 @@
 	function push(next: Page) {
 		// opening a page is the need for what it lists
 		if (next.id === AddSheetPage.PROMPTS) void prompts.load();
+		else if (next.id === AddSheetPage.SKILLS) void loadSkills();
 		else if (next.id !== AddSheetPage.PROMPT_USE) toolsPanel.handleOpen();
 
 		pages.push(next);
@@ -141,6 +151,12 @@
 		}
 
 		return ATTACHMENT_MENU_TEXT.TOOLS;
+	}
+
+	async function loadSkills() {
+		isLoadingSkills = true;
+		skillListings = await SkillToolsService.listings();
+		isLoadingSkills = false;
 	}
 
 	function openWorkingDirectory() {
@@ -203,6 +219,8 @@
 					{@render promptsPage()}
 				{:else if page.id === AddSheetPage.PROMPT_USE}
 					{@render promptUsePage(page.item)}
+				{:else if page.id === AddSheetPage.SKILLS}
+					{@render skillsPage()}
 				{:else if page.id === AddSheetPage.TOOLS}
 					<!-- the tools settings, as the settings sheet draws them: each page a level down -->
 					<SettingsSheetTools
@@ -256,6 +274,15 @@
 			<span class="flex-1">{ATTACHMENT_MENU_TEXT.PROMPT}</span>
 		</InsetListRow>
 	</InsetList>
+
+	<!-- what `/skill` and the desktop's Use skill offer, while a source offers skills -->
+	{#if chatFormActions.onSkillSelect}
+		<InsetList>
+			<InsetListRow chevron icon={SKILL_ICON} onclick={() => push({ id: AddSheetPage.SKILLS })}>
+				<span class="flex-1">{ATTACHMENT_MENU_TEXT.USE_SKILL}</span>
+			</InsetListRow>
+		</InsetList>
+	{/if}
 
 	<!-- the folder the Computer works in while it is on: a phone has no folder chip under the
 	     composer. The Computer itself is on with `--agent`, and switched off in Tools -->
@@ -362,4 +389,36 @@
 			</InsetListRow>
 		{/each}
 	</InsetList>
+{/snippet}
+
+{#snippet skillsPage()}
+	{#if !isLoadingSkills && skillListings.every((listing) => listing.skills.length === 0)}
+		<p class="px-3 py-2 text-body-sm text-muted-foreground">{ATTACHMENT_MENU_TEXT.NO_SKILLS}</p>
+	{/if}
+
+	{#each skillListings as listing (listing.source.id)}
+		{#if listing.skills.length > 0}
+			<InsetList>
+				{#each listing.skills as { entry, source } (entry.id)}
+					<InsetListRow
+						bodyClass="flex-col items-start gap-0.5 py-2.5"
+						onclick={() => {
+							drawerOpen = false;
+							chatFormActions.onSkillSelect?.(source, entry);
+						}}
+					>
+						<ChatFormPickerPromptOrigin {entry} {source} />
+
+						<span class="line-clamp-1 text-left">{entry.name}</span>
+
+						{#if entry.description}
+							<span class="line-clamp-2 text-left text-body-sm text-muted-foreground">
+								{entry.description}
+							</span>
+						{/if}
+					</InsetListRow>
+				{/each}
+			</InsetList>
+		{/if}
+	{/each}
 {/snippet}

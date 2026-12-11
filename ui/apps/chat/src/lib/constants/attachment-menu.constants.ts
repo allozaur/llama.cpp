@@ -82,11 +82,14 @@ export const ATTACHMENT_MENU_TEXT = {
 	MANAGE_MCP_SERVERS: 'Manage MCP Servers',
 	MANAGE_TOOLS: 'Manage tools',
 	MCP_SERVERS: 'MCP Servers',
+	NO_SKILLS: 'No skills available',
 	NO_TOOLS: 'No tools available',
 	NONE: 'None',
 	PROMPT: 'Prompt',
+	SKILLS: 'Skills',
 	TOOLS: 'Tools',
 	TOOLS_FAILED: 'Failed to load tools',
+	USE_SKILL: 'Use skill',
 	WORKING_DIRECTORY: 'Working directory'
 } as const;
 

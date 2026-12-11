@@ -120,6 +120,7 @@ export {
 	SearchChatsMessageSelection,
 	SearchChatsOrder,
 	ServerToolType,
+	SkillToolArgument,
 	ToolEnvironment,
 	ToolSource,
 	ToolPermissionDecision,
