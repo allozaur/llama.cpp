@@ -106,7 +106,9 @@ describe('search_chats service', () => {
 
 	it('reads through a transaction that refuses writes', async () => {
 		await expect(
-			DatabaseService.readOnly(({ messages }) => messages.delete('paris-m0'))
+			DatabaseService.readOnly(async ({ messages }) => {
+				(messages as unknown as IDBObjectStore).delete('paris-m0');
+			})
 		).rejects.toThrow();
 		expect(await DatabaseService.getConversationMessages('paris')).toHaveLength(4);
 	});

@@ -47,11 +47,13 @@ export class ConversationSearchService {
 			for (const conversation of conversations) {
 				if (found.length >= limit || !isCurrent()) break;
 
-				const message = await messages
-					.where('convId')
-					.equals(conversation.id)
-					.filter((row) => findMessageMatch(row, needle) !== null)
-					.first();
+				let cursor = await messages.index('convId').openCursor(conversation.id);
+
+				while (cursor && findMessageMatch(cursor.value, needle) === null) {
+					cursor = await cursor.continue();
+				}
+
+				const message = cursor?.value;
 				// only the one message that matched is read twice
 				const match = message && findMessageMatch(message, needle);
 
