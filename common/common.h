@@ -709,6 +709,8 @@ struct common_params {
     bool ui = true;
     bool ui_mcp_proxy = false;
     bool ui_mcp_proxy_allow_private_urls = false; // allow the MCP CORS proxy to reach local or private addresses
+    bool ui_storage = false;    // keep Llama Chat's sessions on disk, synced with each browser
+    std::string ui_storage_dir; // empty: fs_get_llama_directory(), ~/.llama
     std::string ui_config_json;
 
     // "advanced" endpoints are disabled by default for better security
@@ -968,6 +970,7 @@ inline bool common_create_directories(const std::filesystem::path & path, std::e
 std::filesystem::path fs_get_cache_directory();
 std::filesystem::path fs_get_cache_file(const std::string & filename);
 std::filesystem::path fs_get_config_directory();
+std::filesystem::path fs_get_llama_directory(); // ~/.llama, the user's own data, such as Llama Chat's sessions
 
 void fs_write_atomic(const std::filesystem::path & path, const std::string & data);
 

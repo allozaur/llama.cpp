@@ -4,6 +4,7 @@
 #include "server-models.h"
 #include "server-service.h"
 #include "server-cors-proxy.h"
+#include "server-storage.h"
 #include "server-stream.h"
 #include "server-tools.h"
 
@@ -265,6 +266,7 @@ static bool server_setup_features(
         const common_params & params,
         server_mcp & mcp_mgr,
         server_tools & tools,
+        server_storage & storage,
         server_role_type role_type) {
     // return 403 for disabled features
     server_http_context::handler_t res_403 = [](const server_http_req &) {
@@ -324,6 +326,31 @@ static bool server_setup_features(
     ctx_http.get ("/mcp/servers", ex_wrapper(mcp_mgr.url_servers.handle_get));
     ctx_http.post("/mcp/servers", ex_wrapper(mcp_mgr.url_servers.handle_post));
     ctx_http.del ("/mcp/servers", ex_wrapper(mcp_mgr.url_servers.handle_delete));
+
+    // Llama Chat's sessions on disk, the record each browser's IndexedDB syncs with
+    bool storage_enabled = false;
+    try {
+        storage_enabled = storage.setup(params);
+    } catch (const std::exception & e) {
+        SRV_ERR("UI storage setup failed: %s\n", e.what());
+        return false;
+    }
+    if (storage_enabled) {
+        ctx_http.get ("/storage/sessions",     ex_wrapper(storage.handle_list));
+        ctx_http.get ("/storage/sessions/:id", ex_wrapper(storage.handle_get));
+        ctx_http.post("/storage/sessions/:id", ex_wrapper(storage.handle_put));
+        ctx_http.del ("/storage/sessions/:id", ex_wrapper(storage.handle_delete));
+        ctx_http.get ("/storage/groups",       ex_wrapper(storage.handle_get_groups));
+        ctx_http.post("/storage/groups",       ex_wrapper(storage.handle_put_groups));
+        warn_names.push_back("UI storage (experimental)");
+    } else {
+        ctx_http.get ("/storage/sessions",     ex_wrapper(res_403));
+        ctx_http.get ("/storage/sessions/:id", ex_wrapper(res_403));
+        ctx_http.post("/storage/sessions/:id", ex_wrapper(res_403));
+        ctx_http.del ("/storage/sessions/:id", ex_wrapper(res_403));
+        ctx_http.get ("/storage/groups",       ex_wrapper(res_403));
+        ctx_http.post("/storage/groups",       ex_wrapper(res_403));
+    }
 
     if (!params.server_tools.empty() || !mcp_mgr.empty()) {
         try {
@@ -567,6 +594,7 @@ static int server_run_router(common_params & params, int argc, char ** argv, con
 
     // note: this is guaranteed to out-live ctx_http and tools
     server_mcp mcp_mgr;
+    server_storage storage;
 
     // the router loads no model, its context stays empty; the routes it does not proxy still need one
     server_context ctx_server;
@@ -637,7 +665,7 @@ static int server_run_router(common_params & params, int argc, char ** argv, con
     };
     register_router_routes(ctx_http);
 
-    if (!server_setup_features(ctx_http, params, mcp_mgr, tools, SERVER_ROLE_ROUTER)) {
+    if (!server_setup_features(ctx_http, params, mcp_mgr, tools, storage, SERVER_ROLE_ROUTER)) {
         return 1;
     }
 
@@ -760,6 +788,7 @@ static int server_run_instance(common_params & params, server_role & role, commo
 
     // note: this is guaranteed to out-live ctx_http and tools
     server_mcp mcp_mgr;
+    server_storage storage;
 
     // struct that contains llama context and inference
     server_context ctx_server;
@@ -783,7 +812,7 @@ static int server_run_instance(common_params & params, server_role & role, commo
         })));
     }
 
-    if (!server_setup_features(ctx_http, params, mcp_mgr, tools, SERVER_ROLE_INSTANCE)) {
+    if (!server_setup_features(ctx_http, params, mcp_mgr, tools, storage, SERVER_ROLE_INSTANCE)) {
         return 1;
     }
 
