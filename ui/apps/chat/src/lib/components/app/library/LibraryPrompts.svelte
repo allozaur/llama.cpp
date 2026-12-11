@@ -3,9 +3,9 @@
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import * as Empty from '@ggml-org/llama-ui/ui/empty';
 	import { Skeleton } from '@ggml-org/llama-ui/ui/skeleton';
-	import { Plus, SearchX } from '@lucide/svelte';
+	import { FolderSync, Plus, SearchX } from '@lucide/svelte';
 	import { DialogPrompt } from '#lib/components/app/index.ts';
-	import { PROMPT_ICON } from '#lib/constants/index.ts';
+	import { PROMPT_FILES_SYNC_LABEL, PROMPT_ICON } from '#lib/constants/index.ts';
 	import {
 		chatStore,
 		conversationsStore,
@@ -64,6 +64,11 @@
 		await chatStore.saveSystemPrompt(prompt.content, { name: prompt.name, promptId: prompt.id });
 	}
 
+	// the folder's prompts, read again whenever the page opens
+	$effect(() => {
+		if (promptsStore.canSyncFiles) void promptsStore.sync();
+	});
+
 	$effect(() => {
 		if (!creating) return;
 
@@ -116,6 +121,14 @@
 		</Empty.Header>
 	</Empty.Root>
 {:else}
+	{#if promptsStore.canSyncFiles}
+		<p class="mb-3 flex items-center gap-1.5 text-caption text-muted-foreground">
+			<FolderSync class="size-3.5" />
+
+			{PROMPT_FILES_SYNC_LABEL}
+		</p>
+	{/if}
+
 	<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
 		{#each prompts as prompt (prompt.id)}
 			<LibraryPromptCard
