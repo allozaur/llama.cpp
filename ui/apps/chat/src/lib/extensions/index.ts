@@ -14,6 +14,10 @@ export type {
 	MessageRenderer,
 	MessageRendererProps
 } from '#lib/extensions/points/renderers.ts';
+export type {
+	OnboardingStepContribution,
+	OnboardingStepProps
+} from '#lib/extensions/points/onboarding.ts';
 export type { SettingsAction } from './points/settings';
 export type {
 	FlowHook,

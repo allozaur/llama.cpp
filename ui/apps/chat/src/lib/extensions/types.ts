@@ -10,6 +10,7 @@ import type {
 	ComposerCommand,
 	ComposerPicker
 } from '#lib/extensions/points/composer.ts';
+import type { OnboardingStepContribution } from '#lib/extensions/points/onboarding.ts';
 import type { AttachmentRenderer, MessageRenderer } from '#lib/extensions/points/renderers.ts';
 import type { FlowHook, ToolProvider } from '#lib/extensions/points/tools.ts';
 
@@ -55,6 +56,8 @@ export interface ExtensionPoints {
 	attachmentRenderers: AttachmentRenderer;
 	/** Draws the messages it claims, in place of the default message. */
 	messageRenderers: MessageRenderer;
+	/** Setup steps of the first-run onboarding the extension fills. */
+	onboardingSteps: OnboardingStepContribution;
 	/** What the extension manages from Settings, as pages of the MCP section. */
 	settingsActions: SettingsAction;
 	/** Tools the model can call, listed and run by the extension. */
