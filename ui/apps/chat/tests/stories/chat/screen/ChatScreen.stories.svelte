@@ -109,7 +109,10 @@
 		});
 
 		await step('the message moves into the chat and the reply streams in', async () => {
-			await expect(await canvas.findByText('What does quantization do?')).toBeInTheDocument();
+			// found anew on each try: the render of its markdown replaces the text as written
+			await waitFor(() =>
+				expect(canvas.getByText('What does quantization do?')).toBeInTheDocument()
+			);
 			await expect(
 				await canvas.findByText(REPLY_END, { exact: false }, { timeout: 8000 })
 			).toBeInTheDocument();
@@ -135,11 +138,18 @@
 	play={async (context) => {
 		const { canvas } = context;
 
-		await expect(
-			await canvas.findByText('What is the difference between Q4_K_M and Q8_0?')
-		).toBeInTheDocument();
-		await expect(canvas.getByText('How do I run one with llama-server?')).toBeInTheDocument();
-		await expect(canvas.getByRole('table')).toBeInTheDocument();
+		// a message's text stands in as written until its markdown is rendered, then the render
+		// replaces it: each look is retried until the elements it finds are the settled ones
+		await waitFor(
+			() => {
+				expect(
+					canvas.getByText('What is the difference between Q4_K_M and Q8_0?')
+				).toBeInTheDocument();
+				expect(canvas.getByText('How do I run one with llama-server?')).toBeInTheDocument();
+				expect(canvas.getByRole('table')).toBeInTheDocument();
+			},
+			{ timeout: 4000 }
+		);
 		await expect(canvas.queryByText('Hello there')).not.toBeVisible();
 	}}
 />
@@ -156,7 +166,9 @@
 
 		await send(context, 'Which one fits in 8 GB of VRAM?');
 
-		await expect(await canvas.findByText('Which one fits in 8 GB of VRAM?')).toBeInTheDocument();
+		await waitFor(() =>
+			expect(canvas.getByText('Which one fits in 8 GB of VRAM?')).toBeInTheDocument()
+		);
 		await expect(
 			await canvas.findByText(REPLY_END, { exact: false }, { timeout: 8000 })
 		).toBeInTheDocument();

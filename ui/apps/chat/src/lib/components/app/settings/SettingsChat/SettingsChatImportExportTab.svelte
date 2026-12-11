@@ -251,9 +251,9 @@
 		{/if}
 	</div>
 {:else}
-	<div in:fade={{ duration: FADE_MS }} class="space-y-5">
+	<div in:fade={{ duration: FADE_MS }} class="space-y-6">
 		{#if parts.includes('import')}
-			<div class="grid gap-2">
+			<div class="grid gap-3">
 				<h4 class="text-label">{TEXT.IMPORT}</h4>
 
 				<SettingsChatImportDropZone />
@@ -294,31 +294,35 @@
 					{/each}
 				</RadioGroup.Root>
 
-				{#if exportsSettings}
-					<div transition:fade={{ duration: FADE_MS }} class="grid gap-1">
-						<div class="flex items-center justify-between gap-12">
-							<Label class="text-body-sm font-normal" for="export-sensitive">
-								{TEXT.INCLUDE_SENSITIVE}
-							</Label>
+				<!-- the export's one option on the left, the button that runs it on the right. min-h-10.5:
+				     as tall as the option, so the row keeps its height when the option comes and goes -->
+				<div class="mt-2 flex min-h-10.5 items-start justify-between gap-6">
+					{#if exportsSettings}
+						<div transition:fade={{ duration: FADE_MS }} class="grid min-w-0 gap-1">
+							<div class="flex items-center gap-3">
+								<Switch bind:checked={includeSensitiveData} id="export-sensitive" size="md" />
 
-							<Switch bind:checked={includeSensitiveData} id="export-sensitive" size="md" />
+								<Label class="text-body-sm font-normal" for="export-sensitive">
+									{TEXT.INCLUDE_SENSITIVE}
+								</Label>
+							</div>
+
+							<p
+								class="text-caption {includeSensitiveData
+									? 'text-destructive'
+									: 'text-muted-foreground'}"
+							>
+								{@render sensitiveNote()}
+							</p>
 						</div>
+					{/if}
 
-						<p
-							class="text-caption {includeSensitiveData
-								? 'text-destructive'
-								: 'text-muted-foreground'}"
-						>
-							{@render sensitiveNote()}
-						</p>
-					</div>
-				{/if}
+					<Button class="ml-auto shrink-0" onclick={handleExport} variant="outline">
+						<Download class={ICON_CLASS_DEFAULT} />
 
-				<Button class="justify-self-start" onclick={handleExport} variant="outline">
-					<Download class={ICON_CLASS_DEFAULT} />
-
-					{TEXT.EXPORT}
-				</Button>
+						{TEXT.EXPORT}
+					</Button>
+				</div>
 			</div>
 		{/if}
 

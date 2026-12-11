@@ -3,18 +3,21 @@
 	import * as DropdownMenu from '@ggml-org/llama-ui/ui/dropdown-menu';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
 	import { cn } from '@ggml-org/llama-ui/utils';
-	import { Folder, MessageSquare, Paperclip, Plus } from '@lucide/svelte';
+	import { MessageSquare, Paperclip, Plus } from '@lucide/svelte';
 	import { ChatFormActionAddToolsRow } from '#lib/components/app/chat/index.ts';
 	import {
 		ATTACHMENT_MENU_TEXT,
 		attachmentTooltipText,
+		CHAT_FORM_PANEL_GAP_PX,
 		ICON_CLASS_DEFAULT
 	} from '#lib/constants/index.ts';
 	import { getChatFormActionsContext } from '#lib/contexts/index.ts';
-	import { AttachmentAction } from '#lib/enums/index.ts';
+	import { AttachmentAction, ChatSidePanel } from '#lib/enums/index.ts';
 	import { useAttachmentMenu } from '#lib/hooks/use-attachment-menu.svelte.ts';
+	import { isChatSidePanelInSight } from '#lib/hooks/use-chat-side-panel-cards.svelte.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
 	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
+	import { chatFormCardAnchor } from '#lib/utils/index.ts';
 
 	interface Props {
 		class?: string;
@@ -24,12 +27,12 @@
 
 	const chatFormActions = getChatFormActionsContext();
 	const toolsPanel = useToolsPanel();
-	// the folder the Computer works in, offered while the Computer is on
-	const computerOn = $derived(
-		!!toolsPanel.computerGroup && toolsPanel.isGroupChecked(toolsPanel.computerGroup)
-	);
 
 	let dropdownOpen = $state(false);
+
+	let triggerRef = $state<HTMLElement | null>(null);
+	// the + sits in the chat form's card: its menu opens clear of the card
+	const cardAnchor = $derived(dropdownOpen ? chatFormCardAnchor(triggerRef) : null);
 	// The system message action moves focus to the message editor, so the menu
 	// must not restore focus to the trigger on close
 	let suppressCloseAutoFocus = false;
@@ -68,6 +71,7 @@
 				{#snippet child({ props })}
 					<DropdownMenu.Trigger
 						{...props}
+						bind:ref={triggerRef}
 						class={cn(
 							// ghost brings no fill of its own for the muted composer surface to fight over
 							buttonVariants({ variant: 'ghost' }),
@@ -90,12 +94,14 @@
 		<DropdownMenu.Content
 			align="start"
 			class="w-52"
+			customAnchor={cardAnchor}
 			onCloseAutoFocus={(e) => {
 				if (suppressCloseAutoFocus) {
 					suppressCloseAutoFocus = false;
 					e.preventDefault();
 				}
 			}}
+			sideOffset={cardAnchor ? CHAT_FORM_PANEL_GAP_PX : undefined}
 		>
 			<DropdownMenu.Item
 				class="flex cursor-pointer items-center gap-2"
@@ -124,36 +130,25 @@
 				</span>
 			</DropdownMenu.Item>
 
-			<DropdownMenu.Item
-				class="flex cursor-pointer items-center gap-2"
-				onclick={() => {
-					suppressCloseAutoFocus = true;
-					chatFormActions.onSystemPromptClick?.();
-				}}
-			>
-				<MessageSquare class={ICON_CLASS_DEFAULT} />
-
-				<span>{ATTACHMENT_MENU_TEXT.SYSTEM_MESSAGE}</span>
-			</DropdownMenu.Item>
-
-			{#if computerOn && chatFormActions.onWorkingDirectoryClick}
+			<!-- a session whose side panel shows the System message card leaves the row out: the
+			     message is set there. Hide the card, fold it or close the panel, and the row is back -->
+			{#if !isChatSidePanelInSight(ChatSidePanel.SYSTEM_MESSAGE)}
 				<DropdownMenu.Item
 					class="flex cursor-pointer items-center gap-2"
 					onclick={() => {
-						// the picker takes the focus, not the menu's trigger
 						suppressCloseAutoFocus = true;
-						chatFormActions.onWorkingDirectoryClick?.();
+						chatFormActions.onSystemPromptClick?.();
 					}}
 				>
-					<Folder class={ICON_CLASS_DEFAULT} />
+					<MessageSquare class={ICON_CLASS_DEFAULT} />
 
-					<span class="truncate">{chatFormActions.workingDirectoryLabel}</span>
+					<span>{ATTACHMENT_MENU_TEXT.SYSTEM_MESSAGE}</span>
 				</DropdownMenu.Item>
 			{/if}
 
-			<!-- what the chat can call: every tool, the MCP servers' too. The servers themselves are
-			     a click away in the sidebar; the Computer is on with `--agent`, and a chat switches
-			     its tools off in Tools -->
+			<!-- what the chat can call: every tool, the MCP servers' too, whether or not the side
+			     panel shows the Environment card. The servers themselves are a click away in the
+			     sidebar; the Computer is on with `--agent`, and a chat switches its tools off here -->
 			{#if agentMode.enabled}
 				<ChatFormActionAddToolsRow
 					onTools={() => {

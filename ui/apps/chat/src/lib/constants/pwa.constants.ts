@@ -23,7 +23,8 @@ export const THEME_COLORS = {
 	ACCENT_BLUE_HOVER: '#1d4ed8',
 	BACKGROUND_DARK: '#111111',
 	BACKGROUND_LIGHT: 'white',
-	DARK: '#0d0d0d',
+	// the dark page (--surface-page in dark), for the browser's bars
+	DARK: '#131313',
 	LIGHT: '#ffffff',
 	TITLE_UPDATE_ALERT: {
 		BG_DARK: 'zinc-800',

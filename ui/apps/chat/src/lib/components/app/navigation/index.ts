@@ -104,7 +104,7 @@ export { default as ContextMenuActions } from './ContextMenuActions.svelte';
  * - Delete All: Removes all conversations with confirmation
  *
  * **Features:**
- * - Search dialog (Cmd+K) over chats and sidebar actions
+ * - Search dialog (Cmd+K) over chats, MCP servers and models
  * - Conversation list with message previews (first message truncated)
  * - Active conversation highlighting
  * - Mobile-responsive collapse/expand via ShadCN sidebar

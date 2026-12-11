@@ -174,14 +174,6 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				type: SettingsFieldType.CHECKBOX
 			},
 			{
-				defaultValue: false,
-				help: 'Enable "Continue" button for assistant messages, including reasoning models.',
-				isExperimental: true,
-				key: SETTINGS_KEYS.ENABLE_CONTINUE_GENERATION,
-				label: 'Enable "Continue" button',
-				type: SettingsFieldType.CHECKBOX
-			},
-			{
 				defaultValue: true,
 				help: 'Choose how conversation titles are generated. The first non-empty line uses a fast deterministic rule; the LLM option uses a model-generated title from the first message exchange.',
 				key: SETTINGS_KEYS.TITLE_GENERATION_USE_FIRST_LINE,
@@ -352,7 +344,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 			},
 			{
 				agentOnly: true,
-				defaultValue: false,
+				defaultValue: true,
 				help: 'Show open chats as tabs above the conversation.',
 				isEssential: true,
 				key: SETTINGS_KEYS.SESSION_TABS,
@@ -365,13 +357,6 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				help: 'Display full raw model identifiers (e.g. "ggml-org/GLM-4.7-Flash-GGUF:Q8_0") instead of parsed names with badges.',
 				key: SETTINGS_KEYS.SHOW_RAW_MODEL_NAMES,
 				label: 'Show raw model names',
-				type: SettingsFieldType.CHECKBOX
-			},
-			{
-				defaultValue: false,
-				help: 'Show the modality and capability icons (vision, audio, reasoning, tools) on the models selector rows.',
-				key: SETTINGS_KEYS.SHOW_MODEL_CAPABILITIES_IN_SELECTOR,
-				label: 'Show model modalities & capabilities in models selector',
 				type: SettingsFieldType.CHECKBOX
 			},
 			{

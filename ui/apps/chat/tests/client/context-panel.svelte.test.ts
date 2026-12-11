@@ -12,9 +12,9 @@ import {
 	ServerRole
 } from '../stories/chat/form/fixtures';
 import ChatFormContextGauge from '#lib/components/app/chat/ChatForm/ChatFormContextGauge/ChatFormContextGauge.svelte';
-import ContextGaugeDrawer from '#lib/components/app/chat/ChatForm/ChatFormContextGauge/ContextGaugeDrawer.svelte';
 import ContextGaugePanel from '#lib/components/app/chat/ChatForm/ChatFormContextGauge/ContextGaugePanel.svelte';
 import { gaugePopup } from '#lib/components/app/chat/ChatForm/ChatFormContextGauge/gauge-popup.svelte.ts';
+import ChatFormSessionDrawer from '#lib/components/app/chat/ChatForm/ChatFormSessionDrawer.svelte';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
@@ -35,7 +35,7 @@ describe('context panel', () => {
 	it('shows the panel in a drawer on a phone', async () => {
 		await page.viewport(PHONE.width, PHONE.height);
 
-		const screen = render(ContextGaugeDrawer);
+		const screen = render(ChatFormSessionDrawer);
 
 		gaugePopup.open = true;
 

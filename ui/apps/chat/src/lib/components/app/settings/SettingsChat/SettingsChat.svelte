@@ -434,7 +434,7 @@
 		<div
 			class={[
 				'min-w-0',
-				activeSection.slug === SETTINGS_SECTION_SLUGS.GENERAL ? 'space-y-5' : 'space-y-8'
+				activeSection.slug === SETTINGS_SECTION_SLUGS.GENERAL ? 'space-y-6' : 'space-y-8'
 			]}
 		>
 			{#if activeSection.slug === SETTINGS_SECTION_SLUGS.GENERAL}
@@ -454,7 +454,7 @@
 
 				<!-- the switch that brings the rest of the settings goes last, at the very bottom, under
 				     a line so it does not read as part of the list -->
-				<div class="border-t border-divider pt-5">
+				<div class="border-t border-divider pt-6">
 					{@render essentials(SETTINGS_ADVANCED_SWITCH_FIELDS)}
 				</div>
 			{:else}
