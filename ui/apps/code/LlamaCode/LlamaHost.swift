@@ -31,8 +31,6 @@ enum LlamaHost {
     let configuration = NSWorkspace.OpenConfiguration()
     configuration.activates = false
     configuration.addsToRecentItems = false
-    // Llama starts quietly with it, without opening its menu.
-    configuration.arguments = ["--background"]
     return (try? await NSWorkspace.shared.openApplication(at: appURL, configuration: configuration)) != nil
   }
 
