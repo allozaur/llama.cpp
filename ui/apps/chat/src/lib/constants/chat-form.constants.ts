@@ -103,6 +103,9 @@ export const CHAT_FORM_CONTROLS_GROW_MS = 320;
 export const CHAT_FORM_CONTROLS_SWAP_MS =
 	CHAT_FORM_CONTROLS_FADE_MS * 2 + CHAT_FORM_CONTROLS_GROW_MS;
 
+/** How long the UI waits, once the server's new tools and models are in, before it changes. */
+export const CHAT_FORM_CONTROLS_SETTLE_MS = 400;
+
 /** A standard ease with no overshoot, so nothing bounces as the form moves. */
 export const CHAT_FORM_CONTROLS_EASE = 'cubic-bezier(0.4, 0, 0.2, 1)';
 

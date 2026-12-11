@@ -351,6 +351,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				type: SettingsFieldType.CHECKBOX
 			},
 			{
+				agentOnly: true,
 				defaultValue: false,
 				help: 'Show open chats as tabs above the conversation.',
 				isEssential: true,
@@ -902,6 +903,7 @@ function toSettingsSection(section: SettingsSectionEntry): SettingsSection {
 		fields: section.settings
 			.filter((s) => s.standaloneField !== false)
 			.map((s) => ({
+				agentOnly: s.agentOnly,
 				dependsOn: s.dependsOn,
 				details: s.details,
 				help: s.help,

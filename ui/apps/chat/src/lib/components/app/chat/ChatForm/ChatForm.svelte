@@ -153,7 +153,7 @@
 	// model and its context sit in the form, before the microphone and send
 	// a phone keeps the model in the form whatever the mode: the row under it is too narrow for it,
 	// and the gauge has its own key in the screen's corner
-	let agentRowHidden = $derived(!agentMode.fromServer);
+	let agentRowHidden = $derived(!agentMode.presented);
 	let modelControlsInForm = $derived(deviceStore.isMobile || agentRowHidden);
 
 	function openSelector() {
