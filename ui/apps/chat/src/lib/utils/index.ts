@@ -151,6 +151,9 @@ export { hasPointerMoved } from './has-pointer-moved';
 export { isIMEComposing } from './is-ime-composing';
 export { shouldTypeToFocus } from './type-to-focus';
 
+// Hub repos ranked by how trending, liked and downloaded they are
+export { rankByPopularity } from './hub-popularity';
+
 // LaTeX utilities
 export { maskInlineLaTeX, preprocessLaTeX } from './latex-protection';
 

@@ -2,12 +2,13 @@
 	import ModelsManagerFilters from './ModelsManagerFilters.svelte';
 	import { hasActiveFilters } from './utils';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
-	import { X } from '@lucide/svelte';
+	import { Search, X } from '@lucide/svelte';
+	import { GlassKey } from '#lib/components/app/actions/index.ts';
 	import { SearchInput } from '#lib/components/app/forms/index.ts';
-	import { type ModalityKey } from '#lib/constants/index.ts';
+	import type { ModalityKey } from '#lib/constants/index.ts';
 	import { ModelCapability } from '#lib/enums/index.ts';
-	import { deviceStore } from '#lib/stores/index.ts';
-	import type { Snippet } from 'svelte';
+	import { deviceStore, uiStore } from '#lib/stores/index.ts';
+	import { type Snippet, tick } from 'svelte';
 
 	interface Props {
 		/** Capabilities a model must have every one of. */
@@ -17,6 +18,8 @@
 		filter?: string;
 		/** Modalities a model must support at least one of. */
 		modalities?: ModalityKey[];
+		/** Order control, rendered past the filters; the grid's, which has no headers. */
+		sortControl?: Snippet;
 		/** Rendered at the toolbar's right end, past the filters. */
 		toolbarEnd?: Snippet;
 	}
@@ -26,11 +29,27 @@
 		contextLimit = $bindable(0),
 		filter = $bindable(''),
 		modalities = $bindable<ModalityKey[]>([]),
+		sortControl,
 		toolbarEnd
 	}: Props = $props();
 
 	let hasFilters = $derived(hasActiveFilters(contextLimit, modalities, capabilities));
 	let filterInput = $state<HTMLInputElement | null>(null);
+	// on a phone the search hides behind a corner key, and stays out while a query is typed
+	let isSearchOpen = $state(false);
+	let showSearch = $derived(!deviceStore.isMobile || isSearchOpen || filter.length > 0);
+
+	async function toggleSearch(): Promise<void> {
+		if (showSearch && !filter) {
+			isSearchOpen = false;
+
+			return;
+		}
+
+		isSearchOpen = true;
+		await tick();
+		filterInput?.focus();
+	}
 
 	// The search takes the focus when the models page opens: the input mounts a frame
 	// or two after the page (the toolbar renders below the table in the DOM), so the
@@ -52,14 +71,29 @@
 </script>
 
 <!-- Below md the search takes a row of its own and the filters follow it. -->
-<div class="flex shrink-0 flex-wrap items-center gap-2 pb-4 max-md:gap-3 md:flex-nowrap">
-	<SearchInput
-		bind:ref={filterInput}
-		bind:value={filter}
-		class="w-full md:w-auto md:max-w-64"
-		placeholder="Search your models"
-		size={deviceStore.isMobile ? 'default' : 'sm'}
+{#if deviceStore.isMobile}
+	<!-- across from the menu key, the same glass key -->
+	<GlassKey
+		aria-expanded={showSearch}
+		class="sidebar-reveal-pin-top fixed top-(--corner-control-top) right-4 z-20"
+		icon={showSearch && !filter ? X : Search}
+		label={showSearch && !filter ? 'Close search' : 'Search models'}
+		onclick={toggleSearch}
 	/>
+{/if}
+
+<div class="flex shrink-0 flex-wrap items-center gap-2 pb-6 max-md:gap-3 md:flex-nowrap">
+	{#if showSearch}
+		<SearchInput
+			bind:ref={filterInput}
+			bind:value={filter}
+			class="w-full md:w-auto md:max-w-64"
+			placeholder={uiStore.isDiscoverEnabled
+				? 'Search models or Hugging Face'
+				: 'Search your models'}
+			size={deviceStore.isMobile ? 'default' : 'sm'}
+		/>
+	{/if}
 
 	<ModelsManagerFilters bind:capabilities bind:contextLimit bind:modalities />
 
@@ -81,6 +115,8 @@
 	{/if}
 
 	<div class="ml-auto flex items-center gap-2">
+		{@render sortControl?.()}
+
 		{@render toolbarEnd?.()}
 	</div>
 </div>

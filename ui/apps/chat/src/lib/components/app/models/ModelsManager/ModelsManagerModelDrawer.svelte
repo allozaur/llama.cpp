@@ -1,7 +1,15 @@
 <script lang="ts">
 	import ModelsManagerModelConfiguration from './ModelsManagerModelConfiguration/ModelsManagerModelConfiguration.svelte';
-	import { downloadGroups, findModelOption } from './utils';
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
+	import {
+		downloadGroups,
+		findModelOption,
+		isCustomized,
+		loadOverrides,
+		type ModelOverride,
+		saveOverrides
+	} from '#lib/components/app/models/ModelsManager/utils.ts';
+	import { MODEL_DETAILS_DRAWER_CLASS } from '#lib/constants/index.ts';
 	import {
 		conversationsStore,
 		deviceStore,
@@ -11,6 +19,7 @@
 	} from '#lib/stores/index.ts';
 	import type { ModelOption } from '#lib/types/models.js';
 	import { untrack } from 'svelte';
+	import { toast } from 'svelte-sonner';
 
 	// tracked downloads are not in the listing yet
 	let downloads = $derived(
@@ -29,6 +38,8 @@
 	let isSwapping = $state(false);
 	let fade = $state<'open' | 'swap'>('open');
 	let shownOption = $derived(findModelOption(shownId, modelsStore.models, downloads));
+	// per-model load and inference settings, keyed by the qualified model id
+	let overrides = $state<Record<string, ModelOverride>>(loadOverrides());
 
 	$effect(() => {
 		const option = selected;
@@ -92,6 +103,12 @@
 		await modelsStore.status.load(option.model);
 	}
 
+	function saveOverride(option: ModelOption, override: ModelOverride): void {
+		overrides = { ...overrides, [option.id]: override };
+		saveOverrides(overrides);
+		toast.success(`Saved settings for ${option.name}`);
+	}
+
 	/** Close the drawer, the picker and the models page, then focus the composer. */
 	function returnToChat(): void {
 		uiStore.closeModelDetails();
@@ -143,9 +160,7 @@
 	direction={deviceStore.isMobile ? 'bottom' : 'right'}
 	shouldScaleBackground={false}
 >
-	<Drawer.Content
-		class="data-[vaul-drawer-direction=bottom]:h-[85dvh] data-[vaul-drawer-direction=bottom]:max-h-[85dvh] data-[vaul-drawer-direction=right]:w-120 data-[vaul-drawer-direction=right]:max-w-[calc(100vw-2rem)] data-[vaul-drawer-direction=right]:sm:max-w-120"
-	>
+	<Drawer.Content class={MODEL_DETAILS_DRAWER_CLASS}>
 		<Drawer.Title class="sr-only">Model details</Drawer.Title>
 
 		<Drawer.Description class="sr-only">
@@ -160,11 +175,14 @@
 			{#if shownOption}
 				{#key shownId}
 					<ModelsManagerModelConfiguration
+						isCustomized={isCustomized(overrides[shownOption.id])}
 						onClose={() => uiStore.closeModelDetails()}
+						onSave={(override) => saveOverride(shownOption, override)}
 						onToggleLoad={() => void toggleLoad(shownOption)}
 						onUseInChat={() => void useInChat(shownOption)}
 						onUseInNewChat={() => void useInNewChat(shownOption)}
 						option={shownOption}
+						override={overrides[shownOption.id]}
 					/>
 				{/key}
 			{/if}
