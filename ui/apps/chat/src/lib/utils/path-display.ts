@@ -2,6 +2,10 @@ import {
 	CWD_CHANGED_PREFIX,
 	CWD_CLEARED_TEXT,
 	CWD_LINK_REGEX,
+	CWD_WORKTREE_OF,
+	CWD_WORKTREE_ON_BRANCH,
+	CWD_WORKTREE_REGEX,
+	CWD_WORKTREE_SUFFIX,
 	FILE_URI_PREFIX,
 	HOME_TILDE,
 	HOME_TILDE_PREFIX,
@@ -63,6 +67,8 @@ export interface CwdMessageInfo {
 	path: string | null;
 	// display form shown in the UI (e.g. ~/Documents)
 	display: string;
+	// the repository the path is a worktree of, and its branch, when the session works in one
+	worktreeOf?: { branch: string; display: string; path: string };
 }
 
 /**
@@ -70,10 +76,19 @@ export interface CwdMessageInfo {
  * `[file:///abs/path](display)` so both the absolute and short form are
  * visible to the model and parseable back by the UI.
  */
-export function formatCwdMessage(cwd: string, home: string | null): string {
+export function formatCwdMessage(
+	cwd: string,
+	home: string | null,
+	worktreeOf?: { branch: string; repo: string }
+): string {
 	const display = abbreviateWorkingDir(cwd, home);
+	const set = `${CWD_CHANGED_PREFIX}[${FILE_URI_PREFIX}${cwd}](${display}).`;
 
-	return `${CWD_CHANGED_PREFIX}[${FILE_URI_PREFIX}${cwd}](${display}).`;
+	if (!worktreeOf) return set;
+
+	const repo = `[${FILE_URI_PREFIX}${worktreeOf.repo}](${abbreviateWorkingDir(worktreeOf.repo, home)})`;
+
+	return `${set}${CWD_WORKTREE_OF}${repo}${CWD_WORKTREE_ON_BRANCH}${worktreeOf.branch}${CWD_WORKTREE_SUFFIX}`;
 }
 
 /**
@@ -93,7 +108,17 @@ export function parseCwdMessage(content: string): CwdMessageInfo | null {
 		// not anchored to the end: guidance may follow the link
 		const link = rest.match(CWD_LINK_REGEX);
 
-		if (link) return { display: link[2], path: link[1] };
+		if (link) {
+			const worktree = rest.match(CWD_WORKTREE_REGEX);
+
+			return {
+				display: link[2],
+				path: link[1],
+				...(worktree && {
+					worktreeOf: { branch: worktree[3], display: worktree[2], path: worktree[1] }
+				})
+			};
+		}
 
 		return { display: rest, path: rest };
 	}
