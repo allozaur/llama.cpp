@@ -7,8 +7,8 @@
 	import { SearchInput } from '#lib/components/app/forms/index.ts';
 	import type { ModalityKey } from '#lib/constants/index.ts';
 	import { ModelCapability } from '#lib/enums/index.ts';
-	import { deviceStore, uiStore } from '#lib/stores/index.ts';
-	import { type Snippet, tick } from 'svelte';
+	import { deviceStore, serversStore, uiStore } from '#lib/stores/index.ts';
+	import { type Snippet,tick } from 'svelte';
 
 	interface Props {
 		/** Capabilities a model must have every one of. */
@@ -20,6 +20,10 @@
 		modalities?: ModalityKey[];
 		/** Order control, rendered past the filters; the grid's, which has no headers. */
 		sortControl?: Snippet;
+		/** Repos each server contributes to the current search, for the filter menu. */
+		serverCounts?: Record<string, number>;
+		/** Server ids to keep; empty keeps every server. */
+		servers?: string[];
 		/** Rendered at the toolbar's right end, past the filters. */
 		toolbarEnd?: Snippet;
 	}
@@ -29,11 +33,15 @@
 		contextLimit = $bindable(0),
 		filter = $bindable(''),
 		modalities = $bindable<ModalityKey[]>([]),
+		serverCounts = {},
+		servers = $bindable<string[]>([]),
 		sortControl,
 		toolbarEnd
 	}: Props = $props();
 
-	let hasFilters = $derived(hasActiveFilters(contextLimit, modalities, capabilities));
+	let hasFilters = $derived(
+		hasActiveFilters(contextLimit, modalities, capabilities) || servers.length > 0
+	);
 	let filterInput = $state<HTMLInputElement | null>(null);
 	// on a phone the search hides behind a corner key, and stays out while a query is typed
 	let isSearchOpen = $state(false);
@@ -95,12 +103,20 @@
 		/>
 	{/if}
 
-	<ModelsManagerFilters bind:capabilities bind:contextLimit bind:modalities />
+	<ModelsManagerFilters
+		bind:capabilities
+		bind:contextLimit
+		bind:modalities
+		bind:servers
+		availableServers={serversStore.enabled}
+		{serverCounts}
+	/>
 
 	{#if hasFilters}
 		<Button
 			class="gap-1.5 text-muted-foreground"
 			onclick={() => {
+				servers = [];
 				contextLimit = 0;
 				modalities = [];
 				capabilities = [];

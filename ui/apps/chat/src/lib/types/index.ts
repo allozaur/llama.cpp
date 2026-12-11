@@ -26,6 +26,7 @@ export type {
 	ApiChatCompletionToolCallDelta,
 	ApiChatCompletionToolCall,
 	ApiChatCompletionStreamChunk,
+	ApiChatCompletionUsage,
 	ApiChatCompletionResponse,
 	ApiProcessingState,
 	ApiModelsLoadResponse,
@@ -34,6 +35,9 @@ export type {
 	AudioInputFormat,
 	ApiStreamSession
 } from './api';
+
+// Server types
+export type { Server } from './servers';
 
 // HuggingFace types
 export type {

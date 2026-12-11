@@ -3,7 +3,12 @@
 	import ModelsSelectorModelRow from './ModelsSelectorModelRow.svelte';
 	import { Mic } from '@lucide/svelte';
 	import { DialogConfirmation, DialogConfirmDownload } from '#lib/components/app/dialogs/index.ts';
-	import { GroupedList, ModelAvatar, ModelsSelectorOption } from '#lib/components/app/index.ts';
+	import {
+		GroupedList,
+		ModelAvatar,
+		ModelsSection,
+		ModelsSelectorOption
+	} from '#lib/components/app/index.ts';
 	import {
 		MODEL_ROW_WINDOW,
 		MODELS_SELECTOR_FAMILY_HEADING_CLASS,
@@ -40,12 +45,16 @@
 		 * model's only file, which the dress says.
 		 */
 		renderOption?: import('svelte').Snippet<[ModelItem, ModelRowDress]>;
-		/** Favorite models of every backend, listed after the loaded ones. */
+		/** Favorite models of every server, listed after the loaded ones. */
 		favorites?: ModelItem[];
-		/** Loaded models of every llama-compat backend, leading the list. */
+		/** Loaded models of every llama-compat server, leading the list. */
 		loaded?: ModelItem[];
 		/** Keep the organization name on every model id, whether or not it tells models apart. */
 		showOrgName?: boolean;
+		/** Open one server's full list, offered when a section is cut short. */
+		onServerOpen?: (serverId: string) => void;
+		/** Leave the drilled-in server; enables the back affordance. */
+		onServerBack?: () => void;
 	}
 
 	let {
@@ -55,6 +64,8 @@
 		groups,
 		loaded = [],
 		onSelect,
+		onServerBack,
+		onServerOpen,
 		renderOption,
 		sectionHeaderClass = 'm-0 px-2 py-2 text-body-sm font-semibold text-muted-foreground/70 select-none',
 		showOrgName = false
@@ -505,6 +516,39 @@
 {#if groups.available.length > 0}
 	{@render localRows()}
 {/if}
+
+<!-- One section per remote server. -->
+{#each groups.servers ?? [] as server (server.serverId)}
+	<ModelsSection
+		error={Boolean(server.error)}
+		label={server.name}
+		loading={server.loading}
+		onBack={onServerBack}
+		persistKey={server.serverId}
+		revealChevronOnHover
+		serverId={server.serverId}
+		sticky
+	>
+		{#if server.items.length > 0}
+			{@render listRows(modelItemGroups(server.items), server.serverId)}
+
+			{#if onServerOpen && server.matched > server.items.length}
+				<!-- same box as a model row, it opens the server's full list -->
+				<button
+					class="flex w-full cursor-pointer items-center gap-2 rounded-sm p-2 text-left text-body-sm text-muted-foreground transition hover:bg-accent hover:text-foreground focus:outline-none"
+					onclick={() => onServerOpen(server.serverId)}
+					type="button"
+				>
+					+ {server.matched - server.items.length} more
+				</button>
+			{/if}
+		{:else if server.catalog === 0}
+			<p class="px-4 pb-2 text-caption text-muted-foreground">
+				{server.error ?? (server.loading ? 'Loading models...' : 'No models')}
+			</p>
+		{/if}
+	</ModelsSection>
+{/each}
 
 <DialogConfirmation
 	cancelText={VOICE_DICTATION_SWITCH_TEXT.CANCEL}

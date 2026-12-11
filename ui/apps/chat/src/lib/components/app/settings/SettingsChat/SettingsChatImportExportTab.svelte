@@ -47,7 +47,7 @@
 		IMPORT_FROM_APPS_TITLE: 'Import from other AI apps',
 		IMPORT_NOTE_SHORT:
 			'Conversations, your settings or both, from a .jsonl, a .zip or a .json. You see what each file holds before anything changes.',
-		INCLUDE_SENSITIVE: 'Include API keys and MCP server headers',
+		INCLUDE_SENSITIVE: 'Include API keys, remote access codes and MCP server headers',
 		SENSITIVE_INCLUDED:
 			'The file will hold your credentials: share it with no one you do not trust.',
 		SENSITIVE_LEFT_OUT: 'Left out by default to keep your credentials safe.'
