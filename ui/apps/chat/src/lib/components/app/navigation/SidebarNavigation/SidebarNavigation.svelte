@@ -1,6 +1,13 @@
 <script lang="ts">
 	import { Button } from '@ggml-org/llama-ui/ui/button';
-	import { PanelLeftClose, PanelLeftOpen, Search, Settings, SquarePen } from '@lucide/svelte';
+	import {
+		PanelLeft,
+		PanelLeftClose,
+		PanelLeftOpen,
+		Search,
+		Settings,
+		SquarePen
+	} from '@lucide/svelte';
 	import {
 		ActionIcon,
 		DialogConversationArchive,
@@ -31,7 +38,8 @@
 		SIDEBAR_OVERSTRETCH_PX,
 		SIDEBAR_REVEAL_ACTION_DELAY_MS,
 		SIDEBAR_SETTLE_MS,
-		SIDEBAR_TOGGLE_MS
+		SIDEBAR_TOGGLE_MS,
+		TITLEBAR_CORNER_REACH
 	} from '#lib/constants/index.ts';
 	import { SidebarAction, TooltipSide } from '#lib/enums/index.ts';
 	import { useKeyboardShortcuts } from '#lib/hooks/use-keyboard-shortcuts.svelte.ts';
@@ -56,6 +64,10 @@
 
 	let innerWidth = $state(0);
 	let logoHovered = $state(false);
+	let titlebarToggleHovered = $state(false);
+	/** Set while the pointer is in the area that shows the title bar's sidebar toggle. */
+	let isTitlebarCornerHovered = $state(false);
+	let titlebarToggleEl = $state<HTMLElement | null>(null);
 	/** Set while the collapsed sidebar is revealed by hovering its logo, until the pointer leaves it. */
 	let isPeeking = $state(false);
 	/** Set after the toggle closes the sidebar under the pointer, until the pointer leaves the logo. */
@@ -78,6 +90,16 @@
 	// on desktop the logo is the sidebar's toggle: a click keeps it always shown, the next
 	// lets it go back to auto-hiding
 	const isLogoToggle = $derived(innerWidth > 768);
+	// a desktop install that can give its title bar to the page: the sidebar sits right under the title bar
+	const isFlushTop = $derived(
+		deviceStore.isDesktopWebApp && deviceStore.supportsWindowControlsOverlay && !isOnMobile
+	);
+	// title bar given to the page: a key beside the window buttons toggles the sidebar, in place of the logo
+	const isTitlebarToggleShown = $derived(deviceStore.isWindowControlsOverlay && !isOnMobile);
+	// Chrome paints an opaque box behind its window buttons: the sidebar stays below the strip there
+	const isChromeOverlay = $derived(isTitlebarToggleShown && deviceStore.isDesktopChromium);
+	// elsewhere the toggle shows on hover, as in a macOS sidebar
+	const isToggleOnHover = $derived(isTitlebarToggleShown && !isChromeOverlay);
 
 	/** Swaps between docked and floating without a transition, on the next frames. */
 	function snapDocked(docked: boolean, then?: () => void) {
@@ -586,6 +608,53 @@
 		}
 	}
 
+	/** Where the toggle and the open sidebar end, measured on resize rather than per pointer move. */
+	let titlebarCorner = { bottom: 0, right: 0, sidebarRight: 0 };
+
+	$effect(() => {
+		const toggle = titlebarToggleEl;
+		const aside = asideEl;
+
+		if (!isToggleOnHover || !toggle) return;
+
+		const measure = () => {
+			const { bottom, right } = toggle.getBoundingClientRect();
+
+			titlebarCorner = {
+				bottom,
+				right,
+				sidebarRight: aside?.getBoundingClientRect().right ?? right
+			};
+		};
+		const observer = new ResizeObserver(measure);
+
+		observer.observe(toggle);
+
+		if (aside) observer.observe(aside);
+
+		window.addEventListener('resize', measure);
+		measure();
+
+		return () => {
+			observer.disconnect();
+			window.removeEventListener('resize', measure);
+		};
+	});
+
+	/**
+	 * Shows the toggle while the pointer is in the open sidebar's header, or near the window buttons
+	 * while it is closed; tracked by position, since an element over the area would take its clicks.
+	 */
+	function trackTitlebarCorner({ clientX: x, clientY: y }: PointerEvent) {
+		if (!isToggleOnHover) return;
+
+		const { bottom, right, sidebarRight } = titlebarCorner;
+
+		isTitlebarCornerHovered = uiStore.isSidebarExpanded
+			? x <= sidebarRight && y <= bottom
+			: x <= right + TITLEBAR_CORNER_REACH.x && y <= bottom + TITLEBAR_CORNER_REACH.y;
+	}
+
 	/** Opens the settings on a section and a setting in it, or on their first page. */
 	function openSettingsAt(target: SettingsTarget | null): void {
 		// the MCP servers have a dialog of their own, reached from the sidebar while Enable MCP is
@@ -606,15 +675,28 @@
 	}
 </script>
 
-<svelte:window bind:innerWidth onkeydown={handleKeydown} />
+<svelte:window
+	bind:innerWidth
+	onblur={() => (isTitlebarCornerHovered = false)}
+	onkeydown={handleKeydown}
+	onpointermove={trackTitlebarCorner}
+/>
+<svelte:document onpointerleave={() => (isTitlebarCornerHovered = false)} />
 
 {#if innerWidth > 768 || page.route.id !== ROUTES.SEARCH}
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<aside
 		bind:this={asideEl}
 		class={[
-			'fixed md:sticky top-0 left-0 md:top-2 md:left-0 md:ml-2 md:mt-2 pt-2 z-0 md:z-20 w-(--sidebar-reveal)',
-			'h-dvh md:h-[calc(100dvh-1.125rem)]',
+			'fixed md:sticky top-0 left-0 md:left-0 md:ml-2 pt-2 z-0 w-(--sidebar-reveal)',
+			// over the tabs in the title bar (z-25) while it peeks
+			isTitlebarToggleShown ? 'md:z-26' : 'md:z-20',
+			// up under the window buttons, below the strip in Chrome, else a little below the top
+			isChromeOverlay
+				? 'h-dvh md:top-[calc(var(--titlebar-area-height)+0.5rem)] md:mt-[calc(var(--titlebar-area-height)+0.5rem)] md:h-[calc(100dvh-var(--titlebar-area-height)-1.125rem)]'
+				: isFlushTop && !isTitlebarToggleShown
+					? 'h-dvh md:top-1 md:mt-1 md:h-[calc(100dvh-0.875rem)]'
+					: 'h-dvh md:top-2 md:mt-2 md:h-[calc(100dvh-1.125rem)]',
 			// phone: it stays put under the page, which slides aside to uncover it
 			isOnMobile && 'bg-(--sidebar-reveal-bg)',
 			// concentric with the footer group inset in it (--surface-sidebar-radius in app.css)
@@ -640,69 +722,80 @@
 		onfocusout={handleAsideFocusOut}
 		onmouseleave={() => (isPeeking = false)}
 	>
-		<!-- phone: inset so the logo lands where the page's menu toggle sits -->
+		<!-- phone: inset so the logo lands where the page's menu toggle sits. Desktop: rows keep the open width while the sidebar slides or is dragged narrower, clipped instead of reflowing -->
 		<div
+			style:--sidebar-min-width={SIDEBAR_MIN_WIDTH}
 			class={[
-				'flex min-h-0 flex-1 flex-col',
+				'flex min-h-0 flex-1 flex-col md:overflow-x-clip md:*:w-[max(var(--sidebar-width),var(--sidebar-min-width))]',
 				isOnMobile && 'sidebar-reveal-content px-2 pt-[calc(var(--corner-control-top)-0.5rem)]'
 			]}
 		>
-			<div class="px-2 flex items-center justify-between">
-				<div
-					class="relative"
-					onmouseenter={() => {
-						logoHovered = true;
-						peek();
-					}}
-					onmouseleave={() => {
-						logoHovered = false;
-						isPeekSuppressed = false;
-					}}
-					role="button"
-					tabindex="0"
-				>
-					<!-- the chat form's add-button key whenever the sidebar shows, open or peeking;
-					     no fill while it is hidden; hover and focus never change the fill -->
-					<ActionIcon
-						ariaLabel={!uiStore.isSidebarExpanded
-							? 'Expand navigation'
-							: isLogoToggle
-								? 'Collapse navigation'
-								: 'Go to start'}
-						class="pointer-events-auto size-10 rounded-full! md:size-9 {isStripHidden
-							? 'bg-transparent! hover:bg-transparent!'
-							: 'matte-key bg-card! hover:bg-card! dark:bg-muted-foreground/15! dark:hover:bg-muted-foreground/15!'}"
-						href={uiStore.isSidebarExpanded && !isLogoToggle ? resolve(ROUTES.START) : undefined}
-						icon={isLogoToggle && logoHovered
-							? uiStore.isSidebarExpanded
-								? PanelLeftClose
-								: PanelLeftOpen
-							: Logo}
-						iconSize="size-4.5 md:size-4"
-						onclick={!uiStore.isSidebarExpanded || isLogoToggle ? toggleExpandedMode : undefined}
-						size="lg"
-						tooltip={!uiStore.isSidebarExpanded
-							? 'Open Sidebar'
-							: isLogoToggle
-								? 'Close Sidebar'
-								: undefined}
-						tooltipSide={TooltipSide.RIGHT}
-					/>
-				</div>
-
-				<!-- a phone reaches search from a round key across from the logo, in place of the
-				     Search row among the sidebar's actions -->
-				{#if isOnMobile}
-					<ActionIcon
-						ariaLabel="Search"
-						class="matte-key size-10 rounded-full! bg-card! hover:bg-card! dark:bg-muted-foreground/15! dark:hover:bg-muted-foreground/15!"
-						icon={Search}
-						iconSize="size-4.5"
-						onclick={() => handleSidebarAction(SidebarAction.SEARCH)}
-						size="lg"
-					/>
+			{#if isTitlebarToggleShown}
+				<!-- the header the window buttons and the toggle sit in -->
+				{#if !isChromeOverlay}
+					<div
+						aria-hidden="true"
+						class="h-[calc(var(--titlebar-area-height)/2+0.75rem)] shrink-0"
+					></div>
 				{/if}
-			</div>
+			{:else}
+				<div class="px-2 flex items-center justify-between">
+					<div
+						class="relative"
+						onmouseenter={() => {
+							logoHovered = true;
+							peek();
+						}}
+						onmouseleave={() => {
+							logoHovered = false;
+							isPeekSuppressed = false;
+						}}
+						role="button"
+						tabindex="0"
+					>
+						<!-- the chat form's add-button key whenever the sidebar shows, open or peeking;
+						     no fill while it is hidden; hover and focus never change the fill -->
+						<ActionIcon
+							ariaLabel={!uiStore.isSidebarExpanded
+								? 'Expand navigation'
+								: isLogoToggle
+									? 'Collapse navigation'
+									: 'Go to start'}
+							class="pointer-events-auto size-10 rounded-full! md:size-9 {isStripHidden
+								? 'bg-transparent! hover:bg-transparent!'
+								: 'matte-key bg-card! hover:bg-card! dark:bg-muted-foreground/15! dark:hover:bg-muted-foreground/15!'}"
+							href={uiStore.isSidebarExpanded && !isLogoToggle ? resolve(ROUTES.START) : undefined}
+							icon={isLogoToggle && logoHovered
+								? uiStore.isSidebarExpanded
+									? PanelLeftClose
+									: PanelLeftOpen
+								: Logo}
+							iconSize="size-4.5 md:size-4"
+							onclick={!uiStore.isSidebarExpanded || isLogoToggle ? toggleExpandedMode : undefined}
+							size="lg"
+							tooltip={!uiStore.isSidebarExpanded
+								? 'Open Sidebar'
+								: isLogoToggle
+									? 'Close Sidebar'
+									: undefined}
+							tooltipSide={TooltipSide.RIGHT}
+						/>
+					</div>
+
+					<!-- a phone reaches search from a round key across from the logo, in place of the
+					     Search row among the sidebar's actions -->
+					{#if isOnMobile}
+						<ActionIcon
+							ariaLabel="Search"
+							class="matte-key size-10 rounded-full! bg-card! hover:bg-card! dark:bg-muted-foreground/15! dark:hover:bg-muted-foreground/15!"
+							icon={Search}
+							iconSize="size-4.5"
+							onclick={() => handleSidebarAction(SidebarAction.SEARCH)}
+							size="lg"
+						/>
+					{/if}
+				</div>
+			{/if}
 
 			<!-- the hidden strip's content goes inert, not only invisible: descendants can opt
 			     back into visibility (an open CollapsibleRegion) and pointer events (the inline
@@ -718,7 +811,7 @@
 				<!-- a phone has New chat and Settings pinned under the conversations instead -->
 				{#if !isOnMobile}
 					<SidebarNavigationActions
-						class="px-2 md:my-3"
+						class="px-2 md:mb-3 {isTitlebarToggleShown ? '' : 'md:mt-3'}"
 						onAction={handleSidebarAction}
 						onNavigate={navigateBehind}
 					/>
@@ -818,6 +911,38 @@
 			</div>
 		{/if}
 	</aside>
+{/if}
+
+{#if isTitlebarToggleShown}
+	<!-- beside the window buttons, out of the drag region; shown on hover and keyboard focus -->
+	<div
+		bind:this={titlebarToggleEl}
+		class={[
+			'titlebar-start fixed z-30 flex items-center transition-opacity duration-150 has-[:focus-visible]:opacity-100',
+			!isToggleOnHover || isTitlebarCornerHovered ? 'opacity-100' : 'opacity-0'
+		]}
+	>
+		<!-- hover on the button itself, not the strip's full height, swaps the icon -->
+		<span
+			class="flex"
+			onmouseenter={() => (titlebarToggleHovered = true)}
+			onmouseleave={() => (titlebarToggleHovered = false)}
+			role="presentation"
+		>
+			<ActionIcon
+				ariaLabel={uiStore.isSidebarExpanded ? 'Collapse navigation' : 'Expand navigation'}
+				class="size-7 rounded-md text-foreground hover:bg-muted-foreground/15!"
+				icon={titlebarToggleHovered
+					? uiStore.isSidebarExpanded
+						? PanelLeftClose
+						: PanelLeftOpen
+					: PanelLeft}
+				iconSize="size-4"
+				onclick={toggleExpandedMode}
+				tooltip={uiStore.isSidebarExpanded ? 'Close Sidebar' : 'Open Sidebar'}
+			/>
+		</span>
+	</div>
 {/if}
 
 <DialogConversationRename
