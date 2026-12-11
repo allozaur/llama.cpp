@@ -22,6 +22,8 @@ export type { SettingsAction } from './points/settings';
 export type {
 	FlowHook,
 	FlowInfo,
+	ToolCallPermission,
+	ToolCallPermissionDetail,
 	ToolGroupIdentityProps,
 	ToolProvider,
 	ToolProviderCall,
@@ -29,6 +31,7 @@ export type {
 	ToolProviderEmptyHint,
 	ToolProviderEntry
 } from '#lib/extensions/points/tools.ts';
+export { toolCallPermissionDetail } from '#lib/extensions/points/tools.ts';
 export { ExtensionRegistry, extensions } from './registry.svelte';
 export type {
 	Extension,

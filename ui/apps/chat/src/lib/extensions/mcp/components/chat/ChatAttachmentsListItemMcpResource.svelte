@@ -3,6 +3,7 @@
 	import { AlertCircle, Loader2 } from '@lucide/svelte';
 	import { X } from '@lucide/svelte';
 	import { ActionIcon } from '#lib/components/app/index.ts';
+	import { isSkillManifest } from '#lib/extensions/mcp/skills/format.ts';
 	import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
 	import type { MCPResourceAttachment } from '#lib/extensions/mcp/types.ts';
 	import { getResourceDisplayName, getResourceIcon } from '#lib/extensions/mcp/utils.ts';
@@ -18,6 +19,12 @@
 
 	const ResourceIcon = $derived(
 		getResourceIcon(attachment.resource.mimeType, attachment.resource.uri)
+	);
+	// a skill's file is SKILL.md whatever the skill: its attachment says which skill in its title
+	const displayName = $derived(
+		isSkillManifest(attachment.resource.uri) && attachment.resource.title
+			? attachment.resource.title
+			: getResourceDisplayName(attachment.resource)
 	);
 	const serverName = $derived(mcpStore.getServerDisplayName(attachment.resource.serverName));
 	const favicon = $derived(mcpStore.getServerFavicon(attachment.resource.serverName));
@@ -53,7 +60,7 @@
 			{/if}
 
 			<span class="max-w-37.5 truncate text-caption">
-				{getResourceDisplayName(attachment.resource)}
+				{displayName}
 			</span>
 
 			{#if onRemove}
