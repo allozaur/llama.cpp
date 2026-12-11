@@ -1,0 +1,50 @@
+import AppKit
+
+/// The Llama app, whose server Llama Code chats through.
+@MainActor
+enum LlamaHost {
+  #if DEBUG
+    static let bundleIdentifier = "app.llama.Llama.dev"
+  #else
+    static let bundleIdentifier = "app.llama.Llama"
+  #endif
+
+  static let downloadURL = URL(string: "https://github.com/ggml-org/Llama-macOS/releases")!
+
+  /// Llama's port: the one set in its Settings, else its default
+  /// (`UserSettings.serverPort` and `LlamaServer.defaultPort` in Llama).
+  static var port: Int {
+    let value = UserDefaults(suiteName: bundleIdentifier)?.integer(forKey: "serverPort") ?? 0
+    return (1024...65535).contains(value) ? value : 9931
+  }
+
+  static var url: URL { URL(string: "http://localhost:\(port)/")! }
+
+  static var isRunning: Bool {
+    !NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier).isEmpty
+  }
+
+  /// Starts Llama in the background; false if it isn't installed or won't start.
+  static func launch() async -> Bool {
+    guard let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier)
+    else { return false }
+    let configuration = NSWorkspace.OpenConfiguration()
+    configuration.activates = false
+    configuration.addsToRecentItems = false
+    // Llama starts quietly with it, without opening its menu.
+    configuration.arguments = ["--background"]
+    return (try? await NSWorkspace.shared.openApplication(at: appURL, configuration: configuration)) != nil
+  }
+
+  /// Waits for the server to answer, as it does once Llama has started it.
+  static func waitForServer(timeout: Duration = .seconds(60)) async -> Bool {
+    let deadline = ContinuousClock.now + timeout
+    while ContinuousClock.now < deadline {
+      var request = URLRequest(url: url.appending(path: "health"))
+      request.timeoutInterval = 1
+      if (try? await URLSession.shared.data(for: request)) != nil { return true }
+      try? await Task.sleep(for: .milliseconds(500))
+    }
+    return false
+  }
+}

@@ -11,7 +11,8 @@ ui/
 │   ├── demo/         @ggml-org/llama-demo: scripted demo videos for PRs and docs
 │   └── huggingface/  @ggml-org/llama-huggingface: a Hugging Face account, and sharing to it
 └── apps/
-    └── chat/       Llama Chat, the chat app that llama-server serves
+    ├── chat/       Llama Chat, the chat app that llama-server serves
+    └── code/       Llama Code, Llama Chat in a native macOS window, served by the Llama app
 ```
 
 - [`lib/ui`](lib/ui/README.md) draws the parts and handles interaction, with no business logic. It is built with
@@ -34,6 +35,8 @@ ui/
 - [`apps/chat`](apps/chat/README.md) talks to llama-server, stores conversations and runs the agentic loop through the
   harness. CMake builds it into llama-server (see `scripts/ui-assets.cmake`), and it is published to npm as
   `@ggml-org/llama-chat` (with `llama-chat` as its short name), so `npx llama-chat` runs it against any llama-server.
+- [`apps/code`](apps/code/README.md) is a native macOS app, an Xcode project rather than an npm package, that shows
+  Llama Chat in a window of its own, served by the server of the [Llama app](https://github.com/ggml-org/Llama-macOS).
 
 Each folder is its own npm package with its own `package-lock.json`: run `npm ci` in the one you work on. Building,
 checking and testing `apps/chat` needs no install in `lib/ui`, `lib/voice`, `lib/harness`, `lib/mcp` or `lib/demo`.
