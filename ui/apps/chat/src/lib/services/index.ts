@@ -60,7 +60,7 @@
 export { ChatService } from './chat.service';
 
 /**
- * **DatabaseService** - IndexedDB persistence layer via Dexie ORM
+ * **DatabaseService** - IndexedDB persistence layer via idb
  *
  * Provides stateless data access for conversations and messages using IndexedDB.
  * Handles all low-level storage operations including branching tree structures,
@@ -68,7 +68,7 @@ export { ChatService } from './chat.service';
  *
  * **Architecture & Relationships (bottom to top):**
  * - **DatabaseService** (this class): Stateless IndexedDB operations
- *   - Lowest layer — direct Dexie/IndexedDB communication
+ *   - Lowest layer — direct IndexedDB communication
  *   - Pure CRUD operations without business logic
  *   - Handles branching tree structure (parent-child relationships)
  *   - Provides transaction safety for multi-table operations

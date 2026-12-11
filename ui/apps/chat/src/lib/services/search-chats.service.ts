@@ -16,9 +16,11 @@ import {
 
 function loadConversations(ids?: string[]): Promise<DatabaseConversation[]> {
 	return DatabaseService.readOnly(async ({ conversations }) => {
-		if (!ids) return conversations.toArray();
+		if (!ids) return conversations.getAll();
 
-		const found = await conversations.bulkGet(ids);
+		const found: (DatabaseConversation | undefined)[] = await Promise.all(
+			ids.map((id) => conversations.get(id))
+		);
 
 		return found.filter((c): c is DatabaseConversation => !!c);
 	});
@@ -42,24 +44,38 @@ function loadMessages(
 
 		if (range) {
 			const { from, to } = range;
-			const index = messages.where('timestamp');
-			const inRange =
+			const query =
 				from !== undefined && to !== undefined
-					? index.between(from, to, true, false)
+					? IDBKeyRange.bound(from, to, false, true)
 					: from !== undefined
-						? index.aboveOrEqual(from)
-						: index.below(to);
+						? IDBKeyRange.lowerBound(from)
+						: IDBKeyRange.upperBound(to, true);
 			const active = new Set<string>();
 
-			await inRange.each((m) => active.add(m.convId));
+			let cursor = await messages.index('timestamp').openCursor(query);
+
+			while (cursor) {
+				active.add(cursor.value.convId);
+				cursor = await cursor.continue();
+			}
+
 			ids = ids ? ids.filter((id) => active.has(id)) : [...active];
 		}
 
 		const rows: DatabaseMessage[] = [];
+		const byConv = messages.index('convId');
+		const cursors = ids
+			? [...new Set(ids)].sort().map((id) => () => byConv.openCursor(id))
+			: [() => messages.openCursor()];
 
-		await (ids ? messages.where('convId').anyOf(ids) : messages.toCollection()).each((m) =>
-			rows.push(withoutPayloads(m))
-		);
+		for (const open of cursors) {
+			let cursor = await open();
+
+			while (cursor) {
+				rows.push(withoutPayloads(cursor.value));
+				cursor = await cursor.continue();
+			}
+		}
 
 		return rows;
 	});

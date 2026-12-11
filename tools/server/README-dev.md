@@ -397,7 +397,7 @@ The SvelteKit-based app is introduced in this PR: https://github.com/ggml-org/ll
 -   **SvelteKit** - frontend framework with Svelte 5 runes for reactive state
 -   **TailwindCSS** + **shadcn-svelte** - styling and UI components
 -   **Vite** - build tooling
--   **IndexedDB** (Dexie) - local storage for conversations
+-   **IndexedDB** (idb) - local storage for conversations
 -   **LocalStorage** - user settings persistence
 
 ### Architecture
