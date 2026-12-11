@@ -15,6 +15,7 @@
 		toolsStore,
 		uiStore
 	} from '#lib/stores/index.ts';
+	import { canPickFolder } from '#lib/utils/agent-import-files.ts';
 	import { goto } from '#lib/utils/navigation.ts';
 	import { resolveOnboardingSteps, resolveOnboardingTasks } from '#lib/utils/onboarding.ts';
 	import { resolve } from '$app/paths';
@@ -51,6 +52,7 @@
 		resolveOnboardingSteps(
 			{
 				apiKeyRequired: page.status === 401 || page.status === 403,
+				canImportChats: canPickFolder(),
 				contributedSteps: contributions
 					.filter((contribution) => contribution.applies())
 					.map(({ step }) => step),
