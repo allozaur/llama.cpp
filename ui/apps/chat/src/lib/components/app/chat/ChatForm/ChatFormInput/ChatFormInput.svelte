@@ -1,12 +1,10 @@
 <script lang="ts">
-	import { fileMentionWidgets } from './mention-badge-widget';
-	import { EditorView } from '@codemirror/view';
-	import { MarkdownEditor } from '#lib/components/app/index.ts';
+	import type MarkdownEditor from '#lib/components/app/content/MarkdownEditor/MarkdownEditor.svelte';
 	import { SETTINGS_KEYS } from '#lib/constants/index.ts';
 	import { deviceStore } from '#lib/stores/index.ts';
 	import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
 	import { toolsStore } from '#lib/stores/tools.svelte.ts';
-	import { onMount } from 'svelte';
+	import { onMount, tick, type Component, type ComponentProps } from 'svelte';
 	import type { ClassValue } from 'svelte/elements';
 
 	interface Props {
@@ -38,7 +36,12 @@
 		value = $bindable('')
 	}: Props = $props();
 
-	let editor: MarkdownEditor | undefined = $state();
+	let editor: ReturnType<typeof MarkdownEditor> | undefined = $state();
+	// CodeMirror is its own chunk: a plain textarea takes the typing until it has loaded
+	let Editor = $state.raw<Component<ComponentProps<typeof MarkdownEditor>> | undefined>();
+	let editorWidgets = $state.raw<ComponentProps<typeof MarkdownEditor>['editingWidgets']>();
+	let extensions = $state.raw<ComponentProps<typeof MarkdownEditor>['extensions']>([]);
+	let fallback: HTMLTextAreaElement | undefined = $state();
 	let box: HTMLDivElement | undefined = $state();
 
 	let livePreview = $derived(settingsStore.config[SETTINGS_KEYS.LIVE_MARKDOWN_PREVIEW] === true);
@@ -62,29 +65,47 @@
 		return () => observer.disconnect();
 	});
 
-	// The form gets the keys and pastes first: whatever it handles (submit, pickers,
-	// pasted files) never reaches the editor
-	const extensions = [
-		EditorView.domEventHandlers({
-			keydown: (event) => {
-				onKeydown?.(event);
+	async function loadEditor() {
+		const [{ default: component }, { EditorView }, { fileMentionWidgets }] = await Promise.all([
+			import('#lib/components/app/content/MarkdownEditor/MarkdownEditor.svelte'),
+			import('@codemirror/view'),
+			import('./mention-badge-widget')
+		]);
 
-				return event.defaultPrevented;
-			},
-			paste: (event) => {
-				onPaste?.(event);
+		// The form gets the keys and pastes first: whatever it handles (submit, pickers,
+		// pasted files) never reaches the editor
+		extensions = [
+			EditorView.domEventHandlers({
+				keydown: (event) => {
+					onKeydown?.(event);
 
-				return event.defaultPrevented;
-			}
-		}),
-		// CodeMirror turns spellcheck, autocorrect and autocapitalize off for code; the
-		// message input is prose, so it gets a textarea's defaults back
-		EditorView.contentAttributes.of({
-			autocapitalize: 'on',
-			autocorrect: 'on',
-			spellcheck: 'true'
-		})
-	];
+					return event.defaultPrevented;
+				},
+				paste: (event) => {
+					onPaste?.(event);
+
+					return event.defaultPrevented;
+				}
+			}),
+			// CodeMirror turns spellcheck, autocorrect and autocapitalize off for code; the
+			// message input is prose, so it gets a textarea's defaults back
+			EditorView.contentAttributes.of({
+				autocapitalize: 'on',
+				autocorrect: 'on',
+				spellcheck: 'true'
+			})
+		];
+		editorWidgets = fileMentionWidgets;
+
+		// the editor replaces the textarea the user may be typing in: carry the caret and focus over
+		const caret = fallback?.selectionStart;
+		const focused = fallback !== undefined && document.activeElement === fallback;
+
+		Editor = component;
+		await tick();
+
+		if (focused) editor?.focusAt(caret);
+	}
 
 	function handleChange(next: string) {
 		value = next;
@@ -113,7 +134,9 @@
 	}
 
 	onMount(() => {
-		if (!deviceStore.isMobile) editor?.focus();
+		if (!deviceStore.isMobile) fallback?.focus();
+
+		void loadEditor();
 	});
 
 	export function focus() {
@@ -167,18 +190,33 @@
 	onmousedown={handleMouseDown}
 	role="presentation"
 >
-	<MarkdownEditor
-		bind:this={editor}
-		class="chat-form-editor"
-		{disabled}
-		editingWidgets={fileMentionWidgets}
-		{extensions}
-		{livePreview}
-		onChange={handleChange}
-		{placeholder}
-		{renderKey}
-		value={value ?? ''}
-	/>
+	{#if Editor}
+		<Editor
+			bind:this={editor}
+			class="chat-form-editor"
+			{disabled}
+			editingWidgets={editorWidgets}
+			{extensions}
+			{livePreview}
+			onChange={handleChange}
+			{placeholder}
+			{renderKey}
+			value={value ?? ''}
+		/>
+	{:else}
+		<textarea
+			bind:this={fallback}
+			class="chat-form-fallback"
+			aria-label={placeholder}
+			{disabled}
+			oninput={(event) => handleChange(event.currentTarget.value)}
+			onkeydown={onKeydown}
+			onpaste={onPaste}
+			{placeholder}
+			rows="1"
+			value={value ?? ''}
+		></textarea>
+	{/if}
 </div>
 
 <style>
@@ -227,6 +265,27 @@
 	   height and hold the form at its expanded size */
 	.chat-form-input :global(.cm-content) {
 		min-height: 0;
+	}
+
+	/* Looks like the editor's first line, so nothing moves when the editor takes over */
+	.chat-form-fallback {
+		flex: 1;
+		min-height: 0;
+		padding: 0;
+		overflow-y: auto;
+		font: inherit;
+		line-height: inherit;
+		color: inherit;
+		field-sizing: content;
+		background: transparent;
+		border: 0;
+		outline: none;
+		resize: none;
+	}
+
+	.chat-form-fallback::placeholder {
+		color: var(--fg-muted);
+		text-shadow: var(--text-shadow-engraved);
 	}
 
 	/* Rendered paragraphs and lists keep the line height of the text being typed */

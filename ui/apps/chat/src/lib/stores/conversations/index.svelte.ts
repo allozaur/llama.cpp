@@ -212,7 +212,7 @@ class ConversationsStore implements ConversationsPreferencesHost {
 				return;
 			}
 
-			ConversationTransferService.downloadConversationsArchive(exported);
+			await ConversationTransferService.downloadConversationsArchive(exported);
 
 			toast.success(
 				exported.length === 1

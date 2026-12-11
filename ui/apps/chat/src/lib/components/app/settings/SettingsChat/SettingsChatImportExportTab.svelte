@@ -88,7 +88,7 @@
 					conversationsStore.conversations.map((conv) => conv.id)
 				);
 
-				ConversationTransferService.downloadConversationsArchive(
+				await ConversationTransferService.downloadConversationsArchive(
 					data,
 					settingsStore.exportSettings(includeSensitiveData)
 				);
@@ -134,7 +134,7 @@
 			if (allData.length === 1) {
 				ConversationTransferService.downloadConversationFile(allData[0]);
 			} else {
-				ConversationTransferService.downloadConversationsArchive(allData);
+				await ConversationTransferService.downloadConversationsArchive(allData);
 			}
 
 			showExportDialog = false;
