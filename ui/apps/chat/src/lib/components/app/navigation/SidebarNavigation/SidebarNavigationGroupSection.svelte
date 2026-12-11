@@ -23,7 +23,7 @@
 		sidebarDragStore,
 		uiStore
 	} from '#lib/stores/index.ts';
-	import type { DatabaseConversation, Group, MenuAction } from '#lib/types/index.ts';
+	import type { DatabaseSession, Group, MenuAction } from '#lib/types/index.ts';
 	import type { ConversationTreeItem } from '#lib/utils/index.ts';
 	import type { Snippet } from 'svelte';
 	import { slide } from 'svelte/transition';
@@ -34,7 +34,7 @@
 		/** The group's chats, forks nested under their parents. */
 		items: ConversationTreeItem[];
 		/** Row renderer from the list, which owns the per-chat actions. */
-		conversationRow: Snippet<[DatabaseConversation, number]>;
+		conversationRow: Snippet<[DatabaseSession, number]>;
 	}
 
 	let { class: className = '', conversationRow, group, items }: Props = $props();

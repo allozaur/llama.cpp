@@ -92,7 +92,7 @@
 
 	function navigateToTab(direction: -1 | 1) {
 		// only makes sense with conversation tabs enabled
-		if (!settingsStore.config.conversationTabs) return;
+		if (!settingsStore.config.sessionTabs) return;
 
 		const openTabs = tabsStore.openTabs;
 
@@ -485,8 +485,8 @@
 		cancelText="Not now"
 		confirmText="Open"
 		description={dropImport.ui.openImported?.alreadyInLibrary
-			? `"${dropImport.ui.openImported.conv.name}" was already in your library. Open it now?`
-			: `"${dropImport.ui.openImported?.conv.name ?? ''}" is now in your library. Open it now?`}
+			? `"${dropImport.ui.openImported.conv.title}" was already in your library. Open it now?`
+			: `"${dropImport.ui.openImported?.conv.title ?? ''}" is now in your library. Open it now?`}
 		onCancel={dropImport.cancelOpenImported}
 		onConfirm={dropImport.confirmOpenImported}
 		title={dropImport.ui.openImported?.alreadyInLibrary

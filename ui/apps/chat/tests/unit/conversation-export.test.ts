@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('#lib/services/database.service.ts', () => ({
-	DatabaseService: { getAllGroups: vi.fn(async () => []), getConversationsWithMessages: vi.fn() }
+	DatabaseService: { getAllGroups: vi.fn(async () => []), getSessionsWithMessages: vi.fn() }
 }));
 
 import { MessageRole, MessageType } from '#lib/enums/index.ts';
 import { ConversationTransferService } from '#lib/services/conversation-transfer.service.ts';
 import { DatabaseService } from '#lib/services/database.service.ts';
 import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
-import type { DatabaseConversation, DatabaseMessage } from '#lib/types/database.js';
+import type { DatabaseMessage, DatabaseSession } from '#lib/types/database.js';
 import { filterByLeafNodeId } from '#lib/utils/branching.ts';
 
 /**
@@ -22,7 +22,7 @@ import { filterByLeafNodeId } from '#lib/utils/branching.ts';
  * the file showed every branch at once.
  */
 
-const fetchMock = vi.mocked(DatabaseService.getConversationsWithMessages);
+const fetchMock = vi.mocked(DatabaseService.getSessionsWithMessages);
 
 beforeEach(() => {
 	fetchMock.mockReset();
@@ -78,12 +78,12 @@ function linearMessages(convId: string): DatabaseMessage[] {
 	];
 }
 
-function conversation(currNode: string, id: string = CONV_ID): DatabaseConversation {
-	return { currNode, id, lastModified: 100, name: `Chat ${id}` };
+function conversation(currNode: string, id: string = CONV_ID): DatabaseSession {
+	return { currNode, id, lastModified: 100, title: `Chat ${id}` };
 }
 
 /** Mirrors `conversationsStore.loadConversation` */
-function displayedIds(imported: { conv: DatabaseConversation; messages: DatabaseMessage[] }) {
+function displayedIds(imported: { conv: DatabaseSession; messages: DatabaseMessage[] }) {
 	if (imported.conv.currNode) {
 		return filterByLeafNodeId(imported.messages, imported.conv.currNode, false).map((m) => m.id);
 	}
@@ -92,7 +92,7 @@ function displayedIds(imported: { conv: DatabaseConversation; messages: Database
 }
 
 /** Export then re-import */
-function roundTrip(conv: DatabaseConversation) {
+function roundTrip(conv: DatabaseSession) {
 	const jsonl = ConversationTransferService.serializeSessionToJsonl({
 		conv,
 		messages: branchedMessages()

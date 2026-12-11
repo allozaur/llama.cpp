@@ -9,6 +9,7 @@
 	import { page } from '$app/state';
 
 	let chatId = $derived(page.params.id);
+
 	let currentChatId: string | undefined = undefined;
 
 	const deepLink = useDeepLinkParams((query) => chatStore.sendMessage(query));
@@ -85,7 +86,7 @@
 </script>
 
 <svelte:head>
-	<title>{conversationsStore.activeConversation?.name || 'Chat'} - {APP_NAME}</title>
+	<title>{conversationsStore.activeConversation?.title || 'Chat'} - {APP_NAME}</title>
 </svelte:head>
 
 <DialogModelNotAvailable
