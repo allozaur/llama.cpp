@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { DIVIDER_CLASS } from '@ggml-org/llama-ui/constants';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
-	import { ChevronRight, RefreshCw } from '@lucide/svelte';
+	import { ChevronRight, GraduationCap, RefreshCw } from '@lucide/svelte';
 	import { SearchInput } from '#lib/components/app/index.ts';
 	import {
 		SettingsChatDesktopSidebar,
@@ -33,7 +33,13 @@
 	import { SettingsFieldType } from '#lib/enums/settings.enums.ts';
 	import { useSettingsForm } from '#lib/hooks/use-settings-form.svelte.ts';
 	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
-	import { deviceStore, modelsStore, serverStore, settingsStore } from '#lib/stores/index.ts';
+	import {
+		deviceStore,
+		modelsStore,
+		serverStore,
+		settingsStore,
+		uiStore
+	} from '#lib/stores/index.ts';
 	import { settingsReverts } from '#lib/stores/settings-reverts.svelte.ts';
 	import type { SettingsSection, SettingsSectionTitle } from '#lib/types/index.ts';
 	import { isSettingShownOn, revealSetting } from '#lib/utils/index.ts';
@@ -465,6 +471,11 @@
 					<SettingsChatImportExportTab parts={['delete']} />
 
 					<div class="flex justify-end gap-2">
+						<Button onclick={() => uiStore.openOnboarding()} variant="outline">
+							<GraduationCap class="size-icon-md" />
+							Show onboarding
+						</Button>
+
 						<Button onclick={() => window.location.reload()} variant="outline">
 							<RefreshCw class="size-icon-md" />
 							Reload app
