@@ -22,6 +22,9 @@
 			"@ggml-org/llama-huggingface/svelte": ["../../lib/huggingface/src/svelte/index.ts"],
 			"@ggml-org/llama-mcp": ["../../lib/mcp/src/index.ts"],
 			"@modelcontextprotocol/client": ["./node_modules/@modelcontextprotocol/client"],
+			"@modelcontextprotocol/client/ext/skills": [
+				"./node_modules/@modelcontextprotocol/client/dist/ext/skills/index.d.mts"
+			],
 			"$llama-ui-stories/*": ["../../lib/ui/tests/stories/*"],
 			"@internationalized/date": ["./node_modules/@internationalized/date"],
 			"@internationalized/date/*": ["./node_modules/@internationalized/date/*"],
