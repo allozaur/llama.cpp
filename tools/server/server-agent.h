@@ -22,6 +22,14 @@
 //                                        the agent from storing the session. ?replay=1 starts nothing: it follows
 //                                        the run in progress from its first record, e.g. after a page reload
 //   POST /agent/sessions/:id/command     one record for the child, written as it is
+//   GET  /agent/sessions                 the agent's stored sessions, newest first: {"sessions": [{id, cwd, created,
+//                                        modified, size, title}]}, Pi's own and those `pi` ran in a terminal
+//   GET  /agent/sessions/:id             a stored session's file, in the agent's own format
+//   DELETE /agent/sessions/:id           stops the session's child and deletes its file
+//
+// a folder with project files Pi loads only once trusted (`.pi/settings.json`, `.agents/skills`, ...) and no saved
+// decision gets a 409 {"trust": {"folder"}} from /events; ?trust=yes|no answers for this child, always|never saves
+// the answer in Pi's trust.json
 //
 // the app knows the agent's protocol; the server only knows how to start it.
 //
@@ -59,6 +67,9 @@ public:
 
     server_http_context::handler_t handle_events;
     server_http_context::handler_t handle_command;
+    server_http_context::handler_t handle_list;
+    server_http_context::handler_t handle_read;
+    server_http_context::handler_t handle_delete;
 
 private:
     std::string name;
@@ -72,5 +83,6 @@ private:
     // the session's running child, if any
     std::shared_ptr<server_agent_session> find(const std::string & id);
     // the session's child for a new run, started when there is none
-    std::shared_ptr<server_agent_session> start(const std::string & id, const std::string & cwd, const std::string & model, bool ephemeral);
+    // dir: the folder to run in, the server's own when empty; trust: the client's answer to the trust question
+    std::shared_ptr<server_agent_session> start(const std::string & id, const std::string & dir, const std::string & model, bool ephemeral, const std::string & trust);
 };

@@ -2,6 +2,7 @@
 import { conversationsStore } from './conversations/index.svelte';
 import { groupsStore } from './groups.svelte';
 import { harnessStore } from './harness.svelte';
+import { harnessSessionsStore } from './harness-sessions.svelte';
 import { permissionsStore } from './permissions.svelte';
 import { promptsStore } from './prompts.svelte';
 import { sessionSyncStore } from './session-sync.svelte';
@@ -67,10 +68,17 @@ export function initStores(): Promise<void> {
 			tabsStore.init(conversationsStore.conversations.map((c) => c.id));
 			// with --ui-storage, the sessions on disk and the ones here come into step
 			void sessionSyncStore.start();
+			// with a coding agent, its sessions are listed too, those started outside the app among them
+			void listHarnessSessions();
+			window.addEventListener('focus', () => void listHarnessSessions());
 		});
 	})();
 
 	return startup;
+}
+
+async function listHarnessSessions(): Promise<void> {
+	if (await harnessSessionsStore.refresh()) await conversationsStore.loadConversations();
 }
 
 /** Load shared by the app's pages: start the stores, then check the API key. */

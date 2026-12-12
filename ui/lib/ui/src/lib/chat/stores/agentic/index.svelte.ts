@@ -23,11 +23,17 @@ import {
 	type ToolContext,
 	type ToolResult
 } from '@ggml-org/llama-harness';
-import { createPiHarness, hasPiRun, openPiSession } from '#lib/chat/agents/pi/index.ts';
+import {
+	createPiHarness,
+	hasPiRun,
+	openPiSession,
+	type PiSessionOptions,
+	type PiTrust,
+	PiTrustError
+} from '#lib/chat/agents/pi/index.ts';
 import {
 	COMPACTION,
 	DEFAULT_AGENTIC_CONFIG,
-	HARNESS_RUN_LOCALSTORAGE_KEY,
 	NEWLINE,
 	SETTINGS_KEYS
 } from '#lib/chat/constants/index.ts';
@@ -54,6 +60,7 @@ import { ChatService } from '#lib/chat/services/index.ts';
 import { AgenticGates } from '#lib/chat/stores/agentic/gates.svelte.ts';
 import { conversationsStore } from '#lib/chat/stores/conversations/index.svelte.ts';
 import { harnessStore } from '#lib/chat/stores/harness.svelte.ts';
+import { harnessSessionsStore, hostedRunKey } from '#lib/chat/stores/harness-sessions.svelte.ts';
 import { modelsStore } from '#lib/chat/stores/models/index.svelte.ts';
 import { settingsStore } from '#lib/chat/stores/settings/index.svelte.ts';
 import { toolsStore } from '#lib/chat/stores/tools.svelte.ts';
@@ -176,9 +183,9 @@ function withTotalTime<T extends ChatMessageTimings | undefined>(timings: T, sta
 	return { ...timings, agentic: { ...timings.agentic, totalMs: Date.now() - startedAt } };
 }
 
-function hostedRunKey(conversationId: string): string {
-	return `${HARNESS_RUN_LOCALSTORAGE_KEY}.${conversationId}`;
-}
+// the permission card's stand-in call when Pi asks whether to trust a folder
+const PROJECT_TRUST_CALL_NAME = 'project_trust';
+const PROJECT_TRUST_CALL_PREFIX = 'project-trust:';
 
 class AgenticStore {
 	// permission, continue and steering gates the loop waits on between turns
@@ -435,7 +442,11 @@ class AgenticStore {
 
 		if (!localStorage.getItem(runKey)) return false;
 
-		if (await hasPiRun(conversationId)) {
+		const conversation = conversationsStore.conversations.find(({ id }) => id === conversationId);
+
+		if (
+			await hasPiRun(conversation ? harnessSessionsStore.sessionIdOf(conversation) : conversationId)
+		) {
 			this.replays.add(conversationId);
 
 			return true;
@@ -444,6 +455,36 @@ class AgenticStore {
 		localStorage.removeItem(runKey);
 
 		return false;
+	}
+
+	/**
+	 * Asks on the permission card whether Pi may load the project files (settings, extensions,
+	 * skills) of the folder it starts in. A permission mode that runs calls without asking trusts
+	 * it for the run; "always" saves the answer in Pi's own trust store, which Pi run in a terminal
+	 * reads too.
+	 */
+	private async askProjectTrust(
+		conversationId: string,
+		folder: string,
+		signal: AbortSignal
+	): Promise<PiTrust> {
+		const decision = await this.gates.requestPermission(
+			conversationId,
+			{ arguments: '', id: `${PROJECT_TRUST_CALL_PREFIX}${folder}`, name: PROJECT_TRUST_CALL_NAME },
+			harnessStore.label ?? '',
+			signal,
+			{
+				allow: () => {},
+				alwaysLabel: 'Always trust this folder',
+				isGranted: false,
+				source: harnessStore.label ?? '',
+				subject: `the project files in ${folder}`
+			}
+		);
+
+		if (decision === ToolPermissionDecision.DENY) return 'no';
+
+		return decision === ToolPermissionDecision.ONCE ? 'yes' : 'always';
 	}
 
 	private buildAttachmentName(mimeType: string, index: number): string {
@@ -866,6 +907,9 @@ class AgenticStore {
 			path: worktree ? folderInWorktree(folder, worktree) : folder
 		}));
 		const replay = this.replays.delete(conversationId);
+		const sessionId = conversation
+			? harnessSessionsStore.sessionIdOf(conversation)
+			: conversationId;
 		// a tool Pi has under the same name stays Pi's, behind its permission prompt
 		const piTools = new Set(
 			(toolsStore.providerFor(ToolSource.HARNESS)?.entries() ?? []).map(
@@ -894,12 +938,23 @@ class AgenticStore {
 			folders,
 			isClientTool: (name) => !piTools.has(name),
 			model: model || undefined,
-			open: (signal) =>
-				openPiSession(
-					conversationId,
-					{ cwd: cwd ?? undefined, model: model || undefined, replay },
-					signal
-				),
+			open: async (signal) => {
+				const options: PiSessionOptions = {
+					cwd: cwd ?? undefined,
+					model: model || undefined,
+					replay
+				};
+
+				try {
+					return await openPiSession(sessionId, options, signal);
+				} catch (error) {
+					if (!(error instanceof PiTrustError)) throw error;
+
+					const trust = await this.askProjectTrust(conversationId, error.folder, signal);
+
+					return openPiSession(sessionId, { ...options, trust }, signal);
+				}
+			},
 			replay
 		});
 
@@ -909,7 +964,10 @@ class AgenticStore {
 
 				for await (const event of pi.run(...args)) {
 					// only a run that ended: a stream cut by a reload is one to follow again
-					if (event.type === HarnessEventType.DONE) localStorage.removeItem(runKey);
+					if (event.type === HarnessEventType.DONE) {
+						localStorage.removeItem(runKey);
+						await harnessSessionsStore.ran(conversationId, sessionId);
+					}
 
 					yield event;
 				}

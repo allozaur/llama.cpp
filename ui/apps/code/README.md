@@ -37,9 +37,15 @@ llama-server of its own that loads no model.
   does, point Llama Code at a `llama-server` built from this branch:
   `defaults write app.llama.LlamaCode.dev serverExecutable <path>`. Without either, the page runs its own loop.
 - It starts Llama with `--launched-for-server`, so Llama opens no menu as it does when launched by hand.
+- That server also keeps Llama Code's data, so every page that opens Llama Code (the app's window, a browser on the
+  same Mac) shows the same sessions, settings and MCP servers: the sessions and sidebar groups in `~/.llama/code`
+  (`--ui-storage-dir`, apart from Llama Chat's `~/.llama/sessions`), the settings in `~/.config/llama/ui.json` and
+  the MCP servers in `~/.config/llama/mcp.json`. A server too old for `--ui-storage-dir` runs the tools alone, and
+  each page keeps its own sessions. The `serverExecutable` default (`defaults write app.llama.LlamaCode
+  serverExecutable <path>`) runs a newer `llama` or `llama-server` than Llama's.
 - It serves the web app it bundles on `127.0.0.1:9932` (`9933` for a Debug build), and passes every request that
   isn't one of its files on, streaming replies as they come (`LocalServer.swift`): `/tools`, `/cors-proxy`,
-  `/mcp/servers` and `/agent` to its tools server, everything else to Llama's server. The page and
+  `/mcp/servers`, `/storage` and `/agent` to its tools server, everything else to Llama's server. The page and
   the API share that origin, as with llama-server's own web UI, and the fixed port keeps the conversations, which
   are stored under the origin, across launches.
 - The window is the one Llama's own chat window uses: the page gets the title bar (the window buttons sit in its

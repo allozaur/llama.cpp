@@ -25,6 +25,7 @@ import {
 	ConversationPreferences,
 	type ConversationsPreferencesHost
 } from '#lib/chat/stores/conversations/preferences.svelte.ts';
+import { harnessSessionsStore } from '#lib/chat/stores/harness-sessions.svelte.ts';
 import { settingsStore } from '#lib/chat/stores/settings/index.svelte.ts';
 import { tabsStore } from '#lib/chat/stores/tabs.svelte.ts';
 import {
@@ -180,6 +181,7 @@ class ConversationsStore implements ConversationsPreferencesHost {
 
 			await DatabaseService.bulkDeleteSessions([...idsToRemove]);
 			this.removeWorktreesOf(idsToRemove);
+			this.removeRecordsOf(idsToRemove);
 
 			this.conversations = this.conversations.filter((c) => !idsToRemove.has(c.id));
 			this.notifyConversationsDeleted([...idsToRemove]);
@@ -426,7 +428,10 @@ class ConversationsStore implements ConversationsPreferencesHost {
 		try {
 			await DatabaseService.deleteSession(convId, options);
 			// read from the list before they leave it: the forks too, when they go
-			this.removeWorktreesOf(options?.deleteWithForks ? this.withForks(convId) : [convId]);
+			const deleted = options?.deleteWithForks ? this.withForks(convId) : [convId];
+
+			this.removeWorktreesOf(deleted);
+			this.removeRecordsOf(deleted);
 
 			if (options?.deleteWithForks) {
 				// Collect all descendants recursively
@@ -653,6 +658,11 @@ class ConversationsStore implements ConversationsPreferencesHost {
 			// Drop any folders the user drafted on the empty new-chat screen -
 			// they don't belong to this conversation.
 			this.preferences.pendingFolders = [];
+
+			// a coding agent's chat is made again from its record when that changed
+			if (await harnessSessionsStore.rebuild(conversation)) {
+				return this.loadConversation(convId);
+			}
 
 			const allMessages = await DatabaseService.getSessionMessages(convId);
 
@@ -975,6 +985,17 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	 *
 	 *
 	 */
+
+	/**
+	 * Deletes the coding agent's record of the sessions deleted, in the background: the next
+	 * listing of its sessions would bring them back. Deleting every chat keeps them.
+	 * @param ids - The sessions deleted, still in the list
+	 */
+	private removeRecordsOf(ids: Iterable<string>): void {
+		const deleted = new Set(ids);
+
+		void harnessSessionsStore.remove(this.conversations.filter((c) => deleted.has(c.id)));
+	}
 
 	/**
 	 * Removes the worktrees of the sessions deleted, in the background, each only while it holds no

@@ -1,6 +1,7 @@
 /** Apps whose chat sessions can be imported. */
 export enum AgentImportSource {
-	CLAUDE_CODE = 'claude-code'
+	CLAUDE_CODE = 'claude-code',
+	PI = 'pi'
 }
 
 /** Screens of the import flow. */

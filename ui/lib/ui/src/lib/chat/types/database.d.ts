@@ -74,6 +74,15 @@ export interface DatabaseSession {
 	/** Tool categories disabled for this conversation */
 	disabledToolCategories?: ToolSource[];
 	forkedFromConversationId?: string;
+	/**
+	 * The coding agent whose own record the session is, e.g. `pi`: its messages here are a copy,
+	 * rebuilt from that record when it changed, and only the row is synced.
+	 */
+	harness?: string;
+	/** The session's id in the agent's record, where it isn't the row's (an imported session). */
+	harnessSessionId?: string;
+	/** When the copy here was last in step with the agent's record, in milliseconds. */
+	harnessSynced?: number;
 	/** Out of every sidebar section, found through the search dialog, its pin and group kept. */
 	archived?: boolean;
 	/** Sidebar group the conversation is sorted into. */

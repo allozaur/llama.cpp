@@ -1,5 +1,6 @@
 import { buildAgentImportConversation } from './agent-import.ts';
 import { parseClaudeCodeSession } from './agent-import-claude-code.ts';
+import { isPiSession, parsePiSession } from './agent-import-pi.ts';
 import { AGENT_IMPORT_SNIFF_BYTES } from '#lib/chat/constants/agent-import.constants.ts';
 import { AgentImportSource } from '#lib/chat/enums/agent-import.enums.ts';
 import type { ExportedSession } from '#lib/chat/types/index.ts';
@@ -26,6 +27,8 @@ export function detectAgentImportSource(path: string, head = ''): AgentImportSou
 
 	if (UUID_FILE.test(name)) return AgentImportSource.CLAUDE_CODE;
 
+	if (name.endsWith('.jsonl') && isPiSession(head)) return AgentImportSource.PI;
+
 	if (name.endsWith('.jsonl') && head.includes('"sessionId"') && head.includes('"type"')) {
 		return AgentImportSource.CLAUDE_CODE;
 	}
@@ -35,7 +38,9 @@ export function detectAgentImportSource(path: string, head = ''): AgentImportSou
 
 /** Parses one session file into conversations ready for the conversation import. */
 export function parseAgentImportFile(text: string, fileName = ''): ExportedSession[] {
-	const session = parseClaudeCodeSession(text, fileName);
+	const session = isPiSession(text.slice(0, AGENT_IMPORT_SNIFF_BYTES))
+		? parsePiSession(text)
+		: parseClaudeCodeSession(text, fileName);
 	const conversation = session && buildAgentImportConversation(session);
 
 	return conversation ? [conversation] : [];
