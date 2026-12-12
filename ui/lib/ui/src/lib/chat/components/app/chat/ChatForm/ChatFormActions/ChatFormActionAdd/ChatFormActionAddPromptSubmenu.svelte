@@ -101,15 +101,19 @@
 			{/if}
 
 			<div class="max-h-80 overflow-y-auto p-2">
-				<DropdownMenu.Item class="cursor-pointer" onclick={() => onCreateNew?.()}>
-					<Plus class={ICON_CLASS_DEFAULT} />
+				{#if onCreateNew}
+					<DropdownMenu.Item class="cursor-pointer" onclick={onCreateNew}>
+						<Plus class={ICON_CLASS_DEFAULT} />
 
-					<span>{ATTACHMENT_MENU_TEXT.CREATE_PROMPT}</span>
-				</DropdownMenu.Item>
+						<span>{ATTACHMENT_MENU_TEXT.CREATE_PROMPT}</span>
+					</DropdownMenu.Item>
+				{/if}
 
-				{#each prompts.groups as group (group.source.id)}
+				{#each prompts.groups as group, index (group.source.id)}
 					<!-- as far from the row above as the list's edge is -->
-					<DropdownMenu.Separator class="my-2" />
+					{#if onCreateNew || index > 0}
+						<DropdownMenu.Separator class="my-2" />
+					{/if}
 
 					<DropdownMenu.Label>{group.source.label}</DropdownMenu.Label>
 

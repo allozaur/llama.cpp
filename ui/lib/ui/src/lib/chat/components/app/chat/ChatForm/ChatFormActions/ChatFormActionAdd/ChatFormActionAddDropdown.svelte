@@ -10,6 +10,7 @@
 	} from '#lib/chat/components/app/chat/index.ts';
 	import { DialogPrompt } from '#lib/chat/components/app/index.ts';
 	import {
+		ADVANCED_ENABLED,
 		ATTACHMENT_MENU_TEXT,
 		attachmentTooltipText,
 		CHAT_FORM_PANEL_GAP_PX,
@@ -17,11 +18,11 @@
 		SKILL_ICON
 	} from '#lib/chat/constants/index.ts';
 	import { getChatFormActionsContext } from '#lib/chat/contexts/index.ts';
-	import { AttachmentAction } from '#lib/chat/enums/index.ts';
+	import { AttachmentAction, ToolSource } from '#lib/chat/enums/index.ts';
 	import { useAttachmentMenu } from '#lib/chat/hooks/use-attachment-menu.svelte.ts';
 	import { useToolsPanel } from '#lib/chat/hooks/use-tools-panel.svelte.ts';
 	import { agentMode } from '#lib/chat/stores/agent-mode.svelte.ts';
-	import { promptsStore } from '#lib/chat/stores/index.ts';
+	import { promptsStore, toolsStore } from '#lib/chat/stores/index.ts';
 	import { chatFormCardAnchor } from '#lib/chat/utils/index.ts';
 
 	interface Props {
@@ -57,6 +58,9 @@
 			dropdownOpen = false;
 		}
 	);
+
+	// without the Library, which comes with the advanced build, the prompts are the MCP servers'
+	let hasPrompts = $derived(ADVANCED_ENABLED || toolsStore.isSourceEnabled(ToolSource.MCP));
 </script>
 
 <div class="flex items-center gap-1 {className}">
@@ -153,15 +157,20 @@
 			{/if}
 
 			<!-- the prompts of every source, each to send in the message or to make the system
-			     message of; always here, as a prompt is not only a system message -->
-			<ChatFormActionAddPromptSubmenu
-				onCreateNew={() => {
-					// the dialog takes the focus, not the menu's trigger
-					suppressCloseAutoFocus = true;
-					isPromptDialogOpen = true;
-				}}
-				onPromptUse={() => (suppressCloseAutoFocus = true)}
-			/>
+			     message of; always here while there are any, as a prompt is not only a system message.
+			     A new one goes to the Library -->
+			{#if hasPrompts}
+				<ChatFormActionAddPromptSubmenu
+					onCreateNew={ADVANCED_ENABLED
+						? () => {
+								// the dialog takes the focus, not the menu's trigger
+								suppressCloseAutoFocus = true;
+								isPromptDialogOpen = true;
+							}
+						: undefined}
+					onPromptUse={() => (suppressCloseAutoFocus = true)}
+				/>
+			{/if}
 
 			<!-- what the chat can call: every tool, the MCP servers' too, whether or not the side
 			     panel shows the Environment card. The servers themselves are a click away in the

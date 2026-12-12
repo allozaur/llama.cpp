@@ -264,6 +264,8 @@ class UiStore {
 	isSidebarActionShown(action: SidebarAction | undefined): boolean {
 		if (action === SidebarAction.MANAGE_MODELS) return this.isModelsManagerShown;
 
+		if (action === SidebarAction.LIBRARY) return ADVANCED_ENABLED;
+
 		// the MCP servers wait behind Enable MCP, on any llama-server
 		if (action === SidebarAction.MCP_SERVERS) return toolsStore.isSourceEnabled(ToolSource.MCP);
 
