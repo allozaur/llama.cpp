@@ -150,3 +150,18 @@ export interface PiPermissionRequest {
 	toolCallId: string;
 	toolName: string;
 }
+
+/** An answer to Pi's question whether to trust a folder's project files: for this run, or saved for good. */
+export type PiTrust = 'yes' | 'no' | 'always' | 'never';
+
+/** A session Pi keeps on the server's machine, as the server lists it. */
+export interface PiStoredSession {
+	created: string;
+	cwd: string;
+	id: string;
+	/** Milliseconds. */
+	modified: number;
+	size: number;
+	/** Its name, else its first prompt. */
+	title: string;
+}

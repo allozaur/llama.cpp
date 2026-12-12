@@ -8,7 +8,7 @@
  */
 
 import { ToolPermissionDecision } from '#lib/chat/enums/index.ts';
-import type { ToolProviderCall } from '#lib/chat/extensions/index.ts';
+import type { ToolCallPermission, ToolProviderCall } from '#lib/chat/extensions/index.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { conversationsStore } from '#lib/chat/stores/conversations/index.svelte.ts';
 import { permissionsStore } from '#lib/chat/stores/permissions.svelte.ts';
@@ -133,16 +133,18 @@ export class AgenticGates {
 	/**
 	 * Ask the user before a tool call runs, unless it was allowed for good. A
 	 * call whose provider gives it a permission of its own (one skill, where
-	 * the tool loads any) is asked for that, and the provider keeps the answer.
+	 * the tool loads any) is asked for that, and the provider keeps the answer. `given` asks for
+	 * a permission that is no tool call's, such as trusting a folder.
 	 */
 	async requestPermission(
 		conversationId: string,
 		call: ToolProviderCall,
 		serverLabel: string,
-		signal?: AbortSignal
+		signal?: AbortSignal,
+		given?: ToolCallPermission
 	): Promise<ToolPermissionDecision> {
 		const toolName = call.name;
-		const permission = await toolsStore.callPermission(call);
+		const permission = given ?? (await toolsStore.callPermission(call));
 		const permissionKey = toolsStore.getPermissionKey(toolName);
 		// the run's own conversation decides, not the one on screen: a run goes on in the background
 		const conversation =

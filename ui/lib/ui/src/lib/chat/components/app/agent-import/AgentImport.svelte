@@ -2,15 +2,21 @@
 	import AgentImportItems from './AgentImportItems.svelte';
 	import AgentImportSources from './AgentImportSources.svelte';
 	import {
+		listPiSessions,
+		type PiStoredSession,
+		readPiSession
+	} from '#lib/chat/agents/pi/index.ts';
+	import {
 		AGENT_IMPORT_BATCH_SIZE,
 		AGENT_IMPORT_SOURCE_ORDER,
 		AGENT_IMPORT_SOURCES
 	} from '#lib/chat/constants/agent-import.constants.ts';
 	import {
-		type AgentImportSource,
+		AgentImportSource,
 		AgentImportStatus,
 		AgentImportStep
 	} from '#lib/chat/enums/agent-import.enums.ts';
+	import { harnessStore } from '#lib/chat/stores/harness.svelte.ts';
 	import { conversationsStore, groupsStore } from '#lib/chat/stores/index.ts';
 	import type {
 		AgentImportItemRow,
@@ -24,6 +30,7 @@
 		groupAgentImportFiles,
 		parseAgentImportFile
 	} from '#lib/chat/utils/agent-import-files.ts';
+	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
 	let {
@@ -58,8 +65,34 @@
 		}))
 	);
 
+	// with Pi as the harness, the server lists Pi's sessions: nothing to pick
+	onMount(() => {
+		if (harnessStore.isHosted) void addPiSessions();
+	});
+
+	function piSessionFile({ id, size }: PiStoredSession): AgentImportFile {
+		return {
+			path: `${id}.jsonl`,
+			readHead: () => Promise.resolve(''),
+			readText: () => readPiSession(id),
+			size
+		};
+	}
+
+	async function addPiSessions() {
+		try {
+			const stored = await listPiSessions();
+
+			if (stored.length > 0) {
+				files = { ...files, [AgentImportSource.PI]: stored.map(piSessionFile) };
+			}
+		} catch (error) {
+			console.error("Failed to list Pi's sessions:", error);
+		}
+	}
+
 	function fileKey(entry: AgentImportFile): string {
-		return `${entry.path}:${entry.file.size}`;
+		return `${entry.path}:${entry.size}`;
 	}
 
 	async function handleAddFiles(picked: AgentImportFile[]) {
@@ -136,9 +169,11 @@
 
 		row.status = AgentImportStatus.RUNNING;
 
-		for (const { file } of files[row.source] ?? []) {
+		for (const entry of files[row.source] ?? []) {
+			const name = entry.path.split('/').at(-1) ?? entry.path;
+
 			try {
-				const sessions = parseAgentImportFile(await file.text(), file.name);
+				const sessions = parseAgentImportFile(await entry.readText(), name);
 
 				// a file with nothing to show, such as a session that never got a prompt
 				if (sessions.length === 0) result.skipped += 1;
@@ -150,7 +185,7 @@
 					pending = [];
 				}
 			} catch (error) {
-				console.error(`Failed to import ${file.name}:`, error);
+				console.error(`Failed to import ${name}:`, error);
 				result.failed += 1;
 			}
 

@@ -23,7 +23,15 @@ import {
 	type ToolContext,
 	type ToolResult
 } from '@ggml-org/llama-harness';
-import { createPiHarness, hasPiRun, openPiSession } from '#lib/chat/agents/pi/index.ts';
+import {
+	createPiHarness,
+	hasPiRun,
+	openPiSession,
+	piSessionIdOf,
+	type PiSessionOptions,
+	type PiTrust,
+	PiTrustError
+} from '#lib/chat/agents/pi/index.ts';
 import {
 	COMPACTION,
 	DEFAULT_AGENTIC_CONFIG,
@@ -175,6 +183,10 @@ function withTotalTime<T extends ChatMessageTimings | undefined>(timings: T, sta
 
 	return { ...timings, agentic: { ...timings.agentic, totalMs: Date.now() - startedAt } };
 }
+
+// the permission card's stand-in call when Pi asks whether to trust a folder
+const PROJECT_TRUST_CALL_NAME = 'project_trust';
+const PROJECT_TRUST_CALL_PREFIX = 'project-trust:';
 
 function hostedRunKey(conversationId: string): string {
 	return `${HARNESS_RUN_LOCALSTORAGE_KEY}.${conversationId}`;
@@ -435,7 +447,7 @@ class AgenticStore {
 
 		if (!localStorage.getItem(runKey)) return false;
 
-		if (await hasPiRun(conversationId)) {
+		if (await hasPiRun(piSessionIdOf(conversationId))) {
 			this.replays.add(conversationId);
 
 			return true;
@@ -444,6 +456,36 @@ class AgenticStore {
 		localStorage.removeItem(runKey);
 
 		return false;
+	}
+
+	/**
+	 * Asks on the permission card whether Pi may load the project files (settings, extensions,
+	 * skills) of the folder it starts in. A permission mode that runs calls without asking trusts
+	 * it for the run; "always" saves the answer in Pi's own trust store, which Pi run in a terminal
+	 * reads too.
+	 */
+	private async askProjectTrust(
+		conversationId: string,
+		folder: string,
+		signal: AbortSignal
+	): Promise<PiTrust> {
+		const decision = await this.gates.requestPermission(
+			conversationId,
+			{ arguments: '', id: `${PROJECT_TRUST_CALL_PREFIX}${folder}`, name: PROJECT_TRUST_CALL_NAME },
+			harnessStore.label ?? '',
+			signal,
+			{
+				allow: () => {},
+				alwaysLabel: 'Always trust this folder',
+				isGranted: false,
+				source: harnessStore.label ?? '',
+				subject: `the project files in ${folder}`
+			}
+		);
+
+		if (decision === ToolPermissionDecision.DENY) return 'no';
+
+		return decision === ToolPermissionDecision.ONCE ? 'yes' : 'always';
 	}
 
 	private buildAttachmentName(mimeType: string, index: number): string {
@@ -894,12 +936,24 @@ class AgenticStore {
 			folders,
 			isClientTool: (name) => !piTools.has(name),
 			model: model || undefined,
-			open: (signal) =>
-				openPiSession(
-					conversationId,
-					{ cwd: cwd ?? undefined, model: model || undefined, replay },
-					signal
-				),
+			open: async (signal) => {
+				const sessionId = piSessionIdOf(conversationId);
+				const options: PiSessionOptions = {
+					cwd: cwd ?? undefined,
+					model: model || undefined,
+					replay
+				};
+
+				try {
+					return await openPiSession(sessionId, options, signal);
+				} catch (error) {
+					if (!(error instanceof PiTrustError)) throw error;
+
+					const trust = await this.askProjectTrust(conversationId, error.folder, signal);
+
+					return openPiSession(sessionId, { ...options, trust }, signal);
+				}
+			},
 			replay
 		});
 

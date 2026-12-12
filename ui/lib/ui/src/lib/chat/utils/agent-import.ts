@@ -29,6 +29,8 @@ export interface AgentImportTurn {
 export interface AgentImportSession {
 	/** The id the source gave the session. The conversation id is derived from it. */
 	id: string;
+	/** The folder the session worked in, which makes it an agent session here. */
+	cwd?: string;
 	/** Title from the source; the first user message is used when it is empty. */
 	name?: string;
 	source: AgentImportSource;
@@ -216,6 +218,7 @@ export function buildAgentImportConversation(session: AgentImportSession): Expor
 
 	return {
 		conv: {
+			...(session.cwd ? { agent: true, cwd: session.cwd } : {}),
 			currNode: messages[messages.length - 1].id,
 			id: convId,
 			lastModified: timestamp,

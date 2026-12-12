@@ -1,13 +1,27 @@
 import { buildAgentImportConversation } from './agent-import.ts';
 import { parseClaudeCodeSession } from './agent-import-claude-code.ts';
+import { isPiSession, parsePiSession } from './agent-import-pi.ts';
 import { AGENT_IMPORT_SNIFF_BYTES } from '#lib/chat/constants/agent-import.constants.ts';
 import { AgentImportSource } from '#lib/chat/enums/agent-import.enums.ts';
 import type { ExportedSession } from '#lib/chat/types/index.ts';
 
-/** A picked file with its path in the picked folder (the file name when picked alone). */
+/** A session file: picked, with its path in the picked folder (the file name when picked alone), or on the server. */
 export interface AgentImportFile {
-	file: File;
 	path: string;
+	/** The file's start, to tell its source by. */
+	readHead(): Promise<string>;
+	readText(): Promise<string>;
+	size: number;
+}
+
+/** A picked file as an import entry. */
+export function agentImportFile(file: File, path: string): AgentImportFile {
+	return {
+		path,
+		readHead: () => file.slice(0, AGENT_IMPORT_SNIFF_BYTES).text(),
+		readText: () => file.text(),
+		size: file.size
+	};
 }
 
 const UUID_FILE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jsonl$/i;
@@ -26,6 +40,8 @@ export function detectAgentImportSource(path: string, head = ''): AgentImportSou
 
 	if (UUID_FILE.test(name)) return AgentImportSource.CLAUDE_CODE;
 
+	if (name.endsWith('.jsonl') && isPiSession(head)) return AgentImportSource.PI;
+
 	if (name.endsWith('.jsonl') && head.includes('"sessionId"') && head.includes('"type"')) {
 		return AgentImportSource.CLAUDE_CODE;
 	}
@@ -35,7 +51,9 @@ export function detectAgentImportSource(path: string, head = ''): AgentImportSou
 
 /** Parses one session file into conversations ready for the conversation import. */
 export function parseAgentImportFile(text: string, fileName = ''): ExportedSession[] {
-	const session = parseClaudeCodeSession(text, fileName);
+	const session = isPiSession(text.slice(0, AGENT_IMPORT_SNIFF_BYTES))
+		? parsePiSession(text)
+		: parseClaudeCodeSession(text, fileName);
 	const conversation = session && buildAgentImportConversation(session);
 
 	return conversation ? [conversation] : [];
@@ -48,10 +66,9 @@ export function canPickFolder(): boolean {
 
 /** The files of a file or folder input. */
 export function filesFromInput(list: FileList | null): AgentImportFile[] {
-	return Array.from(list ?? []).map((file) => ({
-		file,
-		path: file.webkitRelativePath || file.name
-	}));
+	return Array.from(list ?? []).map((file) =>
+		agentImportFile(file, file.webkitRelativePath || file.name)
+	);
 }
 
 function readEntries(reader: FileSystemDirectoryReader): Promise<FileSystemEntry[]> {
@@ -64,7 +81,7 @@ async function filesFromEntry(entry: FileSystemEntry): Promise<AgentImportFile[]
 			(entry as FileSystemFileEntry).file(resolve, reject)
 		);
 
-		return [{ file, path: entry.fullPath.replace(/^\//, '') }];
+		return [agentImportFile(file, entry.fullPath.replace(/^\//, ''))];
 	}
 
 	const reader = (entry as FileSystemDirectoryEntry).createReader();
@@ -102,7 +119,7 @@ export async function groupAgentImportFiles(
 
 		// the name did not tell: look at the start of a JSONL file
 		if (!source && /\.jsonl$/i.test(entry.path) && !entry.path.split('/').includes('subagents')) {
-			const head = await entry.file.slice(0, AGENT_IMPORT_SNIFF_BYTES).text();
+			const head = await entry.readHead();
 
 			source = detectAgentImportSource(entry.path, head);
 		}
