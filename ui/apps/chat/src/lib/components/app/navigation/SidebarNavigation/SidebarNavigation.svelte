@@ -349,7 +349,7 @@
 		if (!renameTargetId) return;
 
 		untrack(() => {
-			renameOriginalTitle = renameTarget?.name ?? '';
+			renameOriginalTitle = renameTarget?.title ?? '';
 			renameDraft = renameOriginalTitle;
 		});
 	});

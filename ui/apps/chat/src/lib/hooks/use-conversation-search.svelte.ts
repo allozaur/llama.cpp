@@ -1,8 +1,8 @@
 const UNTITLED_CONVERSATION = 'Untitled conversation';
 
 /** A conversation's name as listed, with a placeholder for one without. */
-export function conversationLabel(conversation: DatabaseConversation): string {
-	return conversation.name || UNTITLED_CONVERSATION;
+export function conversationLabel(conversation: DatabaseSession): string {
+	return conversation.title || UNTITLED_CONVERSATION;
 }
 
 /**
@@ -11,7 +11,7 @@ export function conversationLabel(conversation: DatabaseConversation): string {
  *
  * @param getConversations The list to search, read live.
  */
-export function useConversationSearch(getConversations: () => DatabaseConversation[]) {
+export function useConversationSearch(getConversations: () => DatabaseSession[]) {
 	let query = $state('');
 
 	const filtered = $derived(

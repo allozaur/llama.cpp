@@ -12,11 +12,11 @@
 	import { SvelteSet } from 'svelte/reactivity';
 
 	interface Props {
-		conversations: DatabaseConversation[];
+		conversations: DatabaseSession[];
 		messageCountMap?: Map<string, number>;
 		mode: 'export' | 'import';
 		onCancel: () => void;
-		onConfirm: (selectedConversations: DatabaseConversation[]) => void;
+		onConfirm: (selectedConversations: DatabaseSession[]) => void;
 		isOpen?: boolean;
 	}
 

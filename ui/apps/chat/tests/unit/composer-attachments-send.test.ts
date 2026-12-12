@@ -6,10 +6,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('#lib/services/database.service.ts', () => ({
 	DatabaseService: {
-		getConversation: vi.fn(),
-		getConversationMessages: vi.fn(),
-		updateConversation: vi.fn(),
-		updateCurrentNode: vi.fn()
+		getSession: vi.fn(),
+		getSessionMessages: vi.fn(),
+		updateCurrentNode: vi.fn(),
+		updateSession: vi.fn()
 	}
 }));
 
@@ -79,13 +79,13 @@ beforeEach(async () => {
 	held = [];
 	chatStore.clearPendingMessage(CONV_ID);
 
-	vi.mocked(DatabaseService.getConversation).mockResolvedValue({
+	vi.mocked(DatabaseService.getSession).mockResolvedValue({
 		currNode: null,
 		id: CONV_ID,
 		lastModified: 1000,
-		name: CONV_ID
+		title: CONV_ID
 	});
-	vi.mocked(DatabaseService.getConversationMessages).mockResolvedValue([]);
+	vi.mocked(DatabaseService.getSessionMessages).mockResolvedValue([]);
 
 	expect(await conversationsStore.loadConversation(CONV_ID)).toBe(true);
 

@@ -28,7 +28,7 @@ const turn = (
 });
 
 /** A finished conversation in the export format, written to IndexedDB as the app would import it. */
-export const screenConversation: ExportedConversation = {
+export const screenConversation: ExportedSession = {
 	conv: {
 		currNode: 'a2',
 		id: SCREEN_CONVERSATION_ID,
@@ -157,7 +157,7 @@ export function seedNewChat(): () => void {
 	const restore = seedStores({
 		activeConversation: null,
 		activeMessages: [],
-		config: { conversationTabs: false, showMessageStats: true },
+		config: { sessionTabs: false, showMessageStats: true },
 		serverProps: modelServerProps(),
 		serverRole: ServerRole.MODEL
 	});
@@ -169,8 +169,8 @@ export function seedNewChat(): () => void {
 
 /** Writes the fixture conversation to IndexedDB and opens it like the chat route does. */
 export async function openScreenConversation(): Promise<void> {
-	await DatabaseService.deleteConversation(SCREEN_CONVERSATION_ID).catch(() => {});
-	await DatabaseService.importConversations([structuredClone(screenConversation)]);
+	await DatabaseService.deleteSession(SCREEN_CONVERSATION_ID).catch(() => {});
+	await DatabaseService.importSessions([structuredClone(screenConversation)]);
 	await conversationsStore.loadConversations();
 	await conversationsStore.loadConversation(SCREEN_CONVERSATION_ID);
 }

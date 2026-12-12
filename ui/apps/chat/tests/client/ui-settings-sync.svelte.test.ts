@@ -31,6 +31,24 @@ describe('server ui_settings application semantics', () => {
 		expect(settingsStore.config.theme).toBe('dark');
 	});
 
+	it('applies a default given under a setting key from before its rename', () => {
+		settingsStore.initialize();
+		mockProps({ conversationTabs: false });
+
+		settingsStore.syncWithServerDefaults();
+
+		expect(settingsStore.config.sessionTabs).toBe(false);
+	});
+
+	it('prefers the current key when a renamed setting is given under both', () => {
+		settingsStore.initialize();
+		mockProps({ conversationTabs: true, sessionTabs: false });
+
+		settingsStore.syncWithServerDefaults();
+
+		expect(settingsStore.config.sessionTabs).toBe(false);
+	});
+
 	it('applies the admin defaults when /props carries no sampling defaults', () => {
 		settingsStore.initialize();
 		// router mode: the main instance answers /props with empty params
