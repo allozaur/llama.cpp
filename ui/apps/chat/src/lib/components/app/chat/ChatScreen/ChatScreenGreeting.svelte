@@ -3,6 +3,8 @@
 	import { serverStore } from '#lib/stores/index.ts';
 
 	interface Props {
+		/** The form stays at the bottom on a new chat: the greeting sits in the middle of the page instead. */
+		docked?: boolean;
 		/** Transparent but still in place, e.g. behind the expanded chat form. */
 		faded?: boolean;
 		/** Shown at once, without the entry: a phone's form never moves, so there is none to wait for. */
@@ -10,7 +12,7 @@
 		isEmpty: boolean;
 	}
 
-	let { faded = false, instant = false, isEmpty = false }: Props = $props();
+	let { docked = false, faded = false, instant = false, isEmpty = false }: Props = $props();
 
 	let hasEntered = $state(false);
 
@@ -54,9 +56,14 @@
 			(faded
 				? 'max-md:bottom-[calc(50dvh+1rem)]'
 				: 'max-md:bottom-[calc(50dvh+1rem-var(--chat-form-bottom-position,0px))]'),
-		// out of the page flow on desktop, just above the form: inside the form
-		// wrapper's top padding, so showing it never changes the wrapper's height
-		isEmpty && 'md:absolute md:inset-x-0 md:bottom-[calc(100%-var(--chat-form-padding-top))]'
+		// out of the page flow on desktop, so showing it never changes the form wrapper's height:
+		// just above the form, inside the wrapper's top padding, or on the middle of the page
+		// above a form kept at the bottom
+		isEmpty && 'md:absolute md:inset-x-0',
+		isEmpty &&
+			(docked
+				? 'md:mb-0 md:bottom-[50dvh] md:translate-y-1/2'
+				: 'md:bottom-[calc(100%-var(--chat-form-padding-top))]')
 	]}
 >
 	<div style:transition-delay="{CHAT_GREETING_ENTER_DELAY_MS}ms" class={enterClass}>

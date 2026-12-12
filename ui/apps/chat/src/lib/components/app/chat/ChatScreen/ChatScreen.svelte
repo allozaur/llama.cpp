@@ -58,7 +58,14 @@
 	import { tick, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 
-	let { showCenteredEmpty = false } = $props();
+	interface Props {
+		/** A new chat: no conversation yet, its greeting in place of the messages. */
+		showCenteredEmpty?: boolean;
+		/** Whether a new chat lifts its form to the screen's middle, or keeps it at the bottom as a chat does. */
+		centerFormOnNewChat?: boolean;
+	}
+
+	let { centerFormOnNewChat = true, showCenteredEmpty = false }: Props = $props();
 
 	let emptyFileNames = $state<string[]>([]);
 	let showDeleteDialog = $state(false);
@@ -66,8 +73,10 @@
 	let isEmpty = $derived(
 		showCenteredEmpty && conversationsStore.activeMessages.length === 0 && !chatStore.isLoading
 	);
-	// where the form is drawn: follows `isEmpty` once the form has faded out
-	let isFormCentered = $state(untrack(() => isEmpty));
+	// where the form goes: the middle on a new chat, unless the app keeps it at the bottom
+	let isFormToCenter = $derived(isEmpty && centerFormOnNewChat);
+	// where the form is drawn: follows `isFormToCenter` once the form has faded out
+	let isFormCentered = $state(untrack(() => isFormToCenter));
 	// it fades while it moves between the centered and bottom positions (see moveForm);
 	// otherwise its position eases with the form expanding and collapsing
 	let isFormMoving = $state(false);
@@ -376,7 +385,7 @@
 	 * Moves the form between its centered and bottom positions: it fades out
 	 * where it is, drifting toward where it goes, and fades
 	 * back in from the other side once it is there. Reduced motion keeps only
-	 * the fade. Re-reads `isEmpty` after each move, so a flip back mid-move
+	 * the fade. Re-reads `isFormToCenter` after each move, so a flip back mid-move
 	 * ends where the screen is. A phone keeps the form at the bottom either way, so there it
 	 * only switches, at once.
 	 */
@@ -384,7 +393,7 @@
 		if (isFormMoving) return;
 
 		if (deviceStore.isMobile) {
-			isFormCentered = isEmpty;
+			isFormCentered = isFormToCenter;
 			isFormHeldAtBottom = false;
 			uiStore.isChatSwitchAsked = false;
 
@@ -394,11 +403,11 @@
 		isFormMoving = true;
 		uiStore.chatFormMove = ChatFormMovePhase.LEAVING;
 
-		while (formWrapper && (isFormCentered !== isEmpty || uiStore.isChatSwitchAsked)) {
-			const toCenter = isEmpty;
+		while (formWrapper && (isFormCentered !== isFormToCenter || uiStore.isChatSwitchAsked)) {
+			const toCenter = isFormToCenter;
 			const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 			// a form that stays where it is (a switch between two sessions) only fades
-			const drifts = !reduceMotion && isFormCentered !== isEmpty;
+			const drifts = !reduceMotion && isFormCentered !== toCenter;
 			const shift = drifts ? (toCenter ? -1 : 1) * CHAT_FORM_MOVE_SHIFT_PX : 0;
 			const shown = { opacity: 1, transform: 'translateY(0)' };
 			// `transform` moves the form on top of the offset that centers it
@@ -445,7 +454,7 @@
 			});
 		}
 
-		isFormCentered = isEmpty;
+		isFormCentered = isFormToCenter;
 		isFormMoving = false;
 		uiStore.chatFormMove = null;
 		uiStore.isChatSwitchAsked = false;
@@ -453,7 +462,7 @@
 	}
 
 	$effect(() => {
-		if (isEmpty !== isFormCentered || uiStore.isChatSwitchAsked) untrack(() => void moveForm());
+		if (isFormToCenter !== isFormCentered || uiStore.isChatSwitchAsked) untrack(() => void moveForm());
 	});
 
 	function handleErrorDialogOpenChange(open: boolean) {
@@ -606,9 +615,10 @@
 			data-chat-form-lifted={isFormLifted || undefined}
 		>
 			<ChatScreenGreeting
+				docked={!centerFormOnNewChat}
 				faded={uiStore.isComposerExpanded}
 				instant={deviceStore.isMobile}
-				isEmpty={isFormLifted}
+				isEmpty={centerFormOnNewChat ? isFormLifted : isEmpty}
 			/>
 
 			<!-- the form of a session that cannot go on takes nothing, none of its actions either. What

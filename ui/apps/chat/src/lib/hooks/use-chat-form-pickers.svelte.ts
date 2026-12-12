@@ -1,4 +1,4 @@
-import { PROMPTS_PICKER_ID, SKILLS_PICKER_ID } from '#lib/constants/index.ts';
+import { PROMPTS_PICKER_ID, SERVER_TOOLS_ENABLED, SKILLS_PICKER_ID } from '#lib/constants/index.ts';
 import { ChatFormCommandAction, KeyboardKey } from '#lib/enums/index.ts';
 import type { ComposerCommand, ComposerHandle } from '#lib/extensions/index.ts';
 import type { ChatFormCommand } from '#lib/types/index.ts';
@@ -280,7 +280,8 @@ export function useChatFormPickers(opts: UseChatFormPickersOptions) {
 			commandDismissedSnapshot = null;
 		}
 
-		const token = findMentionToken(value, cursor);
+		// `@` searches the server's files with its tools: a build without them leaves it as text
+		const token = SERVER_TOOLS_ENABLED ? findMentionToken(value, cursor) : null;
 
 		if (token) {
 			// Dismissed token stays literal: don't reopen until it changes.

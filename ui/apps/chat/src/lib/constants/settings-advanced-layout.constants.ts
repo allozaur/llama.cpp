@@ -34,15 +34,15 @@ interface SettingsLayoutGroup {
 	/** Rarely changed: where the sections show at once, it waits folded under Advanced. */
 	isAdvanced?: boolean;
 	keys?: string[];
-	/** Settings listed after them, only on a server that runs agents. */
-	agentKeys?: string[];
+	/** Settings listed after them, only where llama-server's tools are offered (see `agentMode.fromServer`). */
+	serverToolKeys?: string[];
 }
 
 interface SettingsLayoutSection {
 	icon: Component;
 	slug: string;
 	title: SettingsSectionTitle;
-	/** Only on a server that runs agents. */
+	/** Only in a build that runs the agentic loop (see AGENT_ENABLED). */
 	requiresAgent?: boolean;
 	/** Every setting of this registry section, drawn by that section's own tab. */
 	registrySlug?: string;
@@ -82,7 +82,7 @@ const SETTINGS_ADVANCED_LAYOUT: SettingsLayoutSection[] = [
 			},
 			{
 				isAdvanced: true,
-				keys: [SETTINGS_KEYS.SHOW_FULL_PATH_IN_MENTIONS],
+				serverToolKeys: [SETTINGS_KEYS.SHOW_FULL_PATH_IN_MENTIONS],
 				title: 'File mentions'
 			}
 		],
@@ -141,7 +141,7 @@ const SETTINGS_ADVANCED_LAYOUT: SettingsLayoutSection[] = [
 			{ keys: [SETTINGS_KEYS.AGENTIC_MAX_TURNS], title: 'Agent loop' },
 			{
 				isAdvanced: true,
-				keys: [SETTINGS_KEYS.MENTION_SEARCH_MAX_DEPTH],
+				serverToolKeys: [SETTINGS_KEYS.MENTION_SEARCH_MAX_DEPTH],
 				title: 'File mentions'
 			},
 			{
@@ -210,15 +210,14 @@ export const SETTINGS_API_KEY_FIELDS: SettingsFieldConfig[] = SETTINGS_CHAT_SECT
 ).filter((field) => field.key === SETTINGS_KEYS.API_KEY);
 
 /**
- * The advanced settings' sections with their fields: the agent's only on a server that offers its
- * tools. A section or group left with no field is dropped; a registry setting no group names is
+ * The advanced settings' sections with their fields: the agent's in a build that runs the loop, and
+ * the file mentions' only where llama-server's tools are offered. A section or group left with no field is dropped; a registry setting no group names is
  * listed under Other in the first section. The API key is never here: General lists it for a
  * server that asks for one. The tools have no section of their own: the tools panel beside the
  * chat form covers them.
  * @param serverOffersTools - llama-server offers its tools or its proxy
  */
 export function settingsAdvancedSections(serverOffersTools: boolean): SettingsAdvancedSection[] {
-	const offersAgent = AGENT_ENABLED && serverOffersTools;
 	// what the first page already has is left out here: General's Features list the models
 	// manager's switch
 	const isOnFirstPage = (field: SettingsFieldConfig) =>
@@ -245,7 +244,7 @@ export function settingsAdvancedSections(serverOffersTools: boolean): SettingsAd
 	});
 	const hasFields = (group: SettingsFieldGroup) => group.fields.length > 0;
 	const sections = SETTINGS_ADVANCED_LAYOUT.filter(
-		(section) => !section.requiresAgent || offersAgent
+		(section) => !section.requiresAgent || AGENT_ENABLED
 	).map((section): SettingsAdvancedSection => {
 		const own = section.registrySlug
 			? (SETTINGS_CHAT_SECTIONS.find((entry) => entry.slug === section.registrySlug)?.fields ?? [])
@@ -256,7 +255,7 @@ export function settingsAdvancedSections(serverOffersTools: boolean): SettingsAd
 			...section.groups.map((group) =>
 				resolve(
 					group.title,
-					[...(group.keys ?? []), ...(offersAgent ? (group.agentKeys ?? []) : [])],
+					[...(group.keys ?? []), ...(serverOffersTools ? (group.serverToolKeys ?? []) : [])],
 					group.isAdvanced
 				)
 			),
@@ -271,18 +270,20 @@ export function settingsAdvancedSections(serverOffersTools: boolean): SettingsAd
 			title: section.title
 		};
 	});
-	// the agent's settings stay out of a plain chat, placed or not
-	const agentKeys = new Set(
-		SETTINGS_ADVANCED_LAYOUT.filter((section) => section.requiresAgent).flatMap((section) =>
-			section.groups.flatMap((group) => group.keys ?? [])
+	// settings for what this build or server lacks stay out, placed or not
+	const hiddenKeys = new Set(
+		SETTINGS_ADVANCED_LAYOUT.filter((section) => section.requiresAgent && !AGENT_ENABLED).flatMap(
+			(section) => section.groups.flatMap((group) => group.keys ?? [])
 		)
 	);
 
 	for (const section of SETTINGS_ADVANCED_LAYOUT) {
-		for (const group of section.groups) for (const key of group.agentKeys ?? []) agentKeys.add(key);
+		for (const group of section.groups) {
+			for (const key of group.serverToolKeys ?? []) hiddenKeys.add(key);
+		}
 	}
 
-	const others = all.filter((field) => !placed.has(field.key) && !agentKeys.has(field.key));
+	const others = all.filter((field) => !placed.has(field.key) && !hiddenKeys.has(field.key));
 
 	if (others.length > 0 && sections[0]) {
 		sections[0].groups.push({ fields: others, title: OTHER_GROUP_TITLE });

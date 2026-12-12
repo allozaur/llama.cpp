@@ -111,7 +111,7 @@ describe('agent mode', { timeout: 30_000 }, () => {
 		expect(agentMode.fromServer).toBe(true);
 	});
 
-	it('keeps the Agent settings for a server that runs agents, and leaves the tools to the panel', async () => {
+	it('keeps the Agent settings wherever the loop runs, and leaves the tools to the panel', async () => {
 		const c = await loadConstants();
 		const slugs = (agent: boolean) =>
 			c.settingsAdvancedSections(agent).map((section) => section.slug);
@@ -125,10 +125,12 @@ describe('agent mode', { timeout: 30_000 }, () => {
 		// form covers them in every chat, agent or not
 		expect(slugs(true)).not.toContain(TOOLS);
 		expect(slugs(false)).not.toContain(TOOLS);
+		// the loop runs MCP and the browser's tools on any server: its settings stay, and only the
+		// file mentions, which search with llama-server's tools, need the server to offer them
 		expect(slugs(true)).toContain(AGENTIC);
-		// a plain chat has no agent to set up
-		expect(slugs(false)).not.toContain(AGENTIC);
-		expect(keys(false)).not.toContain(c.SETTINGS_KEYS.AGENTIC_MAX_TURNS);
+		expect(slugs(false)).toContain(AGENTIC);
+		expect(keys(false)).toContain(c.SETTINGS_KEYS.AGENTIC_MAX_TURNS);
+		expect(keys(true)).toContain(c.SETTINGS_KEYS.MENTION_SEARCH_MAX_DEPTH);
 		expect(keys(false)).not.toContain(c.SETTINGS_KEYS.MENTION_SEARCH_MAX_DEPTH);
 
 		expect(c.SETTINGS_FEATURE_FIELDS.map((field) => field.key)).toContain(
@@ -144,5 +146,50 @@ describe('agent mode', { timeout: 30_000 }, () => {
 		const slugs = c.settingsAdvancedSections(true).map((section) => section.slug);
 
 		expect(slugs).not.toContain(c.SETTINGS_SECTION_SLUGS.AGENTIC);
+	});
+});
+
+// Llama Chat's build leaves llama-server's own tools out (VITE_PUBLIC_SERVER_TOOLS unset): no
+// working folder, approvals or background tasks, while MCP and the browser's tools still run.
+describe('build without llama-server tools', { timeout: 30_000 }, () => {
+	async function loadWithoutServerTools() {
+		vi.resetModules();
+		vi.stubEnv('VITE_PUBLIC_SERVER_TOOLS', 'false');
+
+		return {
+			...(await import('#lib/constants/index.ts')),
+			...(await import('#lib/stores/agent-mode.svelte.ts')),
+			...(await import('#lib/stores/tools.svelte.ts')),
+			...(await import('#lib/utils/chat-commands.ts'))
+		};
+	}
+
+	it('shows none of the server tools, even for a server that offers them', async () => {
+		const { agentMode, toolsStore } = await loadWithoutServerTools();
+
+		agentMode.serverHasTools = true;
+
+		expect(agentMode.enabled).toBe(true);
+		expect(agentMode.fromServer).toBe(false);
+		expect(toolsStore.serverTools).toEqual([]);
+	});
+
+	it('has no working folder command and no file mention settings', async () => {
+		const c = await loadWithoutServerTools();
+		const commands = c
+			.getChatCommands({
+				canCompact: () => true,
+				canEditSystemMessage: () => true,
+				hasCwdTools: () => true,
+				showModelSelector: true
+			})
+			.map((command) => command.name);
+		const keys = c
+			.settingsAdvancedSections(false)
+			.flatMap((section) => (section.fields ?? []).map((field) => field.key));
+
+		expect(commands).not.toContain(c.CWD_COMMAND_NAME);
+		expect(keys).toContain(c.SETTINGS_KEYS.AGENTIC_MAX_TURNS);
+		expect(keys).not.toContain(c.SETTINGS_KEYS.SHOW_FULL_PATH_IN_MENTIONS);
 	});
 });

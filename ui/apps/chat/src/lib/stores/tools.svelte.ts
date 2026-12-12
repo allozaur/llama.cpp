@@ -8,7 +8,7 @@
  * provider by name. Consumed by the agentic loop and the chat flows.
  */
 
-import { AGENT_ENABLED } from '#lib/constants/app.constants.ts';
+import { AGENT_ENABLED, SERVER_TOOLS_ENABLED } from '#lib/constants/app.constants.ts';
 import {
 	DISABLED_TOOL_CATEGORIES_LOCALSTORAGE_KEY,
 	DISABLED_TOOL_KEYS_LOCALSTORAGE_KEY,
@@ -135,9 +135,13 @@ class ToolsStore {
 
 	/**
 	 * The server tools the core lists and runs itself: every tool of the
-	 * `/tools` listing but those of a type an active provider takes over.
+	 * `/tools` listing but those of a type an active provider takes over,
+	 * and none in a build without llama-server's tools (the MCP servers the
+	 * server runs still come, through the MCP extension).
 	 */
 	get serverTools(): OpenAIToolDefinition[] {
+		if (!SERVER_TOOLS_ENABLED) return [];
+
 		const claimed = this.claimedServerToolNames();
 
 		if (claimed.size === 0) return this._serverTools;

@@ -188,6 +188,8 @@ export default defineConfig(({ mode }) => {
 					extends: './vite.config.ts',
 					test: {
 						browser: browserBaseConfig,
+						// the tests cover llama-server's tools too: Llama Code's build, see SERVER_TOOLS_ENABLED
+						env: { VITE_PUBLIC_SERVER_TOOLS: 'true' },
 						include: ['tests/client/**/*.svelte.{test,spec}.{js,ts}'],
 						name: 'client',
 						setupFiles: ['./vitest-setup-client.ts']
@@ -197,6 +199,7 @@ export default defineConfig(({ mode }) => {
 				{
 					extends: './vite.config.ts',
 					test: {
+						env: { VITE_PUBLIC_SERVER_TOOLS: 'true' },
 						environment: 'node',
 						include: ['tests/unit/**/*.{test,spec}.{js,ts}'],
 						name: 'unit'

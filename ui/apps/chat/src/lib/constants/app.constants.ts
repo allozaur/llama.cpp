@@ -10,6 +10,13 @@ export const APP_NAME = import.meta.env?.VITE_PUBLIC_APP_NAME || 'Llama Chat';
 export const AGENT_ENABLED = import.meta.env?.VITE_PUBLIC_AGENTIC !== 'false';
 
 /**
+ * Whether this build uses llama-server's own tools (files and commands on its machine, with the
+ * working folder, the approval modes and the background tasks): Llama Code's does
+ * (`VITE_PUBLIC_SERVER_TOOLS=true`), Llama Chat's doesn't. Either runs MCP and the browser's tools.
+ */
+export const SERVER_TOOLS_ENABLED = import.meta.env?.VITE_PUBLIC_SERVER_TOOLS === 'true';
+
+/**
  * Whether this build can share conversations to Hugging Face: a build has the
  * sharing and its sign-in unless made with VITE_PUBLIC_HUGGING_FACE=false
  * (see vite.config.ts).
