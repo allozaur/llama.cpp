@@ -3,7 +3,7 @@
  * themselves are the registry's (settings.constants.ts); this only says where each one goes.
  * The settings of the first level (the essential ones) are left out here.
  */
-import { AGENT_ENABLED } from './app.constants';
+import { AGENT_ENABLED, SERVER_TOOLS_ENABLED } from './app.constants';
 import {
 	SETTINGS_ADVANCED_SWITCH_FIELDS,
 	SETTINGS_CHAT_SECTIONS,
@@ -104,6 +104,10 @@ const SETTINGS_ADVANCED_LAYOUT: SettingsLayoutSection[] = [
 			{
 				keys: [SETTINGS_KEYS.SHOW_WORK_IN_PROGRESS, SETTINGS_KEYS.DISABLE_AUTO_SCROLL],
 				title: 'While generating'
+			},
+			{
+				keys: [SETTINGS_KEYS.GENERATED_GREETING, SETTINGS_KEYS.SUGGEST_RECENT_SESSIONS],
+				title: 'Start screen'
 			},
 			{
 				isAdvanced: true,
@@ -217,6 +221,11 @@ export const SETTINGS_API_KEY_FIELDS: SettingsFieldConfig[] = SETTINGS_CHAT_SECT
  * chat form covers them.
  * @param serverOffersTools - llama-server offers its tools or its proxy
  */
+const START_SCREEN_KEYS: string[] = [
+	SETTINGS_KEYS.GENERATED_GREETING,
+	SETTINGS_KEYS.SUGGEST_RECENT_SESSIONS
+];
+
 export function settingsAdvancedSections(serverOffersTools: boolean): SettingsAdvancedSection[] {
 	// what the first page already has is left out here: General's Features list the models
 	// manager's switch
@@ -224,8 +233,12 @@ export function settingsAdvancedSections(serverOffersTools: boolean): SettingsAd
 		Boolean(field.isEssential) ||
 		field.key === SETTINGS_KEYS.API_KEY ||
 		field.key === SETTINGS_KEYS.SHOW_MODELS_MANAGER;
+	// the start screen with a greeting to write and sessions to suggest is Llama Code's, the
+	// build with llama-server's tools
+	const isForThisBuild = (field: SettingsFieldConfig) =>
+		SERVER_TOOLS_ENABLED || !START_SCREEN_KEYS.includes(field.key);
 	const all = SETTINGS_CHAT_SECTIONS.flatMap((section) => section.fields ?? []).filter(
-		(field) => !isOnFirstPage(field)
+		(field) => !isOnFirstPage(field) && isForThisBuild(field)
 	);
 	const byKey = new Map(all.map((field) => [field.key, field]));
 	const placed = new Set<string>();
