@@ -21,3 +21,9 @@ export enum PromptUse {
 	/** Takes the place of the chat's system message. */
 	SYSTEM_REPLACE = 'system-replace'
 }
+
+/** How the prompt dialog shows a prompt: as fields, or as the markdown file it is kept in. */
+export enum PromptEditorView {
+	FIELDS = 'fields',
+	MARKDOWN = 'markdown'
+}
