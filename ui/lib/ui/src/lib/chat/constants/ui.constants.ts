@@ -217,6 +217,9 @@ export const SIDEBAR_DEFAULT_WIDTH = '20rem';
 /** Bounds either of them can be dragged between. */
 export const SIDEBAR_MIN_WIDTH = '18rem';
 export const SIDEBAR_MAX_WIDTH = '32rem';
+/** How far past the title bar's sidebar toggle, in px, the pointer still shows it while the
+ *  sidebar is closed: across from it and down below the title bar, around the window buttons. */
+export const TITLEBAR_CORNER_REACH = { x: 24, y: 32 } as const;
 /**
  * The chat column (the messages and the chat form) is as wide as `--chat-column-width` in app.css
  * until either of its edges is dragged: down to this, and up to the room between the sidebar and

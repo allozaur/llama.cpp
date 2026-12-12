@@ -7,6 +7,7 @@
  */
 import {
 	ADVANCED_ENABLED,
+	DESKTOP_APP_SIDEBAR_EXPANDED_LOCALSTORAGE_KEY,
 	ONBOARDING_COMPLETED_LOCALSTORAGE_KEY,
 	ROUTES,
 	SETTINGS_KEYS,
@@ -207,13 +208,19 @@ class UiStore {
 		return this.#isSidebarExpanded;
 	}
 
+	private get sidebarExpandedKey(): string {
+		return deviceStore.isDesktopWebApp
+			? DESKTOP_APP_SIDEBAR_EXPANDED_LOCALSTORAGE_KEY
+			: SIDEBAR_EXPANDED_LOCALSTORAGE_KEY;
+	}
+
 	set isSidebarExpanded(expanded: boolean) {
 		this.#isSidebarExpanded = expanded;
 
 		// a phone opens the sidebar as an overlay, which is no layout to restore
 		if (!browser || deviceStore.isMobile) return;
 
-		localStorage.setItem(SIDEBAR_EXPANDED_LOCALSTORAGE_KEY, String(expanded));
+		localStorage.setItem(this.sidebarExpandedKey, String(expanded));
 	}
 
 	/** Close the Hub details drawer. */
@@ -455,7 +462,12 @@ class UiStore {
 	private loadSidebarExpanded(): boolean {
 		if (!browser || deviceStore.isMobile) return false;
 
-		return localStorage.getItem(SIDEBAR_EXPANDED_LOCALSTORAGE_KEY) === 'true';
+		const saved = localStorage.getItem(this.sidebarExpandedKey);
+
+		// an installed desktop app opens with its sidebar shown until the user closes it
+		if (saved === null) return deviceStore.isDesktopWebApp;
+
+		return saved === 'true';
 	}
 
 	private loadSidebarWidth(): number | null {

@@ -8,6 +8,14 @@
 	   with the pt-safe / pb-safe utilities (see ui/lib/ui/src/lib/chat/styles/safe-area.css) */
 	--safe-area-top: env(safe-area-inset-top, 0px);
 	--safe-area-bottom: env(safe-area-inset-bottom, 0px);
+	/* a desktop install's title bar when the page runs under it (window controls overlay), else 0 */
+	--titlebar-area-height: env(titlebar-area-height, 0px);
+	/* the title bar's free space past the window buttons; a native host without env() sets them */
+	--titlebar-area-x: env(titlebar-area-x, 0px);
+	--titlebar-area-y: env(titlebar-area-y, 0px);
+	/* ends before the browser's own controls at the right (Chrome's app menu) */
+	--titlebar-area-width: env(titlebar-area-width, calc(100vw - var(--titlebar-area-x)));
+	--titlebar-area-end-inset: calc(100vw - var(--titlebar-area-x) - var(--titlebar-area-width));
 	/* where the phone's corner controls (menu toggle, context gauge, sidebar logo) sit */
 	--corner-control-top: calc(1rem + var(--safe-area-top));
 	/* where a phone page's title starts: a row below the corner controls */
@@ -49,7 +57,7 @@
 	   Every row of the sidebar has one corner, an action's and a chat's alike, so the two read as one
 	   list: the scale's lg, a little rounder than the sidebar's less the 0.5rem (px-2) between their
 	   edges would be. tests/client/nested-surfaces.svelte.test.ts holds the rule */
-	--surface-sidebar-radius: 1rem;
+	--surface-sidebar-radius: 1.125rem;
 	--surface-row-radius: var(--radius-lg);
 
 	/* the chat form card holding one line of text, as it rests on a new chat */
@@ -62,6 +70,12 @@
 	/* the card's translucent fill over the page, made opaque: the phone sheet, and the page and Safari's bars around it */
 	--chat-form-sheet-fill: color-mix(in oklab, var(--surface-muted) 60%, var(--surface-page));
 	--max-message-height: max(24rem, min(80dvh, calc(100dvh - var(--chat-form-area-height) - 12rem)));
+}
+
+/* under a desktop install's window buttons (window controls overlay): the sidebar stands as far from
+   the window's edges as the native window places the buttons for, so they center on its corner */
+:root.window-controls-overlay {
+	--sidebar-inset: 0.5rem;
 }
 
 /* iOS 26 gives an installed app with viewport-fit=cover and a translucent status bar a
@@ -185,6 +199,25 @@
 }
 
 @layer utilities {
+	/* the title bar strip of the window controls overlay: it drags the window */
+	.titlebar-drag-region {
+		position: fixed;
+		inset-inline: 0;
+		top: 0;
+		height: var(--titlebar-area-height);
+		-webkit-app-region: drag;
+		app-region: drag;
+	}
+
+	/* the title bar's free space next to the window buttons, clickable */
+	.titlebar-start {
+		top: var(--titlebar-area-y);
+		left: var(--titlebar-area-x);
+		height: var(--titlebar-area-height);
+		-webkit-app-region: no-drag;
+		app-region: no-drag;
+	}
+
 	.scrollbar-hide {
 		/* Hide scrollbar for Chrome, Safari and Opera */
 		&::-webkit-scrollbar {

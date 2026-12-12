@@ -1,6 +1,13 @@
 <script lang="ts">
 	import { Button } from '@ggml-org/llama-ui/ui/button';
-	import { PanelLeftClose, PanelLeftOpen, Search, Settings, SquarePen } from '@lucide/svelte';
+	import {
+		PanelLeft,
+		PanelLeftClose,
+		PanelLeftOpen,
+		Search,
+		Settings,
+		SquarePen
+	} from '@lucide/svelte';
 	import {
 		ActionIcon,
 		DialogConversationArchive,
@@ -37,7 +44,8 @@
 		SIDEBAR_REVEAL_ACTION_DELAY_MS,
 		SIDEBAR_REVEAL_DRAWN_WAIT_MAX_MS,
 		SIDEBAR_SETTLE_MS,
-		SIDEBAR_TOGGLE_MS
+		SIDEBAR_TOGGLE_MS,
+		TITLEBAR_CORNER_REACH
 	} from '#lib/chat/constants/index.ts';
 	import { SidebarAction, TooltipSide } from '#lib/chat/enums/index.ts';
 	import { useKeyboardShortcuts } from '#lib/chat/hooks/use-keyboard-shortcuts.svelte.ts';
@@ -65,6 +73,10 @@
 	/** A phone's floating keys: the list scrolls under them and keeps their height clear at its end. */
 	let keysHeight = $state(0);
 	let logoHovered = $state(false);
+	let titlebarToggleHovered = $state(false);
+	/** Set while the pointer is in the area that shows the title bar's sidebar toggle. */
+	let isTitlebarCornerHovered = $state(false);
+	let titlebarToggleEl = $state<HTMLElement | null>(null);
 	/** Set while the collapsed sidebar is revealed by hovering its logo, until the pointer leaves it. */
 	let isPeeking = $state(false);
 	/** Set after the toggle closes the sidebar under the pointer, until the pointer leaves the logo. */
@@ -93,6 +105,13 @@
 	// on desktop the logo is the sidebar's toggle: a click keeps it always shown, the next
 	// lets it go back to auto-hiding
 	const isLogoToggle = $derived(innerWidth > 768);
+	// title bar given to the page: the window buttons take the logo's place, and a key beside them
+	// toggles the sidebar
+	const isTitlebarToggleShown = $derived(deviceStore.isWindowControlsOverlay && !isOnMobile);
+	// Chrome paints an opaque box behind its window buttons: the sidebar stays below the strip there
+	const isChromeOverlay = $derived(isTitlebarToggleShown && deviceStore.isDesktopChromium);
+	// elsewhere the toggle shows on hover, as in a macOS sidebar
+	const isToggleOnHover = $derived(isTitlebarToggleShown && !isChromeOverlay);
 
 	/** Swaps between docked and floating without a transition, on the next frames. */
 	function snapDocked(docked: boolean, then?: () => void) {
@@ -707,6 +726,53 @@
 		}
 	}
 
+	/** Where the toggle and the open sidebar end, measured on resize rather than per pointer move. */
+	let titlebarCorner = { bottom: 0, right: 0, sidebarRight: 0 };
+
+	$effect(() => {
+		const toggle = titlebarToggleEl;
+		const aside = asideEl;
+
+		if (!isToggleOnHover || !toggle) return;
+
+		const measure = () => {
+			const { bottom, right } = toggle.getBoundingClientRect();
+
+			titlebarCorner = {
+				bottom,
+				right,
+				sidebarRight: aside?.getBoundingClientRect().right ?? right
+			};
+		};
+		const observer = new ResizeObserver(measure);
+
+		observer.observe(toggle);
+
+		if (aside) observer.observe(aside);
+
+		window.addEventListener('resize', measure);
+		measure();
+
+		return () => {
+			observer.disconnect();
+			window.removeEventListener('resize', measure);
+		};
+	});
+
+	/**
+	 * Shows the toggle while the pointer is in the open sidebar's header, or near the window buttons
+	 * while it is closed; tracked by position, since an element over the area would take its clicks.
+	 */
+	function trackTitlebarCorner({ clientX: x, clientY: y }: PointerEvent) {
+		if (!isToggleOnHover) return;
+
+		const { bottom, right, sidebarRight } = titlebarCorner;
+
+		isTitlebarCornerHovered = uiStore.isSidebarExpanded
+			? x <= sidebarRight && y <= bottom
+			: x <= right + TITLEBAR_CORNER_REACH.x && y <= bottom + TITLEBAR_CORNER_REACH.y;
+	}
+
 	/** Opens the settings on a section and a setting in it, or on their first page. */
 	function openSettingsAt(target: SettingsTarget | null): void {
 		// the MCP servers have a dialog of their own, reached from the sidebar while Enable MCP is
@@ -727,7 +793,13 @@
 	}
 </script>
 
-<svelte:window bind:innerWidth onkeydown={handleKeydown} />
+<svelte:window
+	bind:innerWidth
+	onblur={() => (isTitlebarCornerHovered = false)}
+	onkeydown={handleKeydown}
+	onpointermove={trackTitlebarCorner}
+/>
+<svelte:document onpointerleave={() => (isTitlebarCornerHovered = false)} />
 
 {#if innerWidth > 768 || page.route.id !== ROUTES.SEARCH}
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -735,8 +807,16 @@
 		bind:this={asideEl}
 		class={[
 			// desktop: inset from the window by --sidebar-inset on every side it meets
-			'fixed md:sticky top-0 left-0 md:top-(--sidebar-inset) md:left-0 md:ml-(--sidebar-inset) md:mt-(--sidebar-inset) pt-2 z-0 md:z-20 w-(--sidebar-reveal)',
-			'h-dvh md:h-[calc(100dvh-2*var(--sidebar-inset))]',
+			'fixed md:sticky top-0 left-0 md:left-0 md:ml-(--sidebar-inset) z-0 w-(--sidebar-reveal)',
+			// over the tabs in the title bar (z-25) while it peeks
+			isTitlebarToggleShown ? 'md:z-26' : 'md:z-20',
+			// under the window buttons, its header row centered on them; below the strip in Chrome
+			isChromeOverlay
+				? 'pt-2 h-dvh md:top-[calc(var(--titlebar-area-height)+var(--sidebar-inset))] md:mt-[calc(var(--titlebar-area-height)+var(--sidebar-inset))] md:h-[calc(100dvh-var(--titlebar-area-height)-2*var(--sidebar-inset))]'
+				: [
+						'h-dvh md:top-(--sidebar-inset) md:mt-(--sidebar-inset) md:h-[calc(100dvh-2*var(--sidebar-inset))]',
+						isTitlebarToggleShown ? 'max-md:pt-2' : 'pt-2'
+					],
 			// phone: it stays put under the page, which slides aside to uncover it
 			isOnMobile && 'bg-(--sidebar-reveal-bg)',
 			// concentric with the footer group inset in it (--surface-sidebar-radius in app.css)
@@ -769,9 +849,19 @@
 				isOnMobile && 'sidebar-reveal-content px-2 pt-[calc(var(--corner-control-top)-0.5rem)]'
 			]}
 		>
-			<div class="px-2 flex items-center justify-between">
+			<div
+				class={[
+					'px-2 flex items-center justify-between',
+					// beside the window buttons, as tall as the title bar less the sidebar's inset above
+					// and below, so its keys center on the buttons
+					isTitlebarToggleShown &&
+						!isChromeOverlay &&
+						'md:h-[calc(var(--titlebar-area-height)-2*var(--sidebar-inset))]'
+				]}
+			>
+				<!-- the window buttons sit where the logo would, and the title bar's key toggles the sidebar -->
 				<div
-					class="relative"
+					class={['relative', isTitlebarToggleShown && 'invisible']}
 					onmouseenter={() => {
 						logoHovered = true;
 						peek();
@@ -949,6 +1039,38 @@
 			</div>
 		{/if}
 	</aside>
+{/if}
+
+{#if isTitlebarToggleShown}
+	<!-- beside the window buttons, out of the drag region; shown on hover and keyboard focus -->
+	<div
+		bind:this={titlebarToggleEl}
+		class={[
+			'titlebar-start fixed z-30 flex items-center transition-opacity duration-150 has-[:focus-visible]:opacity-100',
+			!isToggleOnHover || isTitlebarCornerHovered ? 'opacity-100' : 'opacity-0'
+		]}
+	>
+		<!-- hover on the button itself, not the strip's full height, swaps the icon -->
+		<span
+			class="flex"
+			onmouseenter={() => (titlebarToggleHovered = true)}
+			onmouseleave={() => (titlebarToggleHovered = false)}
+			role="presentation"
+		>
+			<ActionIcon
+				ariaLabel={uiStore.isSidebarExpanded ? 'Collapse navigation' : 'Expand navigation'}
+				class="size-7 rounded-md text-foreground hover:bg-muted-foreground/15!"
+				icon={titlebarToggleHovered
+					? uiStore.isSidebarExpanded
+						? PanelLeftClose
+						: PanelLeftOpen
+					: PanelLeft}
+				iconSize="size-4"
+				onclick={toggleExpandedMode}
+				tooltip={uiStore.isSidebarExpanded ? 'Close Sidebar' : 'Open Sidebar'}
+			/>
+		</span>
+	</div>
 {/if}
 
 <DialogConversationRename

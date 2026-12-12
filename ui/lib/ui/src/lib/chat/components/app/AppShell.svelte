@@ -23,6 +23,7 @@
 		CHAT_FORM_CHROME_FADE_MS,
 		CHAT_FORM_CONTROLS_SETTLE_MS,
 		CHAT_FORM_CONTROLS_SWAP_MS,
+		DESKTOP_APP_THEME_COLOR_SELECTOR,
 		FAVICON_PATHS,
 		FAVICON_SELECTORS,
 		HEADERS,
@@ -30,8 +31,8 @@
 		NEW_CHAT_TAB_ID,
 		ROUTES,
 		SETTINGS_KEYS,
-		TOOLTIP_DELAY_DURATION
-	} from '#lib/chat/constants/index.ts';
+		TOOLTIP_DELAY_DURATION,
+		WINDOW_CONTROLS_OVERLAY_CLASS	} from '#lib/chat/constants/index.ts';
 	import { MimeTypeApplication } from '#lib/chat/enums/index.ts';
 	import { useDropImport } from '#lib/chat/hooks/use-drop-import.svelte.ts';
 	import { useKeyboardShortcuts } from '#lib/chat/hooks/use-keyboard-shortcuts.svelte.ts';
@@ -52,7 +53,7 @@
 		versionStore
 	} from '#lib/chat/stores/index.ts';
 	import { initStores } from '#lib/chat/stores/init.ts';
-	import { hapticTap } from '#lib/chat/utils/index.ts';
+	import { hapticTap, toRgb } from '#lib/chat/utils/index.ts';
 	import { goto, syncLinkHistoryMode } from '#lib/chat/utils/navigation.ts';
 	import { serverUrl } from '#lib/chat/utils/server-config.ts';
 	import { browser } from '$app/env';
@@ -266,6 +267,37 @@
 		updateFavicon();
 	});
 
+	// a desktop install colors its title bar from theme-color: keep one in step with the page background
+	$effect(() => {
+		if (!deviceStore.isDesktopWebApp) return;
+
+		void mode.current;
+
+		let meta = document.head.querySelector<HTMLMetaElement>(DESKTOP_APP_THEME_COLOR_SELECTOR);
+
+		if (!meta) {
+			meta = document.createElement('meta');
+			meta.name = 'theme-color';
+			meta.dataset.desktopApp = '';
+			document.head.prepend(meta);
+		}
+
+		const themeColor = meta;
+
+		// read once the theme class is on the page
+		requestAnimationFrame(() => {
+			themeColor.content = toRgb(getComputedStyle(document.body).backgroundColor);
+		});
+	});
+
+	// under the window buttons the sidebar takes the inset they are placed for (see app.css)
+	$effect(() => {
+		document.documentElement.classList.toggle(
+			WINDOW_CONTROLS_OVERLAY_CLASS,
+			deviceStore.isWindowControlsOverlay
+		);
+	});
+
 	// an installed app replaces history on link clicks too, see #lib/chat/utils/navigation.ts
 	$effect(() => {
 		void deviceStore.isStandalone;
@@ -408,6 +440,12 @@
 	onvisibilitychange={handleVisibilityChange}
 />
 
+<!-- first in the page: drag regions apply in page order, so later no-drag ones cut out of it;
+     clear, so the chat scrolls up to the window's top edge under it -->
+{#if deviceStore.isWindowControlsOverlay}
+	<div aria-hidden="true" class="titlebar-drag-region z-20"></div>
+{/if}
+
 <Tooltip.Provider delayDuration={TOOLTIP_DELAY_DURATION}>
 	<!-- clip, not hide: the page slid aside for the phone sidebar must not widen the document,
 		 or iOS pans it sideways and leaves it stuck there -->
@@ -421,7 +459,8 @@
 		<div
 			style:transform={revealTransform}
 			class={[
-				'min-w-0 flex-1',
+				// clear of the title bar strip when the page runs under the title bar
+				'min-w-0 flex-1 md:pt-(--titlebar-area-height)',
 				deviceStore.isMobile && 'relative z-10 bg-background',
 				// the installed iOS app may size the locked, slid page to the screen less its status
 				// bar, so it reaches down by that much more, but never past the screen: where the

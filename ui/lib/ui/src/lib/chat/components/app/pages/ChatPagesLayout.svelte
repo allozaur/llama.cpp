@@ -4,11 +4,18 @@
 	import {
 		CHAT_SIDE_PANEL_SLIDE_MS,
 		CHAT_TABS_OFFSET_CLASS,
+		CHAT_TABS_OVERLAY_OFFSET_CLASS,
 		NEW_CHAT_TAB_ID
 	} from '#lib/chat/constants/index.ts';
 	import { ChatFormMovePhase } from '#lib/chat/enums/index.ts';
 	import { useChatSidePanelLayout } from '#lib/chat/hooks/use-chat-side-panel-layout.svelte.ts';
-	import { chatSidePanelStore, settingsStore, tabsStore, uiStore } from '#lib/chat/stores/index.ts';
+	import {
+		chatSidePanelStore,
+		deviceStore,
+		settingsStore,
+		tabsStore,
+		uiStore
+	} from '#lib/chat/stores/index.ts';
 	import { page } from '$app/state';
 	import { type Snippet, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
@@ -55,7 +62,15 @@
 <!-- the chat and, beside it once a panel is docked there, the side panel; min-w-0 lets the chat give
      way to it -->
 <div class="flex">
-	<div class={['min-w-0 flex-1', showTabs && CHAT_TABS_OFFSET_CLASS]}>
+	<div
+		class={[
+			'min-w-0 flex-1',
+			showTabs &&
+				(deviceStore.isWindowControlsOverlay
+					? CHAT_TABS_OVERLAY_OFFSET_CLASS
+					: CHAT_TABS_OFFSET_CLASS)
+		]}
+	>
 		{#if showTabs}
 			<ChatTabs />
 		{/if}

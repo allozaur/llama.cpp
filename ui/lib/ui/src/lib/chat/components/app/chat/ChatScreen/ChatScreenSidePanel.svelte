@@ -410,8 +410,9 @@
 						: [
 								FRAME_CLASS,
 								// the cards hold to the right edge, so while the room opens or closes they stay
-								// where they sit and only fade; the chat beside them is what moves
-								'sticky z-20 mt-(--sidebar-inset) mr-(--sidebar-inset) flex h-[calc(100dvh-2*var(--sidebar-inset))] shrink-0 justify-end self-start'
+								// where they sit and only fade; the chat beside them is what moves. At the window's top
+								// even under a page-drawn title bar, as no window buttons sit at the right
+								'sticky z-20 mt-[calc(var(--sidebar-inset)-var(--titlebar-area-height))] mr-(--sidebar-inset) flex h-[calc(100dvh-2*var(--sidebar-inset))] shrink-0 justify-end self-start'
 							],
 					isOutOfSight && 'pointer-events-none'
 				]}

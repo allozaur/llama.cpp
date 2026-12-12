@@ -52,7 +52,10 @@
      panel's edge is: faint under the pointer and solid while it moves. The overlay spans the chat
      screen with its padding, so the column it frames is the messages' and the form's -->
 <div bind:this={overlayEl} class="pointer-events-none absolute inset-0 px-4 max-md:hidden">
-	<div bind:this={columnEl} class="sticky top-0 mx-auto h-dvh w-full max-w-(--chat-column-width)">
+	<div
+		bind:this={columnEl}
+		class="sticky top-(--titlebar-area-height) mx-auto h-[calc(100dvh-var(--titlebar-area-height))] w-full max-w-(--chat-column-width)"
+	>
 		{#each SIDES as side (side)}
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div
