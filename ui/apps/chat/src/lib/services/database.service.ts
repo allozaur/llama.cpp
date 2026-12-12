@@ -18,7 +18,12 @@ import type { McpServerOverride } from '#lib/types/database.js';
 import type { DatabaseSession, ExportedSession } from '#lib/types/database.js';
 import type { Group } from '#lib/types/groups.js';
 import { filterByLeafNodeId, findDescendantMessages, uuid } from '#lib/utils/index.ts';
-import Dexie, { type DBCore, type EntityTable, type Middleware } from 'dexie';
+import Dexie, {
+	type DBCore,
+	type DBCoreTransaction,
+	type EntityTable,
+	type Middleware
+} from 'dexie';
 
 /**
  * A session as the `conversations` store holds it: the same record, with the
@@ -80,6 +85,71 @@ const SESSION_QUERY_TITLES: Middleware<DBCore> = {
 	stack: 'dbcore'
 };
 
+/** What a write changed, as the session sync reads it. */
+export interface DatabaseChange {
+	/** A write the sync can't trace to its sessions, e.g. a cleared table: compare them all */
+	all: boolean;
+	groups: boolean;
+	sessionIds: string[];
+}
+
+type DatabaseChangeListener = (change: DatabaseChange) => void;
+
+const changeListeners = new Set<DatabaseChangeListener>();
+// the tables the session sync keeps in step with llama-server's copy
+const SYNCED_TABLES = new Set<string>([
+	IDXDB_TABLES.groups,
+	IDXDB_TABLES.messages,
+	IDXDB_TABLES.sessions
+]);
+// the transactions that write what the sync brought in: telling the sync about them would send it straight back
+const remoteTransactions = new WeakSet<DBCoreTransaction>();
+/** Tells the listeners which sessions and whether the groups each write changed, once it is through. */
+const SESSION_CHANGES: Middleware<DBCore> = {
+	create: (down) => ({
+		...down,
+		table: (name) => {
+			const table = down.table(name);
+
+			if (!SYNCED_TABLES.has(name)) return table;
+
+			return {
+				...table,
+				mutate: async (req) => {
+					if (changeListeners.size === 0 || remoteTransactions.has(req.trans)) {
+						return table.mutate(req);
+					}
+
+					const change: DatabaseChange = { all: false, groups: false, sessionIds: [] };
+
+					if (name === IDXDB_TABLES.groups) change.groups = true;
+					else if (req.type === 'deleteRange') change.all = true;
+					else if (name === IDXDB_TABLES.sessions) {
+						change.sessionIds =
+							req.type === 'delete' ? (req.keys as string[]) : req.values.map((row) => row.id);
+					} else if (name === IDXDB_TABLES.messages) {
+						// a deleted message names its session only in the row: read it before it goes
+						const rows =
+							req.type === 'delete'
+								? await table.getMany({ keys: req.keys, trans: req.trans })
+								: req.values;
+
+						change.sessionIds = rows.filter(Boolean).map((row) => row.convId);
+					}
+
+					const res = await table.mutate(req);
+
+					for (const listener of changeListeners) listener(change);
+
+					return res;
+				}
+			};
+		}
+	}),
+	name: 'SessionChanges',
+	stack: 'dbcore'
+};
+
 /**
  * The app database and its whole schema history.
  *
@@ -123,7 +193,64 @@ export class LlamaUiDatabase extends Dexie {
 
 const db = new LlamaUiDatabase();
 
+// the app's own database only: a copy another database is migrated through isn't synced
+db.use(SESSION_CHANGES);
+
 export class DatabaseService {
+	/**
+	 * Replaces the groups with the ones the sync brought in, without telling the change listeners.
+	 *
+	 * @param groups - All groups
+	 */
+	static async applyRemoteGroups(groups: Group[]): Promise<void> {
+		await db.transaction('rw', db[IDXDB_TABLES.groups], async (tx) => {
+			remoteTransactions.add(tx.idbtrans as unknown as DBCoreTransaction);
+			await db[IDXDB_TABLES.groups].clear();
+			await db[IDXDB_TABLES.groups].bulkPut(groups);
+		});
+	}
+
+	/**
+	 * Writes a session as the sync brought it in, its messages replacing the ones kept here,
+	 * without telling the change listeners.
+	 *
+	 * @param session - The session row
+	 * @param messages - All of its messages
+	 */
+	static async applyRemoteSession(
+		session: DatabaseSession,
+		messages: DatabaseMessage[]
+	): Promise<void> {
+		await db.transaction(
+			'rw',
+			[db[IDXDB_TABLES.sessions], db[IDXDB_TABLES.messages]],
+			async (tx) => {
+				remoteTransactions.add(tx.idbtrans as unknown as DBCoreTransaction);
+				await db[IDXDB_TABLES.messages].where('convId').equals(session.id).delete();
+				await db[IDXDB_TABLES.messages].bulkPut(messages);
+				await db[IDXDB_TABLES.sessions].put(session);
+			}
+		);
+	}
+
+	/**
+	 * Deletes a session another browser deleted, with its messages, without telling the change
+	 * listeners. Its forks stay: the deletion that reached the record already moved them.
+	 *
+	 * @param id - Session ID
+	 */
+	static async applyRemoteSessionDeletion(id: string): Promise<void> {
+		await db.transaction(
+			'rw',
+			[db[IDXDB_TABLES.sessions], db[IDXDB_TABLES.messages]],
+			async (tx) => {
+				remoteTransactions.add(tx.idbtrans as unknown as DBCoreTransaction);
+				await db[IDXDB_TABLES.messages].where('convId').equals(id).delete();
+				await db[IDXDB_TABLES.sessions].delete(id);
+			}
+		);
+	}
+
 	/**
 	 * Deletes multiple conversations in a single transaction. Each deleted
 	 * conversation has its direct children reparented to the nearest surviving
@@ -729,6 +856,18 @@ export class DatabaseService {
 				return { imported, skipped };
 			}
 		);
+	}
+
+	/**
+	 * Listens to every write of the app's own (not the sync's), once it is through.
+	 *
+	 * @param listener - Told which sessions and whether the groups changed
+	 * @returns Stops listening
+	 */
+	static onChange(listener: DatabaseChangeListener): () => void {
+		changeListeners.add(listener);
+
+		return () => changeListeners.delete(listener);
 	}
 
 	/** Run `fn` in a readonly transaction over all tables. `fn` must await only Dexie calls, else the transaction commits early */

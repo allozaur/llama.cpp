@@ -174,6 +174,7 @@ export default defineConfig(({ mode }) => {
 				'/models': toServer(),
 				'/props': toServer(),
 				'/slots': toServer(),
+				'/storage': toServer(),
 				'/tokenize': toServer(),
 				'/tools': toServer(),
 				// ws: realtime transcription (/v1/realtime) is a WebSocket
