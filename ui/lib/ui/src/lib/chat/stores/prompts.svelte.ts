@@ -8,6 +8,7 @@
 
 import Library from '@lucide/svelte/icons/library';
 import {
+	ADVANCED_ENABLED,
 	PROMPT_EXCERPT_MAX_LENGTH,
 	PROMPT_LIBRARY_LABEL,
 	PROMPT_LIBRARY_SOURCE_ID
@@ -111,7 +112,11 @@ class PromptsStore {
 
 	/** Where prompts come from: the library, then what extensions add, such as MCP servers. */
 	get sources(): PromptSource[] {
-		return [this.librarySource, ...extensions.contributions('promptSources')];
+		// the Library comes with the advanced build: Llama Chat lists only the MCP servers' prompts
+		return [
+			...(ADVANCED_ENABLED ? [this.librarySource] : []),
+			...extensions.contributions('promptSources')
+		];
 	}
 
 	/**

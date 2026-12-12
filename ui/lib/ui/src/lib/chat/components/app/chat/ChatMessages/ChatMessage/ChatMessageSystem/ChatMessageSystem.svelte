@@ -10,6 +10,7 @@
 		MarkdownContent
 	} from '#lib/chat/components/app/index.ts';
 	import {
+		ADVANCED_ENABLED,
 		INPUT_CLASSES,
 		PROMPT_ICON,
 		SYSTEM_MESSAGE_PLACEHOLDER
@@ -87,9 +88,12 @@
 	let showUpdateDialog = $state(false);
 	let showAddDialog = $state(false);
 
-	// a system message written in the chat, not yet a prompt, can be saved as one
+	// a system message written in the chat, not yet a prompt, can be saved as one, in the advanced build's Library
 	let canAddToLibrary = $derived(
-		!promptLink && !!message.content.trim() && message.content !== SYSTEM_MESSAGE_PLACEHOLDER
+		ADVANCED_ENABLED &&
+			!promptLink &&
+			!!message.content.trim() &&
+			message.content !== SYSTEM_MESSAGE_PLACEHOLDER
 	);
 
 	/** Sets the message text and the prompt it is made from, keeping its other extras. */

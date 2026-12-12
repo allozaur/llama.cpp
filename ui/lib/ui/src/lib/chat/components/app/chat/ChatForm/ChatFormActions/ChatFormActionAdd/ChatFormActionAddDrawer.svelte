@@ -16,6 +16,7 @@
 		type SettingsToolsView
 	} from '#lib/chat/components/app/settings/SettingsSheet/SettingsSheetTools.svelte';
 	import {
+		ADVANCED_ENABLED,
 		ATTACHMENT_MENU_TEXT,
 		BUILT_IN_TOOLS_GROUP_KEY,
 		BUILT_IN_TOOLS_LABEL,
@@ -26,7 +27,12 @@
 		SKILL_ICON
 	} from '#lib/chat/constants/index.ts';
 	import { getChatFormActionsContext } from '#lib/chat/contexts/index.ts';
-	import { AddSheetPage, AttachmentAction, SettingsSheetPage } from '#lib/chat/enums/index.ts';
+	import {
+		AddSheetPage,
+		AttachmentAction,
+		SettingsSheetPage,
+		ToolSource
+	} from '#lib/chat/enums/index.ts';
 	import { useAttachmentMenu } from '#lib/chat/hooks/use-attachment-menu.svelte.ts';
 	import { type PromptItem, usePromptList } from '#lib/chat/hooks/use-prompt-list.svelte.ts';
 	import { useToolsPanel } from '#lib/chat/hooks/use-tools-panel.svelte.ts';
@@ -184,6 +190,9 @@
 		drawerOpen = false;
 		chatFormActions.onFilesSelect?.(files);
 	}
+
+	// without the Library, which comes with the advanced build, the prompts are the MCP servers'
+	let hasPrompts = $derived(ADVANCED_ENABLED || toolsStore.isSourceEnabled(ToolSource.MCP));
 </script>
 
 <!-- hidden pickers: capture opens the camera on phones, the plain input the system file picker -->
@@ -269,11 +278,13 @@
 		</InsetListRow>
 	</InsetList>
 
-	<InsetList>
-		<InsetListRow chevron icon={PROMPT_ICON} onclick={() => push({ id: AddSheetPage.PROMPTS })}>
-			<span class="flex-1">{ATTACHMENT_MENU_TEXT.PROMPT}</span>
-		</InsetListRow>
-	</InsetList>
+	{#if hasPrompts}
+		<InsetList>
+			<InsetListRow chevron icon={PROMPT_ICON} onclick={() => push({ id: AddSheetPage.PROMPTS })}>
+				<span class="flex-1">{ATTACHMENT_MENU_TEXT.PROMPT}</span>
+			</InsetListRow>
+		</InsetList>
+	{/if}
 
 	<!-- what `/skill` and the desktop's Use skill offer, while a source offers skills -->
 	{#if chatFormActions.onSkillSelect}
@@ -318,17 +329,20 @@
 {/snippet}
 
 {#snippet promptsPage()}
-	<InsetList>
-		<InsetListRow
-			icon={Plus}
-			onclick={() => {
-				drawerOpen = false;
-				isPromptDialogOpen = true;
-			}}
-		>
-			{ATTACHMENT_MENU_TEXT.CREATE_PROMPT}
-		</InsetListRow>
-	</InsetList>
+	<!-- a new prompt goes to the Library, which comes with the advanced build -->
+	{#if ADVANCED_ENABLED}
+		<InsetList>
+			<InsetListRow
+				icon={Plus}
+				onclick={() => {
+					drawerOpen = false;
+					isPromptDialogOpen = true;
+				}}
+			>
+				{ATTACHMENT_MENU_TEXT.CREATE_PROMPT}
+			</InsetListRow>
+		</InsetList>
+	{/if}
 
 	{#each prompts.groups as group (group.source.id)}
 		<InsetList title={group.source.label}>
