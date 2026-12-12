@@ -79,6 +79,9 @@ export { permissionsStore } from './permissions.svelte';
 // TOOLS
 export { toolsStore } from './tools.svelte';
 
+// GREETING (the lines a loaded model writes for the new chat screen)
+export { greetingStore } from './greeting.svelte';
+
 // VOICE (which model does what, and transcripts of voice messages on their way)
 export { voiceStore } from './voice.svelte';
 export { voiceTranscriptsStore } from './voice-transcripts.svelte';

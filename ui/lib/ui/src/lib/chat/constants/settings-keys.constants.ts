@@ -32,6 +32,7 @@ export const SETTINGS_KEYS = {
 	EXCLUDE_REASONING_FROM_CONTEXT: 'excludeReasoningFromContext',
 	FREQUENCY_PENALTY: 'frequency_penalty',
 	FULL_HEIGHT_BLOCKS: 'fullHeightBlocks',
+	GENERATED_GREETING: 'generatedGreeting',
 	GROUP_MODELS_BY_FAMILY: 'groupModelsByFamily',
 	LIVE_MARKDOWN_PREVIEW: 'liveMarkdownPreview',
 	MAX_IMAGE_RESOLUTION: 'maxImageMPixels',
@@ -71,6 +72,7 @@ export const SETTINGS_KEYS = {
 	SHOW_RAW_OUTPUT_SWITCH: 'showRawOutputSwitch',
 	SHOW_SYSTEM_MESSAGE: 'showSystemMessage',
 	SHOW_WORK_IN_PROGRESS: 'showWorkInProgress',
+	SUGGEST_RECENT_SESSIONS: 'suggestRecentSessions',
 	SYMBOLIC_MATH_ENABLED: 'symbolicMathEnabled',
 	SYSTEM_MESSAGE: 'systemMessage',
 	// Sampling

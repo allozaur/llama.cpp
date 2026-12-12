@@ -1,6 +1,8 @@
 <script lang="ts">
+	import ChatScreenGreetingRecents from './ChatScreenGreetingRecents.svelte';
 	import { CHAT_FORM_RESIZE_MS, CHAT_GREETING_ENTER_DELAY_MS } from '#lib/chat/constants/index.ts';
-	import { serverStore } from '#lib/chat/stores/index.ts';
+	import { greetingStore, serverStore, settingsStore } from '#lib/chat/stores/index.ts';
+	import { untrack } from 'svelte';
 
 	interface Props {
 		/** The form stays at the bottom on a new chat: the greeting sits in the middle of the page instead. */
@@ -33,9 +35,31 @@
 		return () => cancelAnimationFrame(frame);
 	});
 
+	// Code's start screen (the docked form) is greeted by the model, when one is loaded: asked
+	// again once a model is in memory. What the request reads is not this effect's to track
+	$effect(() => {
+		if (docked && isEmpty && isGeneratedWanted && greetingStore.isAvailable) {
+			untrack(() => void greetingStore.request());
+		}
+	});
+
+	// stopped only on leaving the start screen, not each time the model list updates
+	$effect(() => {
+		if (docked && isEmpty) return () => greetingStore.cancel();
+	});
+
+	let isGeneratedWanted = $derived(Boolean(settingsStore.config.generatedGreeting));
+	let isGenerated = $derived(docked && isGeneratedWanted && greetingStore.headline !== '');
+	// nothing is shown while the model's greeting is on its way, and the sessions come in after it
+	let isAwaited = $derived(docked && isGeneratedWanted && greetingStore.isPending);
+	let hasGreeting = $derived(isGenerated ? greetingStore.isWritten : !isAwaited);
+	let subheadlineWords = $derived(greetingStore.subheadline.split(' ').filter(Boolean));
+
 	let enterClass = $derived([
 		'transition-opacity duration-300 ease-out-quint',
-		!hasEntered && !instant && 'opacity-0'
+		!hasEntered && !instant && 'opacity-0',
+		// above a form kept at the bottom, the greeting and what is under it are as wide as the form
+		docked && 'mx-auto w-full max-w-3xl'
 	]);
 </script>
 
@@ -45,9 +69,9 @@
 	class={[
 		'transition-opacity duration-300',
 		faded && 'opacity-0',
-		'pointer-events-none mb-4 hidden px-4 text-center text-balance select-none',
+		'mb-4 hidden px-4 text-center text-balance select-none',
 		isEmpty && 'md:mb-8 block!',
-		isEmpty && !faded && 'pointer-events-auto',
+		isEmpty && !faded ? 'pointer-events-auto' : 'pointer-events-none',
 		// held just above the middle of a phone screen, so the form growing into its
 		// expanded editor never pushes it: it only fades. Its place is counted from the
 		// form's wrapper, which floats above the screen's bottom until it is a sheet
@@ -62,16 +86,65 @@
 		isEmpty && 'md:absolute md:inset-x-0',
 		isEmpty &&
 			(docked
-				? 'md:mb-0 md:bottom-[50dvh] md:translate-y-1/2'
+				? 'md:mb-0 md:bottom-[50dvh] md:translate-y-1/2 md:px-0'
 				: 'md:bottom-[calc(100%-var(--chat-form-padding-top))]')
 	]}
 >
 	<div style:transition-delay="{CHAT_GREETING_ENTER_DELAY_MS}ms" class={enterClass}>
-		<h1 class="mb-2 text-heading tracking-tight md:text-display">Hello there</h1>
+		{#if isGenerated || isAwaited}
+			<!-- both lines hold their place from the start, so nothing moves as they are written -->
+			<h1 class="mb-2 min-h-[1lh] text-heading tracking-tight md:text-display">
+				{#if isGenerated}
+					<span class="greeting-line inline-block">{greetingStore.headline}</span>
+				{/if}
+			</h1>
 
-		<p class="text-muted-foreground md:text-title md:font-normal">
-			{serverStore.props?.modalities?.audio ? 'Record audio, type a message ' : 'Type a message'} or upload
-			files to get started
-		</p>
+			<!-- keeps its line while the model is still on the headline -->
+			<p class="min-h-[1lh] text-muted-foreground md:text-title md:font-normal">
+				{#each subheadlineWords as word, index (index)}
+					<span class="greeting-line">{word + ' '}</span>
+				{/each}
+			</p>
+		{:else}
+			<h1 class="mb-2 text-heading tracking-tight md:text-display">Hello there</h1>
+
+			<p class="text-muted-foreground md:text-title md:font-normal">
+				{serverStore.props?.modalities?.audio ? 'Record audio, type a message ' : 'Type a message'} or
+				upload files to get started
+			</p>
+		{/if}
+
+		{#if docked && settingsStore.config.suggestRecentSessions}
+			<!-- in place from the start, shown once the greeting is written -->
+			<div
+				class={[
+					'transition-opacity duration-500 ease-out max-md:hidden',
+					!hasGreeting && 'pointer-events-none opacity-0'
+				]}
+				inert={!hasGreeting}
+			>
+				<ChatScreenGreetingRecents />
+			</div>
+		{/if}
 	</div>
 </div>
+
+<style>
+	/* the generated lines come in as they stream */
+	.greeting-line {
+		animation: greeting-line 400ms ease-out both;
+	}
+
+	@keyframes greeting-line {
+		from {
+			opacity: 0;
+			filter: blur(4px);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.greeting-line {
+			animation: none;
+		}
+	}
+</style>

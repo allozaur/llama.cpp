@@ -339,6 +339,21 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				type: SettingsFieldType.CHECKBOX
 			},
 			{
+				defaultValue: true,
+				help: 'Let the loaded model write the greeting on the start screen, from the time of day and your recent chats. It is only asked while it is already in memory. Off, the greeting is always the same.',
+				key: SETTINGS_KEYS.GENERATED_GREETING,
+				label: 'Greeting written by the model',
+				type: SettingsFieldType.CHECKBOX
+			},
+			{
+				defaultValue: true,
+				help: 'List your latest sessions under the greeting on the start screen, to open one or start a new one in its folder.',
+				key: SETTINGS_KEYS.SUGGEST_RECENT_SESSIONS,
+				label: 'Suggest recent sessions on the start screen',
+				platform: SettingsPlatform.DESKTOP,
+				type: SettingsFieldType.CHECKBOX
+			},
+			{
 				defaultValue: false,
 				help: 'Display full raw model identifiers (e.g. "ggml-org/GLM-4.7-Flash-GGUF:Q8_0") instead of parsed names with badges.',
 				key: SETTINGS_KEYS.SHOW_RAW_MODEL_NAMES,
