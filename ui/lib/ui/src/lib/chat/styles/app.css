@@ -85,6 +85,12 @@
 	--max-message-height: max(24rem, min(80dvh, calc(100dvh - var(--chat-form-area-height) - 12rem)));
 }
 
+/* under a desktop install's window buttons (window controls overlay): the sidebar stands as far from
+   the window's edges as the native window places the buttons for, so they center on its corner */
+:root.window-controls-overlay {
+	--sidebar-inset: 0.5rem;
+}
+
 /* iOS 26 gives an installed app with viewport-fit=cover and a translucent status bar a
    viewport short of that bar (WebKit bug 301108), but only while the page is shorter than
    the screen. A page that reaches past it gets the full screen, after which this is 100%,
