@@ -868,9 +868,12 @@ class AgenticStore {
 			authorize: async (toolCall, signal) => {
 				const decision = await this.gates.requestPermission(
 					conversationId,
-					toolCall.function.name,
+					{
+						arguments: toolCall.function.arguments,
+						id: toolCall.id,
+						name: toolCall.function.name
+					},
 					toolsStore.getToolServerLabel(toolCall.function.name),
-					toolCall.id,
 					signal
 				);
 

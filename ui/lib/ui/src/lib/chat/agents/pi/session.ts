@@ -4,7 +4,12 @@
  * command is a POST, answered by a `response` record on the stream.
  */
 
-import type { PiCommand, PiDialogResponse, PiRecord, PiSession } from '#lib/chat/agents/pi/protocol.ts';
+import type {
+	PiCommand,
+	PiDialogResponse,
+	PiRecord,
+	PiSession
+} from '#lib/chat/agents/pi/protocol.ts';
 import { NEWLINE } from '#lib/chat/constants/index.ts';
 import { getJsonHeaders } from '#lib/chat/utils/api-headers.ts';
 import { createAsyncQueue } from '#lib/chat/utils/async-queue.ts';

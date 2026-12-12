@@ -32,6 +32,8 @@ enum LlamaHost {
     let configuration = NSWorkspace.OpenConfiguration()
     configuration.activates = false
     configuration.addsToRecentItems = false
+    // tells Llama the launch is for its server, so it doesn't open its menu as on a click
+    configuration.arguments = ["--launched-for-server"]
     return (try? await NSWorkspace.shared.openApplication(at: appURL, configuration: configuration)) != nil
   }
 

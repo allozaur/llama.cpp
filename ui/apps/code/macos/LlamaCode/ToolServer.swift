@@ -7,23 +7,60 @@ import os.log
 /// Llama's server, and a model is in memory once. It listens on a free loopback port the system
 /// gives it, so it never takes Llama's port or another app's, and `LocalServer` relays the tool
 /// routes to it (`routes`).
+///
+/// With Pi installed and a server that knows `--agent pi`, Pi runs the conversations: the server
+/// starts one Pi per conversation and relays it under `/agent`, and Pi runs its models on Llama's
+/// server (`--agent-base-url`). Otherwise the page runs its own loop with these tools.
 final class ToolServer: @unchecked Sendable {
   static let shared = ToolServer()
 
   static let host = "127.0.0.1"
 
   /// The routes this server answers for the page; the rest go to Llama's server.
-  static let routes = ["/tools", "/cors-proxy", "/mcp/servers"]
+  static let routes = ["/tools", "/cors-proxy", "/mcp/servers", "/agent"]
 
   private static let logger = Logger(subsystem: Logging.subsystem, category: "ToolServer")
 
-  /// The `llama` binary Llama runs: the one on PATH, else the copy Llama keeps for itself
-  /// (`LlamaBinaries.pathEntry` and `managedPath` in Llama).
+  /// The server binary: the `serverExecutable` default when set (a `llama` or `llama-server`
+  /// built with `--agent pi`, until Llama's has it), else the `llama` binary Llama runs, the one
+  /// on PATH or the copy Llama keeps for itself (`LlamaBinaries.pathEntry` and `managedPath`).
   private static var executable: URL? {
     let home = FileManager.default.homeDirectoryForCurrentUser
-    return [".local/bin/llama", ".llama-app/llama"]
-      .map { home.appending(path: $0) }
-      .first { FileManager.default.isExecutableFile(atPath: $0.path) }
+    let custom = UserDefaults.standard.string(forKey: "serverExecutable").map {
+      URL(filePath: ($0 as NSString).expandingTildeInPath)
+    }
+    return ([custom].compactMap { $0 } + [".local/bin/llama", ".llama-app/llama"].map {
+      home.appending(path: $0)
+    })
+    .first { FileManager.default.isExecutableFile(atPath: $0.path) }
+  }
+
+  /// The folder of the `pi` command, as the user's shell finds it. An app opened from the Dock
+  /// gets a bare PATH, without the folders a version manager like nvm adds, where `pi` and
+  /// the `node` it runs on usually are.
+  private static func piFolder() async -> String? {
+    let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
+    let process = Process()
+    let output = Pipe()
+    process.executableURL = URL(filePath: shell)
+    process.arguments = ["-ilc", "command -v pi"]
+    process.standardOutput = output
+    process.standardError = FileHandle.nullDevice
+    process.standardInput = FileHandle.nullDevice
+    guard (try? process.run()) != nil else { return nil }
+    let reading = Task.detached { output.fileHandleForReading.readDataToEndOfFile() }
+    let timeout = Task.detached {
+      try? await Task.sleep(for: .seconds(5))
+      if process.isRunning { process.terminate() }
+    }
+    let data = await reading.value
+    timeout.cancel()
+    let path = String(decoding: data, as: UTF8.self)
+      .split(separator: "\n").last.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+    guard path.hasPrefix("/"), FileManager.default.isExecutableFile(atPath: path) else {
+      return nil
+    }
+    return (path as NSString).deletingLastPathComponent
   }
 
   /// An empty folder for the model cache and preset, so the server has no model it could load.
@@ -40,11 +77,10 @@ final class ToolServer: @unchecked Sendable {
   /// Where the server listens, once started; read by `LocalServer` on its queue.
   var port: UInt16? { lock.withLock { _port } }
 
-  /// Starts the server and waits until it answers; throws if it can't.
+  /// Starts the server and waits until it answers, with Pi when it can; throws if it can't.
   func start() async throws {
     if port != nil { return }
     guard let executable = Self.executable else { throw ToolServerError.noBinary }
-    let port = try Self.freePort()
 
     let folder = Self.emptyFolder
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -53,15 +89,32 @@ final class ToolServer: @unchecked Sendable {
       try Data().write(to: preset)
     }
 
+    if let pi = await Self.piFolder() {
+      if (try? await launch(executable, preset: preset, pi: pi)) != nil { return }
+      Self.logger.info("the server can't run Pi; starting its tools alone")
+    }
+    try await launch(executable, preset: preset, pi: nil)
+  }
+
+  private func launch(_ executable: URL, preset: URL, pi: String?) async throws {
+    let port = try Self.freePort()
+    let folder = preset.deletingLastPathComponent()
+
     let process = Process()
     process.executableURL = executable
-    process.arguments = [
-      "serve", "--agent", "--host", Self.host, "--port", String(port),
-      "--models-preset", preset.path,
-    ]
+    var arguments = executable.lastPathComponent == "llama" ? ["serve"] : []
+    arguments += ["--agent"]
+    if pi != nil {
+      arguments += ["pi", "--agent-base-url", "http://127.0.0.1:\(LlamaHost.port)"]
+    }
+    arguments += ["--host", Self.host, "--port", String(port), "--models-preset", preset.path]
+    process.arguments = arguments
     var environment = ProcessInfo.processInfo.environment
     environment["HF_HUB_CACHE"] = folder.path
     environment["LLAMA_CACHE"] = folder.path
+    if let pi {
+      environment["PATH"] = [pi, environment["PATH"] ?? "/usr/bin:/bin"].joined(separator: ":")
+    }
     process.environment = environment
     process.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
     process.standardOutput = FileHandle.nullDevice
@@ -81,11 +134,11 @@ final class ToolServer: @unchecked Sendable {
       self._port = port
     }
 
-    guard await Self.waitForHealth(port: port) else {
+    guard await Self.waitForHealth(of: process, port: port) else {
       stop()
       throw ToolServerError.noAnswer
     }
-    Self.logger.info("tool server listening on \(port)")
+    Self.logger.info("tool server listening on \(port)\(pi == nil ? "" : ", with Pi")")
   }
 
   /// Stops the server, as the app quits.
@@ -119,10 +172,14 @@ final class ToolServer: @unchecked Sendable {
     return UInt16(bigEndian: address.sin_port)
   }
 
-  private static func waitForHealth(port: UInt16, timeout: Duration = .seconds(20)) async -> Bool {
+  /// Whether the server answers before the timeout; false as soon as it exits, as it does on an
+  /// argument it doesn't know.
+  private static func waitForHealth(
+    of process: Process, port: UInt16, timeout: Duration = .seconds(20)
+  ) async -> Bool {
     let url = URL(string: "http://\(host):\(port)/health")!
     let deadline = ContinuousClock.now + timeout
-    while ContinuousClock.now < deadline {
+    while ContinuousClock.now < deadline, process.isRunning {
       var request = URLRequest(url: url)
       request.timeoutInterval = 1
       if let (_, response) = try? await URLSession.shared.data(for: request),
