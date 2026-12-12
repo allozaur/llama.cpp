@@ -852,9 +852,11 @@
 			<div
 				class={[
 					'px-2 flex items-center justify-between',
-					// beside the window buttons the sidebar has no top padding: the row keeps the
-					// corner's inset for the search key
-					isTitlebarToggleShown && !isChromeOverlay && 'md:pt-2'
+					// beside the window buttons, as tall as the title bar less the sidebar's inset above
+					// and below, so it centers on the buttons
+					isTitlebarToggleShown &&
+						!isChromeOverlay &&
+						'md:h-[calc(var(--titlebar-area-height)-2*var(--sidebar-inset))]'
 				]}
 			>
 				<!-- the window buttons sit where the logo would, and the title bar's key toggles the sidebar -->
@@ -901,8 +903,9 @@
 				</div>
 
 				<!-- search is a round key across from the logo, in place of a Search row among the
-				     sidebar's actions; it hides with the collapsed strip's content -->
-				{#if !isStripHidden}
+				     sidebar's actions; it hides with the collapsed strip's content. Beside the window
+				     buttons it is a row instead -->
+				{#if !isStripHidden && !isTitlebarToggleShown}
 					<ActionIcon
 						ariaLabel="Search"
 						class="size-10 rounded-full! md:size-9 {CORNER_KEY_FILL}"
@@ -924,7 +927,7 @@
 				style:--sidebar-keys-height="{keysHeight}px"
 				style:--sidebar-list-end-gap="{SIDEBAR_LIST_END_GAP_PHONE_PX}px"
 				class="flex min-h-0 flex-1 flex-col gap-7 max-md:relative max-md:mt-6 md:gap-5 md:transition-opacity md:duration-150 md:ease-out {isTitlebarToggleShown
-					? 'md:mt-2'
+					? ''
 					: 'md:mt-6'} {isStripHidden ? 'md:opacity-0 md:invisible' : ''}"
 				inert={isStripHidden}
 			>
@@ -936,6 +939,7 @@
 					class="px-2"
 					onAction={handleSidebarAction}
 					onNavigate={navigateBehind}
+					showSearch={isTitlebarToggleShown}
 				/>
 
 				<!-- on a phone only the conversations scroll, down to the screen's foot: they fade out
