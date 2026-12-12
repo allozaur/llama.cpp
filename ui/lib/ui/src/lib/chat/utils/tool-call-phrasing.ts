@@ -5,11 +5,14 @@
 
 import {
 	createTracePhraser,
+	extractToolArgString,
 	fileNameFromPath,
 	toolCallPath,
 	type ToolCallResolver
 } from '@ggml-org/llama-harness';
 import {
+	PI_TOOL_PHRASING,
+	PI_TOOL_TARGET_ARG,
 	TOOL_CALL_PHRASING,
 	TOOL_SEARCH_LOAD_PHRASING,
 	TOOL_SEARCH_PHRASING_NAME,
@@ -70,9 +73,26 @@ const chatToolResolver: ToolCallResolver = (call) => {
 
 	return undefined;
 };
+/** Pi's built-in tools, with what each acted on. */
+const piToolResolver: ToolCallResolver = (call) => {
+	const phrasing = PI_TOOL_PHRASING[call.name];
+
+	if (!phrasing) return undefined;
+
+	const targetArg = PI_TOOL_TARGET_ARG[call.name];
+
+	if (!targetArg) return { phrasing, target: fileNameFromPath(toolCallPath(call)) };
+
+	// the targeted read keeps the target in the line while the arguments still stream
+	return {
+		phrasing,
+		target: stringArg(call.args(), targetArg) ?? extractToolArgString(call.rawArgs, [targetArg])
+	};
+};
 
 export const { collectToolActivity, describeToolActivity, describeToolCall, summarizeToolCalls } =
 	createTracePhraser({
 		phrasings: TOOL_CALL_PHRASING,
-		resolvers: [chatToolResolver]
+		// Pi's tools only run with Pi as the agent, but a conversation made with it reads the same later
+		resolvers: [chatToolResolver, piToolResolver]
 	});

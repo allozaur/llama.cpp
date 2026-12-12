@@ -120,6 +120,8 @@ export function chatAppConfig({ appDir, env, esbuild, transformWithOxc }: ChatAp
 				'Cross-Origin-Opener-Policy': 'same-origin'
 			},
 			proxy: {
+				// the coding agent llama-server runs with `--agent pi`
+				'/agent': toServer(),
 				'/cors-proxy': toServer(),
 				'/mcp': toServer(),
 				'/models': toServer(),

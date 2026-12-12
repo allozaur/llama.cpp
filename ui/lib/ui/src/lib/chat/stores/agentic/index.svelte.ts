@@ -14,6 +14,7 @@ import {
 	ContextOverflowError,
 	type ContextOverflowInfo,
 	createHarness,
+	type Harness,
 	type InferenceClient,
 	type InferenceEvent,
 	type Message,
@@ -22,6 +23,7 @@ import {
 	type ToolContext,
 	type ToolResult
 } from '@ggml-org/llama-harness';
+import { createPiHarness, openPiSession } from '#lib/chat/agents/pi/index.ts';
 import {
 	COMPACTION,
 	DEFAULT_AGENTIC_CONFIG,
@@ -50,6 +52,7 @@ import { ChatService } from '#lib/chat/services/index.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { AgenticGates } from '#lib/chat/stores/agentic/gates.svelte.ts';
 import { conversationsStore } from '#lib/chat/stores/conversations/index.svelte.ts';
+import { harnessStore } from '#lib/chat/stores/harness.svelte.ts';
 import { modelsStore } from '#lib/chat/stores/models/index.svelte.ts';
 import { settingsStore } from '#lib/chat/stores/settings/index.svelte.ts';
 import { toolsStore } from '#lib/chat/stores/tools.svelte.ts';
@@ -345,9 +348,13 @@ class AgenticStore {
 		this.gates.clear(conversationId);
 
 		const agenticConfig = this.getConfig(settingsStore.config);
+
+		await harnessStore.ready;
+
 		const tools = await this.toolsFor(toolPolicy);
 
-		if (tools.length === 0) {
+		// a coding agent runs also with every tool of its own switched off
+		if (tools.length === 0 && !harnessStore.isHosted) {
 			return { handled: false };
 		}
 
@@ -483,7 +490,9 @@ class AgenticStore {
 		// the task's wall time, waits included, is stamped on every timings the run reports
 		const startedAt = this.sessions.get(conversationId)?.startedAt ?? Date.now();
 		const effectiveModel = options.model || modelsStore.models[0]?.model || '';
-		const harness = createHarness(this.inferenceClient(options, conversationId));
+		const harness = harnessStore.isHosted
+			? this.hostedHarness(conversationId, effectiveModel)
+			: createHarness(this.inferenceClient(options, conversationId));
 		const harnessTools: Tool[] = tools.map((definition) => ({
 			definition,
 			execute: (toolCall, context) =>
@@ -808,6 +817,36 @@ class AgenticStore {
 		});
 
 		return { attachments, cleanedResult: cleanedLines.join(NEWLINE) };
+	}
+
+	/**
+	 * llama-server's coding agent, Pi, as the loop of a conversation: one Pi session each, in the
+	 * conversation's working folder, on the model the chat runs. Pi runs its own tools, each
+	 * behind the permission gate: the run's tools, which the harness tools provider lists, only
+	 * name the ones it offers the model.
+	 */
+	private hostedHarness(conversationId: string, model: string): Harness {
+		const cwd = conversationsStore.conversations.find(({ id }) => id === conversationId)?.cwd;
+
+		return createPiHarness({
+			authorize: async (toolCall, signal) => {
+				const decision = await this.gates.requestPermission(
+					conversationId,
+					toolCall.function.name,
+					toolsStore.getToolServerLabel(toolCall.function.name),
+					toolCall.id,
+					signal
+				);
+
+				// Yield to allow Svelte to flush the UI update (hide permission dialog)
+				await new Promise((r) => setTimeout(r, 0));
+
+				return decision !== ToolPermissionDecision.DENY;
+			},
+			model: model || undefined,
+			open: (signal) =>
+				openPiSession(conversationId, { cwd: cwd ?? undefined, model: model || undefined }, signal)
+		});
 	}
 
 	/**

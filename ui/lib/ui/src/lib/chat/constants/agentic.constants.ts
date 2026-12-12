@@ -99,3 +99,11 @@ export const AUDIO_MIME_TO_EXTENSION: Record<string, string> = {
 	[MimeTypeAudio.X_WAV]: 'wav',
 	[MimeTypeAudio.X_WAVE]: 'wav'
 } as const;
+
+// llama-server's route that names the coding agent it runs the conversations with (`--agent pi`)
+export const API_AGENT = '/agent';
+export const PI_AGENT_ID = 'pi';
+// the agents the app has an adapter for (src/lib/agents)
+export const SERVER_AGENTS: readonly string[] = [PI_AGENT_ID];
+// the Pi session that only lists the tools
+export const PI_TOOLS_SESSION_ID = 'llama-chat-tools';

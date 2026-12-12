@@ -1,6 +1,8 @@
 export enum ToolSource {
 	BROWSER = 'browser',
 	CUSTOM = 'custom',
+	// the tools of a coding agent that runs the conversations in place of Llama Harness, e.g. Pi
+	HARNESS = 'harness',
 	MCP = 'mcp',
 	SERVER = 'server'
 }

@@ -23,6 +23,8 @@ add_library(${TARGET} STATIC
     server-stream.h
     server-tools.cpp
     server-tools.h
+    server-agent.cpp
+    server-agent.h
     server-mcp.cpp
     server-storage.cpp
     server-mcp.h
