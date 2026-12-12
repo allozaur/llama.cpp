@@ -65,6 +65,8 @@ DEMO_STORAGE_PUBLIC_URL='https://huggingface.co/buckets/<owner>/llama-ui-demos/r
 
 Layout: `videos/pr/<number>/<sha>.{mp4,gif,demo.ts}`, `videos/docs/<name>.{mp4,gif}` and `scripts/docs/*.demo.ts` (the docs scripts). Without `DEMO_STORAGE_PUBLIC_URL`, videos are uploaded but not linked in the PR. `DEMO_STORAGE='file:///some/dir'` stores them in a local folder instead.
 
+A PR keeps only its current recording: once the description is relinked to a new `<sha>` set, the PR's older files are removed from storage, so retakes replace rather than pile up. Cleanup is best effort and never fails the recording; without `DEMO_STORAGE_PUBLIC_URL` nothing is removed, as the description may still link the older video.
+
 Only Hugging Face buckets and `file://` folders are supported for now. S3, R2 or similar would be one more class in `storage.ts` (`upload` and `downloadDir`) plus the matching `DEMO_STORAGE_PUBLIC_URL`.
 
 ## Recording a pull request
@@ -85,7 +87,7 @@ test("demo", async ({ demo, page }) => {
 </details>
 ````
 
-Then run `npm run demo:pr -- <number>` in the app. It checks out the PR head in a temporary worktree, records the script against it, uploads `videos/pr/<number>/<sha>.{mp4,gif,demo.ts}` and adds or updates a `## Demo` section in the PR description with the preview linking to the video. `DEMO_GITHUB_REPO` picks another repository, such as a fork.
+Then run `npm run demo:pr -- <number>` in the app. It checks out the PR head in a temporary worktree, records the script against it, uploads `videos/pr/<number>/<sha>.{mp4,gif,demo.ts}`, adds or updates a `## Demo` section in the PR description with the preview linking to the video, and removes the PR's previous recordings from storage. `DEMO_GITHUB_REPO` picks another repository, such as a fork.
 
 A PR by someone else runs its code and demo script on your machine, with your `gh` and `hf` logins, so `demo:pr` refuses it until you've read its diff and demo block and pass the head commit you read: `npm run demo:pr -- <number> --trust <sha>`. If the PR gets new commits, it refuses again.
 
