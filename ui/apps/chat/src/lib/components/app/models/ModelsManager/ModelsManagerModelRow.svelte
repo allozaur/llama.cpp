@@ -100,38 +100,43 @@
 			>
 				<ModelAvatar {option} showBaseModelAvatar={baseOrgAvatar} size="size-7 md:size-9" />
 
-				<span class="flex min-w-0 items-center gap-1.25">
-					<ModelId
-						aliases={option.aliases}
-						class="min-w-0 flex-1 max-md:text-body-sm"
-						draftSidecars={option.draftSidecars}
-						hideCapabilities
-						hideModalities
-						{hideOrgName}
-						modalities={option.modalities}
-						modelId={option.model}
-						tags={option.tags}
-						title={option.model}
-					/>
+				<span class="flex min-w-0 flex-col gap-0.5">
+					<span class="flex min-w-0 items-center gap-1.25">
+						<ModelId
+							aliases={option.aliases}
+							class="min-w-0 flex-1 max-md:text-body-sm"
+							draftSidecars={option.draftSidecars}
+							hideCapabilities
+							hideModalities
+							{hideOrgName}
+							modalities={option.modalities}
+							modelId={option.model}
+							tags={option.tags}
+							title={option.model}
+						/>
 
-					<ModelVoiceRole model={option.model} />
+						<ModelVoiceRole model={option.model} />
 
-					<!-- a phone has no width for the modality icons, the id needs it more -->
-					<ModelCapabilities hideModalities={deviceStore.isMobile} {option} />
+						<!-- a phone has no width for the modality icons, the id needs it more -->
+						<ModelCapabilities hideModalities={deviceStore.isMobile} {option} />
 
-					{#if dictates}
-						<!-- decorative like the heart: the text carries the state -->
-						<Mic aria-hidden="true" class="size-icon-sm shrink-0 text-destructive" />
+						{#if dictates}
+							<!-- decorative like the heart: the text carries the state -->
+							<Mic aria-hidden="true" class="size-icon-sm shrink-0 text-destructive" />
 
-						<span class="sr-only">{VOICE_DICTATION_MODEL_LABEL.current}</span>
-					{/if}
+							<span class="sr-only">{VOICE_DICTATION_MODEL_LABEL.current}</span>
+						{/if}
 
-					{#if favorite}
-						<!-- the heart is decorative, the button's text carries the state -->
-						<Heart aria-hidden="true" class="size-icon-sm shrink-0 text-rose-500" />
+						{#if favorite}
+							<!-- the heart is decorative, the button's text carries the state -->
+							<Heart aria-hidden="true" class="size-icon-sm shrink-0 text-rose-500" />
 
-						<span class="sr-only">favorited</span>
-					{/if}
+							<span class="sr-only">favorited</span>
+						{/if}
+					</span>
+
+					<!-- what the model can hold, under its name: the list has no column for it -->
+					<ModelContext class="text-caption" configured={configuredContext(option)} {option} />
 				</span>
 			</button>
 
@@ -150,12 +155,6 @@
 				</div>
 			{/if}
 		</div>
-
-		<ModelContext
-			class="justify-self-end max-md:hidden"
-			configured={configuredContext(option)}
-			{option}
-		/>
 
 		<ModelsManagerStatusCell class="max-md:hidden" {download} {option} />
 

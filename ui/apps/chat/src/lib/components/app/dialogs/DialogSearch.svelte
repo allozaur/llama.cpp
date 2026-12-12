@@ -361,11 +361,9 @@
 		getQuery: () => searchTerm,
 		run: async (term, _signal, isCurrent) => {
 			try {
-				const results = await HuggingFaceService.searchByQuery(term, {
-					limit: CONVERSATION_SEARCH_HUB_LIMIT
-				});
+				const results = await modelsDiscoverStore.searchHub(term, CONVERSATION_SEARCH_HUB_LIMIT);
 
-				if (isCurrent()) hubResults = modelsDiscoverStore.baseOrgFirst(results);
+				if (isCurrent()) hubResults = results;
 			} catch {
 				// offline or rate limited: the local results stand on their own
 				if (isCurrent()) hubResults = [];

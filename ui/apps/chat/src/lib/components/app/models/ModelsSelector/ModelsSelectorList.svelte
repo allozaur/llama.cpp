@@ -327,7 +327,6 @@
 		<div class="relative">
 			<ModelsSelectorModelRow
 				badgeFile={badgeFileOf(group)}
-				baseOrgAvatar={dress.baseOrgAvatar}
 				{expanded}
 				hideOrgName={dress.hideOrgName}
 				isFav={modelsStore.isFavorite(group.base.option.model)}

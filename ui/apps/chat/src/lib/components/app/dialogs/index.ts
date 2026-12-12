@@ -72,8 +72,8 @@ export { default as DialogConfirmation } from './DialogConfirmation.svelte';
  * **DialogSearch** - Spotlight-style search over chats, MCP servers and models
  *
  * Opens over the app with a focused input and a keyboard-driven result list:
- * arrow keys move the highlight, Enter opens, Escape closes. A phone shows it full screen, like
- * every dialog.
+ * arrow keys move the highlight, Enter opens, Escape closes. With Discover on, the typed
+ * term also searches Hugging Face. A phone shows it full screen, like every dialog.
  */
 export { default as DialogSearch } from './DialogSearch.svelte';
 
@@ -530,9 +530,6 @@ export { default as DialogImportConversationsResult } from './DialogImportConver
  * ```
  */
 export { default as DialogMermaidPreview } from './DialogMermaidPreview.svelte';
-
-/** **DialogDiscoverModels** - shell for the Hugging Face model discovery view. */
-export { default as DialogDiscoverModels } from './DialogDiscoverModels.svelte';
 
 /**
  * **DialogSystemMessageEdit** - Edit the conversation's system message

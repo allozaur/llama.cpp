@@ -11,16 +11,8 @@
 	} from './utils';
 	import * as Collapsible from '@ggml-org/llama-ui/ui/collapsible';
 	import * as Empty from '@ggml-org/llama-ui/ui/empty';
-	import {
-		ArrowDown,
-		ArrowUp,
-		ChevronDown,
-		ChevronUp,
-		Download,
-		EyeOff,
-		Heart,
-		Power
-	} from '@lucide/svelte';
+	import * as Select from '@ggml-org/llama-ui/ui/select';
+	import { ChevronDown, ChevronUp, Download, EyeOff, Heart, Power } from '@lucide/svelte';
 	import { DialogConfirmDownload } from '#lib/components/app/dialogs/index.ts';
 	import {
 		GroupedList,
@@ -32,6 +24,7 @@
 	} from '#lib/components/app/index.ts';
 	import {
 		FAMILY_ROW_WINDOW,
+		FILTER_TRIGGER_CLASS,
 		type ModalityKey,
 		MODEL_ICON,
 		MODEL_ROW_GRID_CLASS,
@@ -63,6 +56,8 @@
 		/** Smallest context a model must support; 0 keeps every model. */
 		contextLimit?: number;
 		filter?: string;
+		/** Rendered after the sections, inside the scroll area: what Hugging Face has. */
+		footer?: Snippet;
 		groups: ModelsTableGroup[];
 		isFavorite: (option: ModelOption) => boolean;
 		onSelect: (option: ModelOption) => void;
@@ -77,6 +72,7 @@
 		capabilities = $bindable<ModelCapability[]>([]),
 		contextLimit = $bindable(0),
 		filter = $bindable(''),
+		footer,
 		groups,
 		isFavorite,
 		modalities = $bindable<ModalityKey[]>([]),
@@ -185,7 +181,7 @@
 		}
 	}
 
-	/** Column the table is ordered by; unset keeps the manager's own order. */
+	/** What the list is ordered by; unset keeps the manager's own order. */
 	let sortKey = $state<ModelsTableSortKey | null>(null);
 	let sortAsc = $state(true);
 
@@ -212,30 +208,26 @@
 		return [...entries].sort((a, b) => direction * compareEntries(a, b));
 	}
 
-	/** A click on a new column sorts lowest first, then highest first, then clears. */
-	function toggleSort(key: ModelsTableSortKey): void {
-		if (sortKey !== key) {
-			sortKey = key;
-			sortAsc = true;
+	/** The orders the toolbar's sort menu offers. */
+	const SORT_OPTIONS: { asc: boolean; key: ModelsTableSortKey | null; label: string }[] = [
+		{ asc: true, key: null, label: 'Default' },
+		{ asc: true, key: ModelsTableSortKey.NAME, label: 'Name, A to Z' },
+		{ asc: false, key: ModelsTableSortKey.NAME, label: 'Name, Z to A' },
+		{ asc: true, key: ModelsTableSortKey.CONTEXT, label: 'Context, smallest first' },
+		{ asc: false, key: ModelsTableSortKey.CONTEXT, label: 'Context, largest first' }
+	];
+	const sortValue = (key: ModelsTableSortKey | null, asc: boolean) =>
+		key ? `${key}:${asc ? 'asc' : 'desc'}` : 'none';
+	let sortLabel = $derived(
+		SORT_OPTIONS.find((option) => sortValue(option.key, option.asc) === sortValue(sortKey, sortAsc))
+			?.label ?? 'Default'
+	);
 
-			return;
-		}
+	function setSort(value: string): void {
+		const option = SORT_OPTIONS.find((item) => sortValue(item.key, item.asc) === value);
 
-		if (sortAsc) {
-			sortAsc = false;
-
-			return;
-		}
-
-		sortKey = null;
-	}
-
-	function sortTitle(key: ModelsTableSortKey, label: string): string {
-		const name = label.toLowerCase();
-
-		if (sortKey !== key) return `Sort by ${name}, lowest first`;
-
-		return sortAsc ? `Sort by ${name}, highest first` : `Stop sorting by ${name}`;
+		sortKey = option?.key ?? null;
+		sortAsc = option?.asc ?? true;
 	}
 
 	function handleFamilyKeydown(event: KeyboardEvent, toggle: () => void): void {
@@ -244,25 +236,6 @@
 		if (event.key === KeyboardKey.ENTER || event.key === KeyboardKey.SPACE) toggle();
 	}
 </script>
-
-{#snippet sortHeader(key: ModelsTableSortKey, label: string)}
-	<button
-		class="inline-flex cursor-pointer items-center gap-1 transition-colors hover:text-foreground focus:outline-none"
-		onclick={() => toggleSort(key)}
-		title={sortTitle(key, label)}
-		type="button"
-	>
-		{label}
-
-		{#if sortKey === key}
-			{#if sortAsc}
-				<ArrowUp class="size-icon-xs" />
-			{:else}
-				<ArrowDown class="size-icon-xs" />
-			{/if}
-		{/if}
-	</button>
-{/snippet}
 
 {#snippet entryTree(entry: ModelQuantGroup, indent = 0)}
 	{@const dress = dressOf(entry)}
@@ -342,10 +315,8 @@
 				>
 			</span>
 
-			<!-- the context and status columns stay empty here: the fold control is this
-		     row's last cell, which a phone floats at the row's end -->
-			<span class="max-md:hidden"></span>
-
+			<!-- the status column stays empty here: the fold control is this row's last cell,
+			     which a phone floats at the row's end -->
 			<span class="max-md:hidden"></span>
 
 			<span
@@ -387,6 +358,24 @@
 	</div>
 {/snippet}
 
+{#snippet sortControl()}
+	<Select.Root onValueChange={setSort} type="single" value={sortValue(sortKey, sortAsc)}>
+		<Select.Trigger class={FILTER_TRIGGER_CLASS} size="sm">
+			<span class="text-muted-foreground">Sort:</span>
+
+			{sortLabel}
+		</Select.Trigger>
+
+		<Select.Content>
+			{#each SORT_OPTIONS as option (sortValue(option.key, option.asc))}
+				<Select.Item label={option.label} value={sortValue(option.key, option.asc)}>
+					{option.label}
+				</Select.Item>
+			{/each}
+		</Select.Content>
+	</Select.Root>
+{/snippet}
+
 <DialogConfirmDownload
 	action={pendingAction}
 	onClose={() => (deleteOpen = false)}
@@ -400,24 +389,11 @@
 		bind:contextLimit
 		bind:filter
 		bind:modalities
+		{sortControl}
 		{toolbarEnd}
 	/>
 
-	<div
-		class="{MODEL_ROW_GRID_CLASS} shrink-0 border-b border-divider px-2 pb-2 text-label-sm text-muted-foreground max-md:px-3"
-	>
-		<span>{@render sortHeader(ModelsTableSortKey.NAME, 'Model')}</span>
-
-		<span class="text-right whitespace-nowrap max-md:hidden">
-			{@render sortHeader(ModelsTableSortKey.CONTEXT, 'Context')}
-		</span>
-
-		<span class="justify-self-center max-md:hidden">Status</span>
-
-		<span class="text-center max-md:hidden">Actions</span>
-	</div>
-
-	<div class="mt-2 min-h-0 flex-1 overflow-y-auto">
+	<div class="min-h-0 flex-1 overflow-y-auto">
 		{#each sections as group (group.key)}
 			{#if group.items.length > 0}
 				{#snippet groupIcon()}
@@ -446,8 +422,8 @@
 					sticky
 					stickyClass="sticky z-10 bg-muted/70 backdrop-blur-lg"
 				>
-					<!-- a little air before the next section's band -->
-					<div class="pb-3">
+					<!-- as much air above the first model as below the last, before the next band -->
+					<div class="py-3">
 						<GroupedList
 							group={familyRow}
 							groupWindow={FAMILY_ROW_WINDOW}
@@ -469,7 +445,12 @@
 			{/if}
 		{/each}
 
-		{#if isEmpty}
+		<!-- with the Hub results below, an empty local list is a line, not the page's state -->
+		{#if isEmpty && footer}
+			<p class="px-2 py-3 text-body-sm text-muted-foreground max-md:px-3">
+				{hasFilters || filter.trim() ? 'No local models match.' : 'No local models yet.'}
+			</p>
+		{:else if isEmpty}
 			<Empty.Root class="py-16">
 				<Empty.Header>
 					<Empty.Media variant="icon">
@@ -486,5 +467,7 @@
 				</Empty.Header>
 			</Empty.Root>
 		{/if}
+
+		{@render footer?.()}
 	</div>
 </div>
