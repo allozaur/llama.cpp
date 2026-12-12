@@ -1,7 +1,7 @@
 <script lang="ts">
 	import ChatMessageCwdChange from './ChatMessageCwdChange.svelte';
 	import type { DatabaseMessage } from '#lib/chat/types/index.ts';
-	import { parseCwdMessage } from '#lib/chat/utils/index.ts';
+	import { parseCwdMessage, parseFoldersMessage } from '#lib/chat/utils/index.ts';
 
 	interface Props {
 		class?: string;
@@ -13,7 +13,9 @@
 	// Synthetic messages render a dedicated UI, never a user bubble. The only
 	// kind today is the working-directory change; parse the content so the
 	// row reuses the exact synthetic text (and future kinds slot in here).
-	let isCwdChange = $derived(parseCwdMessage(message.content) !== null);
+	let isCwdChange = $derived(
+		parseCwdMessage(message.content) !== null || parseFoldersMessage(message.content) !== null
+	);
 </script>
 
 {#if isCwdChange}

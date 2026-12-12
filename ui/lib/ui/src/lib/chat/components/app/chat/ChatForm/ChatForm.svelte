@@ -97,11 +97,14 @@
 	import type { FileMentionEntry } from '#lib/chat/types/index.ts';
 	import {
 		buildMentionInsertion,
+		canPickNativeFolders,
 		findMentionToken,
 		getConversationModel,
 		isIMEComposing,
 		parseClipboardContent,
-		uuid
+		pickNativeFolders,
+		uuid,
+		worktreeOfFolder
 	} from '#lib/chat/utils/index.ts';
 	import { page } from '$app/state';
 	import { onMount, type Snippet, tick, untrack } from 'svelte';
@@ -223,6 +226,7 @@
 	let cwd = $derived(
 		conversationsStore.activeConversation?.cwd ?? conversationsStore.preferences.pendingCwd
 	);
+	let folders = $derived(conversationsStore.preferences.folders);
 
 	let systemMessage = $derived(
 		conversationsStore.activeMessages.find((m) => m.role === MessageRole.SYSTEM)
@@ -439,16 +443,31 @@
 		Boolean(micUnavailableReason) && voice.showButton && !micNotice.dismissed && !systemMode
 	);
 
+	// a folder picked is added to the chat's folders; clearing drops them all
 	async function handleWorkingDirectoryChange(newDir: string | null) {
 		// Committing a directory consumes the `/cwd` line and keeps the message below it; the
 		// chip's clear-X path has no line to consume.
 		pickers.consumeCwdCommand();
 
-		await conversationsStore.preferences.setCwd(newDir);
+		await chatStore.setFolders(newDir?.trim() ? [...folders, newDir] : []);
+	}
 
-		if (conversationsStore.activeConversation) {
-			await chatStore.recordCwdChange(newDir?.trim() || null);
+	// Add folder: the Finder's picker in Llama Code's macOS app, which takes several at once and
+	// gives their paths; elsewhere the picker under the form, which searches for one
+	async function openWorkingDirectory() {
+		if (!canPickNativeFolders()) {
+			pickers.handleWorkingDirectoryOpen();
+
+			return;
 		}
+
+		const picked = await pickNativeFolders();
+
+		if (picked.length > 0) await chatStore.setFolders([...folders, ...picked]);
+	}
+
+	function removeFolder(folder: string) {
+		void chatStore.setFolders(folders.filter((f) => f !== folder));
 	}
 
 	let currentConfig = $derived(settingsStore.config);
@@ -768,7 +787,7 @@
 	}
 
 	export function openWorkingDirectoryPicker() {
-		pickers.handleWorkingDirectoryOpen();
+		void openWorkingDirectory();
 	}
 
 	export function openModelSelector() {
@@ -1436,7 +1455,7 @@
 							onToolsClick={() => (isToolsPanelOpen = true)}
 							onWorkingDirectoryChange={handleWorkingDirectoryChange}
 							onWorkingDirectoryClick={isWorkingDirectoryInAddMenu
-								? pickers.handleWorkingDirectoryOpen
+								? openWorkingDirectory
 								: undefined}
 							{showAddButton}
 							showModelControls={modelControlsInForm && !restsOnPhone}
@@ -1514,14 +1533,17 @@
 							anchor={cardEl}
 							directory={cwd}
 							{disabled}
+							{folders}
 							inline={pickers.isWorkingDirectoryInline}
 							isOpen={pickers.isWorkingDirectoryPickerOpen}
 							onChange={handleWorkingDirectoryChange}
 							onClose={pickers.handleWorkingDirectoryClose}
-							onOpen={pickers.handleWorkingDirectoryOpen}
+							onOpen={openWorkingDirectory}
+							onRemove={removeFolder}
 							showChip={showWorkingDirectoryChip}
 							showWorktreeToggle={!page.params.id}
-							worktree={conversationsStore.activeConversation?.worktree}
+							worktreeOf={(folder) =>
+								worktreeOfFolder(conversationsStore.activeConversation, folder)}
 						/>
 					</div>
 				{/if}

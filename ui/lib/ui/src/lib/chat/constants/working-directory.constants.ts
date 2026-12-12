@@ -6,8 +6,14 @@
  * escaped (passed through literally) so a query never changes matching.
  */
 
-/** Label shown for the working-directory picker / `/cwd` slash command. */
-export const SET_WORKING_DIRECTORY_LABEL = 'Set working directory';
+/** Label shown for the working-directory picker / `/cwd` slash command, which add a folder. */
+export const SET_WORKING_DIRECTORY_LABEL = 'Add folder';
+/** What the picker's row that drops every folder says. */
+export const CLEAR_FOLDERS_LABEL = 'Clear folders';
+/** The chip's label for a session in more than one folder. */
+export const FOLDERS_COUNT_LABEL = (count: number): string => `${count} folders`;
+/** What the remove key beside a folder in the chip's hover card says. */
+export const REMOVE_FOLDER_LABEL = (folder: string): string => `Remove ${folder}`;
 
 /** Prefix of a hidden file or folder name (`.git`, `.config`). */
 export const HIDDEN_NAME_PREFIX = '.';

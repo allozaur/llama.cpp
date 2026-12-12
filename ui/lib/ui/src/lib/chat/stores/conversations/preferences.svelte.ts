@@ -22,6 +22,7 @@ import {
 	ToolSource
 } from '#lib/chat/enums/index.ts';
 import { DatabaseService } from '#lib/chat/services/database.service.ts';
+import { WorktreeService } from '#lib/chat/services/worktree.service.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { harnessStore } from '#lib/chat/stores/harness.svelte.ts';
 import { permissionsStore } from '#lib/chat/stores/permissions.svelte.ts';
@@ -32,7 +33,29 @@ import type {
 	ToolEntry,
 	ToolGroup
 } from '#lib/chat/types/index.ts';
-import { readStoredText, writeStoredText } from '#lib/chat/utils/index.ts';
+import {
+	foldersOf,
+	readStoredJson,
+	readStoredText,
+	usesWorktrees,
+	writeStoredJson
+} from '#lib/chat/utils/index.ts';
+
+/** Each folder once, trimmed, in the order given. */
+function uniqueFolders(folders: readonly string[]): string[] {
+	return [...new Set(folders.map((folder) => folder.trim()).filter(Boolean))];
+}
+
+/** The folders kept for the next new chat: a JSON list, or one plain path kept before the list. */
+function readStoredFolders(): string[] {
+	const stored = readStoredJson(NEW_CHAT_CWD_LOCALSTORAGE_KEY);
+
+	if (Array.isArray(stored)) return uniqueFolders(stored.filter((f) => typeof f === 'string'));
+
+	const path = readStoredText(NEW_CHAT_CWD_LOCALSTORAGE_KEY);
+
+	return stored === undefined && path ? [path] : [];
+}
 
 /** Load reasoning effort default from localStorage, DEFAULT defers to the server */
 function loadReasoningEffortDefault(): ReasoningEffort {
@@ -88,14 +111,14 @@ function buildDisabledToolCategories(conv: DatabaseSession | null): Set<ToolSour
 
 export class ConversationPreferences {
 	/**
-	 * Working directory picked on the empty new-chat screen, before any
-	 * conversation exists. Consumed by `chatStore.sendMessage()`, which
-	 * records it into chat history as a synthetic message on first send.
-	 * Dropped by `loadConversation` so it can't bleed onto an unrelated chat, and
+	 * Folders picked on the empty new-chat screen, before any conversation
+	 * exists. Consumed by `createConversation()`; `chatStore.sendMessage()`
+	 * records them into chat history as a synthetic message on first send.
+	 * Dropped by `loadConversation` so they can't bleed onto an unrelated chat, and
 	 * back from storage on the next new-chat screen: every new chat starts in the
-	 * folder last picked there, until it is cleared there.
+	 * folders last picked there, until they are cleared there.
 	 */
-	pendingCwd = $state<string | null>(readStoredText(NEW_CHAT_CWD_LOCALSTORAGE_KEY));
+	pendingFolders = $state<string[]>(readStoredFolders());
 
 	/**
 	 * Group the chat about to start goes into, picked before any conversation
@@ -111,8 +134,6 @@ export class ConversationPreferences {
 	/** Tool changes waiting for the user to accept a full re-prefill, applied in order. */
 	pendingToolChanges = $state<Array<() => Promise<void>>>([]);
 
-	// Tool Policy
-
 	// accepted for this conversation until its next message
 	private toolChangeAccepted: { conversationId: string; messageCount: number } | null = null;
 
@@ -120,11 +141,25 @@ export class ConversationPreferences {
 		return buildDisabledToolCategories(this.host.activeConversation);
 	}
 
+	// Tool Policy
+
 	// getters, not $derived fields: lazy evaluation keeps them off the class
 	// field initialization order (host is assigned by the constructor), and
 	// reads of the underlying $state stay tracked in reactive contexts
 	private get _disabledTools(): Set<string> {
 		return buildDisabledTools(this.host.activeConversation);
+	}
+
+	/** The folders of the active conversation, or the ones picked for the next new chat. */
+	get folders(): string[] {
+		const active = this.host.activeConversation;
+
+		return active ? foldersOf(active) : this.pendingFolders;
+	}
+
+	/** The first folder picked on the new-chat screen: the one the next chat's tools run in. */
+	get pendingCwd(): string | null {
+		return this.pendingFolders[0] ?? null;
 	}
 
 	/** llama-server's own tools are served and on in a conversation, by default the active one. */
@@ -253,41 +288,59 @@ export class ConversationPreferences {
 	/** Reload persisted defaults, e.g. when the active conversation is cleared. */
 	resetPending(): void {
 		this.pendingReasoningEffort = loadReasoningEffortDefault();
-		this.pendingCwd = readStoredText(NEW_CHAT_CWD_LOCALSTORAGE_KEY);
+		this.pendingFolders = readStoredFolders();
 	}
 
 	/**
-	 * Sets the working directory for the active conversation. Pass `null` or
-	 * an empty string to clear it, which restores the picker's empty state.
+	 * Sets the folders the active conversation works in, the first the one its tools run in; an
+	 * empty list clears them, which restores the picker's empty state. A session started with the
+	 * Worktree box ticked gets a worktree for each folder new to it, and its tools move to the first
+	 * folder's.
 	 *
-	 * On the empty new-chat screen (no active conversation yet), the value
-	 * is buffered into `pendingCwd` so the user can pick before
-	 * sending the first message; `createConversation()` consumes it.
+	 * On the empty new-chat screen (no active conversation yet), the folders
+	 * are buffered into `pendingFolders` so the user can pick before
+	 * sending the first message; `createConversation()` consumes them.
 	 *
-	 * @param value - Absolute server-side path to the working directory, or null to clear
+	 * @param folders - Absolute server-side paths, in order
 	 */
-	async setCwd(value: string | null): Promise<void> {
-		const trimmed = value?.trim() || undefined;
+	async setFolders(folders: readonly string[]): Promise<void> {
+		const list = uniqueFolders(folders);
+		const active = this.host.activeConversation;
 
 		// No chat yet - buffer for the first chat the user creates.
-		if (!this.host.activeConversation) {
-			this.pendingCwd = trimmed ?? null;
-			writeStoredText(NEW_CHAT_CWD_LOCALSTORAGE_KEY, this.pendingCwd);
+		if (!active) {
+			this.pendingFolders = list;
+			writeStoredJson(NEW_CHAT_CWD_LOCALSTORAGE_KEY, list);
 
 			return;
 		}
 
-		const id = this.host.activeConversation.id;
+		const updates: Partial<DatabaseSession> = {
+			cwd: list[0],
+			folders: list.length > 1 ? list : undefined
+		};
 
-		this.host.applyConversationUpdate(id, {
-			cwd: trimmed
-		});
+		if (usesWorktrees(active)) {
+			const worktrees = { ...active.worktrees };
 
-		await DatabaseService.updateSession(id, {
-			cwd: trimmed
-		});
+			// a session from before the map has its first folder's worktree alone
+			if (active.cwd && active.worktree) worktrees[active.cwd] ??= active.worktree;
 
-		this.pendingCwd = null;
+			for (const folder of list) {
+				if (worktrees[folder]) continue;
+
+				const worktree = await WorktreeService.create(folder, active.id);
+
+				if (worktree) worktrees[folder] = worktree;
+			}
+
+			updates.worktrees = worktrees;
+			updates.worktree = list[0] ? worktrees[list[0]] : undefined;
+		}
+
+		this.host.applyConversationUpdate(active.id, updates);
+		await DatabaseService.updateSession(active.id, updates);
+		this.pendingFolders = [];
 	}
 
 	// Working Directory

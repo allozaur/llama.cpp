@@ -5,6 +5,7 @@
  */
 import {
 	GIT_WORKTREE_LIST_PATH_PREFIX,
+	PATH_SEPARATOR,
 	TRAILING_SLASHES_REGEX,
 	WORKTREE_BRANCH_PREFIX,
 	WORKTREE_FOLDER,
@@ -19,6 +20,13 @@ export function shellQuote(value: string): string {
 /** The branch a session's worktree is on, named by the session's whole id. */
 export function worktreeBranch(sessionId: string): string {
 	return `${WORKTREE_BRANCH_PREFIX}${sessionId}`;
+}
+
+/** The branch of a session's worktree, by its path: a fork works in its parent's, named by it. */
+export function worktreeBranchOf(worktree: string): string {
+	return worktreeBranch(
+		worktree.replace(TRAILING_SLASHES_REGEX, '').split(PATH_SEPARATOR).at(-1) ?? ''
+	);
 }
 
 /** The folder that holds a repository's chat worktrees. */
@@ -51,6 +59,22 @@ export function worktreeCreateScript(directory: string, sessionId: string): stri
 		'fi',
 		`printf '%s\n' ${path}`
 	].join('\n');
+}
+
+/**
+ * Where a folder of a repository is in that repository's worktree: the worktree is of the whole
+ * repository, so a folder under its root is the same path under the worktree's. The worktree
+ * itself for the root, or for a path it can't place.
+ */
+export function folderInWorktree(folder: string, worktree: string): string {
+	const marker = `${PATH_SEPARATOR}${WORKTREE_FOLDER}${PATH_SEPARATOR}`;
+	const at = worktree.lastIndexOf(marker);
+
+	if (at < 0) return worktree;
+
+	const root = worktree.slice(0, at);
+
+	return folder.startsWith(root + PATH_SEPARATOR) ? worktree + folder.slice(root.length) : worktree;
 }
 
 /** The worktrees `git worktree list --porcelain` names, the main checkout first, each once. */
