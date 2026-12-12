@@ -25,12 +25,13 @@ export const TOOL_SOURCE_ENVIRONMENT: Partial<Record<ToolSource, ToolEnvironment
 
 /**
  * Tools that run without asking from the start: they only read the time, where Llama Chat runs
- * and the chats already in it. Runtime info is listed for both of the places that answer it.
+ * and the chats already in it, or file sessions in the sidebar. Runtime info is listed for both of the places that answer it.
  * Run JavaScript runs code the model wrote, so it asks first, as every other tool does.
  */
 export const DEFAULT_ALWAYS_ALLOWED_TOOL_KEYS: readonly string[] = [
 	`${ToolSource.BROWSER}:${BuiltInTool.BROWSER_GET_DATETIME}`,
 	`${ToolSource.BROWSER}:${BuiltInTool.BROWSER_SEARCH_CHATS}`,
+	`${ToolSource.BROWSER}:${BuiltInTool.BROWSER_UPDATE_SESSION}`,
 	`${ToolSource.BROWSER}:${BuiltInTool.SERVER_GET_INFO}`,
 	`${ToolSource.SERVER}:${BuiltInTool.SERVER_GET_INFO}`
 ];
