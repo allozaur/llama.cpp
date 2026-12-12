@@ -2,10 +2,10 @@
 // chip, and a model that receives only the text keeps the chip a plain file.
 
 import { pdfWithPages } from './fixtures/pdf-file.ts';
-import { SETTINGS_KEYS } from '#lib/constants/index.ts';
-import { modelsStore } from '#lib/stores/models/index.svelte.ts';
-import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
-import { processFilesToChatUploaded } from '#lib/utils/browser-only.ts';
+import { SETTINGS_KEYS } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { modelsStore } from '@ggml-org/llama-ui/chat/stores/models/index.svelte.ts';
+import { settingsStore } from '@ggml-org/llama-ui/chat/stores/settings/index.svelte.ts';
+import { processFilesToChatUploaded } from '@ggml-org/llama-ui/chat/utils/browser-only.ts';
 import { afterEach, expect, it, vi } from 'vitest';
 
 /** Attach a PDF the way the chat form does, for a model that can or cannot see pages. */

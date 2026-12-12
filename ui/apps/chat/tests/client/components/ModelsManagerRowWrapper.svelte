@@ -1,7 +1,7 @@
 <script lang="ts">
+	import ModelsManagerModelRow from '@ggml-org/llama-ui/chat/components/app/models/ModelsManager/ModelsManagerModelRow.svelte';
+	import type { ModelOption } from '@ggml-org/llama-ui/chat/types/models.js';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
-	import ModelsManagerModelRow from '#lib/components/app/models/ModelsManager/ModelsManagerModelRow.svelte';
-	import type { ModelOption } from '#lib/types/models.js';
 
 	interface Props {
 		option: ModelOption;

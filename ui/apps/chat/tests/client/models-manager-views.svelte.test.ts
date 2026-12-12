@@ -7,11 +7,16 @@ import {
 	MODELS_DISCOVER_SEARCH_LIMIT,
 	MODELS_DISCOVER_SEARCH_SORTS,
 	SETTINGS_KEYS
-} from '#lib/constants/index.ts';
-import { HuggingFaceService } from '#lib/services/index.ts';
-import { modelsDiscoverStore, modelsStore, settingsStore, uiStore } from '#lib/stores/index.ts';
-import type { HfModelInfo } from '#lib/types/index.ts';
-import type { ModelOption } from '#lib/types/models.js';
+} from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { HuggingFaceService } from '@ggml-org/llama-ui/chat/services/index.ts';
+import {
+	modelsDiscoverStore,
+	modelsStore,
+	settingsStore,
+	uiStore
+} from '@ggml-org/llama-ui/chat/stores/index.ts';
+import type { HfModelInfo } from '@ggml-org/llama-ui/chat/types/index.ts';
+import type { ModelOption } from '@ggml-org/llama-ui/chat/types/models.js';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 

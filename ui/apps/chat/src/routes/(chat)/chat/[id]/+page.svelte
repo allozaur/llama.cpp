@@ -1,9 +1,13 @@
 <script lang="ts">
-	import { DialogModelNotAvailable } from '#lib/components/app/index.ts';
-	import { APP_NAME, ROUTES } from '#lib/constants/index.ts';
-	import { useDeepLinkParams } from '#lib/hooks/use-deep-link-params.svelte.ts';
-	import { chatStore, conversationsStore, modelsStore } from '#lib/stores/index.ts';
-	import { goto } from '#lib/utils/navigation.ts';
+	import { DialogModelNotAvailable } from '@ggml-org/llama-ui/chat/components/app/index.ts';
+	import { APP_NAME, ROUTES } from '@ggml-org/llama-ui/chat/constants/index.ts';
+	import { useDeepLinkParams } from '@ggml-org/llama-ui/chat/hooks/use-deep-link-params.svelte.ts';
+	import {
+		chatStore,
+		conversationsStore,
+		modelsStore
+	} from '@ggml-org/llama-ui/chat/stores/index.ts';
+	import { goto } from '@ggml-org/llama-ui/chat/utils/navigation.ts';
 	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';

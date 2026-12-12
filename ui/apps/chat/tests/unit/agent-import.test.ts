@@ -1,16 +1,16 @@
-import { AgentImportSource } from '#lib/enums/agent-import.enums.ts';
-import { AttachmentType, MessageRole, MessageType } from '#lib/enums/index.ts';
+import { AgentImportSource } from '@ggml-org/llama-ui/chat/enums/agent-import.enums.ts';
+import { AttachmentType, MessageRole, MessageType } from '@ggml-org/llama-ui/chat/enums/index.ts';
 import {
 	agentImportConversationId,
 	buildAgentImportConversation,
 	cleanUserText
-} from '#lib/utils/agent-import.ts';
-import { parseClaudeCodeSession } from '#lib/utils/agent-import-claude-code.ts';
+} from '@ggml-org/llama-ui/chat/utils/agent-import.ts';
+import { parseClaudeCodeSession } from '@ggml-org/llama-ui/chat/utils/agent-import-claude-code.ts';
 import {
 	detectAgentImportSource,
 	groupAgentImportFiles,
 	parseAgentImportFile
-} from '#lib/utils/agent-import-files.ts';
+} from '@ggml-org/llama-ui/chat/utils/agent-import-files.ts';
 import { describe, expect, it } from 'vitest';
 
 const SESSION_ID = '11111111-2222-4333-8444-555555555555';

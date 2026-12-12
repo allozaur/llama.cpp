@@ -92,20 +92,20 @@ Llama Chat is the first app on Llama UI, and the reference for the line between 
 
 The app imports the library as `@ggml-org/llama-ui/ui/<name>` and compiles its sources in its own build, with no install of the library (see `scripts/vite-plugin-llama-ui.ts`). Data flows one way, through these layers:
 
-| Layer          | Lives in                  | What it holds                                                                                             |
-| -------------- | ------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Routes         | `src/routes`              | `/`, `/chat/[id]`, `/library`, `/models`, `/mcp-servers`, `/settings`, `/search`                          |
-| App components | `src/lib/components/app`  | Chat, navigation, models, settings and dialogs, grouped by area                                           |
-| UI components  | `ui/lib/ui`               | shadcn-svelte on bits-ui, from Llama UI                                                                   |
-| Voice          | `ui/lib/voice`            | Microphone capture, transcription and dictation, from Llama Voice (`@ggml-org/llama-voice`)               |
-| Hugging Face   | `ui/lib/huggingface`      | A Hugging Face account: sign-in and sharing conversations as agent traces (`@ggml-org/llama-huggingface`) |
-| MCP client     | `ui/lib/mcp`              | The MCP client: transports, tools, prompts, resources and OAuth sign-in (`@ggml-org/llama-mcp`)           |
-| Hooks          | `src/lib/hooks`           | View logic between components and stores: scroll, drag and drop, pickers, keyboard                        |
-| Stores         | `src/lib/stores`          | Application state as Svelte 5 runes: chat, conversations, the agentic loop, tools, models, settings       |
-| Agentic loop   | `ui/lib/harness`          | Llama Harness: streams a turn, runs the tools the model called, repeats until it answers without one      |
-| Services       | `src/lib/services`        | Stateless I/O: the llama-server API, IndexedDB, the Hugging Face Hub, the tool sandbox                    |
-| Extensions     | `src/lib/extensions`      | Features the app is composed with, its own tools and MCP: what they add to the app's extension points     |
-| Storage + API  | the browser, llama-server | IndexedDB and localStorage; llama-server's `/v1`, `/props`, `/models`, `/tools`, `/slots`                 |
+| Layer          | Lives in                                | What it holds                                                                                             |
+| -------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Routes         | `src/routes`                            | `/`, `/chat/[id]`, `/library`, `/models`, `/mcp-servers`, `/settings`, `/search`                          |
+| App components | `ui/lib/ui/src/lib/chat/components/app` | Chat, navigation, models, settings and dialogs, grouped by area                                           |
+| UI components  | `ui/lib/ui`                             | shadcn-svelte on bits-ui, from Llama UI                                                                   |
+| Voice          | `ui/lib/voice`                          | Microphone capture, transcription and dictation, from Llama Voice (`@ggml-org/llama-voice`)               |
+| Hugging Face   | `ui/lib/huggingface`                    | A Hugging Face account: sign-in and sharing conversations as agent traces (`@ggml-org/llama-huggingface`) |
+| MCP client     | `ui/lib/mcp`                            | The MCP client: transports, tools, prompts, resources and OAuth sign-in (`@ggml-org/llama-mcp`)           |
+| Hooks          | `ui/lib/ui/src/lib/chat/hooks`          | View logic between components and stores: scroll, drag and drop, pickers, keyboard                        |
+| Stores         | `ui/lib/ui/src/lib/chat/stores`         | Application state as Svelte 5 runes: chat, conversations, the agentic loop, tools, models, settings       |
+| Agentic loop   | `ui/lib/harness`                        | Llama Harness: streams a turn, runs the tools the model called, repeats until it answers without one      |
+| Services       | `ui/lib/ui/src/lib/chat/services`       | Stateless I/O: the llama-server API, IndexedDB, the Hugging Face Hub, the tool sandbox                    |
+| Extensions     | `ui/lib/ui/src/lib/chat/extensions`     | Features the app is composed with, its own tools and MCP: what they add to the app's extension points     |
+| Storage + API  | the browser, llama-server               | IndexedDB and localStorage; llama-server's `/v1`, `/props`, `/models`, `/tools`, `/slots`                 |
 
 ```mermaid
 flowchart LR
@@ -156,7 +156,7 @@ sequenceDiagram
 - **Modalities**: attachments a model cannot read (images for a text-only model, say) are refused before sending, from the model's `/props`.
 - **Storage**: conversations and messages in IndexedDB (Dexie), settings and model preferences in localStorage, server state and Hub details in memory only.
 
-### Extensions (`src/lib/extensions/`)
+### Extensions (`ui/lib/ui/src/lib/chat/extensions/`)
 
 An extension is a feature the app is composed with. The registry (`registry.svelte.ts`) activates the built-in extensions (`builtin.ts`) at startup, all of them on by default, and holds what they add to each extension point (`points/`): tools, flow hooks, settings actions, slash commands, pickers, pending attachments, message and attachment renderers, and sources of prompts and of skills. Contributions come in the order `builtin.ts` lists the extensions.
 
@@ -164,11 +164,11 @@ A prompt is one kind of item whatever it comes from. The library (`promptsStore`
 
 Skills are listed the same way: the Library's Skills tab shows the skills found in `~/.agents/skills` and `~/.claude/skills` on the machine llama-server runs on, read through llama-server's file tools (`skillsStore`, `LocalSkillsService`), and an extension adds another source through `skillSources`: MCP lists the skills its servers publish. A chat uses every source the same way: `/skill` attaches a skill to the message, and the model lists and loads skills through the app's own `list_skills` and `load_skill` tools (`SkillToolsService`). A load asks the user for the skill, in the tool permission card, and the source keeps the answer bound to the skill's content: a local skill's SKILL.md digest, an MCP skill's digest set.
 
-The core never imports an extension's own code; an extension may import the core. ESLint enforces this: a file outside `src/lib/extensions/<id>/` cannot import from that folder.
+The core never imports an extension's own code; an extension may import the core. ESLint enforces this: a file outside `ui/lib/ui/src/lib/chat/extensions/<id>/` cannot import from that folder.
 
 Llama Chat's own tools are an extension too, `built-in-tools/`, listed first: llama-server's tools, the tools that run in the browser, and the ones written as JSON schema in Custom JSON each come from a provider on the `tools` point, as MCP's do. The tools store gathers what every provider offers and the agentic loop runs a call with the provider that listed it, so neither knows a tool source by name. A provider can be switched off (`enabled`): it then offers nothing, and the app hides what sets it up.
 
-MCP is the built-in extension that adds to every point. Its protocol client is the package `ui/lib/mcp`; everything else is in `src/lib/extensions/mcp/`:
+MCP is the built-in extension that adds to every point. Its protocol client is the package `ui/lib/mcp`; everything else is in `ui/lib/ui/src/lib/chat/extensions/mcp/`:
 
 | Part                     | Responsibility                                                                                       |
 | ------------------------ | ---------------------------------------------------------------------------------------------------- |

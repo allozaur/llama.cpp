@@ -1,8 +1,8 @@
 // MCP server icons load straight from their host: the UI is served with COEP
 // credentialless, which lets a cross-origin image in without the host's consent.
 
-import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
-import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
+import { mcpStore } from '@ggml-org/llama-ui/chat/extensions/mcp/stores/index.svelte.ts';
+import { settingsStore } from '@ggml-org/llama-ui/chat/stores/settings/index.svelte.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 // the favicon fallback resolves to the root domain of the server url

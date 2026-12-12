@@ -8,8 +8,8 @@
 		SERVER_HOME,
 		toGlobEntries
 	} from './fixtures';
+	import ChatFormPickerMention from '@ggml-org/llama-ui/chat/components/app/chat/ChatForm/ChatFormPickers/ChatFormPickerMention.svelte';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ChatFormPickerMention from '#lib/components/app/chat/ChatForm/ChatFormPickers/ChatFormPickerMention.svelte';
 	import { fn } from 'storybook/test';
 	import type { ComponentProps } from 'svelte';
 

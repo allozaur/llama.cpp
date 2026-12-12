@@ -9,8 +9,8 @@
 		toolGroupShellRunningSections
 	} from './fixtures';
 	import ToolCallGroupStoryHost from './ToolCallGroupStoryHost.svelte';
+	import ChatMessageToolCallGroup from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessage/ChatMessageToolCall/ChatMessageToolCallGroup.svelte';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ChatMessageToolCallGroup from '#lib/components/app/chat/ChatMessages/ChatMessage/ChatMessageToolCall/ChatMessageToolCallGroup.svelte';
 	import StateGallery from '$llama-ui-stories/helpers/StateGallery.svelte';
 	import StateGalleryItem from '$llama-ui-stories/helpers/StateGalleryItem.svelte';
 

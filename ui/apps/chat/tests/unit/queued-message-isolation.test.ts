@@ -6,7 +6,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#lib/services/database.service.ts', () => ({
+vi.mock('@ggml-org/llama-ui/chat/services/database.service.ts', () => ({
 	DatabaseService: {
 		getSession: vi.fn(),
 		getSessionMessages: vi.fn(),
@@ -15,12 +15,12 @@ vi.mock('#lib/services/database.service.ts', () => ({
 	}
 }));
 
-import { ChatService } from '#lib/services/chat.service.ts';
-import { DatabaseService } from '#lib/services/database.service.ts';
-import { agenticStore } from '#lib/stores/agentic/index.svelte.ts';
-import { draftMessagesStore } from '#lib/stores/chat/drafts.svelte.ts';
-import { chatStore } from '#lib/stores/chat/index.svelte.ts';
-import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
+import { ChatService } from '@ggml-org/llama-ui/chat/services/chat.service.ts';
+import { DatabaseService } from '@ggml-org/llama-ui/chat/services/database.service.ts';
+import { agenticStore } from '@ggml-org/llama-ui/chat/stores/agentic/index.svelte.ts';
+import { draftMessagesStore } from '@ggml-org/llama-ui/chat/stores/chat/drafts.svelte.ts';
+import { chatStore } from '@ggml-org/llama-ui/chat/stores/chat/index.svelte.ts';
+import { conversationsStore } from '@ggml-org/llama-ui/chat/stores/conversations/index.svelte.ts';
 
 type QueuedMessage = { content: string };
 type QueueAccess = { sendQueuedMessage(convId: string, msg: QueuedMessage): Promise<void> };

@@ -1,7 +1,7 @@
 <script lang="ts">
-	import ModelsManager from '#lib/components/app/models/ModelsManager/ModelsManager.svelte';
-	import { APP_NAME } from '#lib/constants/index.ts';
-	import { modelsStore } from '#lib/stores/index.ts';
+	import ModelsManager from '@ggml-org/llama-ui/chat/components/app/models/ModelsManager/ModelsManager.svelte';
+	import { APP_NAME } from '@ggml-org/llama-ui/chat/constants/index.ts';
+	import { modelsStore } from '@ggml-org/llama-ui/chat/stores/index.ts';
 	import { onMount } from 'svelte';
 
 	// a direct load lands here before any chat has listed the models, and the root

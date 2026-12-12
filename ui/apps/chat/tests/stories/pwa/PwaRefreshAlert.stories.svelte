@@ -1,6 +1,6 @@
 <script lang="ts" module>
+	import PwaRefreshAlert from '@ggml-org/llama-ui/chat/components/pwa/PwaRefreshAlert.svelte';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import PwaRefreshAlert from '#lib/components/pwa/PwaRefreshAlert.svelte';
 	import { expect } from 'storybook/test';
 
 	const { Story } = defineMeta({

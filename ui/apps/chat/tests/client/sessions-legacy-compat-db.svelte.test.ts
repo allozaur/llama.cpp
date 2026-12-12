@@ -6,8 +6,12 @@
  * of the test's own, and each must see what the other wrote.
  */
 
-import { IDXDB_STORE_SCHEMAS, IDXDB_STORES_V1, IDXDB_TABLES } from '#lib/constants/index.ts';
-import { LlamaUiDatabase } from '#lib/services/database.service.ts';
+import {
+	IDXDB_STORE_SCHEMAS,
+	IDXDB_STORES_V1,
+	IDXDB_TABLES
+} from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { LlamaUiDatabase } from '@ggml-org/llama-ui/chat/services/database.service.ts';
 import Dexie from 'dexie';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 

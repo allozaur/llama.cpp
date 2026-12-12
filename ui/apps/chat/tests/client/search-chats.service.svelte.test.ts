@@ -1,11 +1,11 @@
 // IndexedDB side of search_chats: loading, the current-chat filter and the readonly transaction.
 // Matching and formatting are covered by tests/unit/search-chats.test.ts.
 
-import { MessageRole, MessageType } from '#lib/enums/index.ts';
-import { DatabaseService } from '#lib/services/database.service.ts';
-import { SearchChatsService } from '#lib/services/search-chats.service.ts';
-import type { ExportedSession } from '#lib/types/database.js';
-import { formatLocalIso } from '#lib/utils/formatters.ts';
+import { MessageRole, MessageType } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { DatabaseService } from '@ggml-org/llama-ui/chat/services/database.service.ts';
+import { SearchChatsService } from '@ggml-org/llama-ui/chat/services/search-chats.service.ts';
+import type { ExportedSession } from '@ggml-org/llama-ui/chat/types/database.js';
+import { formatLocalIso } from '@ggml-org/llama-ui/chat/utils/formatters.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 function makeConversation(

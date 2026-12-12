@@ -1,9 +1,16 @@
 <script lang="ts">
-	import { SearchInput, SidebarNavigationSearchResults } from '#lib/components/app/index.ts';
-	import { ROUTES } from '#lib/constants/index.ts';
-	import { RouterService } from '#lib/services/router.service.ts';
-	import { chatStore, conversationsStore, deviceStore } from '#lib/stores/index.ts';
-	import { goto, shouldReplaceHistory } from '#lib/utils/navigation.ts';
+	import {
+		SearchInput,
+		SidebarNavigationSearchResults
+	} from '@ggml-org/llama-ui/chat/components/app/index.ts';
+	import { ROUTES } from '@ggml-org/llama-ui/chat/constants/index.ts';
+	import { RouterService } from '@ggml-org/llama-ui/chat/services/router.service.ts';
+	import {
+		chatStore,
+		conversationsStore,
+		deviceStore
+	} from '@ggml-org/llama-ui/chat/stores/index.ts';
+	import { goto, shouldReplaceHistory } from '@ggml-org/llama-ui/chat/utils/navigation.ts';
 	import { browser } from '$app/env';
 	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';

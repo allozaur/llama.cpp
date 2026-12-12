@@ -3,42 +3,42 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#lib/services/database.service.ts', () => ({
+vi.mock('@ggml-org/llama-ui/chat/services/database.service.ts', () => ({
 	DatabaseService: { createMessageBranch: vi.fn(), updateCurrentNode: vi.fn() }
 }));
 
 // the cap draws on a canvas, which the unit tests do not have
 let capImage: (url: string) => Promise<string>;
 
-vi.mock('#lib/utils/cap-img-size.ts', () => ({
+vi.mock('@ggml-org/llama-ui/chat/utils/cap-img-size.ts', () => ({
 	capImageDataUrlSize: (url: string) => capImage(url)
 }));
 
 import { activateBuiltInTools, BUILT_IN_TOOLS_ID } from '../helpers/built-in-tools';
 import { isContextOverflowError } from '@ggml-org/llama-harness';
-import { COMPACTION } from '#lib/constants/index.ts';
+import { COMPACTION } from '@ggml-org/llama-ui/chat/constants/index.ts';
 import {
 	BuiltInTool,
 	ContentPartType,
 	MessageRole,
 	ToolPermissionDecision,
 	ToolSource
-} from '#lib/enums/index.ts';
-import type { Extension, ToolProvider } from '#lib/extensions/index.ts';
-import { extensions } from '#lib/extensions/index.ts';
-import { ChatService } from '#lib/services/chat.service.ts';
-import { DatabaseService } from '#lib/services/database.service.ts';
-import { ToolsService } from '#lib/services/tools.service.ts';
-import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
-import { agenticStore } from '#lib/stores/agentic/index.svelte.ts';
-import { chatStore } from '#lib/stores/chat/index.svelte.ts';
-import { modelsStore } from '#lib/stores/models/index.svelte.ts';
-import { permissionsStore } from '#lib/stores/permissions.svelte.ts';
-import { toolsStore } from '#lib/stores/tools.svelte.ts';
-import type { AgenticFlowCallbacks } from '#lib/types/agentic.js';
-import type { ApiChatMessageData } from '#lib/types/api.js';
-import type { ChatMessageTimings } from '#lib/types/chat.js';
-import type { DatabaseMessage } from '#lib/types/database.js';
+} from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type { Extension, ToolProvider } from '@ggml-org/llama-ui/chat/extensions/index.ts';
+import { extensions } from '@ggml-org/llama-ui/chat/extensions/index.ts';
+import { ChatService } from '@ggml-org/llama-ui/chat/services/chat.service.ts';
+import { DatabaseService } from '@ggml-org/llama-ui/chat/services/database.service.ts';
+import { ToolsService } from '@ggml-org/llama-ui/chat/services/tools.service.ts';
+import { agentMode } from '@ggml-org/llama-ui/chat/stores/agent-mode.svelte.ts';
+import { agenticStore } from '@ggml-org/llama-ui/chat/stores/agentic/index.svelte.ts';
+import { chatStore } from '@ggml-org/llama-ui/chat/stores/chat/index.svelte.ts';
+import { modelsStore } from '@ggml-org/llama-ui/chat/stores/models/index.svelte.ts';
+import { permissionsStore } from '@ggml-org/llama-ui/chat/stores/permissions.svelte.ts';
+import { toolsStore } from '@ggml-org/llama-ui/chat/stores/tools.svelte.ts';
+import type { AgenticFlowCallbacks } from '@ggml-org/llama-ui/chat/types/agentic.js';
+import type { ApiChatMessageData } from '@ggml-org/llama-ui/chat/types/api.js';
+import type { ChatMessageTimings } from '@ggml-org/llama-ui/chat/types/chat.js';
+import type { DatabaseMessage } from '@ggml-org/llama-ui/chat/types/database.js';
 
 const CONV_ID = 'conv-1';
 const USER_MESSAGES: ApiChatMessageData[] = [{ content: 'hi', role: MessageRole.USER }];

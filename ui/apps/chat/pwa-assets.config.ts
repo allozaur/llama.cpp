@@ -1,10 +1,10 @@
-import { writeBrandFavicons } from './scripts/brand-favicons';
 import {
 	PWA_ASSET_GENERATOR,
 	PWA_GENERATOR_DEVICES,
 	THEME_COLORS
-} from './src/lib/constants/pwa.constants';
-import { SplashOrientation } from './src/lib/enums/splash.enums';
+} from '../../lib/ui/src/lib/chat/constants/pwa.constants';
+import { SplashOrientation } from '../../lib/ui/src/lib/chat/enums/splash.enums';
+import { writeBrandFavicons } from './scripts/brand-favicons';
 import {
 	combinePresetAndAppleSplashScreens,
 	defineConfig,

@@ -8,8 +8,8 @@ import {
 	type ModelOverrideMap,
 	presetContextLength,
 	saveOverrides
-} from '#lib/components/app/models/ModelsManager/utils.ts';
-import { MODEL_OVERRIDES_LOCALSTORAGE_KEY } from '#lib/constants/index.ts';
+} from '@ggml-org/llama-ui/chat/components/app/models/ModelsManager/utils.ts';
+import { MODEL_OVERRIDES_LOCALSTORAGE_KEY } from '@ggml-org/llama-ui/chat/constants/index.ts';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 // the node env has no DOM: a minimal localStorage backed by a Map

@@ -3,12 +3,15 @@
 // does — and, last and behind a divider, the way into the model's details, which no icon carries.
 
 import ModelsSelectorListWrapper from './components/ModelsSelectorListWrapper.svelte';
-import { SETTINGS_KEYS, VOICE_DICTATION_MODEL_LABEL } from '#lib/constants/index.ts';
-import { ServerModelStatus, ServerRole } from '#lib/enums/index.ts';
-import { serverStore } from '#lib/stores/llama-server.svelte.ts';
-import { modelsStore } from '#lib/stores/models/index.svelte.ts';
-import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
-import type { ApiModelDataEntry, ModelOption } from '#lib/types/index.ts';
+import {
+	SETTINGS_KEYS,
+	VOICE_DICTATION_MODEL_LABEL
+} from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { ServerModelStatus, ServerRole } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { serverStore } from '@ggml-org/llama-ui/chat/stores/llama-server.svelte.ts';
+import { modelsStore } from '@ggml-org/llama-ui/chat/stores/models/index.svelte.ts';
+import { settingsStore } from '@ggml-org/llama-ui/chat/stores/settings/index.svelte.ts';
+import type { ApiModelDataEntry, ModelOption } from '@ggml-org/llama-ui/chat/types/index.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';

@@ -1,8 +1,11 @@
 <script lang="ts" module>
+	import AgentImportItems from '@ggml-org/llama-ui/chat/components/app/agent-import/AgentImportItems.svelte';
+	import {
+		AgentImportSource,
+		AgentImportStatus
+	} from '@ggml-org/llama-ui/chat/enums/agent-import.enums.ts';
+	import type { AgentImportItemRow } from '@ggml-org/llama-ui/chat/types/agent-import.d.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import AgentImportItems from '#lib/components/app/agent-import/AgentImportItems.svelte';
-	import { AgentImportSource, AgentImportStatus } from '#lib/enums/agent-import.enums.ts';
-	import type { AgentImportItemRow } from '#lib/types/agent-import.d.ts';
 
 	const ROW: AgentImportItemRow = {
 		checked: true,

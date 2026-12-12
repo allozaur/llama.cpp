@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { SettingsChat } from '#lib/components/app/settings/index.ts';
-	import { APP_NAME } from '#lib/constants/index.ts';
+	import { SettingsChat } from '@ggml-org/llama-ui/chat/components/app/settings/index.ts';
+	import { APP_NAME } from '@ggml-org/llama-ui/chat/constants/index.ts';
 </script>
 
 <svelte:head>

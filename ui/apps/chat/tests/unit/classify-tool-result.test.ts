@@ -1,4 +1,4 @@
-import { classifyToolResult } from '#lib/utils/agentic.ts';
+import { classifyToolResult } from '@ggml-org/llama-ui/chat/utils/agentic.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('classifyToolResult', () => {

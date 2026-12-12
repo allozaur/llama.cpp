@@ -5,7 +5,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#lib/extensions/mcp/stores/index.svelte.ts', () => ({
+vi.mock('@ggml-org/llama-ui/chat/extensions/mcp/stores/index.svelte.ts', () => ({
 	mcpStore: {
 		ensureInitialized: vi.fn(),
 		getServerDisplayName: vi.fn(),
@@ -13,19 +13,26 @@ vi.mock('#lib/extensions/mcp/stores/index.svelte.ts', () => ({
 		skills: { allow: vi.fn(), list: vi.fn(), load: vi.fn(), permissionFor: vi.fn(), read: vi.fn() }
 	}
 }));
-vi.mock('#lib/extensions/mcp/tools.ts', () => ({ skillServersInUse: vi.fn() }));
-vi.mock('#lib/extensions/mcp/components/McpLogo.svelte', () => ({ default: () => {} }));
-vi.mock('#lib/extensions/mcp/components/skills/McpSkillPermissionDetail.svelte', () => ({
+vi.mock('@ggml-org/llama-ui/chat/extensions/mcp/tools.ts', () => ({ skillServersInUse: vi.fn() }));
+vi.mock('@ggml-org/llama-ui/chat/extensions/mcp/components/McpLogo.svelte', () => ({
 	default: () => {}
 }));
-vi.mock('#lib/extensions/mcp/composer-skills.ts', () => ({ attachSkill: vi.fn() }));
+vi.mock(
+	'@ggml-org/llama-ui/chat/extensions/mcp/components/skills/McpSkillPermissionDetail.svelte',
+	() => ({
+		default: () => {}
+	})
+);
+vi.mock('@ggml-org/llama-ui/chat/extensions/mcp/composer-skills.ts', () => ({
+	attachSkill: vi.fn()
+}));
 
+import type { ExtensionContext, SkillSource } from '@ggml-org/llama-ui/chat/extensions/index.ts';
+import { attachSkill } from '@ggml-org/llama-ui/chat/extensions/mcp/composer-skills.ts';
+import { contributeSkillSource } from '@ggml-org/llama-ui/chat/extensions/mcp/skills/source.ts';
+import { mcpStore } from '@ggml-org/llama-ui/chat/extensions/mcp/stores/index.svelte.ts';
+import { skillServersInUse } from '@ggml-org/llama-ui/chat/extensions/mcp/tools.ts';
 import type { Skill } from '@modelcontextprotocol/client/ext/skills';
-import type { ExtensionContext, SkillSource } from '#lib/extensions/index.ts';
-import { attachSkill } from '#lib/extensions/mcp/composer-skills.ts';
-import { contributeSkillSource } from '#lib/extensions/mcp/skills/source.ts';
-import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
-import { skillServersInUse } from '#lib/extensions/mcp/tools.ts';
 
 function skill(name: string, uri: string): Skill {
 	return { frontmatter: { description: `What ${name} is for`, name }, resources: [], uri } as Skill;

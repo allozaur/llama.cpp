@@ -1,10 +1,10 @@
 // IndexedDB side of the search dialog's message search: order, the stop at `limit` and staleness.
 // Matching and snippets are covered by tests/unit/conversation-search.test.ts.
 
-import { MessageRole, MessageType } from '#lib/enums/index.ts';
-import { ConversationSearchService } from '#lib/services/conversation-search.service.ts';
-import { DatabaseService } from '#lib/services/database.service.ts';
-import type { DatabaseSession, ExportedSession } from '#lib/types/database.js';
+import { MessageRole, MessageType } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { ConversationSearchService } from '@ggml-org/llama-ui/chat/services/conversation-search.service.ts';
+import { DatabaseService } from '@ggml-org/llama-ui/chat/services/database.service.ts';
+import type { DatabaseSession, ExportedSession } from '@ggml-org/llama-ui/chat/types/database.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 function makeConversation(

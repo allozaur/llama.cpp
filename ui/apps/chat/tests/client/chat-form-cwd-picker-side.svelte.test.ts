@@ -2,7 +2,7 @@
 // opened under it, and its height kept to the room there, so under a form docked at the bottom of
 // the page it never flipped and was cut off.
 
-import ChatFormCurrentWorkingDirectory from '#lib/components/app/chat/ChatForm/ChatFormCurrentWorkingDirectory/ChatFormCurrentWorkingDirectory.svelte';
+import ChatFormCurrentWorkingDirectory from '@ggml-org/llama-ui/chat/components/app/chat/ChatForm/ChatFormCurrentWorkingDirectory/ChatFormCurrentWorkingDirectory.svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';

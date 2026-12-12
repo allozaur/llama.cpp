@@ -3,5 +3,7 @@
   "compilerOptions": {
     "strict": true
   },
-  "include": ["src", "tests", "vite.config.ts"]
+  "include": ["src", "tests", "vite.config.ts"],
+  // the chat apps' shared code is checked by the apps that compile it, see src/lib/chat/tsconfig.json
+  "exclude": ["src/lib/chat"]
 }

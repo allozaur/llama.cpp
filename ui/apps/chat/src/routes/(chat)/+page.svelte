@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { DialogModelNotAvailable } from '#lib/components/app/index.ts';
-	import { APP_NAME } from '#lib/constants/index.ts';
-	import { useDeepLinkParams } from '#lib/hooks/use-deep-link-params.svelte.ts';
-	import { conversationsStore, modelsStore } from '#lib/stores/index.ts';
+	import { DialogModelNotAvailable } from '@ggml-org/llama-ui/chat/components/app/index.ts';
+	import { APP_NAME } from '@ggml-org/llama-ui/chat/constants/index.ts';
+	import { useDeepLinkParams } from '@ggml-org/llama-ui/chat/hooks/use-deep-link-params.svelte.ts';
+	import { conversationsStore, modelsStore } from '@ggml-org/llama-ui/chat/stores/index.ts';
 	import { onMount } from 'svelte';
 
 	const deepLink = useDeepLinkParams(async () => {

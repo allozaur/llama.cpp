@@ -1,5 +1,5 @@
-import type { HfModelInfo } from '#lib/types/index.ts';
-import { rankByPopularity } from '#lib/utils/index.ts';
+import type { HfModelInfo } from '@ggml-org/llama-ui/chat/types/index.ts';
+import { rankByPopularity } from '@ggml-org/llama-ui/chat/utils/index.ts';
 import { expect, it } from 'vitest';
 
 function repo(id: string, trendingScore: number, likes: number, downloads: number): HfModelInfo {

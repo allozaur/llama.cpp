@@ -1,6 +1,6 @@
-import { PromptDrift } from '#lib/enums/index.ts';
-import type { DatabasePrompt } from '#lib/types/database.js';
-import { getPromptDrift } from '#lib/utils/prompt-drift.ts';
+import { PromptDrift } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type { DatabasePrompt } from '@ggml-org/llama-ui/chat/types/database.js';
+import { getPromptDrift } from '@ggml-org/llama-ui/chat/utils/prompt-drift.ts';
 import { describe, expect, it } from 'vitest';
 
 function makePrompt(overrides: Partial<DatabasePrompt> = {}): DatabasePrompt {

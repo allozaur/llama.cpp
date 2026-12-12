@@ -1,9 +1,9 @@
-import { AttachmentType } from '#lib/enums/index.ts';
+import { AttachmentType } from '@ggml-org/llama-ui/chat/enums/index.ts';
 import {
 	formatMessageForClipboard,
 	hasClipboardAttachments,
 	parseClipboardContent
-} from '#lib/utils/clipboard.ts';
+} from '@ggml-org/llama-ui/chat/utils/clipboard.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('formatMessageForClipboard', () => {

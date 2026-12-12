@@ -1,8 +1,8 @@
 <script lang="ts" module>
+	import ModelsManagerModelRow from '@ggml-org/llama-ui/chat/components/app/models/ModelsManager/ModelsManagerModelRow.svelte';
+	import { MODEL_ROW_GRID_CLASS } from '@ggml-org/llama-ui/chat/constants/index.ts';
+	import type { ModelOption } from '@ggml-org/llama-ui/chat/types/models.js';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ModelsManagerModelRow from '#lib/components/app/models/ModelsManager/ModelsManagerModelRow.svelte';
-	import { MODEL_ROW_GRID_CLASS } from '#lib/constants/index.ts';
-	import type { ModelOption } from '#lib/types/models.js';
 	import { expect } from 'storybook/test';
 
 	const { Story } = defineMeta({

@@ -2,8 +2,8 @@
 	import { AI_TUTORIAL_MD } from '../fixtures/ai-tutorial.js';
 	import { MARKDOWN_TABLES_MD } from '../fixtures/markdown-tables.js';
 	import { MERMAID_DIAGRAMS_MD } from '../fixtures/mermaid-diagrams.js';
+	import { MarkdownContent } from '@ggml-org/llama-ui/chat/components/app/index.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import { MarkdownContent } from '#lib/components/app/index.ts';
 	import { expect, userEvent, waitFor } from 'storybook/test';
 
 	const { Story } = defineMeta({

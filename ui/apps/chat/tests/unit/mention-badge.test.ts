@@ -1,4 +1,4 @@
-import { FileMentionEntryType } from '#lib/enums/index.ts';
+import { FileMentionEntryType } from '@ggml-org/llama-ui/chat/enums/index.ts';
 import {
 	buildMentionInsertion,
 	containsFileMentionLink,
@@ -10,7 +10,7 @@ import {
 	MENTION_BADGE_FILE_ICON_PATHS,
 	MENTION_BADGE_FOLDER_ICON_PATHS,
 	splitMentionSegments
-} from '#lib/utils/index.ts';
+} from '@ggml-org/llama-ui/chat/utils/index.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('encodeFileLinkPath', () => {

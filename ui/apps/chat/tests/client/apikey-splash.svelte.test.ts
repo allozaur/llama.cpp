@@ -1,7 +1,7 @@
-import { CONFIG_LOCALSTORAGE_KEY } from '#lib/constants/index.ts';
-import { serverStore } from '#lib/stores/llama-server.svelte.ts';
-import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
-import { validateApiKey } from '#lib/utils/api-key-validation.ts';
+import { CONFIG_LOCALSTORAGE_KEY } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { serverStore } from '@ggml-org/llama-ui/chat/stores/llama-server.svelte.ts';
+import { settingsStore } from '@ggml-org/llama-ui/chat/stores/settings/index.svelte.ts';
+import { validateApiKey } from '@ggml-org/llama-ui/chat/utils/api-key-validation.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 /** Answers with `status`, or with `withoutKey` to a request that carries no key. */

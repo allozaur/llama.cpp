@@ -4,13 +4,13 @@ import {
 	SECONDS_PER_DAY,
 	SECONDS_PER_HOUR,
 	SECONDS_PER_MINUTE
-} from '#lib/constants/index.ts';
+} from '@ggml-org/llama-ui/chat/constants/index.ts';
 import {
 	formatContextLength,
 	formatParameters,
 	formatRelativeTime,
 	formatTokensPerSecond
-} from '#lib/utils/formatters.ts';
+} from '@ggml-org/llama-ui/chat/utils/formatters.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('formatContextLength', () => {

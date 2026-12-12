@@ -1,4 +1,4 @@
-import { LEGACY_AGENTIC_REGEX } from '#lib/constants/index.ts';
+import { LEGACY_AGENTIC_REGEX } from '@ggml-org/llama-ui/chat/constants/index.ts';
 import { describe, expect, it } from 'vitest';
 
 /**

@@ -1,6 +1,6 @@
 <script lang="ts" module>
+	import ChatMessageStatistics from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessageStatistics/ChatMessageStatistics.svelte';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ChatMessageStatistics from '#lib/components/app/chat/ChatMessages/ChatMessageStatistics/ChatMessageStatistics.svelte';
 	import { expect } from 'storybook/test';
 
 	const { Story } = defineMeta({

@@ -5,8 +5,8 @@
 		SEQUENCE_SVG,
 		SMALL_SVG
 	} from '../fixtures/mermaid-preview.js';
+	import { MermaidPreview } from '@ggml-org/llama-ui/chat/components/app/index.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import { MermaidPreview } from '#lib/components/app/index.ts';
 	import { expect, userEvent, waitFor } from 'storybook/test';
 
 	// the pan and zoom viewer of the diagram preview dialog, here in a box of its own

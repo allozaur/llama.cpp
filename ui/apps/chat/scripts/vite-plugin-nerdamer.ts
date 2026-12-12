@@ -4,7 +4,7 @@ import { fileURLToPath } from 'url';
 import type { Plugin } from 'vite';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const VENDORS_DIR = resolve(__dirname, '../src/lib/vendors');
+const VENDORS_DIR = resolve(__dirname, '../../../lib/ui/src/lib/chat/vendors');
 const VIRTUAL_ID = 'virtual:nerdamer';
 const RESOLVED_ID = '\0' + VIRTUAL_ID;
 
@@ -15,7 +15,7 @@ const RESOLVED_ID = '\0' + VIRTUAL_ID;
  * Flags mirror the upstream
  * build (esbuild --bundle --minify --format=iife --global-name=nerdamer),
  * so only human readable source lives in the repo and minification is a
- * build artifact. Vendored under src/lib/vendors/, upstream snapshot:
+ * build artifact. Vendored under ui/lib/ui/src/lib/chat/vendors/, upstream snapshot:
  * https://github.com/together-science/nerdamer-prime/commit/1936145f8af306ec0d883b9bfd7730aedd175c24
  */
 export function nerdamerPlugin(): Plugin {

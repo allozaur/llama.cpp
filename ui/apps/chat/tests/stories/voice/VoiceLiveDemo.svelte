@@ -4,8 +4,8 @@
 -->
 <script lang="ts">
 	import { demoLevel } from './fixtures';
+	import ChatFormActionRecord from '@ggml-org/llama-ui/chat/components/app/chat/ChatForm/ChatFormActions/ChatFormActionRecord.svelte';
 	import { formatClipTime, VoiceWaveformLive } from '@ggml-org/llama-ui/voice';
-	import ChatFormActionRecord from '#lib/components/app/chat/ChatForm/ChatFormActions/ChatFormActionRecord.svelte';
 	import { onMount } from 'svelte';
 
 	interface Props {

@@ -6,8 +6,8 @@
 		seedStores,
 		ServerRole
 	} from './fixtures';
+	import ChatFormActionReasoning from '@ggml-org/llama-ui/chat/components/app/chat/ChatForm/ChatFormActions/ChatFormActionReasoning.svelte';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ChatFormActionReasoning from '#lib/components/app/chat/ChatForm/ChatFormActions/ChatFormActionReasoning.svelte';
 	import { screen } from 'storybook/test';
 
 	const { Story } = defineMeta({

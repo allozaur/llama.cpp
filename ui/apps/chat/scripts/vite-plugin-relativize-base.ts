@@ -1,4 +1,4 @@
-import { BUILD_CONFIG } from '../src/lib/constants/pwa.constants.ts';
+import { BUILD_CONFIG } from '../../../lib/ui/src/lib/chat/constants/pwa.constants.ts';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'path';
 import type { Plugin } from 'vite';

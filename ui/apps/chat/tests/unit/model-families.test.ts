@@ -2,7 +2,7 @@ import {
 	groupModelFamilies,
 	modelFamilyKey,
 	modelsUnderSharedFamilies
-} from '#lib/utils/model-families.ts';
+} from '@ggml-org/llama-ui/chat/utils/model-families.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('modelFamilyKey', () => {

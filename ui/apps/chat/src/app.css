@@ -15,7 +15,7 @@
    its components read. By path rather than as @ggml-org/llama-ui/theme.css: prettier's Tailwind
    plugin reads this file too, and it knows no aliases */
 @import '../../../lib/ui/src/lib/styles/theme.css';
-@import './lib/styles/safe-area.css';
+@import '../../../lib/ui/src/lib/chat/styles/safe-area.css';
 
 /* Llama Chat's text in the system font, as in the apps around it; Llama UI's other apps keep Llama Sans.
    system-ui is the OS's interface font: San Francisco on macOS, Segoe UI on Windows, the desktop's font
@@ -30,7 +30,7 @@
 :root {
 	/* the page runs under the status bar and over the home indicator
 	   (viewport-fit=cover); what is pinned to a screen edge keeps clear of them
-	   with the pt-safe / pb-safe utilities (see lib/styles/safe-area.css) */
+	   with the pt-safe / pb-safe utilities (see ui/lib/ui/src/lib/chat/styles/safe-area.css) */
 	--safe-area-top: env(safe-area-inset-top, 0px);
 	--safe-area-bottom: env(safe-area-inset-bottom, 0px);
 	/* a desktop install's title bar when the page runs under it (window controls overlay), else 0 */

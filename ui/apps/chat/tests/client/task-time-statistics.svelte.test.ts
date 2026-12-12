@@ -2,8 +2,8 @@
 // prompt to the answer, ticking while it runs and as recorded once done.
 
 import ChatMessageStatistics from './components/ChatMessageStatisticsTestWrapper.svelte';
-import { ChatMessageStatisticsMode } from '#lib/enums/index.ts';
-import type { ChatMessageAgenticTimings } from '#lib/types/index.ts';
+import { ChatMessageStatisticsMode } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type { ChatMessageAgenticTimings } from '@ggml-org/llama-ui/chat/types/index.ts';
 import { tick } from 'svelte';
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';

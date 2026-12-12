@@ -1,7 +1,7 @@
 <script lang="ts" module>
 	import { FLOWCHART_SVG } from '../fixtures/mermaid-preview.js';
+	import { DialogMermaidPreview } from '@ggml-org/llama-ui/chat/components/app/index.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import { DialogMermaidPreview } from '#lib/components/app/index.ts';
 	import { expect, waitFor } from 'storybook/test';
 
 	// the preview a diagram block's preview button opens; it fills the window on every device

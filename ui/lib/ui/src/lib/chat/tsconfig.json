@@ -1,0 +1,16 @@
+{
+	// The chat apps' shared code imports what only the apps install, so Llama UI's own checks leave
+	// it out, and Llama Chat (ui/apps/chat) type-checks it: this config is Chat's, for editors and
+	// linting, which look for the nearest tsconfig.json
+	"extends": "../../../../../apps/chat/tsconfig.json",
+	"include": [
+		"../../../../../apps/chat/.svelte-kit/ambient.d.ts",
+		"../../../../../apps/chat/.svelte-kit/non-ambient.d.ts",
+		"../../../../../apps/chat/src/app.d.ts",
+		"../../../../../apps/chat/src/virtual-nerdamer.d.ts",
+		"./**/*.js",
+		"./**/*.ts",
+		"./**/*.svelte"
+	],
+	"exclude": ["./services/sandbox-worker.js", "./vendors/**"]
+}

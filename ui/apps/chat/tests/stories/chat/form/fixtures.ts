@@ -12,10 +12,13 @@ import {
 	ServerRole,
 	ServerToolType,
 	SpecialFileType
-} from '#lib/enums/index.ts';
-import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
-import type { MCPPromptInfo, MCPResourceInfo } from '#lib/extensions/mcp/types.ts';
-import { ToolsService } from '#lib/services/tools.service.ts';
+} from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { mcpStore } from '@ggml-org/llama-ui/chat/extensions/mcp/stores/index.svelte.ts';
+import type {
+	MCPPromptInfo,
+	MCPResourceInfo
+} from '@ggml-org/llama-ui/chat/extensions/mcp/types.ts';
+import { ToolsService } from '@ggml-org/llama-ui/chat/services/tools.service.ts';
 import {
 	conversationsStore,
 	modelsStore,
@@ -23,7 +26,7 @@ import {
 	serverStore,
 	settingsStore,
 	toolsStore
-} from '#lib/stores/index.ts';
+} from '@ggml-org/llama-ui/chat/stores/index.ts';
 import type {
 	ChatFormCommand,
 	DatabaseMessage,
@@ -33,7 +36,7 @@ import type {
 	GlobEntry,
 	MCPServerSettingsEntry,
 	ServerToolInfo
-} from '#lib/types/index.ts';
+} from '@ggml-org/llama-ui/chat/types/index.ts';
 
 export const FORM_CLASS = 'max-w-[56rem] w-[calc(100vw-2rem)]';
 

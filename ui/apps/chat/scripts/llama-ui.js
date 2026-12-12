@@ -19,6 +19,8 @@ const packageJson = JSON.parse(readFileSync(`${root}package.json`, 'utf8'));
 const source = `${root}src/lib`;
 /** [import specifier, source path]; `*` stands for one path segment or more. */
 const LLAMA_UI_EXPORTS = [
+	// the chat apps' shared code (stores, services, components), which only apps in ui/apps compile
+	['@ggml-org/llama-ui/chat/*', `${source}/chat/*`],
 	['@ggml-org/llama-ui/ui/*', `${source}/components/ui/*/index.ts`],
 	['@ggml-org/llama-ui/app/*', `${source}/components/app/*/index.ts`],
 	['@ggml-org/llama-ui/models', `${source}/components/models/index.ts`],
@@ -61,8 +63,11 @@ export function llamaUiPaths(nodeModules) {
 	for (const [specifier, path] of LLAMA_UI_EXPORTS) paths[specifier] = [path];
 
 	for (const name of LLAMA_UI_DEPENDENCIES) {
-		paths[name] = [`${nodeModules}/${name}`];
-		paths[`${name}/*`] = [`${nodeModules}/${name}/*`];
+		// a types-only package (@types/hast) answers to the name it types (hast)
+		const specifier = name.replace(/^@types\//, '');
+
+		paths[specifier] = [`${nodeModules}/${name}`];
+		paths[`${specifier}/*`] = [`${nodeModules}/${name}/*`];
 	}
 
 	// Svelte declares the subpaths with no file of their own (svelte/reactivity, svelte/attachments) in

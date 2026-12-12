@@ -2,21 +2,29 @@
 // renderer claims it. These pin how a renderer is picked, and what the core
 // falls back to for the MCP attachment kinds when no renderer claims them.
 
-import { AttachmentType, MessageRole, MessageType, SpecialFileType } from '#lib/enums/index.ts';
+import {
+	AttachmentType,
+	MessageRole,
+	MessageType,
+	SpecialFileType
+} from '@ggml-org/llama-ui/chat/enums/index.ts';
 import type {
 	AttachmentRenderer,
 	AttachmentRendererProps,
 	MessageRenderer,
 	MessageRendererProps
-} from '#lib/extensions/index.ts';
-import { findAttachmentRenderer, findMessageRenderer } from '#lib/extensions/index.ts';
+} from '@ggml-org/llama-ui/chat/extensions/index.ts';
+import {
+	findAttachmentRenderer,
+	findMessageRenderer
+} from '@ggml-org/llama-ui/chat/extensions/index.ts';
 import type {
 	ChatAttachmentDisplayItem,
 	DatabaseMessage,
 	DatabaseMessageExtra
-} from '#lib/types/index.ts';
-import { getAttachmentDisplayItems } from '#lib/utils/attachment-display.ts';
-import { isTextFile } from '#lib/utils/attachment-type.ts';
+} from '@ggml-org/llama-ui/chat/types/index.ts';
+import { getAttachmentDisplayItems } from '@ggml-org/llama-ui/chat/utils/attachment-display.ts';
+import { isTextFile } from '@ggml-org/llama-ui/chat/utils/attachment-type.ts';
 import type { Component } from 'svelte';
 import { describe, expect, it } from 'vitest';
 

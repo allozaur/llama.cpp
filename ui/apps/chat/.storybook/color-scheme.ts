@@ -1,5 +1,5 @@
-import { MEDIA_QUERIES } from '#lib/constants/pwa.constants.ts';
-import { ColorMode } from '#lib/enums/ui.enums.ts';
+import { MEDIA_QUERIES } from '@ggml-org/llama-ui/chat/constants/pwa.constants.ts';
+import { ColorMode } from '@ggml-org/llama-ui/chat/enums/ui.enums.ts';
 import { modeStorageKey } from 'mode-watcher';
 
 /** The class on `<html>` that turns the dark theme on, as mode-watcher sets it. */

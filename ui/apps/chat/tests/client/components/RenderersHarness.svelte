@@ -1,12 +1,12 @@
 <script lang="ts">
-	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
-	import ChatAttachmentsList from '#lib/components/app/chat/ChatAttachments/ChatAttachmentsList/ChatAttachmentsList.svelte';
-	import ChatMessage from '#lib/components/app/chat/ChatMessages/ChatMessage/ChatMessage.svelte';
+	import ChatAttachmentsList from '@ggml-org/llama-ui/chat/components/app/chat/ChatAttachments/ChatAttachmentsList/ChatAttachmentsList.svelte';
+	import ChatMessage from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessage/ChatMessage.svelte';
 	import type {
 		ChatMessageActions,
 		DatabaseMessage,
 		DatabaseMessageExtra
-	} from '#lib/types/index.ts';
+	} from '@ggml-org/llama-ui/chat/types/index.ts';
+	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
 
 	interface Props {
 		attachments?: DatabaseMessageExtra[];

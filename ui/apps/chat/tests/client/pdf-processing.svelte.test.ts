@@ -5,7 +5,7 @@ import {
 	convertPdfToImage,
 	convertPdfToText,
 	convertPdfToTextAndThumbnail
-} from '#lib/utils/pdf-processing.ts';
+} from '@ggml-org/llama-ui/chat/utils/pdf-processing.ts';
 import { describe, expect, it } from 'vitest';
 
 function imageDimensions(dataUrl: string): Promise<{ width: number; height: number }> {

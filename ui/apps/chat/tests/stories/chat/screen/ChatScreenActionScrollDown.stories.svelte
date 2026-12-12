@@ -1,6 +1,6 @@
 <script lang="ts" module>
+	import ChatScreenActionScrollDown from '@ggml-org/llama-ui/chat/components/app/chat/ChatScreen/ChatScreenActionScrollDown.svelte';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ChatScreenActionScrollDown from '#lib/components/app/chat/ChatScreen/ChatScreenActionScrollDown.svelte';
 
 	const { Story } = defineMeta({
 		component: ChatScreenActionScrollDown,

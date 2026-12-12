@@ -1,9 +1,9 @@
 // The order getAttachmentDisplayItems returns: the order the attachments were added in, as the
 // attachment lists show them.
 
-import { AttachmentType } from '#lib/enums/index.ts';
-import type { DatabaseMessageExtra } from '#lib/types/database.js';
-import { getAttachmentDisplayItems } from '#lib/utils/attachment-display.ts';
+import { AttachmentType } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type { DatabaseMessageExtra } from '@ggml-org/llama-ui/chat/types/database.js';
+import { getAttachmentDisplayItems } from '@ggml-org/llama-ui/chat/utils/attachment-display.ts';
 import { describe, expect, it } from 'vitest';
 
 const attachments = ['first.png', 'second.png'].map(

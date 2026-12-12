@@ -7,7 +7,7 @@ import {
 	removeCommandToken,
 	replaceWithCwdCommand,
 	takeCommandDismissSnapshot
-} from '#lib/utils/index.ts';
+} from '@ggml-org/llama-ui/chat/utils/index.ts';
 import { describe, expect, it } from 'vitest';
 
 // the commands that take an argument

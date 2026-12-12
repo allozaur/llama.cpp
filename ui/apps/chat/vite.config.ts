@@ -27,14 +27,14 @@ const LLAMA_HARNESS_TRACE_ENTRY = resolve(__dirname, '../../lib/harness/src/trac
 // what a chat-only build (VITE_PUBLIC_AGENTIC=false) gets in place of the harness: its trace phrasing, no loop
 const LLAMA_HARNESS_CHAT_ONLY_ENTRY = resolve(
 	__dirname,
-	'src/lib/stores/agentic/harness-chat-only.ts'
+	'../../lib/ui/src/lib/chat/stores/agentic/harness-chat-only.ts'
 );
 // what a build without sharing to Hugging Face (one made with
 // VITE_PUBLIC_HUGGING_FACE=false) gets in place of the package's Svelte entry: an account that is
 // never signed in, and components that draw nothing
 const LLAMA_HUGGINGFACE_DISABLED_ENTRY = resolve(
 	__dirname,
-	'src/lib/stores/huggingface-disabled.ts'
+	'../../lib/ui/src/lib/chat/stores/huggingface-disabled.ts'
 );
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const browserBaseConfig: any = {

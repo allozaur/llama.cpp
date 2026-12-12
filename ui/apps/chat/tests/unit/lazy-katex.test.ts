@@ -1,4 +1,4 @@
-import { rehypeLazyKatex } from '#lib/components/app/content/MarkdownContent/plugins/rehype/lazy-katex.ts';
+import { rehypeLazyKatex } from '@ggml-org/llama-ui/chat/components/app/content/MarkdownContent/plugins/rehype/lazy-katex.ts';
 import type { Root } from 'hast';
 import rehypeStringify from 'rehype-stringify';
 import { remark } from 'remark';
