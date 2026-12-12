@@ -17,6 +17,8 @@
 	import {
 		BOX_BORDER,
 		CHAT_FORM_CHROME_FADE_MS,
+		CHAT_FORM_CONTROLS_SETTLE_MS,
+		CHAT_FORM_CONTROLS_SWAP_MS,
 		FAVICON_PATHS,
 		FAVICON_SELECTORS,
 		HEADERS,
@@ -32,6 +34,7 @@
 	import { usePwa } from '#lib/hooks/use-pwa.svelte.ts';
 	import { useSidebarReveal } from '#lib/hooks/use-sidebar-reveal.svelte.ts';
 	import { RouterService } from '#lib/services/router.service.ts';
+	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import { startHuggingFace } from '#lib/stores/huggingface.svelte.ts';
 	import {
 		chatStore,
@@ -41,6 +44,7 @@
 		serverStore,
 		settingsStore,
 		tabsStore,
+		toolsStore,
 		uiStore,
 		versionStore
 	} from '#lib/stores/index.ts';
@@ -91,8 +95,8 @@
 	}
 
 	function navigateToTab(direction: -1 | 1) {
-		// only makes sense with conversation tabs enabled
-		if (!settingsStore.config.sessionTabs) return;
+		// only makes sense with session tabs enabled
+		if (!settingsStore.sessionTabs) return;
 
 		const openTabs = tabsStore.openTabs;
 
@@ -256,6 +260,60 @@
 				serverStore.fetch();
 			});
 		}
+	});
+
+	// Watch the server while the app is open: when it restarts or comes back with other flags (the
+	// Llama app toggling --agent), the UI follows without a reload. The change is staged: the new
+	// tools and models are fetched first, then after a short settle the form changes once. Going
+	// to plain chat, the agent controls fade out before the tools they show are cleared
+	let serverSync = 0;
+
+	const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+	async function syncServerChange() {
+		const run = ++serverSync;
+		const [tools] = await Promise.all([toolsStore.probeServerTools(), modelsStore.fetch(true)]);
+
+		if (run !== serverSync) return;
+
+		const agent = agentMode.offeredWith(toolsStore.probeOffersTools(tools));
+
+		if (agent === agentMode.presented) {
+			toolsStore.applyServerTools(tools);
+
+			return;
+		}
+
+		await wait(CHAT_FORM_CONTROLS_SETTLE_MS);
+
+		if (run !== serverSync) return;
+
+		if (!agent) {
+			agentMode.shown = false;
+			await wait(CHAT_FORM_CONTROLS_SWAP_MS);
+
+			if (run !== serverSync) return;
+
+			toolsStore.applyServerTools(tools);
+
+			return;
+		}
+
+		toolsStore.applyServerTools(tools);
+		agentMode.shown = true;
+	}
+
+	// the form takes the server's first answer as it is; from then on only a staged change moves it
+	$effect(() => {
+		if (agentMode.shown !== null || !agentMode.settled) return;
+
+		agentMode.shown = untrack(() => agentMode.fromServer);
+	});
+
+	$effect(() => {
+		if (!browser || serverStore.revision === 0) return;
+
+		untrack(() => void syncServerChange());
 	});
 
 	// Sync settings when server props are loaded

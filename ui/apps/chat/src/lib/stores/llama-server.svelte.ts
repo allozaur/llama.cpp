@@ -10,8 +10,35 @@ import { HTTP_STATUS, RENAMED_SETTINGS_KEYS } from '#lib/constants/index.ts';
 import { ServerRole } from '#lib/enums/index.ts';
 import { PropsService } from '#lib/services/props.service.ts';
 import { ApiError } from '#lib/utils/index.ts';
+import { on } from 'svelte/events';
+import { createSubscriber } from 'svelte/reactivity';
 
 const LOADING_RETRY_INTERVAL_MS = 1000;
+/** How often a visible page asks the server whether it changed: a restart, other flags. */
+const SERVER_WATCH_INTERVAL_MS = 2000;
+/** While the server is unreachable, the wait between checks starts here and doubles, up to the cap. */
+const SERVER_WATCH_BACKOFF_MIN_MS = 1000;
+const SERVER_WATCH_BACKOFF_MAX_MS = 5000;
+/** The /props fields a restart with other flags changes, compared to tell one apart. */
+const SERVER_FINGERPRINT_KEYS = [
+	'role',
+	'build_info',
+	'model_path',
+	'model_alias',
+	'cors_proxy_enabled',
+	'total_slots'
+] as const;
+
+function fingerprintOf(props: ApiLlamaCppServerProps | null): string {
+	if (!props) return '';
+
+	const fields = props as unknown as Record<string, unknown>;
+
+	return JSON.stringify([
+		...SERVER_FINGERPRINT_KEYS.map((key) => fields[key] ?? null),
+		props.default_generation_settings?.n_ctx ?? null
+	]);
+}
 
 class ServerStore {
 	/** Whether llama-server turns away a request without an API key (`--api-key`); null until checked. */
@@ -21,7 +48,50 @@ class ServerStore {
 	props = $state<ApiLlamaCppServerProps | null>(null);
 	role = $state<ServerRole | null>(null);
 	status = $state<number | null>(null);
+	#backoffMs = 0;
+	#checking = false;
+
+	#lastFailureAt = 0;
+	/** Bumped when the server comes back from being unreachable or answers with other props. */
+	#revision = $state(0);
+	#unreachable = false;
+	/**
+	 * Watches the server while something reads `revision`, and stops when nothing does: a check
+	 * every few seconds while the page is visible, and at once when it becomes visible, regains
+	 * focus or comes back online. A server restarted by the Llama app, with or without `--agent`,
+	 * is seen without a reload.
+	 */
+	#watch = createSubscriber(() => {
+		let timer: ReturnType<typeof setInterval> | null = null;
+
+		const stopTimer = () => {
+			if (timer) clearInterval(timer);
+
+			timer = null;
+		};
+		const sync = () => {
+			stopTimer();
+
+			if (document.visibilityState !== 'visible') return;
+
+			void this.check();
+			timer = setInterval(() => void this.check(), SERVER_WATCH_INTERVAL_MS);
+		};
+		const offVisibility = on(document, 'visibilitychange', sync);
+		const offFocus = on(window, 'focus', () => void this.check());
+		const offOnline = on(window, 'online', () => void this.check());
+
+		sync();
+
+		return () => {
+			stopTimer();
+			offVisibility();
+			offFocus();
+			offOnline();
+		};
+	});
 	private fetchPromise: Promise<void> | null = null;
+
 	private retryTimer: ReturnType<typeof setTimeout> | null = null;
 
 	get contextSize(): number | null {
@@ -42,6 +112,16 @@ class ServerStore {
 		return this.role === ServerRole.ROUTER;
 	}
 
+	/**
+	 * Reading it keeps the server watched; it changes when the server restarted or answers with
+	 * other props, for a caller to refetch what depends on them (its tools, its models).
+	 */
+	get revision(): number {
+		this.#watch();
+
+		return this.#revision;
+	}
+
 	get uiSettings(): Record<string, string | number | boolean> | undefined {
 		const settings = this.props?.ui_settings ?? this.props?.webui_settings;
 
@@ -59,6 +139,47 @@ class ServerStore {
 		}
 
 		return current;
+	}
+
+	/**
+	 * Ask the server now; the watch's timer, a returning page and a dropped stream call it. It
+	 * stays quiet: a server that is restarting is not an error to show, and while it is away the
+	 * checks back off, so a restart is not met with a request every second.
+	 */
+	async check(): Promise<void> {
+		if (this.#checking || this.fetchPromise) return;
+
+		if (this.#unreachable && Date.now() - this.#lastFailureAt < this.#backoffMs) return;
+
+		this.#checking = true;
+
+		try {
+			const before = fingerprintOf(this.props);
+			const props = await PropsService.fetch();
+
+			// the same answer keeps the props held: a new object would rerun all that reads them
+			if (JSON.stringify(props) !== JSON.stringify(this.props)) {
+				this.props = props;
+				this.detectRole(props);
+			}
+
+			this.error = null;
+			this.status = null;
+
+			if (this.#unreachable || fingerprintOf(props) !== before) this.#revision++;
+
+			this.#unreachable = false;
+			this.#backoffMs = 0;
+		} catch {
+			this.#unreachable = true;
+			this.#lastFailureAt = Date.now();
+			this.#backoffMs = Math.min(
+				SERVER_WATCH_BACKOFF_MAX_MS,
+				Math.max(SERVER_WATCH_BACKOFF_MIN_MS, this.#backoffMs * 2)
+			);
+		} finally {
+			this.#checking = false;
+		}
 	}
 
 	clear(): void {

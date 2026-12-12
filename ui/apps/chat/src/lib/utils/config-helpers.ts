@@ -55,13 +55,17 @@ export function configToParameterRecord<T extends SettingsConfigType>(
 }
 
 /**
- * Whether a setting is listed on this device: one for a desktop or tablet layout is left off a
- * phone's settings, and one for a phone is left off the others
+ * Whether a setting is listed here: one for a desktop or tablet layout is left off a phone's
+ * settings, one for a phone is left off the others, and one for agent mode is left out where
+ * llama-server does not offer its agent features
  */
 export function isSettingShownOn(
-	field: { platform?: SettingsPlatform },
-	isMobile: boolean
+	field: { agentOnly?: boolean; platform?: SettingsPlatform },
+	isMobile: boolean,
+	serverOffersAgent: boolean
 ): boolean {
+	if (field.agentOnly && !serverOffersAgent) return false;
+
 	if (field.platform === SettingsPlatform.DESKTOP) return !isMobile;
 
 	if (field.platform === SettingsPlatform.MOBILE) return isMobile;
