@@ -4,6 +4,7 @@
  */
 
 import type {
+	MCPConnection,
 	MCPConnectionLog,
 	MCPConnectionPhase,
 	MCPResourceEntry,
@@ -11,10 +12,9 @@ import type {
 	MCPResourceTemplateEntry,
 	MCPServerConfig,
 	MCPServerInfo,
-	MCPTransportType,
 	Tool
 } from '@ggml-org/llama-mcp';
-import type { HealthCheckStatus } from '#lib/extensions/mcp/enums.ts';
+import type { McpServerStatus } from '#lib/extensions/mcp/enums.ts';
 import type { MimeTypeUnion } from '#lib/types/common.js';
 
 /** A server's entry with its MIME type read as one the app knows; a server may send any string. */
@@ -67,43 +67,44 @@ export interface MCPPromptInfo {
 }
 
 /**
- * Extended health check state with detailed connection info
+ * Where a saved MCP server stands. A connected server holds its live connection and what it
+ * offers, so its card and its tools always come from the same place.
  */
-export type HealthCheckState =
-	| { status: HealthCheckStatus.IDLE }
+export type McpServerState =
+	| { status: McpServerStatus.IDLE }
 	| {
-			status: HealthCheckStatus.CONNECTING;
+			status: McpServerStatus.CONNECTING;
 			phase: MCPConnectionPhase;
 			logs: MCPConnectionLog[];
+			/** What the server reported when it was last connected, kept while it connects again. */
+			serverInfo?: MCPServerInfo;
 	  }
 	| {
-			status: HealthCheckStatus.ERROR;
+			status: McpServerStatus.ERROR;
 			message: string;
 			phase?: MCPConnectionPhase;
 			logs: MCPConnectionLog[];
-	  }
-	| {
-			status: HealthCheckStatus.SUCCESS;
-			tools: Pick<Tool, 'description' | 'name' | 'title'>[];
-			/** How many prompts the server offers; unset when it offers none or could not list them. */
-			promptCount?: number;
-			/** How many resources the server offers, its templates included; unset as for prompts. */
-			resourceCount?: number;
+			/** As while connecting. */
 			serverInfo?: MCPServerInfo;
-			capabilities?: MCPCapabilitiesInfo;
-			transportType?: MCPTransportType;
-			protocolVersion?: string;
-			instructions?: string;
-			connectionTimeMs?: number;
-			logs: MCPConnectionLog[];
-	  };
+	  }
+	| McpConnectedServerState;
 
-/**
- * Health check parameters
- */
-export interface HealthCheckParams {
+export interface McpConnectedServerState {
+	status: McpServerStatus.CONNECTED;
+	connection: MCPConnection;
+	/** The tools as the server lists them now, schemas included. */
+	tools: Tool[];
+	/** How many prompts the server offers; unset when it offers none or could not list them. */
+	promptCount?: number;
+	/** How many resources the server offers, its templates included; unset as for prompts. */
+	resourceCount?: number;
+	capabilities: MCPCapabilitiesInfo;
+	logs: MCPConnectionLog[];
+}
+
+/** What connecting to a saved server needs to know about it. */
+export interface McpServerParams {
 	id: string;
-	enabled: boolean;
 	url: string;
 	headers?: string;
 	useProxy?: boolean;

@@ -93,7 +93,6 @@ beforeEach(async () => {
 	vi.restoreAllMocks();
 	await activateBuiltInTools();
 	vi.spyOn(mcpStore, 'getServers').mockReturnValue([]);
-	vi.spyOn(mcpStore, 'getConnections').mockReturnValue(new Map());
 	seedListing(LISTING);
 });
 
