@@ -23,13 +23,18 @@ Llama Chat's checks and tests cover the shared code; Code's cover its own routes
 
 ## The macOS app (`macos/`)
 
-Llama Code in a native window. It runs no model server of its own: it chats through the one the
-[Llama app](https://github.com/ggml-org/Llama-macOS) runs, and the models Llama manages.
+Llama Code in a native window. It chats through the model server the
+[Llama app](https://github.com/ggml-org/Llama-macOS) runs, and the models Llama manages; its tools run in a
+llama-server of its own that loads no model.
 
 - On launch it reads Llama's port from Llama's settings (9931 unless changed there), launches Llama if it isn't
   running, and waits for the server to answer.
+- It starts its own `llama serve --agent` (Llama's `llama` binary) on a free loopback port, with an empty model
+  cache, for the built-in tools and the MCP proxy that Llama's server leaves off, and stops it on quit
+  (`ToolServer.swift`). A model is never loaded twice, and the two apps never compete for a port.
 - It serves the web app it bundles on `127.0.0.1:9932` (`9933` for a Debug build), and passes every request that
-  isn't one of its files on to Llama's server, streaming replies as they come (`LocalServer.swift`). The page and
+  isn't one of its files on, streaming replies as they come (`LocalServer.swift`): `/tools`, `/cors-proxy` and
+  `/mcp/servers` to its tools server, everything else to Llama's server. The page and
   the API share that origin, as with llama-server's own web UI, and the fixed port keeps the conversations, which
   are stored under the origin, across launches.
 - The window is the one Llama's own chat window uses: the page gets the title bar (the window buttons sit in its

@@ -1,4 +1,5 @@
 import AppKit
+import os.log
 import SwiftUI
 
 /// Llama Code: its web app (ui/apps/code) in a window of its own, served from the app
@@ -28,6 +29,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     openChat()
   }
 
+  func applicationWillTerminate(_ notification: Notification) {
+    ToolServer.shared.stop()
+  }
+
   /// A Dock click with the window closed opens it again.
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
     if !hasVisibleWindows { openChat() }
@@ -46,6 +51,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return
       }
       guard await LlamaHost.waitForServer() else { return showServerUnavailable() }
+      // the tools are Llama Code's own: without them the chat still works, so a failure only logs
+      do {
+        try await ToolServer.shared.start()
+      } catch {
+        Logger(subsystem: Logging.subsystem, category: "App").error(
+          "tools unavailable: \(error.localizedDescription)")
+      }
       do {
         try await LocalServer.shared.start()
       } catch {
