@@ -5,23 +5,10 @@ import { AGENT_IMPORT_SNIFF_BYTES } from '#lib/chat/constants/agent-import.const
 import { AgentImportSource } from '#lib/chat/enums/agent-import.enums.ts';
 import type { ExportedSession } from '#lib/chat/types/index.ts';
 
-/** A session file: picked, with its path in the picked folder (the file name when picked alone), or on the server. */
+/** A picked file with its path in the picked folder (the file name when picked alone). */
 export interface AgentImportFile {
+	file: File;
 	path: string;
-	/** The file's start, to tell its source by. */
-	readHead(): Promise<string>;
-	readText(): Promise<string>;
-	size: number;
-}
-
-/** A picked file as an import entry. */
-export function agentImportFile(file: File, path: string): AgentImportFile {
-	return {
-		path,
-		readHead: () => file.slice(0, AGENT_IMPORT_SNIFF_BYTES).text(),
-		readText: () => file.text(),
-		size: file.size
-	};
 }
 
 const UUID_FILE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jsonl$/i;
@@ -66,9 +53,10 @@ export function canPickFolder(): boolean {
 
 /** The files of a file or folder input. */
 export function filesFromInput(list: FileList | null): AgentImportFile[] {
-	return Array.from(list ?? []).map((file) =>
-		agentImportFile(file, file.webkitRelativePath || file.name)
-	);
+	return Array.from(list ?? []).map((file) => ({
+		file,
+		path: file.webkitRelativePath || file.name
+	}));
 }
 
 function readEntries(reader: FileSystemDirectoryReader): Promise<FileSystemEntry[]> {
@@ -81,7 +69,7 @@ async function filesFromEntry(entry: FileSystemEntry): Promise<AgentImportFile[]
 			(entry as FileSystemFileEntry).file(resolve, reject)
 		);
 
-		return [agentImportFile(file, entry.fullPath.replace(/^\//, ''))];
+		return [{ file, path: entry.fullPath.replace(/^\//, '') }];
 	}
 
 	const reader = (entry as FileSystemDirectoryEntry).createReader();
@@ -119,7 +107,7 @@ export async function groupAgentImportFiles(
 
 		// the name did not tell: look at the start of a JSONL file
 		if (!source && /\.jsonl$/i.test(entry.path) && !entry.path.split('/').includes('subagents')) {
-			const head = await entry.readHead();
+			const head = await entry.file.slice(0, AGENT_IMPORT_SNIFF_BYTES).text();
 
 			source = detectAgentImportSource(entry.path, head);
 		}

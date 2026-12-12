@@ -13,7 +13,6 @@ import type {
 	PiTrust
 } from '#lib/chat/agents/pi/protocol.ts';
 import { NEWLINE } from '#lib/chat/constants/index.ts';
-import { AgentImportSource } from '#lib/chat/enums/agent-import.enums.ts';
 import { getJsonHeaders } from '#lib/chat/utils/api-headers.ts';
 import { createAsyncQueue } from '#lib/chat/utils/async-queue.ts';
 import { serverUrl } from '#lib/chat/utils/server-config.ts';
@@ -23,8 +22,6 @@ const RESPONSE_RECORD = 'response';
 const COMMAND_ID_PREFIX = 'llama-chat-';
 const FLAG_ON = '1';
 const HTTP_CONFLICT = 409;
-// a Pi session imported into the app keeps Pi's id after this prefix (`agentImportConversationId`)
-const IMPORTED_PREFIX = `${AgentImportSource.PI}-`;
 
 export const PI_STREAM_ENDED_ERROR = 'Pi stopped answering.';
 
@@ -46,13 +43,6 @@ export class PiTrustError extends Error {
 	constructor(readonly folder: string) {
 		super(`Pi asks whether to trust the project files in ${folder}.`);
 	}
-}
-
-/** The id of the Pi session a conversation runs: its own, or that of the Pi session it was imported from. */
-export function piSessionIdOf(conversationId: string): string {
-	return conversationId.startsWith(IMPORTED_PREFIX)
-		? conversationId.slice(IMPORTED_PREFIX.length)
-		: conversationId;
 }
 
 interface PiResponseRecord {
@@ -212,6 +202,16 @@ export async function readPiSession(sessionId: string): Promise<string> {
 	if (!response.ok) throw new Error(await errorMessage(response));
 
 	return response.text();
+}
+
+/** Stops a session and deletes its file. */
+export async function deletePiSession(sessionId: string): Promise<void> {
+	const response = await fetch(serverUrl(`${SESSIONS_PATH}/${encodeURIComponent(sessionId)}`), {
+		headers: getJsonHeaders(),
+		method: 'DELETE'
+	});
+
+	if (!response.ok) throw new Error(await errorMessage(response));
 }
 
 /** Whether the server still has the session's last run to follow. */

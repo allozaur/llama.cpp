@@ -11,6 +11,7 @@ import type { ApiChatCompletionToolCall, DatabaseMessageExtra } from '#lib/chat/
 
 type Json = Record<string, unknown>;
 
+const PI_HARNESS = 'pi';
 const ENTRY_MESSAGE = 'message';
 const ENTRY_SESSION = 'session';
 const ENTRY_SESSION_INFO = 'session_info';
@@ -139,6 +140,7 @@ export function parsePiSession(text: string): AgentImportSession | null {
 
 	return {
 		cwd: typeof header.cwd === 'string' ? header.cwd : undefined,
+		harness: PI_HARNESS,
 		id: header.id,
 		name,
 		source: AgentImportSource.PI,

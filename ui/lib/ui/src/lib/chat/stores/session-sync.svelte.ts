@@ -18,6 +18,7 @@ import { type DatabaseChange, DatabaseService } from '#lib/chat/services/databas
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { conversationsStore } from '#lib/chat/stores/conversations/index.svelte.ts';
 import { groupsStore } from '#lib/chat/stores/groups.svelte.ts';
+import { harnessSessionsStore } from '#lib/chat/stores/harness-sessions.svelte.ts';
 import type { DatabaseSession, Group } from '#lib/chat/types/index.ts';
 import {
 	ApiError,
@@ -242,7 +243,10 @@ class SessionSyncStore {
 				return;
 			}
 
-			const messages = await DatabaseService.getSessionMessages(id);
+			// a coding agent's chat keeps its messages in the agent's own record: only the row goes up
+			const messages = harnessSessionsStore.isRecord(session)
+				? []
+				: await DatabaseService.getSessionMessages(id);
 			const res = await apiFetch<{ rev: number }>(sessionPath(id), {
 				body: JSON.stringify({ messages, rev, session }),
 				method: 'POST'
