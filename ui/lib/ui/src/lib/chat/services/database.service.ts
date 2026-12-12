@@ -727,6 +727,7 @@ export class DatabaseService {
 						? [...sourceConv.disabledToolCategories]
 						: undefined,
 					disabledTools: sourceConv.disabledTools ? [...sourceConv.disabledTools] : undefined,
+					folders: sourceConv.folders ? [...sourceConv.folders] : undefined,
 					forkedFromConversationId: sourceConvId,
 					groupId: sourceConv.groupId,
 					id: newConvId,
@@ -740,8 +741,9 @@ export class DatabaseService {
 					// a fork keeps the summary: it describes the path the two sessions share
 					summary: sourceConv.summary,
 					title: options.title,
-					// a fork works on in the same worktree, which goes once no session uses it
-					worktree: sourceConv.worktree
+					// a fork works on in the same worktrees, which go once no session uses them
+					worktree: sourceConv.worktree,
+					worktrees: sourceConv.worktrees ? { ...sourceConv.worktrees } : undefined
 				};
 
 				await db[IDXDB_TABLES.sessions].add(newConv);

@@ -32,7 +32,8 @@ import {
 	filterByLeafNodeId,
 	findLeafNode,
 	generateConversationTitle,
-	isAgentSession
+	isAgentSession,
+	worktreesOf
 } from '#lib/chat/utils/index.ts';
 import { goto } from '#lib/chat/utils/navigation.ts';
 import { browser } from '$app/env';
@@ -336,29 +337,42 @@ class ConversationsStore implements ConversationsPreferencesHost {
 		// new chats.
 		// a folder is an agent session's: without `--agent` a chat starts in none (the folder picked
 		// stays remembered for the next agent session)
-		const pendingCwd = agentMode.fromServer ? this.preferences.pendingCwd : null;
+		const pendingFolders = agentMode.fromServer ? this.preferences.pendingFolders : [];
 		const conversation = await DatabaseService.createSession(conversationName, {
 			// started with the agent on, it is an agent session
 			agent: agentMode.fromServer,
-			cwd: pendingCwd ?? undefined,
+			cwd: pendingFolders[0],
+			folders: pendingFolders.length > 1 ? [...pendingFolders] : undefined,
 			groupId: this.preferences.pendingGroupId ?? undefined,
 			reasoningEffort: this.preferences.pendingReasoningEffort,
 			...this.preferences.getToolPolicySnapshot()
 		});
 
-		this.preferences.pendingCwd = null;
+		this.preferences.pendingFolders = [];
 		this.preferences.pendingGroupId = null;
 
-		// the Worktree box ticked: the chat's tools work in a worktree of its own, made now that the
-		// session has an id to name it by; the folder picked stays the one it shows. Outside a
-		// repository the tools work in the folder itself
-		if (pendingCwd && settingsStore.config[SETTINGS_KEYS.AGENTIC_USE_WORKTREE_FOR_CWD] === true) {
-			const worktree = await WorktreeService.create(pendingCwd, conversation.id);
+		// the Worktree box ticked: each folder's repository gets a worktree of the session's own,
+		// made now that the session has an id to name it by; the folders picked stay the ones it
+		// shows. Tools work in the first folder's, and in a folder outside a repository itself. The
+		// map is kept even when empty, so a folder added later gets a worktree too
+		if (
+			pendingFolders.length > 0 &&
+			settingsStore.config[SETTINGS_KEYS.AGENTIC_USE_WORKTREE_FOR_CWD] === true
+		) {
+			const worktrees: Record<string, string> = {};
 
-			if (worktree) {
-				conversation.worktree = worktree;
-				await DatabaseService.updateSession(conversation.id, { worktree });
+			for (const folder of pendingFolders) {
+				const worktree = await WorktreeService.create(folder, conversation.id);
+
+				if (worktree) worktrees[folder] = worktree;
 			}
+
+			conversation.worktrees = worktrees;
+			conversation.worktree = worktrees[pendingFolders[0]];
+			await DatabaseService.updateSession(conversation.id, {
+				worktree: conversation.worktree,
+				worktrees
+			});
 		}
 
 		this.conversations = [conversation, ...this.conversations];
@@ -636,9 +650,9 @@ class ConversationsStore implements ConversationsPreferencesHost {
 				return false;
 			}
 
-			// Drop any cwd the user drafted on the empty new-chat screen -
-			// it doesn't belong to this conversation.
-			this.preferences.pendingCwd = null;
+			// Drop any folders the user drafted on the empty new-chat screen -
+			// they don't belong to this conversation.
+			this.preferences.pendingFolders = [];
 
 			const allMessages = await DatabaseService.getSessionMessages(convId);
 
@@ -970,11 +984,9 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	 */
 	private removeWorktreesOf(ids: Iterable<string>, sessions = this.conversations): void {
 		const deleted = new Set(ids);
-		// a fork shares its parent's worktree: it stays while a session left still works in it
-		const inUse = new Set(sessions.filter((c) => !deleted.has(c.id)).map((c) => c.worktree));
-		const paths = new Set(
-			sessions.flatMap((c) => (deleted.has(c.id) && c.worktree ? [c.worktree] : []))
-		);
+		// a fork shares its parent's worktrees: one stays while a session left still works in it
+		const inUse = new Set(sessions.filter((c) => !deleted.has(c.id)).flatMap(worktreesOf));
+		const paths = new Set(sessions.filter((c) => deleted.has(c.id)).flatMap(worktreesOf));
 
 		for (const path of paths) {
 			if (inUse.has(path)) continue;

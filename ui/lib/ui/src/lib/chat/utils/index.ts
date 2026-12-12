@@ -104,8 +104,13 @@ export {
 	getConversationModel,
 	buildConversationTree,
 	collectForkFamily,
+	foldersOf,
 	isAgentSession,
+	sessionFolders,
 	toolCwdOf,
+	usesWorktrees,
+	worktreeOfFolder,
+	worktreesOf,
 	type ConversationTreeItem
 } from './conversation-utils';
 
@@ -236,11 +241,18 @@ export {
 	abbreviateHome,
 	lastPathSegment,
 	formatCwdMessage,
+	formatFoldersMessage,
 	parseCwdMessage,
+	parseFoldersMessage,
 	CWD_CHANGED_PREFIX,
 	CWD_CLEARED_TEXT,
-	type CwdMessageInfo
+	type CwdMessageInfo,
+	type FolderMessageInfo,
+	type SessionFolder
 } from './path-display';
+
+// The Finder's folder picker in Llama Code's macOS app
+export { canPickNativeFolders, pickNativeFolders } from './native-folders';
 
 // Working-directory picker search helpers
 export {
