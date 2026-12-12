@@ -1,4 +1,8 @@
-import { CWD_COMMAND_NAME, SET_WORKING_DIRECTORY_LABEL } from '#lib/constants/index.ts';
+import {
+	CWD_COMMAND_NAME,
+	SERVER_TOOLS_ENABLED,
+	SET_WORKING_DIRECTORY_LABEL
+} from '#lib/constants/index.ts';
 import { ChatFormCommandAction } from '#lib/enums/index.ts';
 import type { ComposerCommand } from '#lib/extensions/points/composer.ts';
 import type { ChatCommandsOptions, ChatFormCommand } from '#lib/types/index.ts';
@@ -48,14 +52,19 @@ export function getChatCommands(
 			takesArgument: true
 		},
 		...sorted.filter((command) => (command.order ?? 0) < 0).map(toChatFormCommand),
-		{
-			action: ChatFormCommandAction.CWD,
-			description: SET_WORKING_DIRECTORY_LABEL,
-			disabled: !options.hasCwdTools(),
-			keywords: ['current working directory'],
-			name: CWD_COMMAND_NAME,
-			takesArgument: true
-		},
+		// the working folder is llama-server's tools' own: a build without them has no command for it
+		...(SERVER_TOOLS_ENABLED
+			? [
+					{
+						action: ChatFormCommandAction.CWD,
+						description: SET_WORKING_DIRECTORY_LABEL,
+						disabled: !options.hasCwdTools(),
+						keywords: ['current working directory'],
+						name: CWD_COMMAND_NAME,
+						takesArgument: true
+					}
+				]
+			: []),
 		{
 			action: ChatFormCommandAction.MODEL,
 			description: 'Select model',
