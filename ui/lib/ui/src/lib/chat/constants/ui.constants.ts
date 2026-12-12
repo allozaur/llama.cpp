@@ -171,9 +171,13 @@ export const UI_DATA_ATTRS = {
 	THUMBNAIL_INDEX: 'data-thumbnail-index'
 } as const;
 
+// the Llama icon as a glyph of the app's font, as tall as its capitals
+export const LLAMA_ICON_GLYPH = '\uE000';
+
 export const TOOL_GROUP_LABELS = {
 	[ToolSource.BROWSER]: 'Browser',
 	[ToolSource.CUSTOM]: 'JSON Schema',
+	[ToolSource.HARNESS]: 'Agent',
 	// the machine llama-server runs on, which may not be the one in front of you
 	[ToolSource.SERVER]: 'Computer'
 } as const;
@@ -181,6 +185,7 @@ export const TOOL_GROUP_LABELS = {
 export const TOOL_SERVER_LABELS = {
 	[ToolSource.BROWSER]: 'Browser Tools',
 	[ToolSource.CUSTOM]: 'Custom Tools',
+	[ToolSource.HARNESS]: 'Agent Tools',
 	[ToolSource.SERVER]: 'Server Tools'
 } as const;
 

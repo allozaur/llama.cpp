@@ -10,6 +10,7 @@
 
 import { AGENT_ENABLED, SERVER_TOOLS_ENABLED } from '#lib/chat/constants/app.constants.ts';
 import {
+	APP_RUN_TOOL_SOURCES,
 	DISABLED_TOOL_CATEGORIES_LOCALSTORAGE_KEY,
 	DISABLED_TOOL_KEYS_LOCALSTORAGE_KEY,
 	HOME_TILDE,
@@ -26,6 +27,7 @@ import {
 } from '#lib/chat/extensions/index.ts';
 import { ToolsService } from '#lib/chat/services/tools.service.ts';
 import { agentMode } from '#lib/chat/stores/agent-mode.svelte.ts';
+import { harnessStore } from '#lib/chat/stores/harness.svelte.ts';
 import type {
 	OpenAIToolDefinition,
 	ServerToolInfo,
@@ -104,7 +106,14 @@ class ToolsStore {
 
 	/** The providers switched on: the ones whose tools are offered. */
 	get enabledProviders(): ToolProvider[] {
-		return this.providers.filter((provider) => provider.enabled?.() ?? true);
+		// a coding agent that runs the conversations offers its own tools in place of llama-server's,
+		// next to the ones the app runs itself: the browser's and the MCP servers'
+		return this.providers.filter(
+			(provider) =>
+				(provider.enabled?.() ?? true) &&
+				(APP_RUN_TOOL_SOURCES.includes(provider.source) ||
+					(provider.source === ToolSource.HARNESS) === harnessStore.isHosted)
+		);
 	}
 
 	get error(): string | null {
@@ -185,7 +194,11 @@ class ToolsStore {
 		this._toolsEndpointUnreachable = false;
 
 		if ('infos' in probe) {
-			const toolInfos = probe.infos;
+			// a coding agent running the loop is listed as an entry of its own, not a tool
+			const agent = probe.infos.find((info) => info.type === ServerToolType.AGENT);
+			const toolInfos = probe.infos.filter((info) => info.type !== ServerToolType.AGENT);
+
+			harnessStore.set(agent ? { id: agent.tool, label: agent.display_name } : null);
 
 			this._serverToolInfos = toolInfos;
 			this._serverTools = toolInfos.map((info) => info.definition);
@@ -215,6 +228,7 @@ class ToolsStore {
 		}
 
 		agentMode.serverToolsKnown = true;
+		harnessStore.settle();
 	}
 
 	/**
@@ -563,6 +577,8 @@ class ToolsStore {
 				return TOOL_GROUP_LABELS[ToolSource.CUSTOM];
 			case ToolSource.BROWSER:
 				return TOOL_GROUP_LABELS[ToolSource.BROWSER];
+			case ToolSource.HARNESS:
+				return harnessStore.label ?? TOOL_GROUP_LABELS[ToolSource.HARNESS];
 			default:
 				return TOOL_GROUP_LABELS[ToolSource.SERVER];
 		}

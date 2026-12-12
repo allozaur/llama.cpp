@@ -9,7 +9,7 @@ import {
 	TOOL_SHOWN_ARG_PICK,
 	TOOL_SOURCE_ENVIRONMENT
 } from '#lib/chat/constants/index.ts';
-import type { ToolEnvironment } from '#lib/chat/enums/index.ts';
+import { type ToolEnvironment, ToolSource } from '#lib/chat/enums/index.ts';
 import { conversationsStore, settingsStore, toolsStore } from '#lib/chat/stores/index.ts';
 import type { ToolEntry, ToolGroup } from '#lib/chat/types/index.ts';
 import { parseToolCallShownArgOverrides } from '#lib/chat/utils/index.ts';
@@ -54,7 +54,13 @@ export function useToolSettings() {
 		// one read: the store builds the groups anew each time
 		const all = toolsStore.toolGroups;
 		const builtIn = all
-			.filter((group) => !group.serverId && TOOL_SOURCE_ENVIRONMENT[group.source])
+			// a coding agent's own tools are a group of their own, after the app's
+			.filter(
+				(group) =>
+					!group.serverId &&
+					group.source !== ToolSource.HARNESS &&
+					TOOL_SOURCE_ENVIRONMENT[group.source]
+			)
 			.sort(
 				(a, b) =>
 					ENVIRONMENT_ORDER.indexOf(TOOL_SOURCE_ENVIRONMENT[a.source]!) -

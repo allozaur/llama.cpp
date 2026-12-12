@@ -16,8 +16,9 @@ import {
 } from '#lib/chat/enums/index.ts';
 import { ChatService } from '#lib/chat/services/chat.service.ts';
 import { DatabaseService } from '#lib/chat/services/database.service.ts';
-import type { ChatProcessingStore } from '#lib/chat/stores/chat/processing.svelte.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
+import { agenticStore } from '#lib/chat/stores/agentic/index.svelte.ts';
+import type { ChatProcessingStore } from '#lib/chat/stores/chat/processing.svelte.ts';
 import { conversationsStore } from '#lib/chat/stores/conversations/index.svelte.ts';
 import type {
 	ChatMessagePromptProgress,
@@ -35,12 +36,12 @@ import {
 	isAbortError,
 	sliceAtLastCompaction
 } from '#lib/chat/utils/index.ts';
-
 /**
  * The slice of chatStore the flows drive. Kept narrow on purpose so the flows
  * cannot reach around the host's full surface; chatStore implements this
  * structurally.
- */
+ */ import { SvelteSet } from 'svelte/reactivity';
+
 export interface ChatFlowsHost {
 	processing: ChatProcessingStore;
 	streamConnectionState: StreamConnectionState;
@@ -72,6 +73,9 @@ export interface ChatFlowsHost {
 }
 
 export class ChatMessageFlows {
+	// conversations whose interrupted run is being looked up
+	private resuming = new SvelteSet<string>();
+
 	constructor(private host: ChatFlowsHost) {}
 
 	async continueAssistantMessage(messageId: string): Promise<void> {
@@ -538,32 +542,7 @@ export class ChatMessageFlows {
 
 		if (!result) return;
 
-		const { index: messageIndex } = result;
-
-		try {
-			const messagesToRemove = conversationsStore.activeMessages.slice(messageIndex);
-
-			await DatabaseService.deleteMessageCascading(activeConv.id, messagesToRemove[0].id);
-			conversationsStore.sliceActiveMessages(messageIndex);
-			conversationsStore.updateConversationTimestamp();
-			this.host.setChatLoading(activeConv.id, true);
-			this.host.clearChatStreaming(activeConv.id);
-			const parentMessageId =
-				conversationsStore.activeMessages.length > 0
-					? conversationsStore.activeMessages[conversationsStore.activeMessages.length - 1].id
-					: undefined;
-			const assistantMessage = await this.host.createAssistantMessage(parentMessageId);
-
-			conversationsStore.addMessageToActive(assistantMessage);
-			await this.host.streamChatCompletion(
-				conversationsStore.activeMessages.slice(0, -1),
-				assistantMessage
-			);
-		} catch (error) {
-			if (!isAbortError(error)) console.error('Failed to regenerate message:', error);
-
-			this.host.setChatLoading(activeConv?.id || '', false);
-		}
+		await this.answerFrom(activeConv.id, result.index);
 	}
 
 	async regenerateMessageWithBranching(messageId: string, modelOverride?: string): Promise<void> {
@@ -627,6 +606,30 @@ export class ChatMessageFlows {
 		}
 	}
 
+	/**
+	 * Follows the run a coding agent was in when the page went away: what the run had written so
+	 * far is dropped, and built again from the run's first record.
+	 */
+	async resumeHostedRun(convId: string): Promise<void> {
+		if (conversationsStore.activeConversation?.id !== convId) return;
+
+		if (this.resuming.has(convId) || this.host.isChatLoadingInternal(convId)) return;
+
+		this.resuming.add(convId);
+
+		try {
+			const lastUser = conversationsStore.activeMessages.findLastIndex(
+				({ role }) => role === MessageRole.USER
+			);
+
+			if (lastUser < 0 || !(await agenticStore.takeInterruptedRun(convId))) return;
+
+			await this.answerFrom(convId, lastUser + 1);
+		} finally {
+			this.resuming.delete(convId);
+		}
+	}
+
 	async updateMessage(messageId: string, newContent: string): Promise<void> {
 		const activeConv = conversationsStore.activeConversation;
 
@@ -677,6 +680,35 @@ export class ChatMessageFlows {
 			);
 		} catch (error) {
 			if (!isAbortError(error)) console.error('Failed to update message:', error);
+		}
+	}
+
+	/** Answers the active conversation again from the message at the index, which goes with all after it. */
+	private async answerFrom(convId: string, messageIndex: number): Promise<void> {
+		try {
+			const first = conversationsStore.activeMessages[messageIndex];
+
+			if (first) await DatabaseService.deleteMessageCascading(convId, first.id);
+
+			conversationsStore.sliceActiveMessages(messageIndex);
+			conversationsStore.updateConversationTimestamp();
+			this.host.setChatLoading(convId, true);
+			this.host.clearChatStreaming(convId);
+			const parentMessageId =
+				conversationsStore.activeMessages.length > 0
+					? conversationsStore.activeMessages[conversationsStore.activeMessages.length - 1].id
+					: undefined;
+			const assistantMessage = await this.host.createAssistantMessage(parentMessageId);
+
+			conversationsStore.addMessageToActive(assistantMessage);
+			await this.host.streamChatCompletion(
+				conversationsStore.activeMessages.slice(0, -1),
+				assistantMessage
+			);
+		} catch (error) {
+			if (!isAbortError(error)) console.error('Failed to regenerate message:', error);
+
+			this.host.setChatLoading(convId, false);
 		}
 	}
 

@@ -73,3 +73,5 @@ export {
 
 /** The MCP logo, for everything about MCP servers: their settings, the + menu's row and cards. */
 export { default as McpLogo } from './McpLogo.svelte';
+export { default as SvgLogo } from './SvgLogo.svelte';
+export { default as ToolGroupLogo } from './ToolGroupLogo.svelte';

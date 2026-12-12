@@ -24,6 +24,7 @@ import {
 import { DatabaseService } from '#lib/chat/services/database.service.ts';
 import { WorktreeService } from '#lib/chat/services/worktree.service.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
+import { harnessStore } from '#lib/chat/stores/harness.svelte.ts';
 import { permissionsStore } from '#lib/chat/stores/permissions.svelte.ts';
 import { toolsStore } from '#lib/chat/stores/tools.svelte.ts';
 import type {
@@ -233,6 +234,9 @@ export class ConversationPreferences {
 	}
 
 	hasEnabledCwdTools(): boolean {
+		// a coding agent always works in a folder, whichever of its tools are on
+		if (harnessStore.isHosted) return true;
+
 		return toolsStore.hasEnabledCwdTools(this._disabledTools, this._disabledToolCategories);
 	}
 

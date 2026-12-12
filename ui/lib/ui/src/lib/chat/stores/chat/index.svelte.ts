@@ -37,6 +37,7 @@ import { type ChatFlowsHost, ChatMessageFlows } from '#lib/chat/stores/chat/flow
 import { chatProcessingStore } from '#lib/chat/stores/chat/processing.svelte.ts';
 import { type ChatStreamHost, ChatStreamManager } from '#lib/chat/stores/chat/streams.svelte.ts';
 import { conversationsStore } from '#lib/chat/stores/conversations/index.svelte.ts';
+import { harnessStore } from '#lib/chat/stores/harness.svelte.ts';
 import { serverStore } from '#lib/chat/stores/llama-server.svelte.ts';
 import { modelsStore } from '#lib/chat/stores/models/index.svelte.ts';
 import { samplingOptionsFor } from '#lib/chat/stores/models/overrides.ts';
@@ -351,6 +352,11 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 	 * remote-running snapshot) live in ChatStreamManager.
 	 */
 	async discoverActiveStream(convId: string): Promise<void> {
+		await harnessStore.ready;
+
+		// a coding agent's run is replayed by the agent's relay, not by a stream session
+		if (harnessStore.isHosted) return this.flows.resumeHostedRun(convId);
+
 		return this.streams.discoverActiveStream(convId);
 	}
 

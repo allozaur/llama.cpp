@@ -14,6 +14,7 @@ import {
 	ContextOverflowError,
 	type ContextOverflowInfo,
 	createHarness,
+	type Harness,
 	type InferenceClient,
 	type InferenceEvent,
 	type Message,
@@ -22,9 +23,11 @@ import {
 	type ToolContext,
 	type ToolResult
 } from '@ggml-org/llama-harness';
+import { createPiHarness, hasPiRun, openPiSession } from '#lib/chat/agents/pi/index.ts';
 import {
 	COMPACTION,
 	DEFAULT_AGENTIC_CONFIG,
+	HARNESS_RUN_LOCALSTORAGE_KEY,
 	NEWLINE,
 	SETTINGS_KEYS
 } from '#lib/chat/constants/index.ts';
@@ -36,7 +39,7 @@ import {
 	IMAGE_MIME_TO_EXTENSION,
 	MCP_ATTACHMENT_NAME_PREFIX
 } from '#lib/chat/constants/index.ts';
-import { ToolPermissionDecision } from '#lib/chat/enums/index.ts';
+import { ToolPermissionDecision, ToolSource } from '#lib/chat/enums/index.ts';
 import {
 	AttachmentType,
 	HarnessEventType,
@@ -50,6 +53,7 @@ import { ChatService } from '#lib/chat/services/index.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { AgenticGates } from '#lib/chat/stores/agentic/gates.svelte.ts';
 import { conversationsStore } from '#lib/chat/stores/conversations/index.svelte.ts';
+import { harnessStore } from '#lib/chat/stores/harness.svelte.ts';
 import { modelsStore } from '#lib/chat/stores/models/index.svelte.ts';
 import { settingsStore } from '#lib/chat/stores/settings/index.svelte.ts';
 import { toolsStore } from '#lib/chat/stores/tools.svelte.ts';
@@ -74,15 +78,17 @@ import type {
 	ToolExecutionResult
 } from '#lib/chat/types/index.ts';
 import { createAsyncQueue } from '#lib/chat/utils/async-queue.ts';
+import { folderInWorktree, worktreeBranchOf } from '#lib/chat/utils/git-worktree.ts';
 import {
 	isAbortError,
+	sessionFolders,
 	throwIfAborted,
 	timingsTokens,
 	toolCwdOf,
 	withSessionSummaryInstruction
 } from '#lib/chat/utils/index.ts';
 import { toolResultMediaParts } from '#lib/chat/utils/media-content-parts.ts';
-import { SvelteMap } from 'svelte/reactivity';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
 /** A server error about the context's size, as the harness's overflow error a run recovers from. */
 function asContextOverflow(error: unknown): unknown {
@@ -170,9 +176,16 @@ function withTotalTime<T extends ChatMessageTimings | undefined>(timings: T, sta
 	return { ...timings, agentic: { ...timings.agentic, totalMs: Date.now() - startedAt } };
 }
 
+function hostedRunKey(conversationId: string): string {
+	return `${HARNESS_RUN_LOCALSTORAGE_KEY}.${conversationId}`;
+}
+
 class AgenticStore {
 	// permission, continue and steering gates the loop waits on between turns
 	private gates = new AgenticGates();
+	// conversations whose next flow follows the agent's run in progress
+	private replays = new SvelteSet<string>();
+
 	private sessions = new SvelteMap<string, AgenticSession>();
 
 	clearError(conversationId: string): void {
@@ -345,9 +358,13 @@ class AgenticStore {
 		this.gates.clear(conversationId);
 
 		const agenticConfig = this.getConfig(settingsStore.config);
+
+		await harnessStore.ready;
+
 		const tools = await this.toolsFor(toolPolicy);
 
-		if (tools.length === 0) {
+		// a coding agent runs also with every tool of its own switched off
+		if (tools.length === 0 && !harnessStore.isHosted) {
 			return { handled: false };
 		}
 
@@ -407,6 +424,26 @@ class AgenticStore {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Whether the coding agent was running the conversation when the page went away and the server
+	 * can still replay that run. The next flow of the conversation then follows it from its start.
+	 */
+	async takeInterruptedRun(conversationId: string): Promise<boolean> {
+		const runKey = hostedRunKey(conversationId);
+
+		if (!localStorage.getItem(runKey)) return false;
+
+		if (await hasPiRun(conversationId)) {
+			this.replays.add(conversationId);
+
+			return true;
+		}
+
+		localStorage.removeItem(runKey);
+
+		return false;
 	}
 
 	private buildAttachmentName(mimeType: string, index: number): string {
@@ -483,7 +520,9 @@ class AgenticStore {
 		// the task's wall time, waits included, is stamped on every timings the run reports
 		const startedAt = this.sessions.get(conversationId)?.startedAt ?? Date.now();
 		const effectiveModel = options.model || modelsStore.models[0]?.model || '';
-		const harness = createHarness(this.inferenceClient(options, conversationId));
+		const harness = harnessStore.isHosted
+			? this.hostedHarness(conversationId, effectiveModel)
+			: createHarness(this.inferenceClient(options, conversationId));
 		const harnessTools: Tool[] = tools.map((definition) => ({
 			definition,
 			execute: (toolCall, context) =>
@@ -808,6 +847,74 @@ class AgenticStore {
 		});
 
 		return { attachments, cleanedResult: cleanedLines.join(NEWLINE) };
+	}
+
+	/**
+	 * llama-server's coding agent, Pi, as the loop of a conversation: one Pi session each, in the
+	 * conversation's working folder, on the model the chat runs. Pi runs its own tools, each
+	 * behind the permission gate: the run's tools, which the harness tools provider lists, only
+	 * name the ones it offers the model. The browser's tools are the exception: Pi offers them
+	 * too, and has the app run their calls.
+	 */
+	private hostedHarness(conversationId: string, model: string): Harness {
+		const conversation = conversationsStore.conversations.find(({ id }) => id === conversationId);
+		// Pi runs where the app's own tools would: the first folder's worktree, or the folder
+		const cwd = toolCwdOf(conversation);
+		const folders = sessionFolders(conversation).map(({ folder, worktree }) => ({
+			branch: worktree ? worktreeBranchOf(worktree) : undefined,
+			folder,
+			path: worktree ? folderInWorktree(folder, worktree) : folder
+		}));
+		const replay = this.replays.delete(conversationId);
+		// a tool Pi has under the same name stays Pi's, behind its permission prompt
+		const piTools = new Set(
+			(toolsStore.providerFor(ToolSource.HARNESS)?.entries() ?? []).map(
+				({ definition }) => definition.function.name
+			)
+		);
+		const runKey = hostedRunKey(conversationId);
+		const pi = createPiHarness({
+			authorize: async (toolCall, signal) => {
+				const decision = await this.gates.requestPermission(
+					conversationId,
+					{
+						arguments: toolCall.function.arguments,
+						id: toolCall.id,
+						name: toolCall.function.name
+					},
+					toolsStore.getToolServerLabel(toolCall.function.name),
+					signal
+				);
+
+				// Yield to allow Svelte to flush the UI update (hide permission dialog)
+				await new Promise((r) => setTimeout(r, 0));
+
+				return decision !== ToolPermissionDecision.DENY;
+			},
+			folders,
+			isClientTool: (name) => !piTools.has(name),
+			model: model || undefined,
+			open: (signal) =>
+				openPiSession(
+					conversationId,
+					{ cwd: cwd ?? undefined, model: model || undefined, replay },
+					signal
+				),
+			replay
+		});
+
+		return {
+			async *run(...args) {
+				localStorage.setItem(runKey, String(Date.now()));
+
+				for await (const event of pi.run(...args)) {
+					// only a run that ended: a stream cut by a reload is one to follow again
+					if (event.type === HarnessEventType.DONE) localStorage.removeItem(runKey);
+
+					yield event;
+				}
+			}
+		};
 	}
 
 	/**

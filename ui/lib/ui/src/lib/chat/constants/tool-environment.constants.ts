@@ -20,6 +20,7 @@ export const BUILT_IN_TOOLS_LOGO_GLYPH = '\uE000';
  */
 export const TOOL_SOURCE_ENVIRONMENT: Partial<Record<ToolSource, ToolEnvironment>> = {
 	[ToolSource.BROWSER]: ToolEnvironment.BROWSER,
+	[ToolSource.HARNESS]: ToolEnvironment.COMPUTER,
 	[ToolSource.SERVER]: ToolEnvironment.COMPUTER
 };
 

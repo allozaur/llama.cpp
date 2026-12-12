@@ -1,6 +1,7 @@
 // direct imports, not via the barrel, to avoid circular deps
 import { conversationsStore } from './conversations/index.svelte';
 import { groupsStore } from './groups.svelte';
+import { harnessStore } from './harness.svelte';
 import { permissionsStore } from './permissions.svelte';
 import { promptsStore } from './prompts.svelte';
 import { sessionSyncStore } from './session-sync.svelte';
@@ -40,6 +41,8 @@ export function initStores(): Promise<void> {
 		// where llama-server keeps the settings in ui.json, they come from there
 		void settingsStore.syncWithFile();
 		permissionsStore.initialize();
+		// before the tools store: its first listing names the agent
+		harnessStore.initialize();
 		toolsStore.initialize();
 
 		// extensions start once the settings they read are in place, without holding the app back:

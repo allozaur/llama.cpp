@@ -32,9 +32,14 @@ llama-server of its own that loads no model.
 - It starts its own `llama serve --agent` (Llama's `llama` binary) on a free loopback port, with an empty model
   cache, for the built-in tools and the MCP proxy that Llama's server leaves off, and stops it on quit
   (`ToolServer.swift`). A model is never loaded twice, and the two apps never compete for a port.
+- With [Pi](https://pi.dev) installed, that server runs `--agent pi`: Pi runs the conversations, one per chat, and
+  runs its models on Llama's server (`--agent-base-url`). Llama's `llama` doesn't know `--agent pi` yet; until it
+  does, point Llama Code at a `llama-server` built from this branch:
+  `defaults write app.llama.LlamaCode.dev serverExecutable <path>`. Without either, the page runs its own loop.
+- It starts Llama with `--launched-for-server`, so Llama opens no menu as it does when launched by hand.
 - It serves the web app it bundles on `127.0.0.1:9932` (`9933` for a Debug build), and passes every request that
-  isn't one of its files on, streaming replies as they come (`LocalServer.swift`): `/tools`, `/cors-proxy` and
-  `/mcp/servers` to its tools server, everything else to Llama's server. The page and
+  isn't one of its files on, streaming replies as they come (`LocalServer.swift`): `/tools`, `/cors-proxy`,
+  `/mcp/servers` and `/agent` to its tools server, everything else to Llama's server. The page and
   the API share that origin, as with llama-server's own web UI, and the fixed port keeps the conversations, which
   are stored under the origin, across launches.
 - The window is the one Llama's own chat window uses: the page gets the title bar (the window buttons sit in its

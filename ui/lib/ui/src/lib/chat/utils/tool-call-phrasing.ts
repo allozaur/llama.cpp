@@ -10,6 +10,7 @@ import {
 	type ToolCallResolver
 } from '@ggml-org/llama-harness';
 import {
+	PI_TOOL_PHRASING,
 	TOOL_CALL_PHRASING,
 	TOOL_SEARCH_LOAD_PHRASING,
 	TOOL_SEARCH_PHRASING_NAME,
@@ -70,9 +71,16 @@ const chatToolResolver: ToolCallResolver = (call) => {
 
 	return undefined;
 };
+/** Pi's built-in tools, with the path each acted on. */
+const piToolResolver: ToolCallResolver = (call) => {
+	const phrasing = PI_TOOL_PHRASING[call.name];
+
+	return phrasing && { phrasing, target: fileNameFromPath(toolCallPath(call)) };
+};
 
 export const { collectToolActivity, describeToolActivity, describeToolCall, summarizeToolCalls } =
 	createTracePhraser({
 		phrasings: TOOL_CALL_PHRASING,
-		resolvers: [chatToolResolver]
+		// Pi's tools only run with Pi as the agent, but a conversation made with it reads the same later
+		resolvers: [chatToolResolver, piToolResolver]
 	});

@@ -122,3 +122,13 @@ export const TOOL_CHANGE_CONFIRM_TEXT = {
 		'Tools go at the start of the context, so the next message processes the whole conversation again. In a long conversation that takes a while.',
 	TITLE: 'Change tools mid-conversation?'
 } as const;
+
+/** Pi's built-in tools that have no equivalent among llama-server's, which the chat shows them as. */
+export const PI_TOOL_PHRASING: Readonly<Record<string, ToolCallPhrasing>> = {
+	ls: {
+		object: 'a folder',
+		past: 'Listed',
+		present: 'Listing',
+		summary: ToolCallSummaryKind.OTHER
+	}
+};

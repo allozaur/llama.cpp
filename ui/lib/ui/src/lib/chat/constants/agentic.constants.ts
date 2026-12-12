@@ -1,4 +1,4 @@
-import { MimeTypeAudio, MimeTypeImage } from '#lib/chat/enums/index.ts';
+import { MimeTypeAudio, MimeTypeImage, ToolSource } from '#lib/chat/enums/index.ts';
 import type { AgenticConfig } from '#lib/chat/types/agentic.js';
 
 export const ATTACHMENT_SAVED_REGEX = /\[Attachment saved: ([^\]]+)\]/;
@@ -99,3 +99,12 @@ export const AUDIO_MIME_TO_EXTENSION: Record<string, string> = {
 	[MimeTypeAudio.X_WAV]: 'wav',
 	[MimeTypeAudio.X_WAVE]: 'wav'
 } as const;
+
+// llama-server's route that names the coding agent it runs the conversations with (`--agent pi`)
+export const PI_AGENT_ID = 'pi';
+// the tools the app runs itself, which a coding agent offers the model next to its own
+export const APP_RUN_TOOL_SOURCES: readonly ToolSource[] = [ToolSource.BROWSER, ToolSource.MCP];
+// the agents the app has an adapter for (src/lib/agents)
+export const SERVER_AGENTS: readonly string[] = [PI_AGENT_ID];
+// the Pi session that only lists the tools
+export const PI_TOOLS_SESSION_ID = 'llama-chat-tools';

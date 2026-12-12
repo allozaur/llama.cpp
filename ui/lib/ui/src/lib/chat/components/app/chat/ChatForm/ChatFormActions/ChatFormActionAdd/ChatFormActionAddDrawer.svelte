@@ -37,6 +37,7 @@
 	import { type PromptItem, usePromptList } from '#lib/chat/hooks/use-prompt-list.svelte.ts';
 	import { useToolsPanel } from '#lib/chat/hooks/use-tools-panel.svelte.ts';
 	import { SkillToolsService } from '#lib/chat/services/skill-tools.service.ts';
+	import { harnessStore } from '#lib/chat/stores/harness.svelte.ts';
 	import { chatStore, promptsStore, toolsStore } from '#lib/chat/stores/index.ts';
 	import { getToolDisplay } from '#lib/chat/utils/index.ts';
 	import { page as appPage } from '$app/state';
@@ -151,7 +152,7 @@
 
 		if (view.id === SettingsSheetPage.TOOL_GROUP) {
 			return view.groupKey === BUILT_IN_TOOLS_GROUP_KEY
-				? BUILT_IN_TOOLS_LABEL
+				? (harnessStore.label ?? BUILT_IN_TOOLS_LABEL)
 				: (groups.find((group) => group.key === view.groupKey)?.label ??
 						ATTACHMENT_MENU_TEXT.TOOLS);
 		}
