@@ -7,9 +7,9 @@ import {
 } from './keyboard-shortcuts.constants';
 import { ROUTES } from './routes.constants';
 import { UI_DATA_ATTRS as LIB_UI_DATA_ATTRS } from '@ggml-org/llama-ui/constants';
+import Plus from '@lucide/svelte/icons/plus';
 import Search from '@lucide/svelte/icons/search';
 import Settings from '@lucide/svelte/icons/settings';
-import SquarePen from '@lucide/svelte/icons/square-pen';
 import McpLogo from '#lib/chat/components/app/misc/McpLogo.svelte';
 import { SidebarAction, ToolSource } from '#lib/chat/enums/index.ts';
 import type { DesktopIconStripItem } from '#lib/chat/types/index.ts';
@@ -288,7 +288,7 @@ export const MAX_HEIGHT_CODE_BLOCK = '22rem';
 export const SIDEBAR_ACTIONS_ITEMS: DesktopIconStripItem[] = [
 	{
 		action: SidebarAction.NEW_CHAT,
-		icon: SquarePen,
+		icon: Plus,
 		keys: SHORTCUT_NEW_CHAT,
 		tooltip: 'New'
 	},

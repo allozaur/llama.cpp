@@ -923,9 +923,9 @@
 				out:fade={{ duration: SIDEBAR_CONTENT_FADE_MS }}
 				style:--sidebar-keys-height="{keysHeight}px"
 				style:--sidebar-list-end-gap="{SIDEBAR_LIST_END_GAP_PHONE_PX}px"
-				class="flex min-h-0 flex-1 flex-col gap-7 max-md:relative max-md:mt-6 md:mt-6 md:gap-5 md:transition-opacity md:duration-150 md:ease-out {isStripHidden
-					? 'md:opacity-0 md:invisible'
-					: ''}"
+				class="flex min-h-0 flex-1 flex-col gap-7 max-md:relative max-md:mt-6 md:gap-5 md:transition-opacity md:duration-150 md:ease-out {isTitlebarToggleShown
+					? 'md:mt-2'
+					: 'md:mt-6'} {isStripHidden ? 'md:opacity-0 md:invisible' : ''}"
 				inert={isStripHidden}
 			>
 				<!-- a phone has New chat and Settings pinned under the conversations and Search across
