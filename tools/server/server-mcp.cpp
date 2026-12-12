@@ -136,11 +136,13 @@ static void mcp_pump_ndjson(FILE * f, std::atomic<bool> & running,
 // server_mcp_url_servers
 //
 
-// the user-level folder of Llama Chat's config files, beside the one that holds config.ini (llama.cpp)
-static const char * const MCP_USER_CONFIG_FOLDER = "llama";
+// beside the folder that holds config.ini (llama.cpp)
+std::filesystem::path server_user_config_dir() {
+    return fs_get_config_directory().parent_path() / "llama";
+}
 
 std::filesystem::path server_mcp_user_config_path() {
-    return fs_get_config_directory().parent_path() / MCP_USER_CONFIG_FOLDER / "mcp.json";
+    return server_user_config_dir() / "mcp.json";
 }
 
 // the file's JSON with an "mcpServers" object; a missing file reads as an empty one

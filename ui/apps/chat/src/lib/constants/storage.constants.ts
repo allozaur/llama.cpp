@@ -96,3 +96,6 @@ export const SESSION_SYNC_REVISIONS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.sess
 
 /** How long the session sync gathers writes before it sends the changed sessions, ms */
 export const SESSION_SYNC_DEBOUNCE_MS = 1000;
+
+/** How long after a setting changes llama-server's ui.json is written, so a slider's drag is one write */
+export const SETTINGS_FILE_DEBOUNCE_MS = 500;
