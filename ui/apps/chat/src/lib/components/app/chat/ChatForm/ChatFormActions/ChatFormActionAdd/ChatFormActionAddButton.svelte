@@ -2,7 +2,11 @@
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
 	import { Plus } from '@lucide/svelte';
-	import { attachmentTooltipText, ICON_CLASS_DEFAULT } from '#lib/constants/index.ts';
+	import {
+		attachmentTooltipText,
+		CHAT_FORM_KEY_ICON_CLASS,
+		CHAT_FORM_KEY_SURFACE_CLASS
+	} from '#lib/constants/index.ts';
 	import { ToolSource } from '#lib/enums/index.ts';
 	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import { toolsStore } from '#lib/stores/index.ts';
@@ -21,7 +25,7 @@
 <Tooltip.Root>
 	<Tooltip.Trigger class="w-full">
 		<Button
-			class="file-upload-button bg-background size-9 rounded-full p-0 shadow-(--elevation-key) md:size-8 dark:bg-muted-foreground/15"
+			class={['file-upload-button size-9 rounded-full p-0 md:size-8', CHAT_FORM_KEY_SURFACE_CLASS]}
 			{disabled}
 			{onclick}
 			type="button"
@@ -29,7 +33,7 @@
 		>
 			<span class="sr-only">{attachmentTooltipText(agentMode.enabled, isMcpOn)}</span>
 
-			<Plus class={ICON_CLASS_DEFAULT} />
+			<Plus class={CHAT_FORM_KEY_ICON_CLASS} />
 		</Button>
 	</Tooltip.Trigger>
 

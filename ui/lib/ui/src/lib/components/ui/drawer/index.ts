@@ -10,6 +10,8 @@ import Portal from './drawer-portal.svelte';
 import Title from './drawer-title.svelte';
 import Trigger from './drawer-trigger.svelte';
 
+export { isInsideDrawer } from './drawer-context';
+
 export {
 	Root,
 	NestedRoot,

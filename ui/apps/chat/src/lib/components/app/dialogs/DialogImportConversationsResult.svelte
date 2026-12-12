@@ -39,61 +39,63 @@
 	<Dialog.Portal>
 		<Dialog.Overlay class="z-1000000" />
 
-		<Dialog.Content class="z-1000001 max-w-2xl">
-			<Dialog.Header>
+		<Dialog.Content class="z-1000001 max-w-2xl" variant="panel">
+			<Dialog.Header variant="bar">
 				<Dialog.Title>Imported Conversations</Dialog.Title>
+			</Dialog.Header>
 
+			<Dialog.Body class="space-y-4">
 				<Dialog.Description>
 					{conversations.length} conversation{conversations.length === 1 ? '' : 's'} imported. Select
 					one to open it.
 				</Dialog.Description>
-			</Dialog.Header>
 
-			<div class="space-y-4">
-				<SearchInput bind:value={search.query} placeholder="Search conversations..." />
+				<div class="space-y-4">
+					<SearchInput bind:value={search.query} placeholder="Search conversations..." />
 
-				<div class="overflow-hidden rounded-md border">
-					<ScrollArea class="h-100">
-						<table class="w-full">
-							<thead class="sticky top-0 z-10 bg-muted">
-								<tr class="border-b border-divider">
-									<th class="p-3 text-left text-label">Conversation Name</th>
+					<div class="overflow-hidden rounded-md border">
+						<ScrollArea class="h-100">
+							<table class="w-full">
+								<thead class="sticky top-0 z-10 bg-muted">
+									<tr class="border-b border-divider">
+										<th class="p-3 text-left text-label">Conversation Name</th>
 
-									<th class="w-32 p-3 text-left text-label">Messages</th>
-								</tr>
-							</thead>
-
-							<tbody>
-								{#if filteredConversations.length === 0}
-									<tr>
-										<td class="p-8 text-center text-body-sm text-muted-foreground" colspan="2">
-											No conversations found matching "{search.query}"
-										</td>
+										<th class="w-32 p-3 text-left text-label">Messages</th>
 									</tr>
-								{:else}
-									{#each filteredConversations as conv (conv.id)}
-										<tr
-											class="cursor-pointer border-b border-divider transition-colors hover:bg-muted/50"
-											{...{ [UI_DATA_ATTRS.CONVERSATION_ROW]: conv.id }}
-											onclick={() => onOpen(conv)}
-										>
-											<td class="p-3 text-body-sm">
-												<div class="max-w-68 truncate" title={conversationLabel(conv)}>
-													{conversationLabel(conv)}
-												</div>
-											</td>
+								</thead>
 
-											<td class="p-3 text-body-sm text-muted-foreground">
-												{messageCountMap.get(conv.id) ?? 0}
+								<tbody>
+									{#if filteredConversations.length === 0}
+										<tr>
+											<td class="p-8 text-center text-body-sm text-muted-foreground" colspan="2">
+												No conversations found matching "{search.query}"
 											</td>
 										</tr>
-									{/each}
-								{/if}
-							</tbody>
-						</table>
-					</ScrollArea>
+									{:else}
+										{#each filteredConversations as conv (conv.id)}
+											<tr
+												class="cursor-pointer border-b border-divider transition-colors hover:bg-muted/50"
+												{...{ [UI_DATA_ATTRS.CONVERSATION_ROW]: conv.id }}
+												onclick={() => onOpen(conv)}
+											>
+												<td class="p-3 text-body-sm">
+													<div class="max-w-68 truncate" title={conversationLabel(conv)}>
+														{conversationLabel(conv)}
+													</div>
+												</td>
+
+												<td class="p-3 text-body-sm text-muted-foreground">
+													{messageCountMap.get(conv.id) ?? 0}
+												</td>
+											</tr>
+										{/each}
+									{/if}
+								</tbody>
+							</table>
+						</ScrollArea>
+					</div>
 				</div>
-			</div>
+			</Dialog.Body>
 		</Dialog.Content>
 	</Dialog.Portal>
 </Dialog.Root>

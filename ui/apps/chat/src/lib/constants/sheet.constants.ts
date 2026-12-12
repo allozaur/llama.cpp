@@ -26,7 +26,8 @@ export const MODELS_SHEET_GROUP_KEYS = {
 	FAMILY_PREFIX: 'family-',
 	FAVORITES: 'favorites',
 	LOADED: 'loaded',
-	LOCAL: 'local'
+	LOCAL: 'local',
+	SELECTED: 'selected'
 } as const;
 
 export const MODELS_SHEET_TEXT = {
@@ -36,14 +37,17 @@ export const MODELS_SHEET_TEXT = {
 	DICTATION: 'Dictation',
 	EMPTY: 'No models found.',
 	FAVORITES: 'Favorites',
+	HIDE_OTHER_QUANTS: 'Hide other quants',
 	IN_CHAT: 'In chat',
 	LOADED: 'Loaded',
 	LOCAL_MODELS: 'Local models',
 	MODEL_ACTIONS: 'Model actions',
 	MORE_DETAILS: 'More details',
 	NOT_AVAILABLE: 'Not available',
+	OTHER_QUANTS: (count: number) => `${count} other ${count === 1 ? 'quant' : 'quants'}`,
 	SEARCH_PLACEHOLDER: 'Search models',
 	SELECT_MODEL: 'Select model',
+	SELECTED: 'Selected',
 	UNLOAD: 'Unload'
 } as const;
 

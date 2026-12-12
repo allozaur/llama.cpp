@@ -82,6 +82,10 @@
 	let containerRef = $state<HTMLDivElement>();
 	let renderedBlocks = $state<MarkdownBlock[]>([]);
 	let unstableBlockHtml = $state('');
+	// The markdown is rendered a moment after the text arrives. Until the first render is in, the
+	// text stands in as written, so a message opened from history has its lines, and its height,
+	// from its first frame: what is under it does not jump once the render lands
+	let hasRendered = $state(false);
 	let incompleteCodeBlock = $state<IncompleteCodeBlock | null>(null);
 	const streamingSvgCode = $derived.by(() => {
 		const block = incompleteCodeBlock;
@@ -606,6 +610,7 @@
 				pendingMarkdown = null;
 
 				await processMarkdown(nextMarkdown);
+				hasRendered = true;
 
 				// Yield to browser for paint. During this, new chunks coalesce
 				// into pendingMarkdown, so we always render the latest state.
@@ -617,6 +622,7 @@
 			console.error('Failed to process markdown:', error);
 			renderedBlocks = [];
 			unstableBlockHtml = markdown.replace(/\n/g, '<br>');
+			hasRendered = true;
 		} finally {
 			isProcessing = false;
 		}
@@ -665,6 +671,12 @@
 		: ''}"
 	onclick={handleContentClick}
 >
+	{#if !hasRendered && content.trim()}
+		<div class="markdown-block">
+			<p class="whitespace-pre-wrap">{content}</p>
+		</div>
+	{/if}
+
 	{#each renderedBlocks as block (block.id)}
 		<div class="markdown-block" {...{ [MARKDOWN_DATA_ATTRS.BLOCK_ID]: block.id }}>
 			{@html block.html}

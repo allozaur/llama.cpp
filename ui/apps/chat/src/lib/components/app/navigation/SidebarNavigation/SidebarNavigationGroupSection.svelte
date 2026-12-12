@@ -1,7 +1,6 @@
 <script lang="ts">
 	import SidebarNavigationDropZone from './SidebarNavigationDropZone.svelte';
 	import SidebarNavigationSectionHeading from './SidebarNavigationSectionHeading.svelte';
-	import SidebarNavigationShowMore from './SidebarNavigationShowMore.svelte';
 	import * as Collapsible from '@ggml-org/llama-ui/ui/collapsible';
 	import { MoreHorizontal, Pencil, Plus, SquarePen, Trash2 } from '@lucide/svelte';
 	import {
@@ -10,23 +9,19 @@
 		DialogConfirmation,
 		DropdownMenuActions
 	} from '#lib/components/app/index.ts';
+	import SidebarNavigationFoldedRow from '#lib/components/app/navigation/SidebarNavigation/SidebarNavigationFoldedRow.svelte';
+	import SidebarNavigationSectionRows from '#lib/components/app/navigation/SidebarNavigation/SidebarNavigationSectionRows.svelte';
 	import {
-		SIDEBAR_ROW_SLIDE_MS,
+		SIDEBAR_ROW_INSET_CLASS,
+		SIDEBAR_ROW_RADIUS_CLASS,
 		SIDEBAR_SECTION_IDS,
-		SIDEBAR_SECTION_PREVIEW_COUNT,
-		SIDEBAR_SHOW_MORE_ROW_CLASS
+		SIDEBAR_SECTION_INSTANT_FOLD_CLASS
 	} from '#lib/constants/index.ts';
-	import {
-		conversationsStore,
-		deviceStore,
-		groupsStore,
-		sidebarDragStore,
-		uiStore
-	} from '#lib/stores/index.ts';
+	import { conversationsStore, deviceStore, groupsStore, uiStore } from '#lib/stores/index.ts';
 	import type { DatabaseSession, Group, MenuAction } from '#lib/types/index.ts';
-	import type { ConversationTreeItem } from '#lib/utils/index.ts';
+	import { type ConversationTreeItem, holdsOpenSession } from '#lib/utils/index.ts';
+	import { page } from '$app/state';
 	import type { Snippet } from 'svelte';
-	import { slide } from 'svelte/transition';
 
 	interface Props {
 		class?: string;
@@ -45,13 +40,6 @@
 
 	let sectionId = $derived(`${SIDEBAR_SECTION_IDS.GROUP_PREFIX}${group.id}`);
 	let open = $derived(uiStore.isSidebarSectionOpen(sectionId));
-	let expanded = $derived(uiStore.isSidebarSectionExpanded(sectionId));
-	let shownItems = $derived.by(() => {
-		// a dragged chat leaves its section until it is dropped somewhere
-		const shown = items.filter(({ conversation }) => conversation.id !== sidebarDragStore.convId);
-
-		return expanded ? shown : shown.slice(0, SIDEBAR_SECTION_PREVIEW_COUNT);
-	});
 
 	async function startChat() {
 		await conversationsStore.openNewChat({ inNewTab: true });
@@ -135,36 +123,32 @@
 	{/snippet}
 
 	<Collapsible.Root {open}
-		><Collapsible.Content>
-			<ul class="flex w-full min-w-0 flex-col md:gap-0.5 {className}">
-				{#each shownItems as { conversation, depth } (conversation.id)}
-					<li transition:slide={{ duration: SIDEBAR_ROW_SLIDE_MS }} class="group/item relative p-0">
-						{@render conversationRow(conversation, depth)}
-					</li>
-				{:else}
+		><Collapsible.Content
+			class={holdsOpenSession(items, page.params.id)
+				? SIDEBAR_SECTION_INSTANT_FOLD_CLASS
+				: undefined}
+		>
+			<SidebarNavigationSectionRows class={className} {items} row={conversationRow} {sectionId}>
+				{#snippet empty()}
 					<li>
 						<button
-							class="w-full rounded-lg px-2 py-1.5 text-left text-caption text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+							class={[
+								'w-full py-1.5 text-left text-caption text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground',
+								SIDEBAR_ROW_INSET_CLASS,
+								SIDEBAR_ROW_RADIUS_CLASS
+							]}
 							onclick={() => void startChat()}
 							type="button"
 						>
 							Start a chat in this group
 						</button>
 					</li>
-				{/each}
-
-				{#if items.length > SIDEBAR_SECTION_PREVIEW_COUNT}
-					<!-- only an opened section is long enough for its row to need to stick -->
-					<li class={expanded ? SIDEBAR_SHOW_MORE_ROW_CLASS : 'p-0'}>
-						<SidebarNavigationShowMore
-							{expanded}
-							onToggle={() => uiStore.toggleSidebarSectionExpanded(sectionId)}
-						/>
-					</li>
-				{/if}
-			</ul>
+				{/snippet}
+			</SidebarNavigationSectionRows>
 		</Collapsible.Content></Collapsible.Root
 	>
+
+	<SidebarNavigationFoldedRow class={className} {items} {open} row={conversationRow} />
 </SidebarNavigationDropZone>
 
 <DialogConfirmation

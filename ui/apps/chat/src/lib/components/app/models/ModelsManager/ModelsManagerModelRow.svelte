@@ -28,11 +28,17 @@
 		selected: boolean;
 		/** Draft sidecars already on disk, when the row stands for a download. */
 		sidecarBadges?: ModelSidecarBadge[];
+		/** The base organization's avatar, for a model no family heading stands over. */
+		baseOrgAvatar?: boolean;
+		/** Leave the organization's name out of the id, its family heading carrying it. */
+		hideOrgName?: boolean;
 		/** Left padding in px, from the nesting depth. */
 		indent?: number;
 	}
 
 	let {
+		baseOrgAvatar,
+		hideOrgName = false,
 		indent = 0,
 		isFavorite,
 		onDelete,
@@ -92,7 +98,7 @@
 				style="padding-left: {indent}px"
 				type="button"
 			>
-				<ModelAvatar {option} size="size-7 md:size-9" />
+				<ModelAvatar {option} showBaseModelAvatar={baseOrgAvatar} size="size-7 md:size-9" />
 
 				<span class="flex min-w-0 items-center gap-1.25">
 					<ModelId
@@ -101,6 +107,7 @@
 						draftSidecars={option.draftSidecars}
 						hideCapabilities
 						hideModalities
+						{hideOrgName}
 						modalities={option.modalities}
 						modelId={option.model}
 						tags={option.tags}

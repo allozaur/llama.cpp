@@ -50,3 +50,19 @@ The files read and modified, the searches and the commands run are listed after 
 	TOOL_CALL_CUT_ERROR:
 		'The response reached its output limit in the middle of a tool call, so the call did not run. Raise Max tokens in Settings and try again.'
 } as const;
+
+/** The switch on the docked context card for the Compact automatically after a run setting. */
+export const AUTO_COMPACT_LABEL = 'Auto-compact';
+/** When it acts, beside the switch: the budget the setting next to it holds. */
+export const AUTO_COMPACT_HINT = (budgetPercent: number): string =>
+	`after a run past ${budgetPercent}%`;
+
+/** What a compaction acts on, as the labels name it: an agent session, or a plain chat. */
+export const compactionSubject = (isAgentSession: boolean): string =>
+	isAgentSession ? 'session' : 'chat';
+/** The button that compacts by hand. */
+export const COMPACT_ACTION_LABEL = (subject: string): string => `Compact ${subject}`;
+/** The summary row while it is written, and once it stands. */
+export const COMPACTION_RUNNING_LABEL = (subject: string): string => `Compacting ${subject}`;
+export const COMPACTION_DONE_LABEL = (subject: string): string =>
+	`${subject.charAt(0).toUpperCase()}${subject.slice(1)} compacted`;

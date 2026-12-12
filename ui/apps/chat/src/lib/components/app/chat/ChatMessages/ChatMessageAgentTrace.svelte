@@ -6,19 +6,29 @@
 	import ChatMessageReasoningBlock from './ChatMessageReasoningBlock.svelte';
 	import { groupToolCallRuns, isToolCallStep } from '@ggml-org/llama-harness';
 	import {
+		ChatMessageActionCardBackgroundRequest,
 		ChatMessageActionCardContinueRequest,
 		ChatMessageActionCardPermissionRequest,
 		ChatMessageAssistantProcessingInfo,
 		ChatMessageStatistics,
 		MarkdownContent
 	} from '#lib/components/app/index.ts';
-	import { REPLY_STATUS_FALLBACK, TOOL_CALL_GROUP_MIN_CALLS } from '#lib/constants/index.ts';
+	import {
+		BACKGROUND_TASK_OFFER_DELAY_MS,
+		REPLY_STATUS_FALLBACK,
+		TOOL_CALL_GROUP_MIN_CALLS
+	} from '#lib/constants/index.ts';
 	import {
 		AgenticSectionType,
 		ChatMessageStatsView,
 		ToolPermissionDecision
 	} from '#lib/enums/index.ts';
-	import { agenticStore, conversationsStore, settingsStore } from '#lib/stores/index.ts';
+	import {
+		agenticStore,
+		backgroundTasksStore,
+		conversationsStore,
+		settingsStore
+	} from '#lib/stores/index.ts';
 	import type {
 		AgenticSection,
 		ChatMessageAgenticTimings,
@@ -134,6 +144,62 @@
 			? toolCwdOf(conversationsStore.activeConversation)
 			: undefined
 	);
+
+	// A shell command still attached to its call can go on as a background task. The card that
+	// offers it sits under the calls, like the permission card, so it shows whether the call's row
+	// is open or its group is folded.
+	const runningCommand = $derived.by(() => {
+		const toolCallId = currentlyExecutingToolCallId;
+
+		if (!toolCallId || backgroundTasksStore.execIdOf(toolCallId) === undefined) return null;
+
+		const section = sections.find((candidate) => candidate.toolCallId === toolCallId);
+		const command = section ? parseExecShellCommandMeta(section)?.command : undefined;
+
+		if (!section || !command) return null;
+
+		return {
+			command,
+			cwd: section.toolCwd ?? conversationCwd,
+			output: section.toolResult ?? '',
+			toolCallId
+		};
+	});
+	const runningCommandId = $derived(runningCommand?.toolCallId ?? null);
+
+	// the call the card may show for, once it has run long enough to be worth asking about
+	let offeredCommandId = $state<string | null>(null);
+	// the call the user chose to keep waiting for: the card stays away until another one runs
+	let keptCommandId = $state<string | null>(null);
+	let isMovingCommand = $state(false);
+
+	$effect(() => {
+		const toolCallId = runningCommandId;
+
+		if (!toolCallId) return;
+
+		const timer = setTimeout(() => (offeredCommandId = toolCallId), BACKGROUND_TASK_OFFER_DELAY_MS);
+
+		return () => clearTimeout(timer);
+	});
+
+	const backgroundOffer = $derived(
+		runningCommand &&
+			runningCommand.toolCallId === offeredCommandId &&
+			runningCommand.toolCallId !== keptCommandId
+			? runningCommand
+			: null
+	);
+
+	async function moveCommandToBackground(toolCallId: string) {
+		isMovingCommand = true;
+
+		try {
+			await backgroundTasksStore.detach(toolCallId);
+		} finally {
+			isMovingCommand = false;
+		}
+	}
 
 	/** A single section by its index, or a run of them shown as one group row. */
 	type TraceItem = number | number[];
@@ -390,6 +456,19 @@
 			onDecision={handlePermission}
 			serverLabel={visiblePermission.serverLabel}
 			toolName={visiblePermission.toolName}
+		/>
+	{/if}
+
+	{#if backgroundOffer}
+		{@const offer = backgroundOffer}
+
+		<ChatMessageActionCardBackgroundRequest
+			command={offer.command}
+			cwd={offer.cwd}
+			isMoving={isMovingCommand}
+			onKeepWaiting={() => (keptCommandId = offer.toolCallId)}
+			onMoveToBackground={() => void moveCommandToBackground(offer.toolCallId)}
+			output={offer.output}
 		/>
 	{/if}
 

@@ -4,15 +4,20 @@
 	import SidebarNavigationGroupSection from './SidebarNavigationGroupSection.svelte';
 	import SidebarNavigationSectionHeading from './SidebarNavigationSectionHeading.svelte';
 	import SidebarNavigationSelectionBar from './SidebarNavigationSelectionBar.svelte';
-	import SidebarNavigationShowMore from './SidebarNavigationShowMore.svelte';
 	import * as Collapsible from '@ggml-org/llama-ui/ui/collapsible';
 	import { FolderPlus, MoreHorizontal, Pin } from '@lucide/svelte';
 	import { ContextMenuActions, DropdownMenuActions } from '#lib/components/app/index.ts';
+	import SidebarNavigationFoldedRow from '#lib/components/app/navigation/SidebarNavigation/SidebarNavigationFoldedRow.svelte';
+	import SidebarNavigationSectionRows from '#lib/components/app/navigation/SidebarNavigation/SidebarNavigationSectionRows.svelte';
 	import {
-		SIDEBAR_ROW_SLIDE_MS,
+		SIDEBAR_LIST_SCROLLER_ATTRIBUTE,
+		SIDEBAR_RECENTS_LABEL,
+		SIDEBAR_SECTION_CUT_MARGIN_PHONE_PX,
+		SIDEBAR_SECTION_CUT_MARGIN_PX,
 		SIDEBAR_SECTION_IDS,
+		SIDEBAR_SECTION_INSTANT_FOLD_CLASS,
 		SIDEBAR_SECTION_PREVIEW_COUNT,
-		SIDEBAR_SHOW_MORE_ROW_CLASS
+		SIDEBAR_SECTION_SLOT_ATTRIBUTE
 	} from '#lib/constants/index.ts';
 	import { SidebarSectionKind } from '#lib/enums/index.ts';
 	import {
@@ -23,9 +28,16 @@
 		uiStore
 	} from '#lib/stores/index.ts';
 	import type { MenuAction } from '#lib/types/index.ts';
-	import { buildConversationTree } from '#lib/utils/index.ts';
+	import {
+		buildConversationTree,
+		fitSidebarSection,
+		holdsOpenSession,
+		lastPathSegment,
+		type SidebarSectionFit
+	} from '#lib/utils/index.ts';
+	import { page } from '$app/state';
+	import { untrack } from 'svelte';
 	import { flip } from 'svelte/animate';
-	import { slide } from 'svelte/transition';
 
 	interface Props {
 		class: string;
@@ -89,9 +101,6 @@
 
 	let conversationTree = $derived(buildConversationTree(conversations));
 
-	// beside group sections it holds the chats in none of them
-	let recentLabel = $derived(groupsStore.groups.length > 0 ? 'Ungrouped' : 'Recent conversations');
-
 	// Every group is a section of its own, between Pinned and Recent. A pinned
 	// chat stays in Pinned; any other chat in a group shows in its section only,
 	// with its forks nested under it as in Recent. None of them show a filed-away
@@ -120,19 +129,28 @@
 	/** How long the other sections take to slide aside for a moved one. */
 	const SECTION_MOVE_MS = 200;
 
-	// Pinned, the groups, then Recent; dragging a heading reorders them
+	/** Recents closes the list whatever the order of the others: it is the one section not moved. */
+	function recentsLast<T extends { id: string }>(list: T[]): T[] {
+		const isRecents = ({ id }: T) => id === SIDEBAR_SECTION_IDS.RECENT;
+
+		return [...list.filter((section) => !isRecents(section)), ...list.filter(isRecents)];
+	}
+
+	// Pinned and the groups in the order their headings were dragged to, then Recents
 	let savedSections = $derived(
-		uiStore.orderSidebarSections([
-			...(pinnedConversations.length > 0
-				? [{ id: SIDEBAR_SECTION_IDS.PINNED as string, kind: SidebarSectionKind.PINNED as const }]
-				: []),
-			...groupSections.map((section) => ({
-				...section,
-				id: `${SIDEBAR_SECTION_IDS.GROUP_PREFIX}${section.group.id}`,
-				kind: SidebarSectionKind.GROUP as const
-			})),
-			{ id: SIDEBAR_SECTION_IDS.RECENT as string, kind: SidebarSectionKind.RECENT as const }
-		])
+		recentsLast(
+			uiStore.orderSidebarSections([
+				...(pinnedConversations.length > 0
+					? [{ id: SIDEBAR_SECTION_IDS.PINNED as string, kind: SidebarSectionKind.PINNED as const }]
+					: []),
+				...groupSections.map((section) => ({
+					...section,
+					id: `${SIDEBAR_SECTION_IDS.GROUP_PREFIX}${section.group.id}`,
+					kind: SidebarSectionKind.GROUP as const
+				})),
+				{ id: SIDEBAR_SECTION_IDS.RECENT as string, kind: SidebarSectionKind.RECENT as const }
+			])
+		)
 	);
 
 	// while a section is dragged the others make room for it as it passes them
@@ -141,21 +159,64 @@
 
 		if (!order) return savedSections;
 
-		return [...savedSections].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+		return recentsLast(
+			[...savedSections].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
+		);
 	});
 
-	// a section lists its first chats until its "Show more" row opens all of it
-	function previewOf<T extends { conversation: DatabaseSession }>(
-		sectionId: string,
-		items: T[]
-	): T[] {
-		// a dragged chat leaves its section until it is dropped somewhere
-		const shown = items.filter(({ conversation }) => conversation.id !== sidebarDragStore.convId);
+	let listRoot: HTMLElement | undefined = $state();
 
-		return uiStore.isSidebarSectionExpanded(sectionId)
-			? shown
-			: shown.slice(0, SIDEBAR_SECTION_PREVIEW_COUNT);
+	// The chats in no group take the room the sidebar has left: as many rows as fit above what
+	// follows them, and never fewer than any section's preview. Measured again whenever the
+	// list or a section changes size.
+	let recentFit = $state<SidebarSectionFit | null>(null);
+	let recentPreviewCount = $derived(Math.max(SIDEBAR_SECTION_PREVIEW_COUNT, recentFit?.count ?? 0));
+
+	// with less room than any section's preview takes, it is a section like the others
+	let recentCutHeight = $derived(
+		recentFit && recentFit.count >= SIDEBAR_SECTION_PREVIEW_COUNT ? recentFit.height : 0
+	);
+
+	function fitRecent() {
+		const slot = listRoot?.querySelector<HTMLElement>(
+			`[${SIDEBAR_SECTION_SLOT_ATTRIBUTE}="${SIDEBAR_SECTION_IDS.RECENT}"]`
+		);
+
+		// a dragged section is off its place in the list
+		if (!slot || sidebarDragStore.sectionId) return;
+
+		const fit = fitSidebarSection(
+			slot,
+			unpinnedConversations.length,
+			deviceStore.isMobile ? SIDEBAR_SECTION_CUT_MARGIN_PHONE_PX : SIDEBAR_SECTION_CUT_MARGIN_PX
+		);
+
+		if (fit && (fit.count !== recentFit?.count || fit.height !== recentFit?.height)) {
+			recentFit = fit;
+		}
 	}
+
+	$effect(() => {
+		const scroller = listRoot?.closest(`[${SIDEBAR_LIST_SCROLLER_ATTRIBUTE}]`);
+
+		if (!listRoot || !scroller || typeof ResizeObserver === 'undefined') return;
+
+		// the sections come and go with pins and groups
+		void sections;
+
+		const observer = new ResizeObserver(fitRecent);
+
+		observer.observe(scroller);
+
+		for (const child of listRoot.children) observer.observe(child);
+
+		return () => observer.disconnect();
+	});
+
+	$effect(() => {
+		void unpinnedConversations.length;
+		untrack(fitRecent);
+	});
 
 	function findConversation(convId: string) {
 		return conversationsStore.conversations.find((item) => item.id === convId);
@@ -168,7 +229,7 @@
 		return Boolean(conversation?.pinned && !conversation.archived);
 	}
 
-	// the chats Ungrouped shows: not pinned, not archived, not in a group that is still there
+	// the chats Recents shows: not pinned, not archived, not in a group that is still there
 	function isUngrouped(convId: string): boolean {
 		const conversation = findConversation(convId);
 
@@ -209,7 +270,7 @@
      space under the last section, offers the same actions as the Recent heading -->
 <ContextMenuActions bind:open={listMenuOpen} actions={recentActions} disabled={isSelectionMode}>
 	<!-- a phone spaces its sections a little wider than the rows inside them -->
-	<div class="flex flex-1 flex-col gap-7 md:gap-4">
+	<div bind:this={listRoot} class="flex flex-1 flex-col gap-7 md:gap-6">
 		{#each sections as section (section.id)}
 			{@const isDragged = section.id === sidebarDragStore.sectionId}
 
@@ -225,7 +286,7 @@
 						sidebarDragStore.settling &&
 						'transition-transform duration-200 ease-out-quint'
 				]}
-				data-sidebar-slot={section.id}
+				{...{ [SIDEBAR_SECTION_SLOT_ATTRIBUTE]: section.id }}
 			>
 				{#if section.kind === SidebarSectionKind.PINNED}
 					{@render pinnedSection()}
@@ -262,18 +323,6 @@
 	</div>
 </ContextMenuActions>
 
-{#snippet showMore(sectionId: string, total: number)}
-	{#if total > SIDEBAR_SECTION_PREVIEW_COUNT}
-		<!-- only an opened section is long enough for its row to need to stick -->
-		<li class={uiStore.isSidebarSectionExpanded(sectionId) ? SIDEBAR_SHOW_MORE_ROW_CLASS : 'p-0'}>
-			<SidebarNavigationShowMore
-				expanded={uiStore.isSidebarSectionExpanded(sectionId)}
-				onToggle={() => uiStore.toggleSidebarSectionExpanded(sectionId)}
-			/>
-		</li>
-	{/if}
-{/snippet}
-
 {#snippet conversationItem(conversation: DatabaseSession, depth = 0)}
 	<SidebarNavigationConversationItem
 		conversation={{
@@ -283,19 +332,22 @@
 			groupId: conversation.groupId,
 			id: conversation.id,
 			lastModified: conversation.lastModified,
-			name: conversation.name,
-			pinned: conversation.pinned
+			pinned: conversation.pinned,
+			title: conversation.title
 		}}
 		{depth}
+		folder={conversation.cwd ? lastPathSegment(conversation.cwd) : undefined}
 		isActive={currentChatId === conversation.id}
 		isSelected={selectedIds.has(conversation.id)}
 		{isSelectionMode}
+		isUnavailable={conversationsStore.isUnavailable(conversation)}
 		{onEnterSelectionMode}
 		{onRowMouseDown}
 		{onSelect}
 		{onSelectionClick}
 		{onStop}
 		{onToggleSelect}
+		summary={conversation.summary}
 	/>
 {/snippet}
 
@@ -319,21 +371,26 @@
 		{/snippet}
 
 		<Collapsible.Root open={uiStore.isSidebarSectionOpen(SIDEBAR_SECTION_IDS.PINNED)}
-			><Collapsible.Content>
-				<ul class="flex w-full min-w-0 flex-col md:gap-0.5 {className}">
-					{#each previewOf(SIDEBAR_SECTION_IDS.PINNED, pinnedConversations) as { conversation, depth } (conversation.id)}
-						<li
-							transition:slide={{ duration: SIDEBAR_ROW_SLIDE_MS }}
-							class="group/item relative p-0"
-						>
-							{@render conversationItem(conversation, depth)}
-						</li>
-					{/each}
-
-					{@render showMore(SIDEBAR_SECTION_IDS.PINNED, pinnedConversations.length)}
-				</ul>
+			><Collapsible.Content
+				class={holdsOpenSession(pinnedConversations, page.params.id)
+					? SIDEBAR_SECTION_INSTANT_FOLD_CLASS
+					: undefined}
+			>
+				<SidebarNavigationSectionRows
+					class={className}
+					items={pinnedConversations}
+					row={conversationItem}
+					sectionId={SIDEBAR_SECTION_IDS.PINNED}
+				/>
 			</Collapsible.Content></Collapsible.Root
 		>
+
+		<SidebarNavigationFoldedRow
+			class={className}
+			items={pinnedConversations}
+			open={uiStore.isSidebarSectionOpen(SIDEBAR_SECTION_IDS.PINNED)}
+			row={conversationItem}
+		/>
 	</SidebarNavigationDropZone>
 {/snippet}
 
@@ -348,9 +405,8 @@
 			<!-- shown even with no chats yet: its menu is where a group is created -->
 			<ContextMenuActions bind:open={recentMenuOpen} actions={recentActions}>
 				<SidebarNavigationSectionHeading
-					dragId={SIDEBAR_SECTION_IDS.RECENT}
 					highlighted={recentMenuOpen || recentDropdownOpen}
-					label={recentLabel}
+					label={SIDEBAR_RECENTS_LABEL}
 					onToggle={() => uiStore.toggleSidebarSection(SIDEBAR_SECTION_IDS.RECENT)}
 					open={uiStore.isSidebarSectionOpen(SIDEBAR_SECTION_IDS.RECENT)}
 				>
@@ -366,7 +422,7 @@
 								bind:open={recentDropdownOpen}
 								actions={recentActions}
 								triggerIcon={MoreHorizontal}
-								triggerTooltip="{recentLabel} actions"
+								triggerTooltip="{SIDEBAR_RECENTS_LABEL} actions"
 							/>
 						</div>
 					{/snippet}
@@ -375,26 +431,33 @@
 		{/snippet}
 
 		<Collapsible.Root open={uiStore.isSidebarSectionOpen(SIDEBAR_SECTION_IDS.RECENT)}
-			><Collapsible.Content>
-				<ul class="flex w-full min-w-0 flex-col md:gap-0.5">
-					{#each previewOf(SIDEBAR_SECTION_IDS.RECENT, unpinnedConversations) as { conversation, depth } (conversation.id)}
-						<li
-							transition:slide={{ duration: SIDEBAR_ROW_SLIDE_MS }}
-							class="group/item relative p-0"
-						>
-							{@render conversationItem(conversation, depth)}
-						</li>
-					{/each}
-
-					{#if conversations.length === 0}
-						<li class="px-2 py-4 text-center">
-							<p class="mb-4 p-4 text-body-sm text-muted-foreground">No conversations yet</p>
-						</li>
-					{/if}
-
-					{@render showMore(SIDEBAR_SECTION_IDS.RECENT, unpinnedConversations.length)}
-				</ul>
+			><Collapsible.Content
+				class={holdsOpenSession(unpinnedConversations, page.params.id)
+					? SIDEBAR_SECTION_INSTANT_FOLD_CLASS
+					: undefined}
+			>
+				<SidebarNavigationSectionRows
+					cutHeight={recentCutHeight}
+					items={unpinnedConversations}
+					previewCount={recentPreviewCount}
+					row={conversationItem}
+					sectionId={SIDEBAR_SECTION_IDS.RECENT}
+				>
+					{#snippet empty()}
+						{#if conversations.length === 0}
+							<li class="px-2 py-4 text-center">
+								<p class="mb-4 p-4 text-body-sm text-muted-foreground">No conversations yet</p>
+							</li>
+						{/if}
+					{/snippet}
+				</SidebarNavigationSectionRows>
 			</Collapsible.Content></Collapsible.Root
 		>
+
+		<SidebarNavigationFoldedRow
+			items={unpinnedConversations}
+			open={uiStore.isSidebarSectionOpen(SIDEBAR_SECTION_IDS.RECENT)}
+			row={conversationItem}
+		/>
 	</SidebarNavigationDropZone>
 {/snippet}

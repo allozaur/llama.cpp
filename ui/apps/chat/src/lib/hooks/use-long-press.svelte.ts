@@ -1,17 +1,33 @@
-import { ROW_LONG_PRESS_MS, ROW_LONG_PRESS_SLOP_PX } from '#lib/constants/index.ts';
+import {
+	ROW_LONG_PRESS_MS,
+	ROW_LONG_PRESS_SLOP_PX,
+	ROW_PRESS_FEEDBACK_DELAY_MS
+} from '#lib/constants/index.ts';
 import { hapticTap } from '#lib/utils/index.ts';
+
+/** Where the finger rests when its hold fires. */
+export interface LongPressPoint {
+	pointerId: number;
+	x: number;
+	y: number;
+}
 
 interface LongPressOptions {
 	/** Read on every press, so a hold only counts while this holds. */
 	enabled: () => boolean;
-	onLongPress: () => void;
+	onLongPress: (point: LongPressPoint) => void;
 }
 
 interface Press {
 	pointerId: number;
 	startX: number;
 	startY: number;
+	/** Where the finger is now, which may have drifted within the slop. */
+	x: number;
+	y: number;
 	timer: ReturnType<typeof setTimeout>;
+	/** Shows the press once the finger has outlasted a tap. */
+	feedbackTimer: ReturnType<typeof setTimeout>;
 }
 
 /**
@@ -19,7 +35,10 @@ interface Press {
  * that follows the release is swallowed. A drift past the slop is a scroll and cancels it.
  */
 export function useLongPress({ enabled, onLongPress }: LongPressOptions) {
-	/** True while a finger holds the element and the hold has not fired yet. */
+	/**
+	 * True while a finger holds the element and the hold has not fired yet, once it has rested
+	 * there longer than a tap: a tap shows no press.
+	 */
 	let isPressing = $state(false);
 	let press: Press | null = null;
 	let suppressClick = false;
@@ -28,18 +47,24 @@ export function useLongPress({ enabled, onLongPress }: LongPressOptions) {
 		if (!press) return;
 
 		clearTimeout(press.timer);
+		clearTimeout(press.feedbackTimer);
 		press = null;
 		isPressing = false;
 	}
 
 	function fire() {
+		if (!press) return;
+
+		const point = { pointerId: press.pointerId, x: press.x, y: press.y };
+
+		clearTimeout(press.feedbackTimer);
 		press = null;
 		isPressing = false;
 		suppressClick = true;
 		// a hold lands with a tap of the haptic engine, as a native one does (Android: iOS plays
 		// its tick only inside a gesture's handler, and the hold fires from a timer)
 		hapticTap();
-		onLongPress();
+		onLongPress(point);
 	}
 
 	function handlePointerDown(event: PointerEvent) {
@@ -49,18 +74,23 @@ export function useLongPress({ enabled, onLongPress }: LongPressOptions) {
 		if (event.pointerType === 'mouse' || !event.isPrimary || !enabled()) return;
 
 		press = {
+			feedbackTimer: setTimeout(() => (isPressing = true), ROW_PRESS_FEEDBACK_DELAY_MS),
 			pointerId: event.pointerId,
 			startX: event.clientX,
 			startY: event.clientY,
-			timer: setTimeout(fire, ROW_LONG_PRESS_MS)
+			timer: setTimeout(fire, ROW_LONG_PRESS_MS),
+			x: event.clientX,
+			y: event.clientY
 		};
-		isPressing = true;
 	}
 
 	function handlePointerMove(event: PointerEvent) {
 		if (!press || event.pointerId !== press.pointerId) return;
 
 		const drift = Math.hypot(event.clientX - press.startX, event.clientY - press.startY);
+
+		press.x = event.clientX;
+		press.y = event.clientY;
 
 		if (drift > ROW_LONG_PRESS_SLOP_PX) cancel();
 	}
