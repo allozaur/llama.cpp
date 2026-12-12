@@ -96,12 +96,10 @@
 	import type { FileMentionEntry } from '#lib/chat/types/index.ts';
 	import {
 		buildMentionInsertion,
-		canPickNativeFolders,
 		findMentionToken,
 		getConversationModel,
 		isIMEComposing,
 		parseClipboardContent,
-		pickNativeFolders,
 		uuid,
 		worktreeOfFolder
 	} from '#lib/chat/utils/index.ts';
@@ -450,18 +448,17 @@
 		await chatStore.setFolders(newDir?.trim() ? [...folders, newDir] : []);
 	}
 
-	// Add folder: the Finder's picker in Llama Code's macOS app, which takes several at once and
-	// gives their paths; elsewhere the picker under the form, which searches for one
-	async function openWorkingDirectory() {
-		if (!canPickNativeFolders()) {
-			pickers.handleWorkingDirectoryOpen();
+	// Add folder: the picker under the form, which searches for one and lists Browse for the
+	// computer's own picker
+	function openWorkingDirectory() {
+		pickers.handleWorkingDirectoryOpen();
+	}
 
-			return;
-		}
+	// the folders the Finder gave, from the picker's Browse row in Llama Code's macOS app
+	async function addFolders(picked: string[]) {
+		pickers.consumeCwdCommand();
 
-		const picked = await pickNativeFolders();
-
-		if (picked.length > 0) await chatStore.setFolders([...folders, ...picked]);
+		await chatStore.setFolders([...folders, ...picked]);
 	}
 
 	function removeFolder(folder: string) {
@@ -1534,6 +1531,7 @@
 							{folders}
 							inline={pickers.isWorkingDirectoryInline}
 							isOpen={pickers.isWorkingDirectoryPickerOpen}
+							onAdd={(picked) => void addFolders(picked)}
 							onChange={handleWorkingDirectoryChange}
 							onClose={pickers.handleWorkingDirectoryClose}
 							onOpen={openWorkingDirectory}
