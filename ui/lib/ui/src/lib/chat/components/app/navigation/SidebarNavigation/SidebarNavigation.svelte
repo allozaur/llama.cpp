@@ -1,13 +1,6 @@
 <script lang="ts">
 	import { Button } from '@ggml-org/llama-ui/ui/button';
-	import {
-		PanelLeft,
-		PanelLeftClose,
-		PanelLeftOpen,
-		Search,
-		Settings,
-		SquarePen
-	} from '@lucide/svelte';
+	import { PanelLeft, PanelLeftClose, PanelLeftOpen, Settings, SquarePen } from '@lucide/svelte';
 	import {
 		ActionIcon,
 		DialogConversationArchive,
@@ -94,7 +87,7 @@
 		isOnMobile && uiStore.isComposerExpanded && !uiStore.isSidebarExpanded
 	);
 	// the collapsed sidebar shows only its logo until it is peeked at, which fades the rest in
-	// the logo and search keys: a phone's glass key fill; on desktop the sidebar's own neutral
+	// the logo key: a phone's glass key fill; on desktop the sidebar's own neutral
 	// surface, more muted than the hovered row's
 	const CORNER_KEY_FILL =
 		'matte-key max-md:bg-card! max-md:hover:bg-card! max-md:dark:bg-muted-foreground/15! max-md:dark:hover:bg-muted-foreground/15! md:bg-(--surface-muted)! md:hover:bg-(--surface-muted)!';
@@ -814,8 +807,7 @@
 			isChromeOverlay
 				? 'pt-2 h-dvh md:top-[calc(var(--titlebar-area-height)+var(--sidebar-inset))] md:mt-[calc(var(--titlebar-area-height)+var(--sidebar-inset))] md:h-[calc(100dvh-var(--titlebar-area-height)-2*var(--sidebar-inset))]'
 				: [
-						'h-dvh md:top-(--sidebar-inset) md:mt-(--sidebar-inset) md:h-[calc(100dvh-2*var(--sidebar-inset))]',
-						isTitlebarToggleShown ? 'max-md:pt-2' : 'pt-2'
+						'pt-2 h-dvh md:top-(--sidebar-inset) md:mt-(--sidebar-inset) md:h-[calc(100dvh-2*var(--sidebar-inset))]'
 					],
 			// phone: it stays put under the page, which slides aside to uncover it
 			isOnMobile && 'bg-(--sidebar-reveal-bg)',
@@ -852,11 +844,10 @@
 			<div
 				class={[
 					'px-2 flex items-center justify-between',
-					// beside the window buttons, as tall as the title bar less the sidebar's inset above
-					// and below, so it centers on the buttons
+					// the header the window buttons sit in, with as much room under them as above
 					isTitlebarToggleShown &&
 						!isChromeOverlay &&
-						'md:h-[calc(var(--titlebar-area-height)-2*var(--sidebar-inset))]'
+						'md:h-[calc(var(--titlebar-area-height)/2+0.75rem)]'
 				]}
 			>
 				<!-- the window buttons sit where the logo would, and the title bar's key toggles the sidebar -->
@@ -901,21 +892,6 @@
 						tooltipSide={TooltipSide.RIGHT}
 					/>
 				</div>
-
-				<!-- search is a round key across from the logo, in place of a Search row among the
-				     sidebar's actions; it hides with the collapsed strip's content. Beside the window
-				     buttons it is a row instead -->
-				{#if !isStripHidden && !isTitlebarToggleShown}
-					<ActionIcon
-						ariaLabel="Search"
-						class="size-10 rounded-full! md:size-9 {CORNER_KEY_FILL}"
-						icon={Search}
-						iconSize="size-4.5 md:size-4"
-						onclick={() => handleSidebarAction(SidebarAction.SEARCH)}
-						size="lg"
-						tooltip={isOnMobile ? undefined : 'Search'}
-					/>
-				{/if}
 			</div>
 
 			<!-- the hidden strip's content goes inert, not only invisible: descendants can opt
@@ -931,15 +907,14 @@
 					: 'md:mt-6'} {isStripHidden ? 'md:opacity-0 md:invisible' : ''}"
 				inert={isStripHidden}
 			>
-				<!-- a phone has New chat and Settings pinned under the conversations and Search across
-				     from the logo, so only the Library is listed here; the actions read as far under the
+				<!-- a phone has New chat and Settings pinned under the conversations, so only Search
+				     and the Library are listed here; the actions read as far under the
 				     logo as the conversations read under them: the logo is a filled key and a row's label
 				     sits inside its own padding, so the margin above is the larger one -->
 				<SidebarNavigationActions
 					class="px-2"
 					onAction={handleSidebarAction}
 					onNavigate={navigateBehind}
-					showSearch={isTitlebarToggleShown}
 				/>
 
 				<!-- on a phone only the conversations scroll, down to the screen's foot: they fade out

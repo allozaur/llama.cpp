@@ -26,19 +26,11 @@
 		onAction?: (action: SidebarAction) => void;
 		/** Follows a route item, so a phone can open its page behind the sidebar and then close it. */
 		onNavigate?: (go: () => Promise<unknown>) => void;
-		/** Lists Search too, where the sidebar has no round search key at its top. */
-		showSearch?: boolean;
 	}
 
-	let {
-		class: className,
-		items = SIDEBAR_ACTIONS_ITEMS,
-		onAction,
-		onNavigate,
-		showSearch = false
-	}: Props = $props();
+	let { class: className, items = SIDEBAR_ACTIONS_ITEMS, onAction, onNavigate }: Props = $props();
 
-	// search is the round key at the top of the sidebar, unless shown here. The models manager stays desktop-only: a
+	// the models manager stays desktop-only: a
 	// phone picks its models in the selector, and reaches a new chat and the settings from the keys
 	// pinned at its bottom instead. Models and Settings wait behind their settings
 	const PHONE_HIDDEN_ACTIONS: SidebarAction[] = [
@@ -49,7 +41,6 @@
 	const actions = $derived(
 		items.filter(
 			(item) =>
-				(showSearch || item.action !== SidebarAction.SEARCH) &&
 				uiStore.isSidebarActionShown(item.action) &&
 				!(deviceStore.isMobile && item.action && PHONE_HIDDEN_ACTIONS.includes(item.action))
 		)
