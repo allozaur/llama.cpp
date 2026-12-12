@@ -74,6 +74,13 @@ export interface DatabaseSession {
 	/** Tool categories disabled for this conversation */
 	disabledToolCategories?: ToolSource[];
 	forkedFromConversationId?: string;
+	/**
+	 * The app the session was made in, as its trace names it: `llama.app` (Llama Chat) or
+	 * `llama-code`. A row from before the field counts as the app's that opens it.
+	 */
+	harness?: string;
+	/** The coding agent that ran the session in place of the app's own loop, e.g. `pi`. */
+	codingAgent?: string;
 	/** Out of every sidebar section, found through the search dialog, its pin and group kept. */
 	archived?: boolean;
 	/** Sidebar group the conversation is sorted into. */

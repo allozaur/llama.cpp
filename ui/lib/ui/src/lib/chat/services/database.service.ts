@@ -721,6 +721,7 @@ export class DatabaseService {
 				const lastClonedMessage = clonedMessages[clonedMessages.length - 1];
 				const newConv: DatabaseSession = {
 					agent: sourceConv.agent,
+					codingAgent: sourceConv.codingAgent,
 					currNode: lastClonedMessage.id,
 					cwd: sourceConv.cwd,
 					disabledToolCategories: sourceConv.disabledToolCategories
@@ -730,6 +731,7 @@ export class DatabaseService {
 					folders: sourceConv.folders ? [...sourceConv.folders] : undefined,
 					forkedFromConversationId: sourceConvId,
 					groupId: sourceConv.groupId,
+					harness: sourceConv.harness,
 					id: newConvId,
 					lastModified: Date.now(),
 					mcpServerOverrides: sourceConv.mcpServerOverrides

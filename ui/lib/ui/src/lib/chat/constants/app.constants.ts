@@ -17,6 +17,12 @@ export const AGENT_ENABLED = import.meta.env?.VITE_PUBLIC_AGENTIC !== 'false';
 export const SERVER_TOOLS_ENABLED = import.meta.env?.VITE_PUBLIC_SERVER_TOOLS === 'true';
 
 /**
+ * The app a session is made in, as its trace names it (`harness`, which the Hub credits it to):
+ * Llama Code, the build with llama-server's own tools, or Llama Chat.
+ */
+export const APP_HARNESS = SERVER_TOOLS_ENABLED ? 'llama-code' : 'llama.app';
+
+/**
  * Whether this build lists every settings section from the start and has the models manager and
  * the conversation tabs: Llama Code's does (`VITE_PUBLIC_ADVANCED=true`). Llama Chat's lists the
  * advanced sections once the switch at the foot of General is on.

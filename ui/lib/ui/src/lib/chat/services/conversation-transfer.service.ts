@@ -7,6 +7,7 @@
  */
 
 import {
+	APP_HARNESS,
 	BACKUP_ARCHIVE_NAME,
 	EXPORT_CONV,
 	NEWLINE,
@@ -226,8 +227,8 @@ export class ConversationTransferService {
 			const record = JSON.parse(trimmed);
 
 			if (record.type === SessionRecordType.SESSION) {
-				// Drop the discriminator, harness marker and group; the rest is the session.
-				const { group, harness: _harness, type: _type, ...rest } = record;
+				// Drop the discriminator and group; the rest is the session, its harness marker included.
+				const { group, type: _type, ...rest } = record;
 
 				current = {
 					conv: ConversationTransferService.sessionFromImport(rest),
@@ -265,9 +266,10 @@ export class ConversationTransferService {
 	static serializeSessionToJsonl(data: ExportedSession): string {
 		const { conv, group, messages } = data;
 		const sessionLine = JSON.stringify({
-			harness: EXPORT_CONV.HARNESS,
 			type: SessionRecordType.SESSION,
 			...conv,
+			// the app it was made in; one from before the field is this app's
+			harness: conv.harness ?? APP_HARNESS,
 			...(group ? { group } : {})
 		});
 		const messageLines = messages.map((message: DatabaseMessage) => {

@@ -1,4 +1,5 @@
 import { HF_PREVIEW_LINES_MAX, HF_PREVIEW_TEXT_MAX } from '@ggml-org/llama-huggingface';
+import { APP_HARNESS } from '@ggml-org/llama-ui/chat/constants/app.constants.ts';
 import { ConversationTransferService } from '@ggml-org/llama-ui/chat/services/conversation-transfer.service.ts';
 import {
 	buildConversationTrace,
@@ -87,9 +88,24 @@ describe('buildConversationTrace', () => {
 		);
 		const [header, ...lines] = jsonl.split('\n').map((line) => JSON.parse(line));
 
-		expect(header).toMatchObject({ harness: 'llama.app', id: 'conv', type: 'session' });
+		expect(header).toMatchObject({ harness: APP_HARNESS, id: 'conv', type: 'session' });
 		expect(lines).toHaveLength(3);
 		expect(lines[0]).toMatchObject({ message: { content: 'm1', role: 'user' }, type: 'message' });
+	});
+
+	it('names the app the session was made in and the agent that ran it, and keeps them on import', () => {
+		const made = {
+			...exported,
+			conv: { ...exported.conv, codingAgent: 'pi', harness: 'llama-code' }
+		};
+		const jsonl = ConversationTransferService.serializeSessionToJsonl(made);
+		const [header] = jsonl.split('\n').map((line) => JSON.parse(line));
+
+		expect(header).toMatchObject({ codingAgent: 'pi', harness: 'llama-code' });
+		expect(ConversationTransferService.parseSessionsJsonl(jsonl)[0].conv).toMatchObject({
+			codingAgent: 'pi',
+			harness: 'llama-code'
+		});
 	});
 });
 

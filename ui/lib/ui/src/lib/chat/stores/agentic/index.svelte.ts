@@ -36,6 +36,7 @@ import {
 	DEFAULT_AGENTIC_CONFIG,
 	HARNESS_RUN_LOCALSTORAGE_KEY,
 	NEWLINE,
+	PI_AGENT_ID,
 	SETTINGS_KEYS
 } from '#lib/chat/constants/index.ts';
 import {
@@ -907,6 +908,8 @@ class AgenticStore {
 			path: worktree ? folderInWorktree(folder, worktree) : folder
 		}));
 		const replay = this.replays.delete(conversationId);
+
+		void conversationsStore.setCodingAgent(conversationId, PI_AGENT_ID);
 		// a tool Pi has under the same name stays Pi's, behind its permission prompt
 		const piTools = new Set(
 			(toolsStore.providerFor(ToolSource.HARNESS)?.entries() ?? []).map(

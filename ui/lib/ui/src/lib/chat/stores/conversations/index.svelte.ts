@@ -7,6 +7,7 @@
  * composed as {@link ConversationsStore.preferences}.
  */
 import {
+	APP_HARNESS,
 	NEW_CHAT_TAB_ID,
 	ROUTES,
 	SETTINGS_KEYS,
@@ -344,6 +345,7 @@ class ConversationsStore implements ConversationsPreferencesHost {
 			cwd: pendingFolders[0],
 			folders: pendingFolders.length > 1 ? [...pendingFolders] : undefined,
 			groupId: this.preferences.pendingGroupId ?? undefined,
+			harness: APP_HARNESS,
 			reasoningEffort: this.preferences.pendingReasoningEffort,
 			...this.preferences.getToolPolicySnapshot()
 		});
@@ -774,6 +776,24 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	}
 
 	/**
+	 * Saves what a session is about, as its agent wrote it with update_session: the line under
+	 * its title in the sidebar. Leaves its place in the list as it is.
+	 * @param summary - The summary, empty to clear it
+	 */
+	/**
+	 * Records the coding agent that runs the session in place of the app's own loop, for its trace.
+	 * @param convId - The conversation ID
+	 * @param agent - The agent's id, e.g. `pi`
+	 */
+	async setCodingAgent(convId: string, agent: string): Promise<void> {
+		if (this.conversations.find((c) => c.id === convId)?.codingAgent === agent) return;
+
+		await DatabaseService.updateSession(convId, { codingAgent: agent });
+
+		this.applyConversationUpdate(convId, { codingAgent: agent });
+	}
+
+	/**
 	 * Files a conversation away out of the sidebar's sections, or brings it back, with its
 	 * whole fork family so a family never splits across the archive. Archiving keeps the
 	 * chats' pin and group, so restoring puts them back where they were; a chat's menu, or
@@ -823,11 +843,6 @@ class ConversationsStore implements ConversationsPreferencesHost {
 		}
 	}
 
-	/**
-	 * Saves what a session is about, as its agent wrote it with update_session: the line under
-	 * its title in the sidebar. Leaves its place in the list as it is.
-	 * @param summary - The summary, empty to clear it
-	 */
 	async setSessionSummary(convId: string, summary: string): Promise<void> {
 		const updates = { summary: summary || undefined };
 
