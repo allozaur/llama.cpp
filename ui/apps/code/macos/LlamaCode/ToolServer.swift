@@ -11,19 +11,25 @@ import os.log
 /// With Pi installed and a server that knows `--agent pi`, Pi runs the conversations: the server
 /// starts one Pi per conversation and relays it under `/agent`, and Pi runs its models on Llama's
 /// server (`--agent-base-url`). Otherwise the page runs its own loop with these tools.
+///
+/// It also keeps Llama Code's data, so every page that opens Llama Code shows the same: the
+/// sessions and sidebar groups (`--ui-storage`, in `~/.llama/code`, apart from Llama Chat's), and
+/// the settings and MCP servers in `~/.config/llama` (`ui.json`, `mcp.json`). A server that doesn't
+/// know `--ui-storage` runs the tools alone, and each page keeps its own sessions.
 final class ToolServer: @unchecked Sendable {
   static let shared = ToolServer()
 
   static let host = "127.0.0.1"
 
   /// The routes this server answers for the page; the rest go to Llama's server.
-  static let routes = ["/tools", "/cors-proxy", "/mcp/servers", "/agent"]
+  static let routes = ["/tools", "/cors-proxy", "/mcp/servers", "/storage", "/agent"]
 
   private static let logger = Logger(subsystem: Logging.subsystem, category: "ToolServer")
 
   /// The server binary: the `serverExecutable` default when set (a `llama` or `llama-server`
-  /// built with `--agent pi`, until Llama's has it), else the `llama` binary Llama runs, the one
-  /// on PATH or the copy Llama keeps for itself (`LlamaBinaries.pathEntry` and `managedPath`).
+  /// built with `--agent pi` and `--ui-storage-dir`, until Llama's has them), else the `llama`
+  /// binary Llama runs, the one on PATH or the copy Llama keeps for itself
+  /// (`LlamaBinaries.pathEntry` and `managedPath`).
   private static var executable: URL? {
     let home = FileManager.default.homeDirectoryForCurrentUser
     let custom = UserDefaults.standard.string(forKey: "serverExecutable").map {
@@ -63,6 +69,13 @@ final class ToolServer: @unchecked Sendable {
     return (path as NSString).deletingLastPathComponent
   }
 
+  /// Where the sessions and sidebar groups are kept: a folder of Llama Code's own, so its sessions
+  /// don't mix with those Llama Chat keeps in `~/.llama/sessions`.
+  private static var storageFolder: URL {
+    FileManager.default.homeDirectoryForCurrentUser.appending(
+      path: ".llama/code", directoryHint: .isDirectory)
+  }
+
   /// An empty folder for the model cache and preset, so the server has no model it could load.
   private static var emptyFolder: URL {
     FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
@@ -77,7 +90,8 @@ final class ToolServer: @unchecked Sendable {
   /// Where the server listens, once started; read by `LocalServer` on its queue.
   var port: UInt16? { lock.withLock { _port } }
 
-  /// Starts the server and waits until it answers, with Pi when it can; throws if it can't.
+  /// Starts the server and waits until it answers, with Pi and keeping the data when it can;
+  /// throws if it can't start at all.
   func start() async throws {
     if port != nil { return }
     guard let executable = Self.executable else { throw ToolServerError.noBinary }
@@ -89,14 +103,19 @@ final class ToolServer: @unchecked Sendable {
       try Data().write(to: preset)
     }
 
-    if let pi = await Self.piFolder() {
-      if (try? await launch(executable, preset: preset, pi: pi)) != nil { return }
-      Self.logger.info("the server can't run Pi; starting its tools alone")
+    // the most the server can do first: Pi, then the data, then the tools alone
+    let pi = await Self.piFolder()
+    let storage = ["--ui-storage-dir", Self.storageFolder.path]
+    let attempts: [(String?, [String])] =
+      (pi.map { [($0, storage), ($0, [])] } ?? []) + [(nil, storage)]
+    for (pi, extra) in attempts {
+      if (try? await launch(executable, preset: preset, pi: pi, extra: extra)) != nil { return }
     }
-    try await launch(executable, preset: preset, pi: nil)
+    Self.logger.info("the server can't run Pi or keep the sessions; starting its tools alone")
+    try await launch(executable, preset: preset, pi: nil, extra: [])
   }
 
-  private func launch(_ executable: URL, preset: URL, pi: String?) async throws {
+  private func launch(_ executable: URL, preset: URL, pi: String?, extra: [String]) async throws {
     let port = try Self.freePort()
     let folder = preset.deletingLastPathComponent()
 
@@ -108,7 +127,7 @@ final class ToolServer: @unchecked Sendable {
       arguments += ["pi", "--agent-base-url", "http://127.0.0.1:\(LlamaHost.port)"]
     }
     arguments += ["--host", Self.host, "--port", String(port), "--models-preset", preset.path]
-    process.arguments = arguments
+    process.arguments = arguments + extra
     var environment = ProcessInfo.processInfo.environment
     environment["HF_HUB_CACHE"] = folder.path
     environment["LLAMA_CACHE"] = folder.path
