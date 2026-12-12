@@ -13,6 +13,7 @@ import { serverUrl } from '#lib/chat/utils/server-config.ts';
 const SESSIONS_PATH = '/agent/sessions';
 const RESPONSE_RECORD = 'response';
 const COMMAND_ID_PREFIX = 'llama-chat-';
+const FLAG_ON = '1';
 
 export const PI_STREAM_ENDED_ERROR = 'Pi stopped answering.';
 
@@ -23,6 +24,8 @@ export interface PiSessionOptions {
 	ephemeral?: boolean;
 	/** The llama-server model Pi starts with. */
 	model?: string;
+	/** Follows the run in progress from its first record, e.g. after a reload, and starts nothing. */
+	replay?: boolean;
 }
 
 interface PiResponseRecord {
@@ -44,14 +47,15 @@ let commandCount = 0;
 /** Opens the session's stream, which starts its Pi process when there is none. Abort the signal to close it. */
 export async function openPiSession(
 	sessionId: string,
-	{ cwd, ephemeral, model }: PiSessionOptions,
+	{ cwd, ephemeral, model, replay }: PiSessionOptions,
 	signal: AbortSignal
 ): Promise<PiSession> {
 	const sessionUrl = serverUrl(`${SESSIONS_PATH}/${encodeURIComponent(sessionId)}`);
 	const query = new URLSearchParams({
 		...(cwd ? { cwd } : {}),
 		...(model ? { model } : {}),
-		...(ephemeral ? { ephemeral: '1' } : {})
+		...(ephemeral ? { ephemeral: FLAG_ON } : {}),
+		...(replay ? { replay: FLAG_ON } : {})
 	});
 	const response = await fetch(`${sessionUrl}/events?${query}`, {
 		headers: getJsonHeaders(),
@@ -69,7 +73,14 @@ export async function openPiSession(
 		pending.clear();
 	};
 	const take = (line: string) => {
-		const record = JSON.parse(line) as PiRecord | PiResponseRecord;
+		let record: PiRecord | PiResponseRecord;
+
+		try {
+			record = JSON.parse(line);
+		} catch {
+			// not a record, e.g. a warning Node printed
+			return;
+		}
 
 		if (record.type !== RESPONSE_RECORD) {
 			if (record.type === 'bridge_error') failPending(record.message);
@@ -145,6 +156,24 @@ export async function openPiSession(
 		records,
 		respond: (dialogResponse: PiDialogResponse) => post(dialogResponse)
 	};
+}
+
+/** Whether the server still has the session's last run to follow. */
+export async function hasPiRun(sessionId: string): Promise<boolean> {
+	const probe = new AbortController();
+
+	try {
+		const response = await fetch(
+			serverUrl(`${SESSIONS_PATH}/${encodeURIComponent(sessionId)}/events?replay=${FLAG_ON}`),
+			{ headers: getJsonHeaders(), signal: probe.signal }
+		);
+
+		return response.ok;
+	} catch {
+		return false;
+	} finally {
+		probe.abort();
+	}
 }
 
 async function errorMessage(response: Response): Promise<string> {

@@ -1,14 +1,12 @@
 <script lang="ts">
 	import logo from '@ggml-org/llama-mcp/logo.svg?raw';
+	import SvgLogo from '#lib/chat/components/app/misc/SvgLogo.svelte';
 
 	interface Props {
 		class?: string;
 	}
 
 	let { class: className = '' }: Props = $props();
-
-	// the class goes on the svg itself, as on an icon component
-	let svg = $derived(className ? logo.replace('<svg', `<svg class="${className}"`) : logo);
 </script>
 
-{@html svg}
+<SvgLogo class={className} svg={logo} />
