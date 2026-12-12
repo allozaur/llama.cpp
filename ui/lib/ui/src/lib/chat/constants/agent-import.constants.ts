@@ -10,11 +10,15 @@ export const AGENT_IMPORT_SOURCES: Record<AgentImportSource, AgentImportSourceIn
 	[AgentImportSource.CLAUDE_CODE]: {
 		location: '~/.claude/projects',
 		name: 'Claude Code'
+	},
+	[AgentImportSource.PI]: {
+		location: '~/.pi/agent/sessions',
+		name: 'Pi'
 	}
 };
 
 /** Order of the sources on screen. */
-export const AGENT_IMPORT_SOURCE_ORDER = [AgentImportSource.CLAUDE_CODE];
+export const AGENT_IMPORT_SOURCE_ORDER = [AgentImportSource.CLAUDE_CODE, AgentImportSource.PI];
 
 /** Sessions written to the database in one transaction. */
 export const AGENT_IMPORT_BATCH_SIZE = 20;

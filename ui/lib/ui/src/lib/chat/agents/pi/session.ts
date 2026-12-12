@@ -8,9 +8,12 @@ import type {
 	PiCommand,
 	PiDialogResponse,
 	PiRecord,
-	PiSession
+	PiSession,
+	PiStoredSession,
+	PiTrust
 } from '#lib/chat/agents/pi/protocol.ts';
 import { NEWLINE } from '#lib/chat/constants/index.ts';
+import { AgentImportSource } from '#lib/chat/enums/agent-import.enums.ts';
 import { getJsonHeaders } from '#lib/chat/utils/api-headers.ts';
 import { createAsyncQueue } from '#lib/chat/utils/async-queue.ts';
 import { serverUrl } from '#lib/chat/utils/server-config.ts';
@@ -19,6 +22,9 @@ const SESSIONS_PATH = '/agent/sessions';
 const RESPONSE_RECORD = 'response';
 const COMMAND_ID_PREFIX = 'llama-chat-';
 const FLAG_ON = '1';
+const HTTP_CONFLICT = 409;
+// a Pi session imported into the app keeps Pi's id after this prefix (`agentImportConversationId`)
+const IMPORTED_PREFIX = `${AgentImportSource.PI}-`;
 
 export const PI_STREAM_ENDED_ERROR = 'Pi stopped answering.';
 
@@ -31,6 +37,22 @@ export interface PiSessionOptions {
 	model?: string;
 	/** Follows the run in progress from its first record, e.g. after a reload, and starts nothing. */
 	replay?: boolean;
+	/** The answer to Pi's question whether to trust the folder's project files. */
+	trust?: PiTrust;
+}
+
+/** Pi asks whether to trust the project files in `folder` before it starts there. */
+export class PiTrustError extends Error {
+	constructor(readonly folder: string) {
+		super(`Pi asks whether to trust the project files in ${folder}.`);
+	}
+}
+
+/** The id of the Pi session a conversation runs: its own, or that of the Pi session it was imported from. */
+export function piSessionIdOf(conversationId: string): string {
+	return conversationId.startsWith(IMPORTED_PREFIX)
+		? conversationId.slice(IMPORTED_PREFIX.length)
+		: conversationId;
 }
 
 interface PiResponseRecord {
@@ -52,7 +74,7 @@ let commandCount = 0;
 /** Opens the session's stream, which starts its Pi process when there is none. Abort the signal to close it. */
 export async function openPiSession(
 	sessionId: string,
-	{ cwd, ephemeral, model, replay }: PiSessionOptions,
+	{ cwd, ephemeral, model, replay, trust }: PiSessionOptions,
 	signal: AbortSignal
 ): Promise<PiSession> {
 	const sessionUrl = serverUrl(`${SESSIONS_PATH}/${encodeURIComponent(sessionId)}`);
@@ -60,12 +82,21 @@ export async function openPiSession(
 		...(cwd ? { cwd } : {}),
 		...(model ? { model } : {}),
 		...(ephemeral ? { ephemeral: FLAG_ON } : {}),
-		...(replay ? { replay: FLAG_ON } : {})
+		...(replay ? { replay: FLAG_ON } : {}),
+		...(trust ? { trust } : {})
 	});
 	const response = await fetch(`${sessionUrl}/events?${query}`, {
 		headers: getJsonHeaders(),
 		signal
 	});
+
+	if (response.status === HTTP_CONFLICT) {
+		const { trust: asked } = (await response.json().catch(() => ({}))) as {
+			trust?: { folder?: string };
+		};
+
+		if (asked?.folder) throw new PiTrustError(asked.folder);
+	}
 
 	if (!response.ok || !response.body) throw new Error(await errorMessage(response));
 
@@ -161,6 +192,26 @@ export async function openPiSession(
 		records,
 		respond: (dialogResponse: PiDialogResponse) => post(dialogResponse)
 	};
+}
+
+/** The sessions Pi keeps on the server's machine, newest first: Llama Code's and those run in a terminal. */
+export async function listPiSessions(): Promise<PiStoredSession[]> {
+	const response = await fetch(serverUrl(SESSIONS_PATH), { headers: getJsonHeaders() });
+
+	if (!response.ok) throw new Error(await errorMessage(response));
+
+	return ((await response.json()) as { sessions: PiStoredSession[] }).sessions;
+}
+
+/** A stored session's file, in Pi's format. */
+export async function readPiSession(sessionId: string): Promise<string> {
+	const response = await fetch(serverUrl(`${SESSIONS_PATH}/${encodeURIComponent(sessionId)}`), {
+		headers: getJsonHeaders()
+	});
+
+	if (!response.ok) throw new Error(await errorMessage(response));
+
+	return response.text();
 }
 
 /** Whether the server still has the session's last run to follow. */

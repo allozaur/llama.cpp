@@ -323,6 +323,8 @@ static bool server_setup_features(
         tools.agent = agent->to_json();
         ctx_http.get ("/agent/sessions/:id/events",  ex_wrapper(agent->handle_events));
         ctx_http.post("/agent/sessions/:id/command", ex_wrapper(agent->handle_command));
+        ctx_http.get ("/agent/sessions",             ex_wrapper(agent->handle_list));
+        ctx_http.get ("/agent/sessions/:id",         ex_wrapper(agent->handle_read));
         warn_names.push_back("coding agent: " + params.agent_harness + " (experimental)");
     }
 

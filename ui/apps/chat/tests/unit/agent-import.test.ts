@@ -7,6 +7,7 @@ import {
 } from '@ggml-org/llama-ui/chat/utils/agent-import.ts';
 import { parseClaudeCodeSession } from '@ggml-org/llama-ui/chat/utils/agent-import-claude-code.ts';
 import {
+	agentImportFile,
 	detectAgentImportSource,
 	groupAgentImportFiles,
 	parseAgentImportFile
@@ -228,9 +229,9 @@ describe('agent import helpers', () => {
 
 	it('detects a renamed session file from its content', async () => {
 		const groups = await groupAgentImportFiles([
-			{ file: new File([CLAUDE_CODE_SESSION], 'session.jsonl'), path: 'session.jsonl' },
-			{ file: new File(['{"theme":"dark"}'], 'other.jsonl'), path: 'other.jsonl' },
-			{ file: new File(['{"theme":"dark"}'], 'settings.json'), path: 'settings.json' }
+			agentImportFile(new File([CLAUDE_CODE_SESSION], 'session.jsonl'), 'session.jsonl'),
+			agentImportFile(new File(['{"theme":"dark"}'], 'other.jsonl'), 'other.jsonl'),
+			agentImportFile(new File(['{"theme":"dark"}'], 'settings.json'), 'settings.json')
 		]);
 
 		expect(groups.get(AgentImportSource.CLAUDE_CODE)).toHaveLength(1);
