@@ -1,8 +1,8 @@
 <script lang="ts">
 	import * as Dialog from '@ggml-org/llama-ui/ui/dialog';
 	import { SettingsChat } from '#lib/chat/components/app/settings/index.ts';
-	import { SETTINGS_KEYS } from '#lib/chat/constants/index.ts';
-	import { deviceStore, settingsStore } from '#lib/chat/stores/index.ts';
+	import { ADVANCED_ENABLED } from '#lib/chat/constants/index.ts';
+	import { deviceStore } from '#lib/chat/stores/index.ts';
 
 	interface Props {
 		open?: boolean;
@@ -15,7 +15,7 @@
 	let { initialKey, initialSection, onOpenChange, open = $bindable(false) }: Props = $props();
 
 	// the menu rides the advanced switch, and the dialog widens for it
-	let showMenu = $state(settingsStore.config[SETTINGS_KEYS.SHOW_ADVANCED_SETTINGS] === true);
+	let showMenu = $state(ADVANCED_ENABLED);
 
 	const TITLE = 'Settings';
 
@@ -27,11 +27,12 @@
 
 <Dialog.Root onOpenChange={handleOpenChange} {open}>
 	<!-- the width travels between the two measures rather than jumping, so the menu's space
-		     and the fade have something to happen against -->
+		     and the fade have something to happen against. With the first page alone, the dialog is
+		     as tall as it, up to the window's height -->
 	<Dialog.Content
-		class="md:h-[calc(100vh-4rem)]! md:max-h-254! md:w-[calc(100vw-4rem)]! transition-[max-width] duration-300 ease-out {showMenu
-			? 'md:max-w-236!'
-			: 'md:max-w-176!'}"
+		class="md:w-[calc(100vw-4rem)]! transition-[max-width] duration-300 ease-out {ADVANCED_ENABLED
+			? 'md:h-[calc(100vh-4rem)]! md:max-h-254!'
+			: 'md:max-h-[calc(100vh-4rem)]!'} {showMenu ? 'md:max-w-236!' : 'md:max-w-176!'}"
 		onOpenAutoFocus={(event) => {
 			// a phone keeps its keyboard down; a setting picked in the search takes the focus itself
 			if (deviceStore.isMobile || initialKey) event.preventDefault();

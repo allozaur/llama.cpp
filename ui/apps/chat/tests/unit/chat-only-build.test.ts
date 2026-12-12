@@ -194,3 +194,46 @@ describe('build without llama-server tools', { timeout: 30_000 }, () => {
 		expect(keys).not.toContain(c.SETTINGS_KEYS.SHOW_FULL_PATH_IN_MENTIONS);
 	});
 });
+
+describe('build without the advanced settings', { timeout: 30_000 }, () => {
+	async function loadBasic() {
+		vi.resetModules();
+		vi.stubEnv('VITE_PUBLIC_ADVANCED', 'false');
+
+		return import('@ggml-org/llama-ui/chat/constants/index.ts');
+	}
+
+	it('searches only the first page, with no models manager, tabs or advanced switch', async () => {
+		const c = await loadBasic();
+		const keys = c
+			.settingsSearchSections({
+				apiKeyRequired: false,
+				mcpServersShown: false,
+				serverOffersTools: true
+			})
+			.flatMap((section) => (section.fields ?? []).map((field) => field.key));
+
+		expect(c.ADVANCED_ENABLED).toBe(false);
+		expect(keys).toContain(c.SETTINGS_KEYS.SYSTEM_MESSAGE);
+		expect(keys).not.toContain(c.SETTINGS_KEYS.SHOW_MODELS_MANAGER);
+		expect(keys).not.toContain(c.SETTINGS_KEYS.SESSION_TABS);
+		expect(keys).not.toContain(c.SETTINGS_KEYS.AGENTIC_MAX_TURNS);
+	});
+
+	it('lists every setting it does not show, to run at its default', async () => {
+		const c = await loadBasic();
+		const shown = new Set(
+			c
+				.settingsSearchSections({
+					apiKeyRequired: true,
+					mcpServersShown: true,
+					serverOffersTools: true
+				})
+				.flatMap((section) => (section.fields ?? []).map((field) => field.key))
+		);
+
+		expect(c.BASIC_HIDDEN_SETTING_KEYS).toContain(c.SETTINGS_KEYS.AGENTIC_MAX_TURNS);
+		expect(c.BASIC_HIDDEN_SETTING_KEYS).toContain(c.SETTINGS_KEYS.SESSION_TABS);
+		expect(c.BASIC_HIDDEN_SETTING_KEYS.filter((key) => shown.has(key))).toEqual([]);
+	});
+});

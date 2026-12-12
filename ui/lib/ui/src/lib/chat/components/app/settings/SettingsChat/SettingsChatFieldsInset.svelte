@@ -158,7 +158,7 @@
 							{#if field.type === SettingsFieldType.TEXTAREA}
 								<Textarea
 									aria-label={field.label}
-									class="min-h-32 resize-none rounded-none border-0! bg-transparent! px-4 py-3 text-body shadow-none! focus-visible:ring-0 dark:bg-transparent!"
+									class="max-h-[calc(8lh+1.5rem)] min-h-32 resize-none overflow-y-auto rounded-none border-0! bg-transparent! px-4 py-3 text-body shadow-none! focus-visible:ring-0 dark:bg-transparent!"
 									name={field.key}
 									onblur={handleTextChange}
 									onchange={handleTextChange}

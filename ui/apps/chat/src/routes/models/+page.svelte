@@ -1,5 +1,8 @@
 <script lang="ts">
 	import { ModelsPage } from '@ggml-org/llama-ui/chat/components/app/index.ts';
+	import { ADVANCED_ENABLED } from '@ggml-org/llama-ui/chat/constants/app.constants.ts';
 </script>
 
-<ModelsPage />
+{#if ADVANCED_ENABLED}
+	<ModelsPage />
+{/if}
