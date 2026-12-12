@@ -326,19 +326,27 @@ static std::filesystem::path agent_move_session(const std::filesystem::path & fi
     return target;
 }
 
-// a user message's text: Pi keeps a string, or parts of which the text ones count
+// a user message's text: Pi keeps a string, or parts of which the text ones count; without the
+// history the web UI puts before a prompt when it starts Pi again
 static std::string agent_message_text(const json & message) {
+    static const std::string history_open  = "<conversation_so_far>";
+    static const std::string history_close = "</conversation_so_far>";
+
     const json content = message.contains("content") ? message.at("content") : json();
-    if (content.is_string()) {
-        return content.get<std::string>();
-    }
     std::string text;
-    if (content.is_array()) {
+    if (content.is_string()) {
+        text = content.get<std::string>();
+    } else if (content.is_array()) {
         for (const auto & part : content) {
             if (part.is_object() && json_value(part, "type", std::string()) == "text") {
                 text += (text.empty() ? "" : "\n") + json_value(part, "text", std::string());
             }
         }
+    }
+    if (text.rfind(history_open, 0) == 0) {
+        const size_t end = text.find(history_close);
+        const size_t start = end == std::string::npos ? end : text.find_first_not_of(" \t\r\n", end + history_close.size());
+        text = start == std::string::npos ? std::string() : text.substr(start);
     }
     return text;
 }
