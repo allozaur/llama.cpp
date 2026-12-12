@@ -25,6 +25,9 @@ export const DISABLED_TOOL_KEYS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.disabled
 // set, per agent, once the tools it leaves off by default were switched off here too
 export const HARNESS_TOOL_DEFAULTS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.harnessToolDefaultsApplied`;
 
+// set, per conversation, while the coding agent runs it: a reload follows the run where it is
+export const HARNESS_RUN_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.harnessRun`;
+
 /** Default disabled tool categories, seeded into newly created conversations */
 export const DISABLED_TOOL_CATEGORIES_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.disabledToolCategories`;
 
