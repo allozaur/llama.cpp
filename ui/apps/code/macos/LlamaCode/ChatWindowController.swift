@@ -2,11 +2,8 @@ import AppKit
 import WebKit
 import os.log
 
-/// The WebUI in the app's window, served by Llama (see `LlamaHost`).
-///
-/// It always loads the WebUI from loopback: the server answers there even when
-/// Llama also exposes it on the network, and a fixed origin keeps the chat
-/// history (IndexedDB, keyed by origin) from splitting when that is toggled.
+/// The web app in the app's window, served by the app itself (see `LocalServer`),
+/// whose fixed origin keeps the chat history (IndexedDB, keyed by origin).
 ///
 /// A WebUI that supports it gets the window's title bar, as in a Chrome
 /// install (see `ChatTitlebar`); one that doesn't gets a standard title bar.
@@ -31,8 +28,8 @@ final class ChatWindowController: NSObject, NSWindowDelegate {
   /// Sign-in popups the page has open (see `ChatPopupWindow`).
   private var popups: [ChatPopupWindow] = []
 
-  /// The host every in-window WebUI URL is rewritten to.
-  private static let host = "localhost"
+  /// The host every in-window URL of the page is rewritten to.
+  private static let host = LocalServer.host
 
   /// The name the window's frame is saved under, across openings and launches.
   private static let frameName = "ChatWindow"
@@ -183,7 +180,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate {
   /// as opposed to a link out of it, which belongs in the browser.
   private func isWebUI(_ url: URL) -> Bool {
     guard url.scheme == "http", let host = url.host?.lowercased() else { return false }
-    return ["localhost", "127.0.0.1", "::1"].contains(host) && url.port == LlamaHost.port
+    return [Self.host, "localhost"].contains(host) && url.port == LocalServer.pageURL.port
   }
 
   private static func openExternally(_ url: URL) {
@@ -378,7 +375,7 @@ extension ChatWindowController: WKUIDelegate {
     initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
     decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void
   ) {
-    let isOwnOrigin = origin.host == Self.host && origin.port == LlamaHost.port
+    let isOwnOrigin = origin.host == Self.host && origin.port == LocalServer.pageURL.port
     decisionHandler(isOwnOrigin && type == .microphone ? .grant : .prompt)
   }
 
