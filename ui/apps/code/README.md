@@ -32,11 +32,17 @@ llama-server of its own that loads no model.
 - It starts its own `llama serve --agent` (Llama's `llama` binary) on a free loopback port, with an empty model
   cache, for the built-in tools and the MCP proxy that Llama's server leaves off, and stops it on quit
   (`ToolServer.swift`). A model is never loaded twice, and the two apps never compete for a port.
+- That server also keeps Llama Code's data, so every page that opens Llama Code (the app's window, a browser on the
+  same Mac) shows the same sessions, settings and MCP servers: the sessions and sidebar groups in `~/.llama/code`
+  (`--ui-storage-dir`, apart from Llama Chat's `~/.llama/sessions`), the settings in `~/.config/llama/ui.json` and
+  the MCP servers in `~/.config/llama/mcp.json`. A server too old for `--ui-storage-dir` runs the tools alone, and
+  each page keeps its own sessions. The `serverExecutable` default (`defaults write app.llama.LlamaCode
+  serverExecutable <path>`) runs a newer `llama` or `llama-server` than Llama's.
 - It serves the web app it bundles on `127.0.0.1:9932` (`9933` for a Debug build), and passes every request that
   isn't one of its files on, streaming replies as they come (`LocalServer.swift`): `/tools`, `/cors-proxy` and
-  `/mcp/servers` to its tools server, everything else to Llama's server. The page and
-  the API share that origin, as with llama-server's own web UI, and the fixed port keeps the conversations, which
-  are stored under the origin, across launches.
+  `/mcp/servers` and `/storage` to its tools server, everything else to Llama's server. The page and the API share
+  that origin, as with llama-server's own web UI, and the fixed port keeps the page's copy of the data, which is
+  stored under the origin, across launches.
 - The window is the one Llama's own chat window uses: the page gets the title bar (the window buttons sit in its
   sidebar), the microphone records natively, sign-in popups open in the app, and links out open in the browser.
 
