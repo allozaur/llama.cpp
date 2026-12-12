@@ -98,22 +98,16 @@ describe('parsePiSession', () => {
 		expect(session.turns.some(({ content }) => content === 'old answer')).toBe(false);
 	});
 
-	it('imports as an agent session in its folder, which Pi goes on with under its own id', () => {
+	it('imports as an agent session in its folder', () => {
 		const [conversation] = parseAgentImportFile(text);
 		const convId = agentImportConversationId(AgentImportSource.PI, SESSION_ID);
 
 		expect(conversation.conv).toMatchObject({
 			agent: true,
 			cwd: CWD,
-			harness: 'pi',
-			harnessSessionId: SESSION_ID,
 			id: convId,
 			title: 'Files'
 		});
 		expect(buildAgentImportConversation(parsePiSession(text)!)?.messages).toHaveLength(5);
-		// made again under a chat's own id, as when Pi's file changed
-		expect(
-			buildAgentImportConversation(parsePiSession(text)!, 'chat-1')?.messages[1]
-		).toMatchObject({ convId: 'chat-1', id: 'chat-1-0' });
 	});
 });

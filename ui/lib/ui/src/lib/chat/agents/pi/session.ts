@@ -9,7 +9,6 @@ import type {
 	PiDialogResponse,
 	PiRecord,
 	PiSession,
-	PiStoredSession,
 	PiTrust
 } from '#lib/chat/agents/pi/protocol.ts';
 import { NEWLINE } from '#lib/chat/constants/index.ts';
@@ -182,36 +181,6 @@ export async function openPiSession(
 		records,
 		respond: (dialogResponse: PiDialogResponse) => post(dialogResponse)
 	};
-}
-
-/** The sessions Pi keeps on the server's machine, newest first: Llama Code's and those run in a terminal. */
-export async function listPiSessions(): Promise<PiStoredSession[]> {
-	const response = await fetch(serverUrl(SESSIONS_PATH), { headers: getJsonHeaders() });
-
-	if (!response.ok) throw new Error(await errorMessage(response));
-
-	return ((await response.json()) as { sessions: PiStoredSession[] }).sessions;
-}
-
-/** A stored session's file, in Pi's format. */
-export async function readPiSession(sessionId: string): Promise<string> {
-	const response = await fetch(serverUrl(`${SESSIONS_PATH}/${encodeURIComponent(sessionId)}`), {
-		headers: getJsonHeaders()
-	});
-
-	if (!response.ok) throw new Error(await errorMessage(response));
-
-	return response.text();
-}
-
-/** Stops a session and deletes its file. */
-export async function deletePiSession(sessionId: string): Promise<void> {
-	const response = await fetch(serverUrl(`${SESSIONS_PATH}/${encodeURIComponent(sessionId)}`), {
-		headers: getJsonHeaders(),
-		method: 'DELETE'
-	});
-
-	if (!response.ok) throw new Error(await errorMessage(response));
 }
 
 /** Whether the server still has the session's last run to follow. */
