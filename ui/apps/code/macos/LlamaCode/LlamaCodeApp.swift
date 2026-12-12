@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private var isOpening = false
 
   func applicationDidFinishLaunching(_ notification: Notification) {
+    DockIcon.start()
     openChat()
   }
 
