@@ -15,6 +15,7 @@
 	} from './markdown-utils';
 	import MarkdownSurface from './MarkdownSurface.svelte';
 	import { SAFE_HTML_CONFIG } from './safe-html-config';
+	import { fadeInStreamedText } from '@ggml-org/llama-ui/code';
 	import {
 		ActionIconCopyToClipboard,
 		CodeBlockActions,
@@ -24,7 +25,9 @@
 	import {
 		CODE_BLOCK_CLASS,
 		IMAGE_NOT_ERROR_BOUND_SELECTOR,
+		MARKDOWN_BLOCK_CLASS,
 		MARKDOWN_DATA_ATTRS,
+		MARKDOWN_STREAM_FADE_SKIP_SELECTOR,
 		MERMAID_BLOCK_CLASS,
 		MERMAID_LANGUAGE,
 		SETTINGS_KEYS,
@@ -63,6 +66,8 @@
 		disableMath?: boolean;
 		/** Render raw HTML found in the markdown (sanitized) instead of escaping it. */
 		allowHtml?: boolean;
+		/** The content is still being generated: the words that arrive fade in. */
+		streaming?: boolean;
 	}
 
 	interface MarkdownBlock {
@@ -76,7 +81,8 @@
 		attachments,
 		class: className = '',
 		content,
-		disableMath = false
+		disableMath = false,
+		streaming = false
 	}: Props = $props();
 
 	let containerRef = $state<HTMLDivElement>();
@@ -651,6 +657,15 @@
 		streamingScroll.attach(streamingCodeScrollContainer);
 
 		return () => streamingScroll.detach();
+	});
+
+	$effect(() => {
+		if (!streaming || !containerRef) return;
+
+		return fadeInStreamedText(containerRef, {
+			keepTextSelector: `.${MARKDOWN_BLOCK_CLASS}`,
+			skipSelector: MARKDOWN_STREAM_FADE_SKIP_SELECTOR
+		});
 	});
 
 	onDestroy(() => {
