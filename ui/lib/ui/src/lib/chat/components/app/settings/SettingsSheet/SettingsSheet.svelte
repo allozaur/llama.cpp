@@ -26,6 +26,7 @@
 		SettingsChatVoiceTab
 	} from '#lib/chat/components/app/settings/index.ts';
 	import {
+		ADVANCED_ENABLED,
 		AGENT_ENABLED,
 		NUMERIC_FIELDS,
 		POSITIVE_INTEGER_FIELDS,
@@ -120,7 +121,7 @@
 
 	// every other setting, in sections by topic; a setting for another kind of device is left out
 	const advancedSections = $derived(
-		settingsAdvancedSections(agentMode.fromServer)
+		(ADVANCED_ENABLED ? settingsAdvancedSections(agentMode.fromServer) : [])
 			.map((entry) => ({
 				...entry,
 				groups: entry.groups.map(form.shownOnThisDevice).filter((group) => group.fields.length > 0)
@@ -455,24 +456,28 @@
 	{/if}
 
 	<!-- the models manager is an app surface of its own, on the first page as in the dialog -->
-	<SettingsChatFieldsInset
-		fields={SETTINGS_MODELS_MANAGER_FIELDS}
-		localConfig={config}
-		onConfigChange={commit}
-		title={SETTINGS_SHEET_TEXT.MODELS}
-	/>
+	{#if ADVANCED_ENABLED}
+		<SettingsChatFieldsInset
+			fields={SETTINGS_MODELS_MANAGER_FIELDS}
+			localConfig={config}
+			onConfigChange={commit}
+			title={SETTINGS_SHEET_TEXT.MODELS}
+		/>
+	{/if}
 
 	{@render sectionRows(dataSections)}
 
-	<InsetList caption={SETTINGS_SHEET_TEXT.SAVED_NOTE}>
-		<InsetListRow
-			chevron
-			icon={SlidersHorizontal}
-			onclick={() => openPage({ id: SettingsSheetPage.ADVANCED })}
-		>
-			<span class="flex-1">{SETTINGS_SHEET_TEXT.ADVANCED}</span>
-		</InsetListRow>
-	</InsetList>
+	{#if ADVANCED_ENABLED}
+		<InsetList caption={SETTINGS_SHEET_TEXT.SAVED_NOTE}>
+			<InsetListRow
+				chevron
+				icon={SlidersHorizontal}
+				onclick={() => openPage({ id: SettingsSheetPage.ADVANCED })}
+			>
+				<span class="flex-1">{SETTINGS_SHEET_TEXT.ADVANCED}</span>
+			</InsetListRow>
+		</InsetList>
+	{/if}
 {/snippet}
 
 {#snippet sectionRow(entry: SettingsSection, label: string = entry.title)}

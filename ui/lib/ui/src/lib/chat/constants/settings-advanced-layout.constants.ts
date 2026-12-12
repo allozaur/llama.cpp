@@ -3,9 +3,8 @@
  * themselves are the registry's (settings.constants.ts); this only says where each one goes.
  * The settings of the first level (the essential ones) are left out here.
  */
-import { AGENT_ENABLED, SERVER_TOOLS_ENABLED } from './app.constants';
+import { ADVANCED_ENABLED, AGENT_ENABLED, SERVER_TOOLS_ENABLED } from './app.constants';
 import {
-	SETTINGS_ADVANCED_SWITCH_FIELDS,
 	SETTINGS_CHAT_SECTIONS,
 	SETTINGS_ESSENTIAL_FIELDS,
 	SETTINGS_FEATURE_FIELDS,
@@ -307,7 +306,6 @@ export function settingsAdvancedSections(serverOffersTools: boolean): SettingsAd
 
 /** General's groups in the settings search, in the order General lists their settings. */
 export const SETTINGS_GENERAL_GROUP_TITLES = {
-	ADVANCED: 'Advanced',
 	DISPLAY: SETTINGS_SECTION_TITLES.DISPLAY,
 	FEATURES: 'Features',
 	SYSTEM_MESSAGE: SYSTEM_MESSAGE_PLACEHOLDER
@@ -336,7 +334,7 @@ export interface SettingsSearchScope {
  * sections. A setting for another kind of device is still here: the search leaves it out.
  */
 export function settingsSearchSections(scope: SettingsSearchScope): SettingsAdvancedSection[] {
-	const { ADVANCED, DISPLAY, FEATURES, SYSTEM_MESSAGE } = SETTINGS_GENERAL_GROUP_TITLES;
+	const { DISPLAY, FEATURES, SYSTEM_MESSAGE } = SETTINGS_GENERAL_GROUP_TITLES;
 	const isText = (field: SettingsFieldConfig) => field.type === SettingsFieldType.TEXTAREA;
 	const display = SETTINGS_ESSENTIAL_FIELDS.filter((field) => !isText(field));
 	const generalGroups: SettingsFieldGroup[] = [
@@ -347,12 +345,11 @@ export function settingsSearchSections(scope: SettingsSearchScope): SettingsAdva
 		{
 			fields: [
 				...(AGENT_ENABLED ? SETTINGS_FEATURE_FIELDS : []),
-				...SETTINGS_MODELS_MANAGER_FIELDS
+				...(ADVANCED_ENABLED ? SETTINGS_MODELS_MANAGER_FIELDS : [])
 			],
 			title: FEATURES
 		},
-		{ fields: SETTINGS_ESSENTIAL_FIELDS.filter(isText), title: SYSTEM_MESSAGE },
-		{ fields: SETTINGS_ADVANCED_SWITCH_FIELDS, title: ADVANCED }
+		{ fields: SETTINGS_ESSENTIAL_FIELDS.filter(isText), title: SYSTEM_MESSAGE }
 	].filter((group) => group.fields.length > 0);
 	const general = SETTINGS_CHAT_SECTIONS.find(
 		(section) => section.slug === SETTINGS_SECTION_SLUGS.GENERAL
@@ -385,6 +382,21 @@ export function settingsSearchSections(scope: SettingsSearchScope): SettingsAdva
 				]
 			: []),
 		...ownPages,
-		...settingsAdvancedSections(scope.serverOffersTools)
+		...(ADVANCED_ENABLED ? settingsAdvancedSections(scope.serverOffersTools) : [])
 	];
 }
+
+/**
+ * The settings a build without the advanced ones has no place for: every advanced section's, and
+ * the switches for what the build leaves out. They run at their defaults there, whatever was saved
+ * under the same origin before, since nothing would show they are changed.
+ */
+export const BASIC_HIDDEN_SETTING_KEYS: readonly string[] = [
+	...new Set([
+		...settingsAdvancedSections(true).flatMap((section) =>
+			section.groups.flatMap((group) => group.fields.map((field) => field.key))
+		),
+		SETTINGS_KEYS.SHOW_MODELS_MANAGER,
+		SETTINGS_KEYS.SESSION_TABS
+	])
+];

@@ -14,11 +14,11 @@
 	import SettingsGroup from '#lib/chat/components/app/settings/SettingsGroup.svelte';
 	import type { SettingsFieldGroup } from '#lib/chat/constants/index.ts';
 	import {
+		ADVANCED_ENABLED,
 		AGENT_ENABLED,
 		ICON_CLASS_SM,
 		NUMERIC_FIELDS,
 		POSITIVE_INTEGER_FIELDS,
-		SETTINGS_ADVANCED_SWITCH_FIELDS,
 		SETTINGS_API_KEY_FIELDS,
 		SETTINGS_CHAT_SECTIONS,
 		SETTINGS_ESSENTIAL_FIELDS,
@@ -90,39 +90,25 @@
 	// keeps a Revert for the window while its value can be put back
 	let localConfig = $derived(settingsStore.config);
 
-	// a section asked for by a search or a link lists the advanced sections for this visit only,
-	// leaving the saved switch as the user set it
-	let advancedRevealed = $state(false);
-
-	// the advanced sections list in the menu while the switch in General is on
-	const showAdvanced = $derived(
-		advancedRevealed || localConfig[SETTINGS_KEYS.SHOW_ADVANCED_SETTINGS] === true
-	);
-
-	// the switch, once used, decides again: a visit's reveal gives way to it
-	$effect(() => {
-		void localConfig[SETTINGS_KEYS.SHOW_ADVANCED_SETTINGS];
-
-		untrack(() => (advancedRevealed = false));
-	});
-
 	// the MCP servers have a dialog of their own, reached from the sidebar
 	const form = useSettingsForm(() => false);
 
 	// every other setting, in sections by topic with a menu beside them; the agent's only on a
 	// server that runs agents
 	const advancedSections = $derived(
-		settingsAdvancedSections(agentMode.fromServer).map((section) => ({
-			...section,
-			groups: section.groups.map(form.shownOnThisDevice).filter(hasFields)
-		}))
+		ADVANCED_ENABLED
+			? settingsAdvancedSections(agentMode.fromServer).map((section) => ({
+					...section,
+					groups: section.groups.map(form.shownOnThisDevice).filter(hasFields)
+				}))
+			: []
 	);
 
 	// one menu for a plain chat and an agent alike: the basics, then the advanced topics below
 	// them while the switch in General is on
 	const menuSections = $derived<SettingsSection[]>([
 		...registrySections(SETTINGS_SECTION_SLUGS.GENERAL),
-		...(showAdvanced ? advancedSections : [])
+		...advancedSections
 	]);
 
 	// a menu of one section is no menu: General alone needs no tabs beside it
@@ -136,18 +122,6 @@
 
 	let activeSlug = $derived<string | undefined>(initialSection);
 
-	// asked for an advanced section, the switch that lists it turns on, so the section opens
-	$effect(() => {
-		const slug = initialSection;
-
-		untrack(() => {
-			if (!slug) return;
-
-			if (menuSections.some((section) => section.slug === slug)) return;
-
-			if (advancedSections.some((section) => section.slug === slug)) revealAdvanced();
-		});
-	});
 	// the opening setting comes into view once its section is drawn
 	$effect(() => {
 		const key = initialKey;
@@ -162,11 +136,6 @@
 
 	// a search shows the settings it finds in place of a section, ready to change there
 
-	/** Lists the advanced sections in the menu for this visit, so a section asked for can open. */
-	function revealAdvanced() {
-		advancedRevealed = true;
-	}
-
 	/** Opens a section found by the search, and brings a setting of it into view. */
 	function openFound(slug: string, key?: string) {
 		form.searchQuery = '';
@@ -174,9 +143,6 @@
 		// Data is a subsection of General now, so its slug opens General
 		const target =
 			slug === SETTINGS_SECTION_SLUGS.IMPORT_EXPORT ? SETTINGS_SECTION_SLUGS.GENERAL : slug;
-
-		// an advanced section opens by listing it in the menu
-		if (!menuSections.some((section) => section.slug === target)) revealAdvanced();
 
 		activeSlug = target;
 		void tick().then(() => (key ? revealSetting(key) : scrollToTop()));
@@ -235,9 +201,10 @@
 	// opens an app surface of its own, and the switch that lists the advanced sections is on
 	// offer wherever there are any
 	let featureFields = $derived(
-		[...(AGENT_ENABLED ? SETTINGS_FEATURE_FIELDS : []), ...SETTINGS_MODELS_MANAGER_FIELDS].filter(
-			(field) => isSettingShownOn(field, deviceStore.isMobile, agentMode.fromServer)
-		)
+		[
+			...(AGENT_ENABLED ? SETTINGS_FEATURE_FIELDS : []),
+			...(ADVANCED_ENABLED ? SETTINGS_MODELS_MANAGER_FIELDS : [])
+		].filter((field) => isSettingShownOn(field, deviceStore.isMobile, agentMode.fromServer))
 	);
 
 	let fetchInitiated = false;
@@ -417,7 +384,7 @@
 	{/if}
 
 	{#if others.length > 0}
-		{#if slug === SETTINGS_SECTION_SLUGS.VOICE}
+		{#if ADVANCED_ENABLED && slug === SETTINGS_SECTION_SLUGS.VOICE}
 			<SettingsChatVoiceTab fields={others} {localConfig} onConfigChange={handleConfigChange} />
 		{:else}
 			<SettingsChatFields fields={others} {localConfig} onConfigChange={handleConfigChange} />
@@ -460,10 +427,7 @@
 
 				<!-- the switch that brings the rest of the settings goes last, at the very bottom, under
 				     a line so it does not read as part of the list -->
-				<div class="border-t border-divider pt-6">
-					{@render essentials(SETTINGS_ADVANCED_SWITCH_FIELDS)}
-				</div>
-			{:else}
+			{:else if ADVANCED_ENABLED}
 				{@render groups(activeGroups, activeSection)}
 
 				{#if activeSection.slug === SETTINGS_SECTION_SLUGS.DEVELOPER}

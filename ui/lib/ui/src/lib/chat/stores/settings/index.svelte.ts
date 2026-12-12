@@ -13,7 +13,9 @@
  */
 
 import {
+	ADVANCED_ENABLED,
 	API_STORAGE_SETTINGS,
+	BASIC_HIDDEN_SETTING_KEYS,
 	SETTING_CONFIG_DEFAULT,
 	SETTINGS_FILE_DEBOUNCE_MS,
 	SETTINGS_KEYS
@@ -43,9 +45,16 @@ interface SettingsFile {
 	writable: boolean;
 }
 
-/** The settings ui.json holds: the API key is a secret, and the MCP servers have mcp.json */
+/**
+ * The settings this build reads from ui.json and writes to it. The API key is a secret, and the MCP
+ * servers have mcp.json. A build without the advanced settings runs the ones it hides at their
+ * defaults, and leaves them in the file as another build saved them.
+ */
 const FILE_KEYS = Object.keys(SETTING_CONFIG_DEFAULT).filter(
-	(key) => key !== SETTINGS_KEYS.API_KEY && key !== SETTINGS_KEYS.MCP_SERVERS
+	(key) =>
+		key !== SETTINGS_KEYS.API_KEY &&
+		key !== SETTINGS_KEYS.MCP_SERVERS &&
+		(ADVANCED_ENABLED || !BASIC_HIDDEN_SETTING_KEYS.includes(key))
 );
 
 class SettingsStore {
@@ -104,7 +113,10 @@ class SettingsStore {
 	 * offer its agent features there are none, and Settings does not list the setting.
 	 */
 	get sessionTabs(): boolean {
-		return agentMode.presented && this.config[SETTINGS_KEYS.SESSION_TABS] !== false;
+		// the tabs come with the advanced build
+		return (
+			ADVANCED_ENABLED && agentMode.presented && this.config[SETTINGS_KEYS.SESSION_TABS] !== false
+		);
 	}
 
 	canSyncParameter(key: string): boolean {
@@ -564,6 +576,15 @@ class SettingsStore {
 
 		// Load user overrides
 		this.userOverrides = new Set(savedOverrides);
+
+		// a build without the advanced settings runs the ones it doesn't show at their defaults
+		// (or the server's, for a sampling parameter), whatever was saved here before
+		if (!ADVANCED_ENABLED) {
+			for (const key of BASIC_HIDDEN_SETTING_KEYS) {
+				this.config[key] = SETTING_CONFIG_DEFAULT[key];
+				this.userOverrides.delete(key);
+			}
+		}
 	}
 
 	/**

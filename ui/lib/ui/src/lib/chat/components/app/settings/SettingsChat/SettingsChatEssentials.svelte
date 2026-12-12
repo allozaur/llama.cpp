@@ -106,7 +106,7 @@
 				</div>
 
 				<Textarea
-					class="min-h-18 w-full"
+					class="max-h-[calc(8lh+1rem)] min-h-18 w-full overflow-y-auto"
 					id={field.key}
 					name={field.key}
 					onblur={handleTextChange}

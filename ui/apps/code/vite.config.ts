@@ -21,6 +21,7 @@ export default defineConfig(({ mode }) => {
 	return mergeConfig(chatAppConfig({ appDir: __dirname, env, esbuild: build, transformWithOxc }), {
 		define: {
 			'import.meta.env.VITE_PUBLIC_APP_NAME': JSON.stringify('Llama Code'),
+			'import.meta.env.VITE_PUBLIC_ADVANCED': JSON.stringify('true'),
 			'import.meta.env.VITE_PUBLIC_SERVER_TOOLS': JSON.stringify('true')
 		},
 

@@ -6,6 +6,7 @@
  * controls and the chat tab bar reacts to).
  */
 import {
+	ADVANCED_ENABLED,
 	ONBOARDING_COMPLETED_LOCALSTORAGE_KEY,
 	ROUTES,
 	SETTINGS_KEYS,
@@ -186,7 +187,7 @@ class UiStore {
 	 * already picks and loads models. The page itself stays reachable by its URL.
 	 */
 	get isModelsManagerShown(): boolean {
-		return Boolean(settingsStore.getConfig(SETTINGS_KEYS.SHOW_MODELS_MANAGER));
+		return ADVANCED_ENABLED && Boolean(settingsStore.getConfig(SETTINGS_KEYS.SHOW_MODELS_MANAGER));
 	}
 
 	/** Whether the models manager route is the current page. */

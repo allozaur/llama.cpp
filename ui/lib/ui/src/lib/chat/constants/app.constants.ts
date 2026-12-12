@@ -17,6 +17,13 @@ export const AGENT_ENABLED = import.meta.env?.VITE_PUBLIC_AGENTIC !== 'false';
 export const SERVER_TOOLS_ENABLED = import.meta.env?.VITE_PUBLIC_SERVER_TOOLS === 'true';
 
 /**
+ * Whether this build has the advanced settings, the models manager and the conversation tabs:
+ * Llama Code's does (`VITE_PUBLIC_ADVANCED=true`). Llama Chat's has the first settings page
+ * alone, and every setting it doesn't show runs at its default (see `BASIC_HIDDEN_SETTING_KEYS`).
+ */
+export const ADVANCED_ENABLED = import.meta.env?.VITE_PUBLIC_ADVANCED === 'true';
+
+/**
  * Whether this build can share conversations to Hugging Face: a build has the
  * sharing and its sign-in unless made with VITE_PUBLIC_HUGGING_FACE=false
  * (see vite.config.ts).
