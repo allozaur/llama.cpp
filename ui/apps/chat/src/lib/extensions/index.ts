@@ -24,6 +24,7 @@ export type {
 	OnboardingStepProps
 } from '#lib/extensions/points/onboarding.ts';
 export type { SettingsAction } from './points/settings';
+export type { SkillEntry, SkillSource } from './points/skills';
 export type {
 	FlowHook,
 	FlowInfo,
