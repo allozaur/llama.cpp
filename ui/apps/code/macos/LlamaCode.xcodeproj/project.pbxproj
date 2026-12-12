@@ -55,6 +55,7 @@
 				4C4C0D0E0F00000000000007 /* Sources */,
 				4C4C0D0E0F00000000000008 /* Frameworks */,
 				4C4C0D0E0F00000000000009 /* Resources */,
+				4C4C0D0E0F00000000000010 /* Bundle the web app */,
 			);
 			buildRules = (
 			);
@@ -111,6 +112,28 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		4C4C0D0E0F00000000000010 /* Bundle the web app */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Bundle the web app";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# the web app (ui/apps/code), built by npm run build into ../dist, served by LocalServer\nWEB_DIST=\"${SRCROOT}/../dist\"\nif [ ! -f \"${WEB_DIST}/index.html\" ]; then\n  echo \"error: Llama Code's web app isn't built: run npm ci && npm run build in ui/apps/code\"\n  exit 1\nfi\nWEB_DEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/web\"\nmkdir -p \"${WEB_DEST}\"\nrsync -a --delete --exclude '*.map' \"${WEB_DIST}/\" \"${WEB_DEST}/\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		4C4C0D0E0F00000000000007 /* Sources */ = {
@@ -251,6 +274,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_KEY_CFBundleDisplayName = "Llama Code";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Llama Code uses the microphone when you talk to a model.";
@@ -276,6 +300,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_KEY_CFBundleDisplayName = "Llama Code";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Llama Code uses the microphone when you talk to a model.";

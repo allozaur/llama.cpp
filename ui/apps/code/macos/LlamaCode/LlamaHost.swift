@@ -4,16 +4,17 @@ import AppKit
 @MainActor
 enum LlamaHost {
   #if DEBUG
-    static let bundleIdentifier = "app.llama.Llama.dev"
+    nonisolated static let bundleIdentifier = "app.llama.Llama.dev"
   #else
-    static let bundleIdentifier = "app.llama.Llama"
+    nonisolated static let bundleIdentifier = "app.llama.Llama"
   #endif
 
   static let downloadURL = URL(string: "https://github.com/ggml-org/Llama-macOS/releases")!
 
   /// Llama's port: the one set in its Settings, else its default
-  /// (`UserSettings.serverPort` and `LlamaServer.defaultPort` in Llama).
-  static var port: Int {
+  /// (`UserSettings.serverPort` and `LlamaServer.defaultPort` in Llama). Read on each request
+  /// `LocalServer` relays, so a port changed in Llama applies without a relaunch.
+  nonisolated static var port: Int {
     let value = UserDefaults(suiteName: bundleIdentifier)?.integer(forKey: "serverPort") ?? 0
     return (1024...65535).contains(value) ? value : 9931
   }
@@ -24,7 +25,7 @@ enum LlamaHost {
     !NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier).isEmpty
   }
 
-  /// Starts Llama in the background; false if it isn't installed or won't start.
+  /// Starts Llama without bringing it forward; false if it isn't installed or won't start.
   static func launch() async -> Bool {
     guard let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier)
     else { return false }

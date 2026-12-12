@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// Llama Code: Llama's chat in a window of its own, served by the Llama app's
-/// server rather than one of its own (see `LlamaHost`).
+/// Llama Code: its web app (ui/apps/code) in a window of its own, served from the app
+/// (see `LocalServer`) and chatting through the Llama app's server (see `LlamaHost`).
 @main
 struct LlamaCodeApp: App {
   @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
@@ -44,11 +44,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         showLlamaMissing()
         return
       }
-      if await LlamaHost.waitForServer() {
-        ChatWindowController.shared.open(LlamaHost.url)
-      } else {
-        showServerUnavailable()
+      guard await LlamaHost.waitForServer() else { return showServerUnavailable() }
+      do {
+        try await LocalServer.shared.start()
+      } catch {
+        return showLocalServerFailed(error)
       }
+      ChatWindowController.shared.open(LocalServer.pageURL)
     }
   }
 
@@ -61,6 +63,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     if alert.runModal() == .alertFirstButtonReturn {
       NSWorkspace.shared.open(LlamaHost.downloadURL)
     }
+    NSApp.terminate(nil)
+  }
+
+  private func showLocalServerFailed(_ error: Error) {
+    let alert = NSAlert()
+    alert.messageText = "Llama Code couldn't start"
+    alert.informativeText =
+      "It serves its window on port \(LocalServer.port), which another app may be using. \(error.localizedDescription)"
+    alert.addButton(withTitle: "Quit")
+    alert.runModal()
     NSApp.terminate(nil)
   }
 
