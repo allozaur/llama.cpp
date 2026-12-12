@@ -4,7 +4,8 @@ import UniformTypeIdentifiers
 import os.log
 
 /// Serves Llama Code's web app (ui/apps/code, bundled as the `web` folder of the app's resources)
-/// on loopback, and passes every other request on to Llama's server (see `LlamaHost`).
+/// on loopback, and passes every other request on to Llama's server (see `LlamaHost`), or for the
+/// tool routes to Llama Code's own (see `ToolServer`).
 ///
 /// The page and the API share an origin, so the page calls the API as llama-server's own web UI
 /// does: no CORS, and the server's web UI headers. Loopback HTTP is a secure context, which a
@@ -165,11 +166,20 @@ final class LocalServer: @unchecked Sendable {
       completion: .contentProcessed { _ in client.cancel() })
   }
 
-  /// Passes the request on to Llama's server, as its own page: its Host and no Origin, since
-  /// it takes cross-origin requests only from `--cors-origins`. One request per connection, so
-  /// the next one on it comes back here; a WebSocket keeps its upgrade.
+  /// The server a request goes to: the tools server for its routes while it runs, else Llama's.
+  private func port(for requestLine: String) -> Int {
+    let target = requestLine.split(separator: " ").dropFirst().first.map(String.init) ?? "/"
+    let path = target.split(separator: "?", maxSplits: 1).first.map(String.init) ?? "/"
+    let isToolRoute = ToolServer.routes.contains { path == $0 || path.hasPrefix($0 + "/") }
+    if isToolRoute, let port = ToolServer.shared.port { return Int(port) }
+    return LlamaHost.port
+  }
+
+  /// Passes the request on to Llama's server or the tools server, as its own page: its Host and
+  /// no Origin, since it takes cross-origin requests only from `--cors-origins`. One request per
+  /// connection, so the next one on it comes back here; a WebSocket keeps its upgrade.
   private func relay(_ client: NWConnection, requestLine: String, headers: [String], body: Data) {
-    let port = LlamaHost.port
+    let port = port(for: requestLine)
     let isUpgrade = headers.contains { $0.lowercased().hasPrefix("upgrade:") }
     let dropped = isUpgrade ? ["host:", "origin:"] : ["host:", "origin:", "connection:", "keep-alive:"]
     var forwarded = headers.filter { header in !dropped.contains { header.lowercased().hasPrefix($0) } }
