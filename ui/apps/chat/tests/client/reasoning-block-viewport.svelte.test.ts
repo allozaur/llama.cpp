@@ -1,8 +1,8 @@
 // Guards the height of the streaming reasoning box: page zoom shrinks the viewport in
 // CSS px, so a fixed cap would cover most of a zoomed window (#30811).
 
-import ChatMessageReasoningBlock from '#lib/components/app/chat/ChatMessages/ChatMessageReasoningBlock.svelte';
-import { AgenticSectionType } from '#lib/enums/index.ts';
+import ChatMessageReasoningBlock from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessageReasoningBlock.svelte';
+import { AgenticSectionType } from '@ggml-org/llama-ui/chat/enums/index.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';

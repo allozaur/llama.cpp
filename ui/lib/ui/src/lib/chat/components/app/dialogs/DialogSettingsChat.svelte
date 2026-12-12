@@ -1,0 +1,56 @@
+<script lang="ts">
+	import * as Dialog from '@ggml-org/llama-ui/ui/dialog';
+	import { SettingsChat } from '#lib/chat/components/app/settings/index.ts';
+	import { ADVANCED_ENABLED } from '#lib/chat/constants/index.ts';
+	import { deviceStore } from '#lib/chat/stores/index.ts';
+
+	interface Props {
+		open?: boolean;
+		onOpenChange?: (open: boolean) => void;
+		initialSection?: string;
+		/** The setting to bring into view in that section. */
+		initialKey?: string;
+	}
+
+	let { initialKey, initialSection, onOpenChange, open = $bindable(false) }: Props = $props();
+
+	// the menu rides the advanced switch, and the dialog widens for it
+	let showMenu = $state(ADVANCED_ENABLED);
+
+	const TITLE = 'Settings';
+
+	function handleOpenChange(value: boolean) {
+		open = value;
+		onOpenChange?.(value);
+	}
+</script>
+
+<Dialog.Root onOpenChange={handleOpenChange} {open}>
+	<!-- the width travels between the two measures rather than jumping, so the menu's space
+		     and the fade have something to happen against. With the first page alone, the dialog is
+		     as tall as it, up to the window's height -->
+	<Dialog.Content
+		class="md:w-[calc(100vw-4rem)]! transition-[max-width] duration-300 ease-out {ADVANCED_ENABLED
+			? 'md:h-[calc(100vh-4rem)]! md:max-h-254!'
+			: 'md:max-h-[calc(100vh-4rem)]!'} {showMenu ? 'md:max-w-236!' : 'md:max-w-176!'}"
+		onOpenAutoFocus={(event) => {
+			// a phone keeps its keyboard down; a setting picked in the search takes the focus itself
+			if (deviceStore.isMobile || initialKey) event.preventDefault();
+		}}
+		variant="panel"
+	>
+		<!-- the title and the close stay put, the body scrolls on its own below them -->
+		<Dialog.Header variant="bar">
+			<Dialog.Title>{TITLE}</Dialog.Title>
+		</Dialog.Header>
+
+		<Dialog.Body class="p-0 md:px-4">
+			<SettingsChat
+				{initialKey}
+				{initialSection}
+				onMenuVisibilityChange={(shown) => (showMenu = shown)}
+				onSectionChange={() => {}}
+			/>
+		</Dialog.Body>
+	</Dialog.Content>
+</Dialog.Root>

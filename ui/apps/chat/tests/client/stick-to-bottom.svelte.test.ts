@@ -4,7 +4,7 @@
 // still followed, so the latest message stays in view above it. A send glides to
 // the bottom: eased, never jumping, and handed back the moment the reader scrolls.
 
-import { createStickToBottom } from '#lib/hooks/use-stick-to-bottom.svelte.ts';
+import { createStickToBottom } from '@ggml-org/llama-ui/chat/hooks/use-stick-to-bottom.svelte.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 
 let cleanup: (() => void)[] = [];

@@ -4,8 +4,8 @@
 
 import '../../src/app.css';
 import SidebarNavigationHarness from './components/SidebarNavigationHarness.svelte';
-import { SIDEBAR_SECTION_IDS, UI_DATA_ATTRS } from '#lib/constants/index.ts';
-import { conversationsStore, uiStore } from '#lib/stores/index.ts';
+import { SIDEBAR_SECTION_IDS, UI_DATA_ATTRS } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { conversationsStore, uiStore } from '@ggml-org/llama-ui/chat/stores/index.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';

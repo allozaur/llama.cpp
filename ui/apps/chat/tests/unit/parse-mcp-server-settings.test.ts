@@ -1,5 +1,5 @@
-import { MCP_SERVER_ID_PREFIX } from '#lib/constants/index.ts';
-import { parseMcpServerSettings } from '#lib/utils/mcp.ts';
+import { MCP_SERVER_ID_PREFIX } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { parseMcpServerSettings } from '@ggml-org/llama-ui/chat/utils/mcp.ts';
 import { describe, expect, it, vi } from 'vitest';
 
 /**

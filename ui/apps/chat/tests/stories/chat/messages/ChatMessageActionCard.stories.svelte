@@ -1,11 +1,14 @@
 <script lang="ts" module>
+	import ChatMessageActionCardContinueRequest from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessageActions/ChatMessageActionCard/ChatMessageActionCardContinueRequest.svelte';
+	import ChatMessageActionCardPermissionRequest from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessageActions/ChatMessageActionCard/ChatMessageActionCardPermissionRequest.svelte';
+	import ChatMessageActionCardSkillDetail from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessageActions/ChatMessageActionCard/ChatMessageActionCardSkillDetail.svelte';
+	import { BuiltInTool } from '@ggml-org/llama-ui/chat/enums/index.ts';
+	import {
+		type ToolCallPermission,
+		toolCallPermissionDetail
+	} from '@ggml-org/llama-ui/chat/extensions/index.ts';
+	import McpSkillPermissionDetail from '@ggml-org/llama-ui/chat/extensions/mcp/components/skills/McpSkillPermissionDetail.svelte';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ChatMessageActionCardContinueRequest from '#lib/components/app/chat/ChatMessages/ChatMessageActions/ChatMessageActionCard/ChatMessageActionCardContinueRequest.svelte';
-	import ChatMessageActionCardPermissionRequest from '#lib/components/app/chat/ChatMessages/ChatMessageActions/ChatMessageActionCard/ChatMessageActionCardPermissionRequest.svelte';
-	import ChatMessageActionCardSkillDetail from '#lib/components/app/chat/ChatMessages/ChatMessageActions/ChatMessageActionCard/ChatMessageActionCardSkillDetail.svelte';
-	import { BuiltInTool } from '#lib/enums/index.ts';
-	import { type ToolCallPermission, toolCallPermissionDetail } from '#lib/extensions/index.ts';
-	import McpSkillPermissionDetail from '#lib/extensions/mcp/components/skills/McpSkillPermissionDetail.svelte';
 	import StateGallery from '$llama-ui-stories/helpers/StateGallery.svelte';
 	import StateGalleryItem from '$llama-ui-stories/helpers/StateGalleryItem.svelte';
 

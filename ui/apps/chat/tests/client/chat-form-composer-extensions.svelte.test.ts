@@ -6,14 +6,17 @@
 import ChatFormTestWrapper from './components/ChatFormTestWrapper.svelte';
 import { EditorView } from '@codemirror/view';
 import type { GetPromptResult } from '@ggml-org/llama-mcp';
-import { SETTINGS_KEYS } from '#lib/constants/index.ts';
-import { MimeTypeText } from '#lib/enums/index.ts';
-import { BUILT_IN_EXTENSIONS } from '#lib/extensions/builtin.ts';
-import { extensions } from '#lib/extensions/index.ts';
-import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
-import type { MCPPromptInfo, MCPResourceInfo } from '#lib/extensions/mcp/types.ts';
-import { promptsStore } from '#lib/stores/prompts.svelte.ts';
-import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
+import { SETTINGS_KEYS } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { MimeTypeText } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { BUILT_IN_EXTENSIONS } from '@ggml-org/llama-ui/chat/extensions/builtin.ts';
+import { extensions } from '@ggml-org/llama-ui/chat/extensions/index.ts';
+import { mcpStore } from '@ggml-org/llama-ui/chat/extensions/mcp/stores/index.svelte.ts';
+import type {
+	MCPPromptInfo,
+	MCPResourceInfo
+} from '@ggml-org/llama-ui/chat/extensions/mcp/types.ts';
+import { promptsStore } from '@ggml-org/llama-ui/chat/stores/prompts.svelte.ts';
+import { settingsStore } from '@ggml-org/llama-ui/chat/stores/settings/index.svelte.ts';
 import { tick } from 'svelte';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';

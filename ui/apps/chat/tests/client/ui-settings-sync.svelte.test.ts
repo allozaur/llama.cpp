@@ -1,6 +1,6 @@
-import { CONFIG_LOCALSTORAGE_KEY } from '#lib/constants/index.ts';
-import { serverStore } from '#lib/stores/llama-server.svelte.ts';
-import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
+import { CONFIG_LOCALSTORAGE_KEY } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { serverStore } from '@ggml-org/llama-ui/chat/stores/llama-server.svelte.ts';
+import { settingsStore } from '@ggml-org/llama-ui/chat/stores/settings/index.svelte.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 function mockProps(
@@ -106,7 +106,8 @@ describe('server ui_settings application semantics', () => {
 
 describe('syncable scope (spec section 4)', () => {
 	it('no setting carries a live server twin: sampling is set per model', async () => {
-		const { ParameterSyncService } = await import('#lib/services/parameter-sync.service.ts');
+		const { ParameterSyncService } =
+			await import('@ggml-org/llama-ui/chat/services/parameter-sync.service.ts');
 
 		expect(ParameterSyncService.canSyncParameter('temperature')).toBe(false);
 		expect(ParameterSyncService.canSyncParameter('samplers')).toBe(false);

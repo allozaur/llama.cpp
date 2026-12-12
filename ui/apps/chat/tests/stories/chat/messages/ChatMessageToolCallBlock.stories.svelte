@@ -23,9 +23,9 @@
 		toolSearchSection,
 		writeFileSection
 	} from './fixtures';
+	import ChatMessageToolCallBlock from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessage/ChatMessageToolCall/ChatMessageToolCallBlock.svelte';
+	import { AgenticSectionType } from '@ggml-org/llama-ui/chat/enums/index.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ChatMessageToolCallBlock from '#lib/components/app/chat/ChatMessages/ChatMessage/ChatMessageToolCall/ChatMessageToolCallBlock.svelte';
-	import { AgenticSectionType } from '#lib/enums/index.ts';
 	import StateGallery from '$llama-ui-stories/helpers/StateGallery.svelte';
 	import StateGalleryItem from '$llama-ui-stories/helpers/StateGalleryItem.svelte';
 

@@ -70,10 +70,24 @@ shows in the app at once and the app keeps no copy of a component or a token. Fo
 - Sources under `src/lib` import each other by relative path, never through `$lib`, which in an app points at
   the app's own `src/lib`.
 - What they import from npm is listed in `dependencies` or `peerDependencies`: the app reads that list to resolve
-  those packages from its own `node_modules` (`ui/apps/chat/scripts/llama-ui.js`).
+  those packages from its own `node_modules` (`src/lib/chat/build/llama-ui.js`).
 - Stylesheets import no package. An app imports Tailwind, `tw-animate-css` and `@ggml-org/llama-brand`'s `css/colors.css`
   (the brand's colours, under the names the primitives use) itself, before `theme.css`.
 - A component added with shadcn-svelte (`components.json`) arrives with `$lib` imports: make them relative.
+
+### The chat apps' shared code (`src/lib/chat`)
+
+`src/lib/chat` holds what Llama Chat and Llama Code share beyond presentational components: their stores, services,
+extensions, hooks and app components. The apps import it as `@ggml-org/llama-ui/chat/...`, and its own files import
+each other as `#lib/chat/...`. It differs from the rest of the package:
+
+- It is not published: `dist/chat` is left out of the package (`files` in `package.json`).
+- It imports what only the apps install (SvelteKit, Dexie, CodeMirror, the remark and rehype pipeline and the other
+  `ui/lib` packages), listed as optional `peerDependencies`. So this package's own type check leaves it out, and
+  Llama Chat checks and lints it (`npm run check` and `npm run lint` in `ui/apps/chat`); its `tsconfig.json`
+  extends Chat's.
+- Its build flags (`VITE_PUBLIC_AGENTIC`, `VITE_PUBLIC_SERVER_TOOLS`, `VITE_PUBLIC_HUGGING_FACE`) are each app's
+  to set.
 
 ## Development
 

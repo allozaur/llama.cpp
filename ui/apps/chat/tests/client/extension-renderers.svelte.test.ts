@@ -5,17 +5,22 @@
 // attachments, instead of disappearing.
 
 import RenderersHarness from './components/RenderersHarness.svelte';
-import { AttachmentType, MessageRole, MessageType, SpecialFileType } from '#lib/enums/index.ts';
-import { extensions } from '#lib/extensions/index.ts';
-import { contributeRenderers } from '#lib/extensions/mcp/renderers.ts';
+import {
+	AttachmentType,
+	MessageRole,
+	MessageType,
+	SpecialFileType
+} from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { extensions } from '@ggml-org/llama-ui/chat/extensions/index.ts';
+import { contributeRenderers } from '@ggml-org/llama-ui/chat/extensions/mcp/renderers.ts';
 import type {
 	ChatUploadedFile,
 	DatabaseMessage,
 	DatabaseMessageExtraMcpPrompt,
 	DatabaseMessageExtraMcpResource,
 	DatabaseMessageExtraTextFile
-} from '#lib/types/index.ts';
-import { getAttachmentDisplayItems } from '#lib/utils/index.ts';
+} from '@ggml-org/llama-ui/chat/types/index.ts';
+import { getAttachmentDisplayItems } from '@ggml-org/llama-ui/chat/utils/index.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';

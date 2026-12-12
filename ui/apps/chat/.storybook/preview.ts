@@ -1,6 +1,6 @@
 import '../src/app.css';
-import { MEDIA_QUERIES } from '#lib/constants/pwa.constants.ts';
-import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
+import { MEDIA_QUERIES } from '@ggml-org/llama-ui/chat/constants/pwa.constants.ts';
+import { agentMode } from '@ggml-org/llama-ui/chat/stores/agent-mode.svelte.ts';
 // the docs pages' styles, shared with the library's Storybook
 import '../../../lib/ui/.storybook/docs.css';
 import { activateBuiltInExtensions } from '../tests/stories/helpers/extensions';

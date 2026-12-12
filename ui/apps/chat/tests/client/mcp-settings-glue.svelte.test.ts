@@ -2,12 +2,12 @@
 // MCP servers, and the background health checks, which stop while Enable MCP
 // is off.
 
-import { SETTINGS_KEYS } from '#lib/constants/index.ts';
-import type { ExtensionContext, SettingsAction } from '#lib/extensions/index.ts';
-import { contributeSettings } from '#lib/extensions/mcp/settings.ts';
-import { startHealthChecks } from '#lib/extensions/mcp/startup.svelte.ts';
-import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
-import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
+import { SETTINGS_KEYS } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import type { ExtensionContext, SettingsAction } from '@ggml-org/llama-ui/chat/extensions/index.ts';
+import { contributeSettings } from '@ggml-org/llama-ui/chat/extensions/mcp/settings.ts';
+import { startHealthChecks } from '@ggml-org/llama-ui/chat/extensions/mcp/startup.svelte.ts';
+import { mcpStore } from '@ggml-org/llama-ui/chat/extensions/mcp/stores/index.svelte.ts';
+import { settingsStore } from '@ggml-org/llama-ui/chat/stores/settings/index.svelte.ts';
 import { flushSync } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 

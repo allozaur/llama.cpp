@@ -10,10 +10,15 @@ import {
 	VOICE_DICTATION_MODEL_LABEL,
 	VOICE_DICTATION_UNLINK_TEXT,
 	VOICE_TRANSCRIPTION_MODEL_AUTO
-} from '#lib/constants/index.ts';
-import { ServerRole, VoiceModelRole } from '#lib/enums/index.ts';
-import { modelsStore, serverStore, settingsStore, voiceStore } from '#lib/stores/index.ts';
-import type { ModelItem } from '#lib/utils/index.ts';
+} from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { ServerRole, VoiceModelRole } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import {
+	modelsStore,
+	serverStore,
+	settingsStore,
+	voiceStore
+} from '@ggml-org/llama-ui/chat/stores/index.ts';
+import type { ModelItem } from '@ggml-org/llama-ui/chat/utils/index.ts';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';

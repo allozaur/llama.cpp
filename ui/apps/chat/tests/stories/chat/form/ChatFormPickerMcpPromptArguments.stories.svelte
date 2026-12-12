@@ -1,7 +1,7 @@
 <script lang="ts" module>
 	import { mcpPrompts, mcpServers, seedStores } from './fixtures';
+	import ChatFormPickerMcpPromptArguments from '@ggml-org/llama-ui/chat/extensions/mcp/components/chat/ChatFormPickerMcpPrompts/ChatFormPickerMcpPromptArguments.svelte';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ChatFormPickerMcpPromptArguments from '#lib/extensions/mcp/components/chat/ChatFormPickerMcpPrompts/ChatFormPickerMcpPromptArguments.svelte';
 	import { fn } from 'storybook/test';
 	import type { ComponentProps } from 'svelte';
 

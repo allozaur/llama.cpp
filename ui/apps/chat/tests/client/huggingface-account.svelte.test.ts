@@ -4,9 +4,9 @@ import {
 	HF_STORAGE_KEY_SEPARATOR,
 	HF_STORAGE_KEY_TOKEN
 } from '@ggml-org/llama-huggingface';
-import { HUGGING_FACE_SCOPES } from '#lib/constants/huggingface-account.constants.ts';
-import { STORAGE_APP_NAME } from '#lib/constants/index.ts';
-import { huggingFace } from '#lib/stores/huggingface.svelte.ts';
+import { HUGGING_FACE_SCOPES } from '@ggml-org/llama-ui/chat/constants/huggingface-account.constants.ts';
+import { STORAGE_APP_NAME } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { huggingFace } from '@ggml-org/llama-ui/chat/stores/huggingface.svelte.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // the sign-in itself is tested in ui/lib/huggingface; these cover what the account does around

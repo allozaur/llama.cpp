@@ -1,7 +1,7 @@
 <script lang="ts" module>
+	import ChatScreenServerError from '@ggml-org/llama-ui/chat/components/app/chat/ChatScreen/ChatScreenServerError.svelte';
+	import { serverStore } from '@ggml-org/llama-ui/chat/stores/index.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ChatScreenServerError from '#lib/components/app/chat/ChatScreen/ChatScreenServerError.svelte';
-	import { serverStore } from '#lib/stores/index.ts';
 
 	const { Story } = defineMeta({
 		component: ChatScreenServerError,

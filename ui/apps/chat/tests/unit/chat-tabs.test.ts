@@ -1,5 +1,5 @@
-import { NEW_CHAT_TAB_ID } from '#lib/constants/index.ts';
-import { resolveWindowCloseTab } from '#lib/utils/chat-tabs.ts';
+import { NEW_CHAT_TAB_ID } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { resolveWindowCloseTab } from '@ggml-org/llama-ui/chat/utils/chat-tabs.ts';
 import { describe, expect, it } from 'vitest';
 
 const chatPage = (id: string) => ({ params: { id }, route: { id: '/(chat)/chat/[id]' } });
@@ -12,8 +12,12 @@ describe('resolveWindowCloseTab', () => {
 		expect(resolveWindowCloseTab(newChatPage, ['a', NEW_CHAT_TAB_ID])).toBe(NEW_CHAT_TAB_ID);
 	});
 
-	it('leaves the shortcut to the browser on the last tab', () => {
-		expect(resolveWindowCloseTab(chatPage('a'), ['a'])).toBeNull();
+	it('closes the last conversation, landing on a new chat', () => {
+		expect(resolveWindowCloseTab(chatPage('a'), ['a'])).toBe('a');
+	});
+
+	it('leaves the shortcut to the window on a lone new chat', () => {
+		expect(resolveWindowCloseTab(newChatPage, [NEW_CHAT_TAB_ID])).toBeNull();
 	});
 
 	it('leaves the shortcut to the browser on a page without tabs', () => {

@@ -4,10 +4,10 @@
 // once done, a group shows the time from its first call's start to its last
 // call's end, as the run recorded them.
 
-import ChatMessageAgentTrace from '#lib/components/app/chat/ChatMessages/ChatMessageAgentTrace.svelte';
-import { MessageRole, MessageType } from '#lib/enums/index.ts';
-import { agenticStore } from '#lib/stores/index.ts';
-import type { ChatMessageTimings, DatabaseMessage } from '#lib/types/index.ts';
+import ChatMessageAgentTrace from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessageAgentTrace.svelte';
+import { MessageRole, MessageType } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { agenticStore } from '@ggml-org/llama-ui/chat/stores/index.ts';
+import type { ChatMessageTimings, DatabaseMessage } from '@ggml-org/llama-ui/chat/types/index.ts';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';

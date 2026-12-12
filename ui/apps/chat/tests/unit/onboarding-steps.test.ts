@@ -1,11 +1,11 @@
-import { ONBOARDING_INTRO_STEPS } from '#lib/constants/index.ts';
-import { OnboardingStep } from '#lib/enums/index.ts';
+import { ONBOARDING_INTRO_STEPS } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { OnboardingStep } from '@ggml-org/llama-ui/chat/enums/index.ts';
 import {
 	firstSetupStep,
 	type OnboardingStepsInput,
 	resolveOnboardingSteps,
 	resolveOnboardingTasks
-} from '#lib/utils/onboarding.ts';
+} from '@ggml-org/llama-ui/chat/utils/onboarding.ts';
 import { describe, expect, it } from 'vitest';
 
 // a router with a chat model that hears and every recommended MCP server added

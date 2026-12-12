@@ -1,7 +1,7 @@
 <script lang="ts" module>
+	import ServerErrorSplash from '@ggml-org/llama-ui/chat/components/app/servers/ServerErrorSplash.svelte';
+	import ServerLoadingSplash from '@ggml-org/llama-ui/chat/components/app/servers/ServerLoadingSplash.svelte';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ServerErrorSplash from '#lib/components/app/servers/ServerErrorSplash.svelte';
-	import ServerLoadingSplash from '#lib/components/app/servers/ServerLoadingSplash.svelte';
 	import StateGallery from '$llama-ui-stories/helpers/StateGallery.svelte';
 	import StateGalleryItem from '$llama-ui-stories/helpers/StateGalleryItem.svelte';
 

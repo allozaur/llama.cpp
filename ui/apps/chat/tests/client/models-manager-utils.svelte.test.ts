@@ -7,11 +7,15 @@ import {
 	groupModelQuants,
 	modelContextLength,
 	splitHiddenQuants
-} from '#lib/components/app/models/ModelsManager/utils.ts';
-import { LOCAL_BACKEND_ID } from '#lib/constants/index.ts';
-import { ModelDraftSidecar, ModelGroupKind, ServerModelStatus } from '#lib/enums/index.ts';
-import { modelsStore } from '#lib/stores/models/index.svelte.ts';
-import type { ApiModelDataEntry, ModelOption } from '#lib/types/index.ts';
+} from '@ggml-org/llama-ui/chat/components/app/models/ModelsManager/utils.ts';
+import { LOCAL_BACKEND_ID } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import {
+	ModelDraftSidecar,
+	ModelGroupKind,
+	ServerModelStatus
+} from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { modelsStore } from '@ggml-org/llama-ui/chat/stores/models/index.svelte.ts';
+import type { ApiModelDataEntry, ModelOption } from '@ggml-org/llama-ui/chat/types/index.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 function option(model: string, id = model): ModelOption {

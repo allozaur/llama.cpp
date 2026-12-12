@@ -3,8 +3,8 @@ import {
 	MimeTypeAudio,
 	MimeTypeImage,
 	MimeTypeVideo
-} from '#lib/enums/index.ts';
-import { getAttachableMimeTypeByExtension } from '#lib/utils/index.ts';
+} from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { getAttachableMimeTypeByExtension } from '@ggml-org/llama-ui/chat/utils/index.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('getAttachableMimeTypeByExtension', () => {

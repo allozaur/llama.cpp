@@ -4,23 +4,23 @@
 
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
-vi.mock('#lib/services/database.service.ts', () => ({
+vi.mock('@ggml-org/llama-ui/chat/services/database.service.ts', () => ({
 	DatabaseService: {}
 }));
 
 import type { MCPConnection } from '@ggml-org/llama-mcp';
-import type { Skill, SkillFile } from '@modelcontextprotocol/client/ext/skills';
-import { MCPService } from '#lib/extensions/mcp/client.ts';
+import { MCPService } from '@ggml-org/llama-ui/chat/extensions/mcp/client.ts';
 import type {
 	SkillApprovalRecords,
 	SkillApprovalStorage
-} from '#lib/extensions/mcp/skills/approvals.ts';
-import { MCP_SKILLS_DEFAULT_TTL_MS } from '#lib/extensions/mcp/skills/constants.ts';
+} from '@ggml-org/llama-ui/chat/extensions/mcp/skills/approvals.ts';
+import { MCP_SKILLS_DEFAULT_TTL_MS } from '@ggml-org/llama-ui/chat/extensions/mcp/skills/constants.ts';
 import {
 	McpSkillNotAllowedError,
 	type McpSkillsHost,
 	McpSkillsStore
-} from '#lib/extensions/mcp/stores/skills.svelte.ts';
+} from '@ggml-org/llama-ui/chat/extensions/mcp/stores/skills.svelte.ts';
+import type { Skill, SkillFile } from '@modelcontextprotocol/client/ext/skills';
 
 const DIGEST_A = `sha256:${'a'.repeat(64)}`;
 const DIGEST_B = `sha256:${'b'.repeat(64)}`;

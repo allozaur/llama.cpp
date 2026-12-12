@@ -2,9 +2,13 @@
 // leaf resolution. A wrong leaf id here breaks branch navigation, so the
 // deep-chain and multi-branch cases below pin the resolution down.
 
-import { MessageRole, MessageType } from '#lib/enums/index.ts';
-import type { DatabaseMessage } from '#lib/types/database.js';
-import { buildSiblingInfoMap, filterByLeafNodeId, findLeafNode } from '#lib/utils/branching.ts';
+import { MessageRole, MessageType } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type { DatabaseMessage } from '@ggml-org/llama-ui/chat/types/database.js';
+import {
+	buildSiblingInfoMap,
+	filterByLeafNodeId,
+	findLeafNode
+} from '@ggml-org/llama-ui/chat/utils/branching.ts';
 import { describe, expect, it } from 'vitest';
 
 function msg(id: string, parent: string | null, children: string[] = []): DatabaseMessage {

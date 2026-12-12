@@ -5,25 +5,28 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#lib/services/database.service.ts', () => ({
+vi.mock('@ggml-org/llama-ui/chat/services/database.service.ts', () => ({
 	DatabaseService: {}
 }));
 // the component draws on the app's component barrel, which needs a browser
-vi.mock('#lib/extensions/mcp/components/contributions/McpToolGroupIdentity.svelte', () => ({
-	default: () => {}
-}));
+vi.mock(
+	'@ggml-org/llama-ui/chat/extensions/mcp/components/contributions/McpToolGroupIdentity.svelte',
+	() => ({
+		default: () => {}
+	})
+);
 
 import { activateBuiltInTools } from '../helpers/built-in-tools';
-import { BuiltInTool, ServerToolType, ToolSource } from '#lib/enums/index.ts';
-import type { ExtensionContext, ToolProvider } from '#lib/extensions/index.ts';
-import { extensions } from '#lib/extensions/index.ts';
-import { llamaServerMcpServers } from '#lib/extensions/mcp/llama-server.ts';
-import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
-import { contributeTools } from '#lib/extensions/mcp/tools.ts';
-import { ToolsService } from '#lib/services/tools.service.ts';
-import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
-import { toolsStore } from '#lib/stores/tools.svelte.ts';
-import type { OpenAIToolDefinition, ServerToolInfo } from '#lib/types/index.ts';
+import { BuiltInTool, ServerToolType, ToolSource } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type { ExtensionContext, ToolProvider } from '@ggml-org/llama-ui/chat/extensions/index.ts';
+import { extensions } from '@ggml-org/llama-ui/chat/extensions/index.ts';
+import { llamaServerMcpServers } from '@ggml-org/llama-ui/chat/extensions/mcp/llama-server.ts';
+import { mcpStore } from '@ggml-org/llama-ui/chat/extensions/mcp/stores/index.svelte.ts';
+import { contributeTools } from '@ggml-org/llama-ui/chat/extensions/mcp/tools.ts';
+import { ToolsService } from '@ggml-org/llama-ui/chat/services/tools.service.ts';
+import { agentMode } from '@ggml-org/llama-ui/chat/stores/agent-mode.svelte.ts';
+import { toolsStore } from '@ggml-org/llama-ui/chat/stores/tools.svelte.ts';
+import type { OpenAIToolDefinition, ServerToolInfo } from '@ggml-org/llama-ui/chat/types/index.ts';
 
 const EXTENSION_ID = 'mcp-llama-server-test';
 

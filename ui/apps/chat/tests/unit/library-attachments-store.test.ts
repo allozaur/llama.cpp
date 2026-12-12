@@ -4,15 +4,15 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#lib/services/database.service.ts', () => ({
+vi.mock('@ggml-org/llama-ui/chat/services/database.service.ts', () => ({
 	DatabaseService: { getMessagesHolding: vi.fn() }
 }));
 
-import { LIBRARY_ATTACHMENTS_PAGE_SIZE } from '#lib/constants/index.ts';
-import { AttachmentType, MessageRole, MessageType } from '#lib/enums/index.ts';
-import { DatabaseService } from '#lib/services/database.service.ts';
-import { libraryAttachmentsStore } from '#lib/stores/library-attachments.svelte.ts';
-import type { DatabaseMessage } from '#lib/types/database.js';
+import { LIBRARY_ATTACHMENTS_PAGE_SIZE } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { AttachmentType, MessageRole, MessageType } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { DatabaseService } from '@ggml-org/llama-ui/chat/services/database.service.ts';
+import { libraryAttachmentsStore } from '@ggml-org/llama-ui/chat/stores/library-attachments.svelte.ts';
+import type { DatabaseMessage } from '@ggml-org/llama-ui/chat/types/database.js';
 
 const getMessagesHolding = vi.mocked(DatabaseService.getMessagesHolding);
 

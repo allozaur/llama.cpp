@@ -8,11 +8,14 @@ import {
 	ModelDraftSidecar,
 	ServerModelStatus,
 	ServerRole
-} from '#lib/enums/index.ts';
-import { ModelsService } from '#lib/services/models.service.ts';
-import { modelsStore } from '#lib/stores/index.ts';
-import { serverStore } from '#lib/stores/llama-server.svelte.ts';
-import type { ApiModelDataEntry, ApiModelsListResponse } from '#lib/types/api.js';
+} from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { ModelsService } from '@ggml-org/llama-ui/chat/services/models.service.ts';
+import { modelsStore } from '@ggml-org/llama-ui/chat/stores/index.ts';
+import { serverStore } from '@ggml-org/llama-ui/chat/stores/llama-server.svelte.ts';
+import type {
+	ApiModelDataEntry,
+	ApiModelsListResponse
+} from '@ggml-org/llama-ui/chat/types/api.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const REPO = 'org/model-GGUF';

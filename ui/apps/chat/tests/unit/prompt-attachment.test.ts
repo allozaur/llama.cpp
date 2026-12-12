@@ -7,15 +7,15 @@ import {
 	MessageRole,
 	MessageType,
 	SpecialFileType
-} from '#lib/enums/index.ts';
-import { ChatService } from '#lib/services/chat.service.ts';
-import type { DatabaseMessage, DatabaseMessageExtra } from '#lib/types/index.ts';
-import { parseFilesToMessageExtras } from '#lib/utils/convert-files-to-extra.ts';
+} from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { ChatService } from '@ggml-org/llama-ui/chat/services/chat.service.ts';
+import type { DatabaseMessage, DatabaseMessageExtra } from '@ggml-org/llama-ui/chat/types/index.ts';
+import { parseFilesToMessageExtras } from '@ggml-org/llama-ui/chat/utils/convert-files-to-extra.ts';
 import {
 	isPromptAttachment,
 	promptLinkExtra,
 	promptToUploadedFile
-} from '#lib/utils/prompt-attachment.ts';
+} from '@ggml-org/llama-ui/chat/utils/prompt-attachment.ts';
 import { describe, expect, it } from 'vitest';
 
 const PROMPT = { content: 'Review this change. Be brief.', id: 'p1', name: 'Review' };

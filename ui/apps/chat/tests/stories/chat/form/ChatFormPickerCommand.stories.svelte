@@ -1,7 +1,7 @@
 <script lang="ts" module>
 	import { chatCommands } from './fixtures';
+	import ChatFormPickerCommand from '@ggml-org/llama-ui/chat/components/app/chat/ChatForm/ChatFormPickers/ChatFormPickerCommand.svelte';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ChatFormPickerCommand from '#lib/components/app/chat/ChatForm/ChatFormPickers/ChatFormPickerCommand.svelte';
 	import StateGallery from '$llama-ui-stories/helpers/StateGallery.svelte';
 	import StateGalleryItem from '$llama-ui-stories/helpers/StateGalleryItem.svelte';
 	import { fn } from 'storybook/test';

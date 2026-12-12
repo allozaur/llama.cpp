@@ -31,11 +31,11 @@
 		userMessage,
 		userWithAttachmentsMessage
 	} from './fixtures';
+	import ChatMessage from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessage/ChatMessage.svelte';
+	import { MessageRole } from '@ggml-org/llama-ui/chat/enums/index.ts';
+	import { chatActivityStore } from '@ggml-org/llama-ui/chat/stores/chat/activity.svelte.ts';
+	import { chatStore } from '@ggml-org/llama-ui/chat/stores/index.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ChatMessage from '#lib/components/app/chat/ChatMessages/ChatMessage/ChatMessage.svelte';
-	import { MessageRole } from '#lib/enums/index.ts';
-	import { chatActivityStore } from '#lib/stores/chat/activity.svelte.ts';
-	import { chatStore } from '#lib/stores/index.ts';
 	import { expect } from 'storybook/test';
 
 	const { Story } = defineMeta({

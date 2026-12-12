@@ -1,12 +1,15 @@
 <script lang="ts" module>
 	import { demoStoredClip } from '../../voice/fixtures';
 	import { CONV_ID, noopChatActions, seedChatStory, STORY_CLASS } from './fixtures';
+	import ChatMessage from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessage/ChatMessage.svelte';
+	import { AttachmentType, MessageRole } from '@ggml-org/llama-ui/chat/enums/index.ts';
+	import { voiceTranscriptsStore } from '@ggml-org/llama-ui/chat/stores/index.ts';
+	import type {
+		DatabaseMessageExtraAudioFile,
+		SettingsConfigValue
+	} from '@ggml-org/llama-ui/chat/types/index.ts';
 	import { VoiceTranscriptStatus } from '@ggml-org/llama-ui/voice';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ChatMessage from '#lib/components/app/chat/ChatMessages/ChatMessage/ChatMessage.svelte';
-	import { AttachmentType, MessageRole } from '#lib/enums/index.ts';
-	import { voiceTranscriptsStore } from '#lib/stores/index.ts';
-	import type { DatabaseMessageExtraAudioFile, SettingsConfigValue } from '#lib/types/index.ts';
 	import { expect, waitFor } from 'storybook/test';
 
 	const { Story } = defineMeta({

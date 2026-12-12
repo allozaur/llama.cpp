@@ -1,6 +1,6 @@
 <script lang="ts" module>
+	import { ActionIconCopyToClipboard } from '@ggml-org/llama-ui/chat/components/app/index.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import { ActionIconCopyToClipboard } from '#lib/components/app/index.ts';
 	import StateGallery from '$llama-ui-stories/helpers/StateGallery.svelte';
 	import StateGalleryItem from '$llama-ui-stories/helpers/StateGalleryItem.svelte';
 

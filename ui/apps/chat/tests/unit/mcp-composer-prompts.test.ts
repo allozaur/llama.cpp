@@ -2,11 +2,14 @@
 // then filled with its text. The chat form test covers the picker and the error.
 
 import type { GetPromptResult } from '@ggml-org/llama-mcp';
-import { FileExtensionText, MimeTypeText } from '#lib/enums/index.ts';
-import type { ComposerHandle } from '#lib/extensions/index.ts';
-import { addLoadingPrompt, fillLoadedPrompt } from '#lib/extensions/mcp/composer-prompts.ts';
-import type { MCPPromptInfo } from '#lib/extensions/mcp/types.ts';
-import type { ChatUploadedFile } from '#lib/types/index.ts';
+import { FileExtensionText, MimeTypeText } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type { ComposerHandle } from '@ggml-org/llama-ui/chat/extensions/index.ts';
+import {
+	addLoadingPrompt,
+	fillLoadedPrompt
+} from '@ggml-org/llama-ui/chat/extensions/mcp/composer-prompts.ts';
+import type { MCPPromptInfo } from '@ggml-org/llama-ui/chat/extensions/mcp/types.ts';
+import type { ChatUploadedFile } from '@ggml-org/llama-ui/chat/types/index.ts';
 import { describe, expect, it } from 'vitest';
 
 const PROMPT: MCPPromptInfo = { name: 'code_review', serverName: 'github', title: 'Code review' };

@@ -1,5 +1,5 @@
+import { PWA_ASSET_GENERATOR } from '../../lib/ui/src/lib/chat/constants/pwa.constants';
 import { writeBrandFavicons } from './scripts/brand-favicons';
-import { PWA_ASSET_GENERATOR } from './src/lib/constants/pwa.constants';
 import { defineConfig } from '@vite-pwa/assets-generator/config';
 
 writeBrandFavicons();

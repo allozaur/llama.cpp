@@ -19,9 +19,9 @@
 		svgAsset,
 		toGlobEntries
 	} from './fixtures';
+	import ChatScreenForm from '@ggml-org/llama-ui/chat/components/app/chat/ChatScreen/ChatScreenForm.svelte';
+	import { attachmentTooltipText } from '@ggml-org/llama-ui/chat/constants/index.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ChatScreenForm from '#lib/components/app/chat/ChatScreen/ChatScreenForm.svelte';
-	import { attachmentTooltipText } from '#lib/constants/index.ts';
 	import { expect, screen } from 'storybook/test';
 
 	const { Story } = defineMeta({

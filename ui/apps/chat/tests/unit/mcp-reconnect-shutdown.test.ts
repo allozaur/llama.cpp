@@ -5,16 +5,16 @@
 import { MCP_RECONNECT, type MCPConnection, type MCPServerConfig } from '@ggml-org/llama-mcp';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#lib/extensions/mcp/client.ts', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/extensions/mcp/client.ts')>()),
+vi.mock('@ggml-org/llama-ui/chat/extensions/mcp/client.ts', async (importOriginal) => ({
+	...(await importOriginal<typeof import('@ggml-org/llama-ui/chat/extensions/mcp/client.ts')>()),
 	MCPService: {
 		connect: vi.fn(),
 		disconnect: vi.fn(async () => {})
 	}
 }));
 
-import { MCPService } from '#lib/extensions/mcp/client.ts';
-import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
+import { MCPService } from '@ggml-org/llama-ui/chat/extensions/mcp/client.ts';
+import { mcpStore } from '@ggml-org/llama-ui/chat/extensions/mcp/stores/index.svelte.ts';
 
 const connectMock = vi.mocked(MCPService.connect);
 const disconnectMock = vi.mocked(MCPService.disconnect);

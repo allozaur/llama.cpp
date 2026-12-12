@@ -1,6 +1,6 @@
-import { SETTINGS_CHAT_SECTIONS, SETTINGS_KEYS } from '#lib/constants/index.ts';
-import { SettingsPlatform } from '#lib/enums/index.ts';
-import { isSettingShownOn } from '#lib/utils/index.ts';
+import { SETTINGS_CHAT_SECTIONS, SETTINGS_KEYS } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { SettingsPlatform } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { isSettingShownOn } from '@ggml-org/llama-ui/chat/utils/index.ts';
 import { describe, expect, it } from 'vitest';
 
 const fields = SETTINGS_CHAT_SECTIONS.flatMap((section) => section.fields ?? []);

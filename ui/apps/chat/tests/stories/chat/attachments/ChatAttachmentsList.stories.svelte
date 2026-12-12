@@ -25,10 +25,10 @@
 		uploadedVideo,
 		videoAttachment
 	} from '../screen/fixtures';
+	import ChatAttachmentsList from '@ggml-org/llama-ui/chat/components/app/chat/ChatAttachments/ChatAttachmentsList/ChatAttachmentsList.svelte';
+	import ChatFormSystemMessageAttachment from '@ggml-org/llama-ui/chat/components/app/chat/ChatForm/ChatFormSystemMessageAttachment.svelte';
+	import { CHAT_FORM_ATTACHMENT_IMAGE_HEIGHT_CLASS } from '@ggml-org/llama-ui/chat/constants/index.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ChatAttachmentsList from '#lib/components/app/chat/ChatAttachments/ChatAttachmentsList/ChatAttachmentsList.svelte';
-	import ChatFormSystemMessageAttachment from '#lib/components/app/chat/ChatForm/ChatFormSystemMessageAttachment.svelte';
-	import { CHAT_FORM_ATTACHMENT_IMAGE_HEIGHT_CLASS } from '#lib/constants/index.ts';
 	import StateGallery from '$llama-ui-stories/helpers/StateGallery.svelte';
 	import StateGalleryItem from '$llama-ui-stories/helpers/StateGalleryItem.svelte';
 	import { expect } from 'storybook/test';

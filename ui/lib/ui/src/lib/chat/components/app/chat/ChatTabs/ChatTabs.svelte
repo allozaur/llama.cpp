@@ -1,0 +1,225 @@
+<script lang="ts">
+	import ChatTabsItem from './ChatTabsItem.svelte';
+	import ChatTabsNewChatButton from './ChatTabsNewChatButton.svelte';
+	import { ArrowRightToLine, ListX, Square, SquarePen, X } from '@lucide/svelte';
+	import {
+		ContextMenuActions,
+		ConversationActions,
+		ScrollCarousel
+	} from '#lib/chat/components/app/index.ts';
+	import {
+		CHAT_TABS_MAX_WIDTH,
+		CHAT_TABS_TOP_CLASS,
+		NEW_CHAT_LABEL,
+		NEW_CHAT_TAB_ID,
+		SHORTCUT_CLOSE_TAB,
+		SIDEBAR_PEEK_BLOCK_ATTRIBUTE,
+		UI_DATA_ATTRS,
+		UNNAMED_CHAT_LABEL
+	} from '#lib/chat/constants/index.ts';
+	import { useScrollCarousel } from '#lib/chat/hooks/use-scroll-carousel.svelte.ts';
+	import {
+		chatStore,
+		conversationsStore,
+		deviceStore,
+		tabsStore,
+		uiStore
+	} from '#lib/chat/stores/index.ts';
+	import type { MenuAction } from '#lib/chat/types/index.ts';
+	import { resolveTabView } from '#lib/chat/utils/index.ts';
+	import { page } from '$app/state';
+	import { tick } from 'svelte';
+
+	const carousel = useScrollCarousel();
+
+	let view = $derived(resolveTabView(page, tabsStore.openTabs));
+
+	let activeId = $derived(view.activeId);
+
+	let tabs = $derived(
+		view.ids.map((id) => {
+			if (id === NEW_CHAT_TAB_ID) {
+				return { href: view.hrefFor(id), icon: SquarePen, id, name: NEW_CHAT_LABEL };
+			}
+
+			const conversation = conversationsStore.conversations.find((c) => c.id === id);
+
+			return {
+				conversation,
+				href: view.hrefFor(id),
+				id,
+				name: conversation?.title ?? UNNAMED_CHAT_LABEL
+			};
+		})
+	);
+
+	// hide the New chat button while a new-chat tab is already open
+	let showNewChatButton = $derived(!view.ids.includes(NEW_CHAT_TAB_ID));
+
+	let loadingIds = $derived(new Set(chatStore.getAllLoadingChats()));
+
+	function handleClose(id: string) {
+		void tabsStore.close(id, id === activeId, view);
+	}
+
+	function handleStop(id: string, event: MouseEvent) {
+		event.stopPropagation();
+		void chatStore.stopGenerationForChat(id);
+	}
+
+	function tabActions(id: string): MenuAction[] {
+		const isLoading = loadingIds.has(id);
+		const others = view.ids.filter((tabId) => tabId !== id);
+		const toTheRight = view.ids.slice(view.ids.indexOf(id) + 1);
+
+		return [
+			...(isLoading
+				? [
+						{
+							icon: Square,
+							label: 'Stop generation',
+							onclick: () => void chatStore.stopGenerationForChat(id)
+						}
+					]
+				: []),
+			{
+				icon: X,
+				label: 'Close tab',
+				onclick: () => handleClose(id),
+				separator: isLoading,
+				// the shortcut closes the active tab only
+				shortcut: id === activeId ? SHORTCUT_CLOSE_TAB : undefined
+			},
+			{
+				disabled: others.length === 0,
+				icon: ListX,
+				label: 'Close other tabs',
+				onclick: () => void tabsStore.closeMany(others, id, activeId, view)
+			},
+			{
+				disabled: toTheRight.length === 0,
+				icon: ArrowRightToLine,
+				label: 'Close tabs to the right',
+				onclick: () => void tabsStore.closeMany(toTheRight, id, activeId, view)
+			}
+		];
+	}
+
+	function handleAuxClick(id: string, event: MouseEvent) {
+		// middle-click closes, like browser tabs
+		if (event.button === 1) {
+			event.preventDefault();
+			handleClose(id);
+		}
+	}
+
+	let previousTabIds = new Set<string>();
+	let previousActiveId: string | null = null;
+
+	$effect(() => {
+		const currentIds = new Set(tabs.map((t) => t.id));
+		const hasAddedTab = tabs.some((t) => !previousTabIds.has(t.id));
+
+		previousTabIds = currentIds;
+
+		const activeChanged = activeId !== previousActiveId;
+
+		previousActiveId = activeId;
+
+		// scroll when the active tab changes (a click) or when a new tab is added
+		if (!hasAddedTab && !activeChanged) return;
+
+		// wait for the new tab to be laid out before scrolling to it
+		void tick().then(() => {
+			const el = carousel.scrollContainer?.querySelector<HTMLElement>(
+				`[${UI_DATA_ATTRS.ACTIVE_TAB}]`
+			);
+
+			if (el) {
+				carousel.scrollToCenter(el);
+			}
+		});
+	});
+</script>
+
+{#snippet tabItem(tab: (typeof tabs)[number], actions: MenuAction[])}
+	<ContextMenuActions {actions}>
+		<ChatTabsItem
+			isActive={tab.id === activeId}
+			isLoading={loadingIds.has(tab.id)}
+			onActivate={(id) => tabsStore.activate(id)}
+			onAuxClick={handleAuxClick}
+			onClose={handleClose}
+			onStop={handleStop}
+			{tab}
+		/>
+	</ContextMenuActions>
+{/snippet}
+
+<!-- over the bar the pointer is after a tab: the hidden sidebars do not peek from under it -->
+<nav
+	{...{ [SIDEBAR_PEEK_BLOCK_ATTRIBUTE]: '' }}
+	aria-label="Open conversations"
+	class={[
+		// as wide as its tabs, so the fade covers no more than they do
+		'group sticky hidden md:block w-fit select-none chat-top-fade transition-[padding] duration-200 ease-in-out',
+		// in the title bar strip, centered on the window buttons and clear of the sidebar toggle
+		deviceStore.isWindowControlsOverlay
+			? [
+					// as much below as above, so it takes no room past the strip unless taller than it
+					'top-0 z-25 md:-mt-(--titlebar-area-height) pt-(--tabs-inset) mb-(--tabs-inset) [--tabs-inset:max(0px,calc((var(--titlebar-area-height)-2.5rem)/2))]',
+					uiStore.isSidebarExpanded
+						? 'pl-1'
+						: 'pl-[max(0.25rem,calc(var(--titlebar-area-x)-1.25rem))]'
+				]
+			: ['top-0 z-10 pl-1', CHAT_TABS_TOP_CLASS],
+		uiStore.isSidebarExpanded
+			? CHAT_TABS_MAX_WIDTH.EXPANDED_SIDEBAR
+			: CHAT_TABS_MAX_WIDTH.COLLAPSED_SIDEBAR
+	]}
+>
+	<div class="relative">
+		<ScrollCarousel
+			{carousel}
+			class="h-10"
+			containerClass="flex h-10 min-w-0 items-center"
+			innerClass="items-center gap-1.25 *:[-webkit-app-region:no-drag] *:[app-region:no-drag]"
+		>
+			{#each tabs as tab (tab.id)}
+				<!-- a chat's tab also offers what its sidebar row does, after the tab's own actions -->
+				{#if tab.conversation}
+					<ConversationActions
+						conversation={tab.conversation}
+						isActive={tab.id === activeId}
+						leadingActions={tabActions(tab.id)}
+						showOpenInNewTab={false}
+					>
+						{#snippet children(actions)}
+							{@render tabItem(tab, actions)}
+						{/snippet}
+					</ConversationActions>
+				{:else}
+					{@render tabItem(tab, tabActions(tab.id))}
+				{/if}
+			{/each}
+
+			{#if showNewChatButton}
+				<ChatTabsNewChatButton
+					onclick={() => void tabsStore.openInNewTab(NEW_CHAT_TAB_ID, { activate: true })}
+				/>
+			{/if}
+		</ScrollCarousel>
+
+		<div
+			class="pointer-events-none absolute inset-y-0 left-0 z-5 w-8 bg-gradient-to-r from-background to-transparent transition-opacity {carousel.canScrollLeft
+				? 'opacity-100'
+				: 'opacity-0'}"
+		></div>
+
+		<div
+			class="pointer-events-none absolute inset-y-0 right-0 z-5 w-8 bg-gradient-to-l from-background to-transparent transition-opacity {carousel.canScrollRight
+				? 'opacity-100'
+				: 'opacity-0'}"
+		></div>
+	</div>
+</nav>

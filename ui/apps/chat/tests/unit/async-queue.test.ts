@@ -1,4 +1,4 @@
-import { createAsyncQueue } from '#lib/utils/async-queue.ts';
+import { createAsyncQueue } from '@ggml-org/llama-ui/chat/utils/async-queue.ts';
 import { describe, expect, it } from 'vitest';
 
 async function collect<T>(queue: AsyncIterable<T>): Promise<T[]> {

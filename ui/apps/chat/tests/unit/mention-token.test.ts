@@ -2,7 +2,7 @@ import {
 	findMentionToken,
 	isMentionDismissed,
 	takeMentionDismissSnapshot
-} from '#lib/utils/index.ts';
+} from '@ggml-org/llama-ui/chat/utils/index.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('findMentionToken', () => {

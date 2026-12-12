@@ -1,5 +1,5 @@
-import { BUILT_IN_EXTENSIONS } from '#lib/extensions/builtin.ts';
-import { extensions } from '#lib/extensions/index.ts';
+import { BUILT_IN_EXTENSIONS } from '@ggml-org/llama-ui/chat/extensions/builtin.ts';
+import { extensions } from '@ggml-org/llama-ui/chat/extensions/index.ts';
 
 /** Llama Chat's own tools, the extension the app activates first at startup */
 export const BUILT_IN_TOOLS_ID = 'built-in-tools';

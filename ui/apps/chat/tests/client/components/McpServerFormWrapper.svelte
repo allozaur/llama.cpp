@@ -1,5 +1,5 @@
 <script lang="ts">
-	import McpServerForm from '#lib/extensions/mcp/components/McpServerForm.svelte';
+	import McpServerForm from '@ggml-org/llama-ui/chat/extensions/mcp/components/McpServerForm.svelte';
 	import { untrack } from 'svelte';
 
 	interface Props {

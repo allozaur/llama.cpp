@@ -1,11 +1,14 @@
 <script lang="ts" module>
-	import { defineMeta } from '@storybook/addon-svelte-csf';
 	import {
 		SettingsChatDesktopSidebar,
 		SettingsChatMobileHeader
-	} from '#lib/components/app/settings/index.ts';
-	import { SETTINGS_CHAT_SECTIONS } from '#lib/constants/index.ts';
-	import type { SettingsSection, SettingsSectionTitle } from '#lib/types/index.ts';
+	} from '@ggml-org/llama-ui/chat/components/app/settings/index.ts';
+	import { SETTINGS_CHAT_SECTIONS } from '@ggml-org/llama-ui/chat/constants/index.ts';
+	import type {
+		SettingsSection,
+		SettingsSectionTitle
+	} from '@ggml-org/llama-ui/chat/types/index.ts';
+	import { defineMeta } from '@storybook/addon-svelte-csf';
 
 	// the settings section switcher: a sidebar list from md up, a scrolling row below it
 	const { Story } = defineMeta({

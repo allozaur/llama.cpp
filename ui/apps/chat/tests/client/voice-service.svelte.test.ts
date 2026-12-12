@@ -5,11 +5,11 @@
 // only transcribes over that socket.
 
 import { seedStores } from '../stories/chat/form/fixtures';
+import { SETTINGS_KEYS, VOICE_MODE_MESSAGE } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { SETTING_CONFIG_DEFAULT } from '@ggml-org/llama-ui/chat/constants/settings.constants.ts';
+import { VoiceService } from '@ggml-org/llama-ui/chat/services/voice.service.ts';
+import type { SettingsConfigType } from '@ggml-org/llama-ui/chat/types/index.ts';
 import { VOICE_MICROPHONE_DEFAULT, VoiceTranscriptionError } from '@ggml-org/llama-voice';
-import { SETTINGS_KEYS, VOICE_MODE_MESSAGE } from '#lib/constants/index.ts';
-import { SETTING_CONFIG_DEFAULT } from '#lib/constants/settings.constants.ts';
-import { VoiceService } from '#lib/services/voice.service.ts';
-import type { SettingsConfigType } from '#lib/types/index.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 
 let restore: (() => void) | undefined;

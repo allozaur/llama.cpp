@@ -1,7 +1,11 @@
-import { ModelAuxSidecar, ModelDraftSidecar, SidecarForm } from '#lib/enums/index.ts';
-import { HuggingFaceService } from '#lib/services/huggingface.service.ts';
-import { ModelsService } from '#lib/services/models.service.ts';
-import { sidecarFromTag } from '#lib/utils/index.ts';
+import {
+	ModelAuxSidecar,
+	ModelDraftSidecar,
+	SidecarForm
+} from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { HuggingFaceService } from '@ggml-org/llama-ui/chat/services/huggingface.service.ts';
+import { ModelsService } from '@ggml-org/llama-ui/chat/services/models.service.ts';
+import { sidecarFromTag } from '@ggml-org/llama-ui/chat/utils/index.ts';
 import { describe, expect, it } from 'vitest';
 
 const { buildDownloadTag } = ModelsService;

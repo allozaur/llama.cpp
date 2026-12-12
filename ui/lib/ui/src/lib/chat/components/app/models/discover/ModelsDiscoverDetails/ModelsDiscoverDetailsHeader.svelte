@@ -1,0 +1,103 @@
+<script lang="ts">
+	import ModelOrgAvatar from '../../ModelOrgAvatar.svelte';
+	import ModelsDiscoverDetailsHfHubStats from './ModelsDiscoverDetailsHfHubStats.svelte';
+	import ModelsDiscoverDetailsMetadata from './ModelsDiscoverDetailsMetadata.svelte';
+	import { ModelCapabilityIcons } from '@ggml-org/llama-ui/models';
+	import { ExternalLink } from '@lucide/svelte';
+	import { HuggingFaceService } from '#lib/chat/services/index.ts';
+	import type { HfModelDetailInfo, HfModelGguf } from '#lib/chat/types/huggingface.js';
+	import type { ModelModalities } from '#lib/chat/types/models.js';
+	import { orgOf } from '#lib/chat/utils/index.ts';
+
+	interface Props {
+		modelId: string;
+		details: HfModelDetailInfo;
+		gguf?: HfModelGguf;
+		baseModels: string[];
+		licenseTag: string | null;
+		modalities: ModelModalities;
+		hasTools: boolean;
+		hasReasoning: boolean;
+		/** Leaner pane for a narrow host such as Search: no Hugging Face link, no description. */
+		compact?: boolean;
+	}
+
+	let {
+		baseModels,
+		compact = false,
+		details,
+		gguf,
+		hasReasoning,
+		hasTools,
+		licenseTag,
+		modalities,
+		modelId
+	}: Props = $props();
+
+	// Avatar shows the base model's org (e.g. the Qwen logo for a ggml-org GGUF)
+	// with the quant org as a corner badge when they differ.
+	let repoOrg = $derived(orgOf(details.id) || orgOf(modelId));
+	let baseOrg = $derived(orgOf(baseModels[0]));
+	let avatarOrg = $derived(baseOrg || repoOrg);
+	let quantOrg = $derived(baseOrg && baseOrg !== repoOrg ? repoOrg : undefined);
+</script>
+
+<header class="space-y-3">
+	<div class="flex items-start gap-3">
+		<div class="flex min-w-0 items-center gap-2">
+			<ModelOrgAvatar
+				org={avatarOrg}
+				{quantOrg}
+				quantPositionClass="-bottom-1.5 -right-1.5"
+				quantSize="size-6"
+				size="size-12"
+			/>
+
+			<div class="min-w-0">
+				<div class="flex min-w-0 items-center gap-1.5">
+					<h1 class="truncate text-title">{details.id ?? modelId}</h1>
+
+					{#if !compact}
+						<a
+							aria-label="Open on Hugging Face"
+							class="shrink-0 text-muted-foreground transition-colors hover:text-foreground"
+							href={HuggingFaceService.getModelUrl(modelId)}
+							rel="external noopener noreferrer"
+							target="_blank"
+						>
+							<ExternalLink class="size-icon-sm" />
+						</a>
+					{/if}
+				</div>
+
+				{#if baseModels.length}
+					<div class="flex items-center gap-1">
+						<span class="truncate text-caption text-muted-foreground">{baseModels.join(', ')}</span>
+
+						<a
+							aria-label="View base model on HuggingFace"
+							class="shrink-0 text-muted-foreground transition-colors hover:text-foreground"
+							href={HuggingFaceService.getModelUrl(baseModels[0])}
+							rel="external noopener noreferrer"
+							target="_blank"
+						>
+							<ExternalLink class="size-icon-xs" />
+						</a>
+					</div>
+				{/if}
+			</div>
+		</div>
+	</div>
+
+	<!-- capabilities named in badges, the way the model cards and MCP servers show them -->
+	<ModelCapabilityIcons
+		asBadges
+		{modalities}
+		supportsThinking={hasReasoning}
+		supportsToolUse={hasTools}
+	/>
+
+	<ModelsDiscoverDetailsHfHubStats {details} />
+
+	<ModelsDiscoverDetailsMetadata {compact} {details} {gguf} {licenseTag} {modelId} />
+</header>

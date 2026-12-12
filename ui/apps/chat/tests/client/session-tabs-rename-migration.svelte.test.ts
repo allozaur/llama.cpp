@@ -8,8 +8,8 @@ import {
 	SESSION_TABS_LOCALSTORAGE_KEY,
 	SETTINGS_KEYS,
 	STORAGE_APP_NAME
-} from '#lib/constants/index.ts';
-import { MigrationService } from '#lib/services/migration.service.ts';
+} from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { MigrationService } from '@ggml-org/llama-ui/chat/services/migration.service.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 const SESSION_TABS_RENAME_MIGRATION_ID = 'session-tabs-rename-v1';

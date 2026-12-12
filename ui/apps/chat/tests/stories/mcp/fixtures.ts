@@ -4,13 +4,19 @@ import {
 	MCPLogLevel,
 	MCPTransportType
 } from '@ggml-org/llama-mcp';
+import {
+	mcpOAuthRedirectUrl,
+	mcpOAuthStorage
+} from '@ggml-org/llama-ui/chat/extensions/mcp/client.ts';
+import { HealthCheckStatus } from '@ggml-org/llama-ui/chat/extensions/mcp/enums.ts';
+import { mcpOAuthFlow } from '@ggml-org/llama-ui/chat/extensions/mcp/oauth/flow.svelte.ts';
+import { mcpStore } from '@ggml-org/llama-ui/chat/extensions/mcp/stores/index.svelte.ts';
+import type {
+	HealthCheckState,
+	MCPCapabilitiesInfo
+} from '@ggml-org/llama-ui/chat/extensions/mcp/types.ts';
+import type { MCPServerSettingsEntry } from '@ggml-org/llama-ui/chat/types/index.ts';
 import type { OAuthDiscoveryState } from '@modelcontextprotocol/client';
-import { mcpOAuthRedirectUrl, mcpOAuthStorage } from '#lib/extensions/mcp/client.ts';
-import { HealthCheckStatus } from '#lib/extensions/mcp/enums.ts';
-import { mcpOAuthFlow } from '#lib/extensions/mcp/oauth/flow.svelte.ts';
-import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
-import type { HealthCheckState, MCPCapabilitiesInfo } from '#lib/extensions/mcp/types.ts';
-import type { MCPServerSettingsEntry } from '#lib/types/index.ts';
 
 const startedAt = new Date('2026-10-29T09:00:00Z');
 const log = (

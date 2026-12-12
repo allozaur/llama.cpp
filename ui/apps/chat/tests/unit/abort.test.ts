@@ -1,4 +1,4 @@
-import { isAbortError } from '#lib/utils/abort.ts';
+import { isAbortError } from '@ggml-org/llama-ui/chat/utils/abort.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('isAbortError', () => {

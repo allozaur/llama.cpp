@@ -1,10 +1,10 @@
-import { rehypeLazyHighlight } from '#lib/components/app/content/MarkdownContent/plugins/rehype/lazy-highlight.ts';
+import { rehypeLazyHighlight } from '@ggml-org/llama-ui/chat/components/app/content/MarkdownContent/plugins/rehype/lazy-highlight.ts';
 import {
 	highlightCode,
 	isHighlightLanguageLoaded,
 	loadHighlightLanguages,
 	resolveHighlightLanguage
-} from '#lib/utils/code.ts';
+} from '@ggml-org/llama-ui/chat/utils/code.ts';
 import type { Root } from 'hast';
 import rehypeStringify from 'rehype-stringify';
 import { remark } from 'remark';

@@ -3,12 +3,12 @@
 // the field being drawn again, and puts back the value the key stood at before the window's
 // first commit.
 
-import SettingsChatFields from '#lib/components/app/settings/SettingsChat/SettingsChatFields.svelte';
-import { SETTINGS_KEYS } from '#lib/constants/index.ts';
-import { SettingsFieldType } from '#lib/enums/settings.enums.ts';
-import { settingsStore } from '#lib/stores/index.ts';
-import { settingsReverts } from '#lib/stores/settings-reverts.svelte.ts';
-import type { SettingsFieldConfig } from '#lib/types/index.ts';
+import SettingsChatFields from '@ggml-org/llama-ui/chat/components/app/settings/SettingsChat/SettingsChatFields.svelte';
+import { SETTINGS_KEYS } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { SettingsFieldType } from '@ggml-org/llama-ui/chat/enums/settings.enums.ts';
+import { settingsStore } from '@ggml-org/llama-ui/chat/stores/index.ts';
+import { settingsReverts } from '@ggml-org/llama-ui/chat/stores/settings-reverts.svelte.ts';
+import type { SettingsFieldConfig } from '@ggml-org/llama-ui/chat/types/index.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';

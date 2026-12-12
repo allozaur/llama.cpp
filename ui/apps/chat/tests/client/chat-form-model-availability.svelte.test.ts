@@ -3,11 +3,11 @@
 // button's error state. The form's selection always decides it.
 
 import ChatFormTestWrapper from './components/ChatFormTestWrapper.svelte';
-import { MessageRole, ServerRole } from '#lib/enums/index.ts';
-import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
-import { serverStore } from '#lib/stores/llama-server.svelte.ts';
-import { modelsStore } from '#lib/stores/models/index.svelte.ts';
-import type { DatabaseMessage, ModelOption } from '#lib/types/index.ts';
+import { MessageRole, ServerRole } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { conversationsStore } from '@ggml-org/llama-ui/chat/stores/conversations/index.svelte.ts';
+import { serverStore } from '@ggml-org/llama-ui/chat/stores/llama-server.svelte.ts';
+import { modelsStore } from '@ggml-org/llama-ui/chat/stores/models/index.svelte.ts';
+import type { DatabaseMessage, ModelOption } from '@ggml-org/llama-ui/chat/types/index.ts';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';

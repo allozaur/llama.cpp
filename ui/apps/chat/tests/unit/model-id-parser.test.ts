@@ -1,6 +1,6 @@
-import type { ModelSidecar } from '#lib/constants/index.ts';
-import { ModelAuxSidecar, ModelDraftSidecar } from '#lib/enums/index.ts';
-import { ModelsService } from '#lib/services/models.service.ts';
+import type { ModelSidecar } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { ModelAuxSidecar, ModelDraftSidecar } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { ModelsService } from '@ggml-org/llama-ui/chat/services/models.service.ts';
 import { describe, expect, it } from 'vitest';
 
 const { parseModelId } = ModelsService;

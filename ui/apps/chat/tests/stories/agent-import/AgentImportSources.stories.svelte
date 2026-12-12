@@ -1,7 +1,7 @@
 <script lang="ts" module>
+	import AgentImportSources from '@ggml-org/llama-ui/chat/components/app/agent-import/AgentImportSources.svelte';
+	import { AgentImportSource } from '@ggml-org/llama-ui/chat/enums/agent-import.enums.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import AgentImportSources from '#lib/components/app/agent-import/AgentImportSources.svelte';
-	import { AgentImportSource } from '#lib/enums/agent-import.enums.ts';
 
 	// first screen of the import: the sources found in the picked files
 	const { Story } = defineMeta({

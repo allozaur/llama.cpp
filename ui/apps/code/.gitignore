@@ -1,0 +1,7 @@
+node_modules
+/.svelte-kit
+/dist
+.DS_Store
+.env
+.env.*
+vite.config.ts.timestamp-*

@@ -1,12 +1,17 @@
 // Guards how a voice message goes to a model: the audio alone to a model with audio input,
 // its transcript as text to one without, and the copied message carrying the transcript.
 
-import { AttachmentType, ContentPartType, MessageRole, MessageType } from '#lib/enums/index.ts';
-import { ChatService } from '#lib/services/chat.service.ts';
-import { modelsStore } from '#lib/stores/models/index.svelte.ts';
-import { withTranscript } from '#lib/stores/voice-transcripts.svelte.ts';
-import type { DatabaseMessage, DatabaseMessageExtra } from '#lib/types/index.ts';
-import { formatMessageForClipboard } from '#lib/utils/clipboard.ts';
+import {
+	AttachmentType,
+	ContentPartType,
+	MessageRole,
+	MessageType
+} from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { ChatService } from '@ggml-org/llama-ui/chat/services/chat.service.ts';
+import { modelsStore } from '@ggml-org/llama-ui/chat/stores/models/index.svelte.ts';
+import { withTranscript } from '@ggml-org/llama-ui/chat/stores/voice-transcripts.svelte.ts';
+import type { DatabaseMessage, DatabaseMessageExtra } from '@ggml-org/llama-ui/chat/types/index.ts';
+import { formatMessageForClipboard } from '@ggml-org/llama-ui/chat/utils/clipboard.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const voiceClip: DatabaseMessageExtra = {

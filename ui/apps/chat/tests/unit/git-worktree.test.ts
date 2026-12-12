@@ -5,7 +5,7 @@ import {
 	worktreeCreateScript,
 	worktreeFolder,
 	worktreePath
-} from '#lib/utils/git-worktree.ts';
+} from '@ggml-org/llama-ui/chat/utils/git-worktree.ts';
 import { describe, expect, it } from 'vitest';
 
 const ID = '8f14e45f-ceea-467f-a0e6-5d0c2a9e7b11';
@@ -83,7 +83,8 @@ describe('worktree creation script', () => {
 
 describe('the working directory note of a worktree session', () => {
 	it('tells the model whose worktree it is and on which branch, and reads back for the UI', async () => {
-		const { formatCwdMessage, parseCwdMessage } = await import('#lib/utils/path-display.ts');
+		const { formatCwdMessage, parseCwdMessage } =
+			await import('@ggml-org/llama-ui/chat/utils/path-display.ts');
 		const path = `/home/me/repo/.llama/worktrees/${ID}`;
 		const message = formatCwdMessage(path, '/home/me', {
 			branch: `llama/${ID}`,
@@ -100,7 +101,8 @@ describe('the working directory note of a worktree session', () => {
 	});
 
 	it('reads a note without a worktree as before', async () => {
-		const { formatCwdMessage, parseCwdMessage } = await import('#lib/utils/path-display.ts');
+		const { formatCwdMessage, parseCwdMessage } =
+			await import('@ggml-org/llama-ui/chat/utils/path-display.ts');
 
 		expect(parseCwdMessage(formatCwdMessage('/home/me/repo', '/home/me'))).toEqual({
 			display: '~/repo',

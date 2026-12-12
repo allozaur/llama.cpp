@@ -1,0 +1,562 @@
+{
+ "offsets": [
+  0,
+  0.12,
+  0.24,
+  0.36,
+  0.48,
+  0.58,
+  0.66,
+  0.72,
+  0.78,
+  0.82,
+  0.86,
+  0.89,
+  0.92,
+  0.95,
+  0.975,
+  1
+ ],
+ "day": [
+  {
+   "hour": 0,
+   "sky": "midnight"
+  },
+  {
+   "hour": 3.5,
+   "sky": "midnight"
+  },
+  {
+   "hour": 4.9,
+   "sky": "dawn"
+  },
+  {
+   "hour": 6.25,
+   "sky": "sunrise"
+  },
+  {
+   "hour": 9,
+   "sky": "morning"
+  },
+  {
+   "hour": 10.5,
+   "sky": "day"
+  },
+  {
+   "hour": 13.5,
+   "sky": "day"
+  },
+  {
+   "hour": 17.2,
+   "sky": "golden"
+  },
+  {
+   "hour": 18.5,
+   "sky": "sunset"
+  },
+  {
+   "hour": 19.2,
+   "sky": "dusk"
+  },
+  {
+   "hour": 20,
+   "sky": "twilight"
+  },
+  {
+   "hour": 21.2,
+   "sky": "lastlight"
+  },
+  {
+   "hour": 22.8,
+   "sky": "midnight"
+  },
+  {
+   "hour": 24,
+   "sky": "midnight"
+  }
+ ],
+ "skies": {
+  "midnight": {
+   "name": "Midnight",
+   "icon": "paper",
+   "stops": [
+    "#04060B",
+    "#05080F",
+    "#060A13",
+    "#080D18",
+    "#090F1C",
+    "#0A111F",
+    "#0B1323",
+    "#0C1425",
+    "#0E1628",
+    "#0E1729",
+    "#0F182B",
+    "#10192C",
+    "#101A2E",
+    "#111B2F",
+    "#121B30",
+    "#121C31"
+   ],
+   "lights": [
+    {
+     "cx": 0.5,
+     "cy": 1.15,
+     "rx": 1.1,
+     "ry": 0.55,
+     "colour": "#22365A",
+     "opacity": 0.32
+    },
+    {
+     "cx": 0.5,
+     "cy": 1.05,
+     "rx": 0.6,
+     "ry": 0.2,
+     "colour": "#22365A",
+     "opacity": 0
+    },
+    {
+     "cx": 0.5,
+     "cy": 0,
+     "rx": 0.9,
+     "ry": 0.8,
+     "colour": "#04060B",
+     "opacity": 0
+    }
+   ]
+  },
+  "dawn": {
+   "name": "Dawn",
+   "icon": "paper",
+   "stops": [
+    "#16254A",
+    "#1A2F5C",
+    "#1F396E",
+    "#264680",
+    "#335891",
+    "#3E67A0",
+    "#5379AC",
+    "#6386B5",
+    "#7795BD",
+    "#8BA1C2",
+    "#9FAEC6",
+    "#AEB4C6",
+    "#BEB5BF",
+    "#CDB5B8",
+    "#D0AFAE",
+    "#D3A9A4"
+   ],
+   "lights": [
+    {
+     "cx": 0.66,
+     "cy": 1.05,
+     "rx": 1.0,
+     "ry": 0.44,
+     "colour": "#B4C6E0",
+     "opacity": 0.38
+    },
+    {
+     "cx": 0.66,
+     "cy": 1.03,
+     "rx": 0.6,
+     "ry": 0.16,
+     "colour": "#E8BEB4",
+     "opacity": 0.35
+    },
+    {
+     "cx": 0,
+     "cy": 0,
+     "rx": 0.9,
+     "ry": 0.8,
+     "colour": "#0B1634",
+     "opacity": 0.45
+    }
+   ]
+  },
+  "sunrise": {
+   "name": "Sunrise",
+   "icon": "ink",
+   "stops": [
+    "#6C9AD0",
+    "#7BA5D5",
+    "#8AAFDA",
+    "#9CBCDD",
+    "#B1C9E0",
+    "#C2D2DE",
+    "#CFD8DC",
+    "#D9DAD4",
+    "#E3DCCB",
+    "#E6D7BB",
+    "#E9D2AA",
+    "#ECCC9D",
+    "#EDC48F",
+    "#EFBC80",
+    "#EAB074",
+    "#E4A468"
+   ],
+   "lights": [
+    {
+     "cx": 0.68,
+     "cy": 1.05,
+     "rx": 1.2,
+     "ry": 0.6,
+     "colour": "#F3E6D0",
+     "opacity": 0.35
+    },
+    {
+     "cx": 0.68,
+     "cy": 1.02,
+     "rx": 0.6,
+     "ry": 0.2,
+     "colour": "#FFE9BE",
+     "opacity": 0.7
+    },
+    {
+     "cx": 0,
+     "cy": 0,
+     "rx": 0.9,
+     "ry": 0.8,
+     "colour": "#5C8AC4",
+     "opacity": 0.4
+    }
+   ]
+  },
+  "morning": {
+   "name": "Morning",
+   "icon": "ink",
+   "stops": [
+    "#8FBAEA",
+    "#98C0EC",
+    "#A1C7EF",
+    "#ABCDF1",
+    "#B6D4F4",
+    "#BED9F5",
+    "#C3DCF6",
+    "#C7DEF6",
+    "#CBE1F7",
+    "#CEE3F7",
+    "#D1E5F8",
+    "#D4E6F8",
+    "#D7E8F8",
+    "#DAEAF9",
+    "#DCEBF9",
+    "#DFECF9"
+   ],
+   "lights": [
+    {
+     "cx": 0.9,
+     "cy": 0.95,
+     "rx": 0.8,
+     "ry": 0.72,
+     "colour": "#E8F2FC",
+     "opacity": 0.85
+    },
+    {
+     "cx": 0.78,
+     "cy": 1.03,
+     "rx": 0.62,
+     "ry": 0.22,
+     "colour": "#F8EEDC",
+     "opacity": 0.45
+    },
+    {
+     "cx": 0.12,
+     "cy": 0.05,
+     "rx": 0.85,
+     "ry": 0.7,
+     "colour": "#C4DDF6",
+     "opacity": 0.3
+    }
+   ]
+  },
+  "day": {
+   "name": "Midday",
+   "icon": "ink",
+   "stops": [
+    "#6BA1E3",
+    "#73A7E6",
+    "#7BADE8",
+    "#83B4EB",
+    "#8EBCEE",
+    "#97C2F1",
+    "#A1C8F3",
+    "#AACDF4",
+    "#B2D2F4",
+    "#B8D5F5",
+    "#BFD9F6",
+    "#C4DCF6",
+    "#C9DFF7",
+    "#CEE2F7",
+    "#D2E4F8",
+    "#D6E7F8"
+   ],
+   "lights": [
+    {
+     "cx": 0.5,
+     "cy": 1.1,
+     "rx": 1.3,
+     "ry": 0.5,
+     "colour": "#E6F0FB",
+     "opacity": 0.35
+    },
+    {
+     "cx": 0.5,
+     "cy": -0.15,
+     "rx": 0.7,
+     "ry": 0.45,
+     "colour": "#CFE4FA",
+     "opacity": 0.3
+    },
+    {
+     "cx": 0,
+     "cy": 0,
+     "rx": 0.9,
+     "ry": 0.8,
+     "colour": "#5A92DA",
+     "opacity": 0.25
+    }
+   ]
+  },
+  "golden": {
+   "name": "Golden hour",
+   "icon": "ink",
+   "stops": [
+    "#8B9AAD",
+    "#98A7B6",
+    "#AAB5C1",
+    "#BAC2C8",
+    "#CACBCA",
+    "#D8D0C8",
+    "#E2CEBB",
+    "#E9C5A5",
+    "#F1B988",
+    "#EBA475",
+    "#D98362",
+    "#CB6B54",
+    "#B65548",
+    "#93473F",
+    "#763C38",
+    "#593031"
+   ],
+   "lights": [
+    {
+     "cx": 0.3,
+     "cy": 0.86,
+     "rx": 1.1,
+     "ry": 0.3,
+     "colour": "#FBE3C2",
+     "opacity": 0.3
+    },
+    {
+     "cx": 0.3,
+     "cy": 0.82,
+     "rx": 0.45,
+     "ry": 0.07,
+     "colour": "#FFE2A8",
+     "opacity": 0.6
+    },
+    {
+     "cx": 1,
+     "cy": 0,
+     "rx": 0.9,
+     "ry": 0.8,
+     "colour": "#74869E",
+     "opacity": 0.35
+    }
+   ]
+  },
+  "sunset": {
+   "name": "Sunset",
+   "icon": "paper",
+   "stops": [
+    "#2B3D5E",
+    "#354565",
+    "#404D6C",
+    "#505570",
+    "#635E73",
+    "#7A646E",
+    "#8F6A68",
+    "#A6705C",
+    "#BD7650",
+    "#CD804C",
+    "#DD8A47",
+    "#E79347",
+    "#EEA04C",
+    "#F4AC52",
+    "#F1A44C",
+    "#EE9B45"
+   ],
+   "lights": [
+    {
+     "cx": 0.3,
+     "cy": 1.05,
+     "rx": 1.15,
+     "ry": 0.62,
+     "colour": "#C98A6A",
+     "opacity": 0.3
+    },
+    {
+     "cx": 0.3,
+     "cy": 1.03,
+     "rx": 0.7,
+     "ry": 0.28,
+     "colour": "#FFD07A",
+     "opacity": 0.7
+    },
+    {
+     "cx": 1,
+     "cy": 0,
+     "rx": 0.9,
+     "ry": 0.8,
+     "colour": "#18284A",
+     "opacity": 0.45
+    }
+   ]
+  },
+  "dusk": {
+   "name": "Dusk",
+   "icon": "paper",
+   "stops": [
+    "#213865",
+    "#29426F",
+    "#304B7A",
+    "#3E5784",
+    "#51648F",
+    "#686E95",
+    "#7E7699",
+    "#947D96",
+    "#AC8491",
+    "#B9898E",
+    "#C48E8B",
+    "#CB9389",
+    "#CD9286",
+    "#CB8F84",
+    "#CA8C82",
+    "#C88A80"
+   ],
+   "lights": [
+    {
+     "cx": 0.34,
+     "cy": 1.05,
+     "rx": 1.1,
+     "ry": 0.52,
+     "colour": "#C9A0A8",
+     "opacity": 0.32
+    },
+    {
+     "cx": 0.33,
+     "cy": 1.03,
+     "rx": 0.68,
+     "ry": 0.26,
+     "colour": "#F2AE96",
+     "opacity": 0.5
+    },
+    {
+     "cx": 1,
+     "cy": 0,
+     "rx": 0.9,
+     "ry": 0.8,
+     "colour": "#122448",
+     "opacity": 0.45
+    }
+   ]
+  },
+  "twilight": {
+   "name": "Twilight",
+   "icon": "paper",
+   "stops": [
+    "#12294A",
+    "#163257",
+    "#1A3C64",
+    "#1E4571",
+    "#26537F",
+    "#2C5E8B",
+    "#366A95",
+    "#41759C",
+    "#4B7FA4",
+    "#5989A9",
+    "#6D96AE",
+    "#7CA0B1",
+    "#8EA9B3",
+    "#A5B1AF",
+    "#B6B4A7",
+    "#B9A88E"
+   ],
+   "lights": [
+    {
+     "cx": 0.36,
+     "cy": 1.05,
+     "rx": 1.0,
+     "ry": 0.44,
+     "colour": "#A6CBDA",
+     "opacity": 0.4
+    },
+    {
+     "cx": 0.36,
+     "cy": 1.04,
+     "rx": 0.6,
+     "ry": 0.2,
+     "colour": "#C9B8A6",
+     "opacity": 0
+    },
+    {
+     "cx": 1,
+     "cy": 0,
+     "rx": 0.9,
+     "ry": 0.8,
+     "colour": "#0B1C38",
+     "opacity": 0.45
+    }
+   ]
+  },
+  "lastlight": {
+   "name": "Last light",
+   "icon": "paper",
+   "stops": [
+    "#0A1322",
+    "#0C1628",
+    "#0E1A2E",
+    "#0F1D34",
+    "#13243E",
+    "#162A48",
+    "#193050",
+    "#213A59",
+    "#284362",
+    "#314C69",
+    "#435C73",
+    "#51687B",
+    "#69767F",
+    "#868580",
+    "#988B7B",
+    "#A68C72"
+   ],
+   "lights": [
+    {
+     "cx": 0.34,
+     "cy": 1.05,
+     "rx": 1.1,
+     "ry": 0.55,
+     "colour": "#4A6A88",
+     "opacity": 0.36
+    },
+    {
+     "cx": 0.34,
+     "cy": 1.04,
+     "rx": 0.62,
+     "ry": 0.24,
+     "colour": "#D9B08A",
+     "opacity": 0.55
+    },
+    {
+     "cx": 1,
+     "cy": 0,
+     "rx": 0.9,
+     "ry": 0.8,
+     "colour": "#060B16",
+     "opacity": 0.5
+    }
+   ]
+  }
+ },
+ "ink": "#111111",
+ "paper": "#FAFAFA"
+}

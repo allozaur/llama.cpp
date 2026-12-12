@@ -14,8 +14,10 @@ import ts from 'typescript-eslint';
 
 // An installed app keeps a single history entry, which only the app's own goto takes care of
 const GOTO_IMPORT_MESSAGE =
-	"Import goto from '#lib/utils/navigation.ts', which keeps the installed app's history to one entry.";
-const svelteConfig = (await loadConfig('./', { traverse: false }))?.config;
+	"Import goto from '@ggml-org/llama-ui/chat/utils/navigation.ts', which keeps the installed app's history to one entry.";
+const svelteConfig = (
+	await loadConfig(fileURLToPath(new URL('./', import.meta.url)), { traverse: false })
+)?.config;
 const gitignorePath = fileURLToPath(new URL('./.gitignore', import.meta.url));
 // Require a blank line between sibling element-like nodes in a Svelte template
 // (elements, components, and the {#if} / {#each} / {#await} / {#snippet} /
@@ -162,16 +164,18 @@ const blankLineBetweenAccessors = {
 	}
 };
 // The core never imports an extension's own code; an extension may import the
-// core. A module under src/lib/extensions/<id>/ can only be imported by a file
+// core. A module under extensions/<id>/ of the chat code (ui/lib/ui/src/lib/chat) can only be imported by a file
 // in that same folder. The registry's own files (the index, builtin,
 // registry.svelte, types and points/*) stay importable from anywhere, and
 // builtin.ts loads each extension's entry with a dynamic import.
-const LIB_DIR = fileURLToPath(new URL('./src/lib', import.meta.url));
+const LIB_DIR = fileURLToPath(new URL('../../lib/ui/src/lib/chat', import.meta.url));
+// how the chat code is imported: by its own files, and by the apps
+const LIB_SPECIFIERS = ['#lib/chat/', '@ggml-org/llama-ui/chat/'];
 const EXTENSIONS_DIR = path.join(LIB_DIR, 'extensions');
 const EXTENSIONS_PUBLIC_FILES = new Set(['builtin', 'index', 'registry.svelte', 'types']);
 const noExtensionInternals = {
 	create(context) {
-		// path of a file inside src/lib/extensions as segments, or null for a file outside it
+		// path of a file inside the chat code's extensions as segments, or null for a file outside it
 		function extensionSegments(file) {
 			const relative = path.relative(EXTENSIONS_DIR, file);
 
@@ -185,8 +189,10 @@ const noExtensionInternals = {
 
 			let target;
 
-			if (source.startsWith('#lib/')) {
-				target = path.join(LIB_DIR, source.slice('#lib'.length));
+			const specifier = LIB_SPECIFIERS.find((prefix) => source.startsWith(prefix));
+
+			if (specifier) {
+				target = path.join(LIB_DIR, source.slice(specifier.length));
 			} else if (source.startsWith('.')) {
 				target = path.resolve(path.dirname(context.filename), source);
 			} else {
@@ -235,7 +241,7 @@ const noExtensionInternals = {
 		},
 		messages: {
 			internal:
-				'"{{source}}" is the own code of the "{{id}}" extension. Only files in src/lib/extensions/{{id}}/ can import it; the rest of the app uses the extension points.'
+				'"{{source}}" is the own code of the "{{id}}" extension. Only files in extensions/{{id}}/ can import it; the rest of the app uses the extension points.'
 		},
 		schema: [],
 		type: 'problem'
@@ -430,7 +436,8 @@ export default ts.config(
 	{
 		// the one place that wraps SvelteKit's goto, and its test: the wrapper passes on a URL its
 		// callers resolved
-		files: ['src/lib/utils/navigation.ts', 'tests/client/navigation.svelte.test.ts'],
+		// the chat code's own patterns are relative to ui/lib/ui, where `npm run lint` lints it from
+		files: ['src/lib/chat/utils/navigation.ts', 'tests/client/navigation.svelte.test.ts'],
 		rules: {
 			'no-restricted-imports': 'off',
 			'no-restricted-syntax': 'off',
@@ -450,8 +457,8 @@ export default ts.config(
 			'.svelte-kit/**',
 			'test-results/**',
 			'.storybook/**/*',
-			'src/lib/services/sandbox-worker.js',
-			'src/lib/vendors/**'
+			'src/lib/chat/services/sandbox-worker.js',
+			'src/lib/chat/vendors/**'
 		]
 	},
 	storybook.configs['flat/recommended']

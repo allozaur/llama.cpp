@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { ModeWatcher } from 'mode-watcher';
 	import { onMount } from 'svelte';
-	import { ColorMode } from '#lib/enums/ui.enums.ts';
+	import { ColorMode } from '@ggml-org/llama-ui/chat/enums/ui.enums.ts';
 	import { applyColorScheme, setDarkClass } from '../color-scheme';
 
 	interface Props {

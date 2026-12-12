@@ -1,5 +1,8 @@
-import { SETTINGS_KEYS } from '#lib/constants/index.ts';
-import { parseToolCallShownArgOverrides, toolCallShownArg } from '#lib/utils/index.ts';
+import { SETTINGS_KEYS } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import {
+	parseToolCallShownArgOverrides,
+	toolCallShownArg
+} from '@ggml-org/llama-ui/chat/utils/index.ts';
 import { describe, expect, it } from 'vitest';
 
 function config(shownArg: string, overrides: Record<string, string> | string = {}) {

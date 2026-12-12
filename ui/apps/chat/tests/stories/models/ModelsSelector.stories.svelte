@@ -1,8 +1,8 @@
 <script lang="ts" module>
+	import ModelsSelectorList from '@ggml-org/llama-ui/chat/components/app/models/ModelsSelector/ModelsSelectorList.svelte';
+	import { modelsStore } from '@ggml-org/llama-ui/chat/stores/models/index.svelte.ts';
+	import type { GroupedModelOptions, ModelItem } from '@ggml-org/llama-ui/chat/utils/index.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ModelsSelectorList from '#lib/components/app/models/ModelsSelector/ModelsSelectorList.svelte';
-	import { modelsStore } from '#lib/stores/models/index.svelte.ts';
-	import type { GroupedModelOptions, ModelItem } from '#lib/utils/index.ts';
 
 	const { Story } = defineMeta({
 		parameters: {

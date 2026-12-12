@@ -9,9 +9,9 @@
 		uploadedAudio,
 		uploadedVideo
 	} from '../screen/fixtures';
+	import ChatAttachmentsPreview from '@ggml-org/llama-ui/chat/components/app/chat/ChatAttachments/ChatAttachmentsPreview/ChatAttachmentsPreview.svelte';
+	import { AttachmentType } from '@ggml-org/llama-ui/chat/enums/index.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ChatAttachmentsPreview from '#lib/components/app/chat/ChatAttachments/ChatAttachmentsPreview/ChatAttachmentsPreview.svelte';
-	import { AttachmentType } from '#lib/enums/index.ts';
 	import { expect, waitFor } from 'storybook/test';
 
 	const { Story } = defineMeta({

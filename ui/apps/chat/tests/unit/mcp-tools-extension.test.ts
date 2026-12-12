@@ -3,31 +3,38 @@
 // the connections while a flow runs.
 
 import type { MCPConnection } from '@ggml-org/llama-mcp';
-import { HealthCheckStatus } from '#lib/extensions/mcp/enums.ts';
-import type { HealthCheckState } from '#lib/extensions/mcp/types.ts';
+import { HealthCheckStatus } from '@ggml-org/llama-ui/chat/extensions/mcp/enums.ts';
+import type { HealthCheckState } from '@ggml-org/llama-ui/chat/extensions/mcp/types.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#lib/services/database.service.ts', () => ({
+vi.mock('@ggml-org/llama-ui/chat/services/database.service.ts', () => ({
 	DatabaseService: {}
 }));
 // the component draws on the app's component barrel, which needs a browser
-vi.mock('#lib/extensions/mcp/components/contributions/McpToolGroupIdentity.svelte', () => ({
-	default: () => {}
-}));
+vi.mock(
+	'@ggml-org/llama-ui/chat/extensions/mcp/components/contributions/McpToolGroupIdentity.svelte',
+	() => ({
+		default: () => {}
+	})
+);
 
-import { SETTINGS_KEYS } from '#lib/constants/index.ts';
-import { ToolSource } from '#lib/enums/index.ts';
-import type { ExtensionContext, FlowHook, ToolProvider } from '#lib/extensions/index.ts';
-import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
+import { SETTINGS_KEYS } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { ToolSource } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type {
+	ExtensionContext,
+	FlowHook,
+	ToolProvider
+} from '@ggml-org/llama-ui/chat/extensions/index.ts';
+import { mcpStore } from '@ggml-org/llama-ui/chat/extensions/mcp/stores/index.svelte.ts';
 import {
 	contributeTools,
 	enableAllToolsForServer,
 	policyEnabledServerIds
-} from '#lib/extensions/mcp/tools.ts';
-import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
-import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
-import { toolsStore } from '#lib/stores/tools.svelte.ts';
-import type { MCPServerSettingsEntry } from '#lib/types/index.ts';
+} from '@ggml-org/llama-ui/chat/extensions/mcp/tools.ts';
+import { conversationsStore } from '@ggml-org/llama-ui/chat/stores/conversations/index.svelte.ts';
+import { settingsStore } from '@ggml-org/llama-ui/chat/stores/settings/index.svelte.ts';
+import { toolsStore } from '@ggml-org/llama-ui/chat/stores/tools.svelte.ts';
+import type { MCPServerSettingsEntry } from '@ggml-org/llama-ui/chat/types/index.ts';
 
 const SERVERS: MCPServerSettingsEntry[] = [
 	{ enabled: true, id: 'srv-1', name: 'Docs', url: 'https://docs.example.com/mcp' },

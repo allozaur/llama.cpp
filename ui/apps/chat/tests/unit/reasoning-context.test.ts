@@ -1,4 +1,4 @@
-import { MessageRole } from '#lib/enums/index.ts';
+import { MessageRole } from '@ggml-org/llama-ui/chat/enums/index.ts';
 import { describe, expect, it } from 'vitest';
 
 /**

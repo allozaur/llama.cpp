@@ -1,10 +1,10 @@
 <script lang="ts" module>
+	import OnboardingDialog from '@ggml-org/llama-ui/chat/components/app/onboarding/OnboardingDialog.svelte';
+	import { ONBOARDING_STEP_ORDER } from '@ggml-org/llama-ui/chat/constants/index.ts';
+	import { OnboardingStep } from '@ggml-org/llama-ui/chat/enums/index.ts';
+	import McpOnboardingServers from '@ggml-org/llama-ui/chat/extensions/mcp/components/McpOnboardingServers.svelte';
+	import { resolveOnboardingTasks } from '@ggml-org/llama-ui/chat/utils/onboarding.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import OnboardingDialog from '#lib/components/app/onboarding/OnboardingDialog.svelte';
-	import { ONBOARDING_STEP_ORDER } from '#lib/constants/index.ts';
-	import { OnboardingStep } from '#lib/enums/index.ts';
-	import McpOnboardingServers from '#lib/extensions/mcp/components/McpOnboardingServers.svelte';
-	import { resolveOnboardingTasks } from '#lib/utils/onboarding.ts';
 
 	const tasks = resolveOnboardingTasks({ serverTools: true, webSearch: true });
 	// what the MCP extension draws for the power-ups step in the app
