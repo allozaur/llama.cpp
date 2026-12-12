@@ -112,6 +112,8 @@
 	const isChromeOverlay = $derived(isTitlebarToggleShown && deviceStore.isDesktopChromium);
 	// elsewhere the toggle shows on hover, as in a macOS sidebar
 	const isToggleOnHover = $derived(isTitlebarToggleShown && !isChromeOverlay);
+	// beside the window buttons, search is a title bar key like the toggle
+	const isTitlebarSearch = $derived(isToggleOnHover);
 
 	/** Swaps between docked and floating without a transition, on the next frames. */
 	function snapDocked(docked: boolean, then?: () => void) {
@@ -856,7 +858,7 @@
 					// and below, so its keys center on the buttons
 					isTitlebarToggleShown &&
 						!isChromeOverlay &&
-						'md:h-[calc(var(--titlebar-area-height)-2*var(--sidebar-inset))]'
+						'md:h-[calc(var(--titlebar-area-height)-2*var(--sidebar-inset))] md:pr-1'
 				]}
 			>
 				<!-- the window buttons sit where the logo would, and the title bar's key toggles the sidebar -->
@@ -903,15 +905,18 @@
 				</div>
 
 				<!-- search is a round key across from the logo, in place of a Search row among the
-				     sidebar's actions; it hides with the collapsed strip's content -->
+				     sidebar's actions; it hides with the collapsed strip's content. Beside the window
+				     buttons it is a title bar key like the toggle, as far from the edge as they are -->
 				{#if !isStripHidden}
 					<ActionIcon
 						ariaLabel="Search"
-						class="size-10 rounded-full! md:size-9 {CORNER_KEY_FILL}"
+						class={isTitlebarSearch
+							? 'size-7 rounded-md text-foreground hover:bg-muted-foreground/15!'
+							: `size-10 rounded-full! md:size-9 ${CORNER_KEY_FILL}`}
 						icon={Search}
-						iconSize="size-4.5 md:size-4"
+						iconSize={isTitlebarSearch ? 'size-4' : 'size-4.5 md:size-4'}
 						onclick={() => handleSidebarAction(SidebarAction.SEARCH)}
-						size="lg"
+						size={isTitlebarSearch ? undefined : 'lg'}
 						tooltip={isOnMobile ? undefined : 'Search'}
 					/>
 				{/if}
