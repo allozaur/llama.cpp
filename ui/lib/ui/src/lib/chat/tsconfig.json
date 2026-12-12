@@ -6,7 +6,6 @@
 	"include": [
 		"../../../../../apps/chat/.svelte-kit/ambient.d.ts",
 		"../../../../../apps/chat/.svelte-kit/non-ambient.d.ts",
-		"../../../../../apps/chat/src/app.d.ts",
 		"../../../../../apps/chat/src/virtual-nerdamer.d.ts",
 		"./**/*.js",
 		"./**/*.ts",

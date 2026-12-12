@@ -70,7 +70,7 @@ shows in the app at once and the app keeps no copy of a component or a token. Fo
 - Sources under `src/lib` import each other by relative path, never through `$lib`, which in an app points at
   the app's own `src/lib`.
 - What they import from npm is listed in `dependencies` or `peerDependencies`: the app reads that list to resolve
-  those packages from its own `node_modules` (`ui/apps/chat/scripts/llama-ui.js`).
+  those packages from its own `node_modules` (`src/lib/chat/build/llama-ui.js`).
 - Stylesheets import no package. An app imports Tailwind, `tw-animate-css` and `@ggml-org/llama-brand`'s `css/colors.css`
   (the brand's colours, under the names the primitives use) itself, before `theme.css`.
 - A component added with shadcn-svelte (`components.json`) arrives with `$lib` imports: make them relative.

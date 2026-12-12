@@ -90,7 +90,7 @@ Llama Chat is the first app on Llama UI, and the reference for the line between 
 - **In Llama UI:** components, design tokens, fonts and surfaces, and the logic inside them (keyboard navigation, validation as you type, formatting a file size). Components take data in and report what the user did out.
 - **In Llama Chat:** talking to llama-server, storing conversations, the agentic loop and its tool permissions, MCP servers, managing models, settings.
 
-The app imports the library as `@ggml-org/llama-ui/ui/<name>` and compiles its sources in its own build, with no install of the library (see `scripts/vite-plugin-llama-ui.ts`). Data flows one way, through these layers:
+The app imports the library as `@ggml-org/llama-ui/ui/<name>` and compiles its sources in its own build, with no install of the library (see `ui/lib/ui/src/lib/chat/build/vite-plugin-llama-ui.ts`). Data flows one way, through these layers:
 
 | Layer          | Lives in                                | What it holds                                                                                             |
 | -------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------- |

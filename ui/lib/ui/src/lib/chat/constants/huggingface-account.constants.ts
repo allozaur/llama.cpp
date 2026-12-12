@@ -3,7 +3,7 @@
  * conversation as an agent trace.
  */
 
-import { asset } from '$app/paths';
+import huggingFaceIcon from '#lib/chat/extensions/mcp/assets/huggingface.ico';
 
 /** The scope that lets the Hub's MCP server act for the account: the MCP server's sign-in. */
 export const HUGGING_FACE_MCP_SCOPE = 'read-mcp';
@@ -41,7 +41,7 @@ export const HUGGING_FACE_RECOMMENDED_MCP_ID = 'huggingface';
 /** The Hub's MCP server as a card shows it: the add dialog's recommendation and the share dialog. */
 export const HUGGING_FACE_MCP_SERVER = {
 	description: 'Search and browse AI models, datasets, spaces, and docs on the Hugging Face Hub.',
-	iconUrl: asset('recommended-mcp/huggingface.ico'),
+	iconUrl: huggingFaceIcon,
 	name: 'Hugging Face',
 	url: HUGGING_FACE_MCP_URL
 } as const;
