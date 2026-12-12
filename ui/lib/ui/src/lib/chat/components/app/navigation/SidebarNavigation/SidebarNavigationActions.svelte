@@ -21,9 +21,17 @@
 		onAction?: (action: SidebarAction) => void;
 		/** Follows a route item, so a phone can open its page behind the sidebar and then close it. */
 		onNavigate?: (go: () => Promise<unknown>) => void;
+		/** Lists Search too, where the sidebar has no round search key at its top. */
+		showSearch?: boolean;
 	}
 
-	let { class: className, items = SIDEBAR_ACTIONS_ITEMS, onAction, onNavigate }: Props = $props();
+	let {
+		class: className,
+		items = SIDEBAR_ACTIONS_ITEMS,
+		onAction,
+		onNavigate,
+		showSearch = false
+	}: Props = $props();
 
 	// search is the round key at the top of the sidebar, or a row here when the title bar holds the
 	// sidebar's toggle and the sidebar has no header for it. The models manager stays desktop-only: a
