@@ -308,7 +308,8 @@ export interface StoreSeed {
 	mcpServers?: MCPServerSettingsEntry[];
 	modelProps?: Record<string, ApiLlamaCppServerProps>;
 	models?: ModelOption[];
-	pendingCwd?: string | null;
+	/** The folders picked for the new chat, the one its tools run in first. */
+	pendingFolders?: string[];
 	reasoningEffort?: ReasoningEffort;
 	routerModels?: ApiModelDataEntry[];
 	selectedModelId?: string | null;
@@ -388,8 +389,8 @@ export function seedStores(seed: StoreSeed): Restore {
 	if (seed.reasoningEffort !== undefined)
 		set(conversationsStore.preferences, 'pendingReasoningEffort', seed.reasoningEffort);
 
-	if (seed.pendingCwd !== undefined)
-		set(conversationsStore.preferences, 'pendingCwd', seed.pendingCwd);
+	if (seed.pendingFolders !== undefined)
+		set(conversationsStore.preferences, 'pendingFolders', seed.pendingFolders);
 
 	if (seed.activeConversation !== undefined)
 		set(conversationsStore, 'activeConversation', seed.activeConversation);

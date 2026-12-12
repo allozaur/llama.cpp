@@ -43,8 +43,10 @@ export interface DatabaseSession {
 	mcpServerOverrides?: McpServerOverride[];
 	thinkingEnabled?: boolean;
 	reasoningEffort?: ReasoningEffort;
-	/** Working directory tool calls run against, shown on the sidebar row. */
+	/** Working directory tool calls run against, shown on the sidebar row: the first of `folders`. */
 	cwd?: string;
+	/** Every folder the session works in, `cwd` first. Absent on a row with one folder or none. */
+	folders?: string[];
 	/**
 	 * Started with the agent on: an agent session, where one without the mark is a plain chat.
 	 * A row from before the mark counts as one when it has a working directory.
@@ -57,10 +59,16 @@ export interface DatabaseSession {
 	 */
 	unread?: boolean;
 	/**
-	 * The session's own git worktree, made when it started with the Worktree box ticked; `cwd`
-	 * is the same path. Kept apart so the worktree is removed with the session.
+	 * The session's own git worktree of `cwd`'s repository, made when it started with the Worktree
+	 * box ticked: its tools run there. Kept apart so the worktree is removed with the session.
 	 */
 	worktree?: string;
+	/**
+	 * Each folder's worktree, by folder, in a session started with the Worktree box ticked: present
+	 * (if empty) in such a session, so a folder added later gets one too. A folder removed keeps its
+	 * entry, so its worktree still goes with the session.
+	 */
+	worktrees?: Record<string, string>;
 	/** Tool keys disabled for this conversation, incl. server-scoped MCP group keys (`mcp:<serverId>`) */
 	disabledTools?: string[];
 	/** Tool categories disabled for this conversation */

@@ -46,7 +46,15 @@ export function buildConversationTrace(
 
 		return traceMessage;
 	});
-	const { cwd: _cwd, groupId: _groupId, ...sharedConv } = conv;
+	// the machine's folders stay on it
+	const {
+		cwd: _cwd,
+		folders: _folders,
+		groupId: _groupId,
+		worktree: _worktree,
+		worktrees: _worktrees,
+		...sharedConv
+	} = conv;
 
 	return {
 		conv: { ...sharedConv, currNode: traceMessages.at(-1)?.id ?? null },

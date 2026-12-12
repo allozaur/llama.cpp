@@ -131,6 +131,9 @@ declare global {
 	interface Window {
 		idxCodeBlock?: number;
 
+		// Llama Code's macOS app: the Finder's folder picker, answering absolute paths ([] on cancel)
+		llamaNative?: { pickFolders?: () => Promise<string[]> };
+
 		// File System Access API - not in the DOM lib and unavailable in some browsers
 		showDirectoryPicker?: (options?: {
 			id?: string;

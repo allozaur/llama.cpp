@@ -100,7 +100,8 @@
 		getConversationModel,
 		isIMEComposing,
 		parseClipboardContent,
-		uuid
+		uuid,
+		worktreeOfFolder
 	} from '#lib/chat/utils/index.ts';
 	import { page } from '$app/state';
 	import { onMount, type Snippet, tick, untrack } from 'svelte';
@@ -222,6 +223,7 @@
 	let cwd = $derived(
 		conversationsStore.activeConversation?.cwd ?? conversationsStore.preferences.pendingCwd
 	);
+	let folders = $derived(conversationsStore.preferences.folders);
 
 	let systemMessage = $derived(
 		conversationsStore.activeMessages.find((m) => m.role === MessageRole.SYSTEM)
@@ -437,16 +439,30 @@
 		Boolean(micUnavailableReason) && voice.showButton && !micNotice.dismissed && !systemMode
 	);
 
+	// a folder picked is added to the chat's folders; clearing drops them all
 	async function handleWorkingDirectoryChange(newDir: string | null) {
 		// Committing a directory consumes the `/cwd` line and keeps the message below it; the
 		// chip's clear-X path has no line to consume.
 		pickers.consumeCwdCommand();
 
-		await conversationsStore.preferences.setCwd(newDir);
+		await chatStore.setFolders(newDir?.trim() ? [...folders, newDir] : []);
+	}
 
-		if (conversationsStore.activeConversation) {
-			await chatStore.recordCwdChange(newDir?.trim() || null);
-		}
+	// Add folder: the picker under the form, which searches for one and lists Browse for the
+	// computer's own picker
+	function openWorkingDirectory() {
+		pickers.handleWorkingDirectoryOpen();
+	}
+
+	// the folders the Finder gave, from the picker's Browse row in Llama Code's macOS app
+	async function addFolders(picked: string[]) {
+		pickers.consumeCwdCommand();
+
+		await chatStore.setFolders([...folders, ...picked]);
+	}
+
+	function removeFolder(folder: string) {
+		void chatStore.setFolders(folders.filter((f) => f !== folder));
 	}
 
 	let currentConfig = $derived(settingsStore.config);
@@ -766,7 +782,7 @@
 	}
 
 	export function openWorkingDirectoryPicker() {
-		pickers.handleWorkingDirectoryOpen();
+		void openWorkingDirectory();
 	}
 
 	export function openModelSelector() {
@@ -1434,7 +1450,7 @@
 							onToolsClick={() => (isToolsPanelOpen = true)}
 							onWorkingDirectoryChange={handleWorkingDirectoryChange}
 							onWorkingDirectoryClick={isWorkingDirectoryInAddMenu
-								? pickers.handleWorkingDirectoryOpen
+								? openWorkingDirectory
 								: undefined}
 							{showAddButton}
 							showModelControls={modelControlsInForm && !restsOnPhone}
@@ -1512,14 +1528,18 @@
 							anchor={cardEl}
 							directory={cwd}
 							{disabled}
+							{folders}
 							inline={pickers.isWorkingDirectoryInline}
 							isOpen={pickers.isWorkingDirectoryPickerOpen}
+							onAdd={(picked) => void addFolders(picked)}
 							onChange={handleWorkingDirectoryChange}
 							onClose={pickers.handleWorkingDirectoryClose}
-							onOpen={pickers.handleWorkingDirectoryOpen}
+							onOpen={openWorkingDirectory}
+							onRemove={removeFolder}
 							showChip={showWorkingDirectoryChip}
 							showWorktreeToggle={!page.params.id}
-							worktree={conversationsStore.activeConversation?.worktree}
+							worktreeOf={(folder) =>
+								worktreeOfFolder(conversationsStore.activeConversation, folder)}
 						/>
 					</div>
 				{/if}

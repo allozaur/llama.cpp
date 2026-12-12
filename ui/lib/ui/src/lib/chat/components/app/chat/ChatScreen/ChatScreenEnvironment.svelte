@@ -26,6 +26,7 @@
 		ENVIRONMENT_TOOLS_LABEL,
 		ENVIRONMENT_WORKTREE_LABEL,
 		ENVIRONMENT_WORKTREE_TOOLTIP,
+		FOLDERS_COUNT_LABEL,
 		SET_WORKING_DIRECTORY_LABEL,
 		SWITCH_SIZE,
 		TOOL_UI
@@ -66,9 +67,15 @@
 	// what a hover over the Worktree label shows; the folder row keeps the folder picked
 	const worktree = $derived(conversationsStore.activeConversation?.worktree ?? null);
 	const gitDirectory = $derived(worktree ?? directory);
-	// the path as the chip under the form shows it, shortened the same way
+	const folders = $derived(conversationsStore.preferences.folders);
+	// the folders as the chip under the form shows them: one by its path shortened the same way,
+	// more by how many
 	const folderLabel = $derived(
-		directory ? abbreviateWorkingDir(directory, toolsStore.serverHome) : SET_WORKING_DIRECTORY_LABEL
+		folders.length === 0
+			? SET_WORKING_DIRECTORY_LABEL
+			: folders.length === 1
+				? abbreviateWorkingDir(folders[0], toolsStore.serverHome)
+				: FOLDERS_COUNT_LABEL(folders.length)
 	);
 	// the working directory matters while the tools that use it are on; one already set stays shown
 	const showFolder = $derived(
@@ -89,17 +96,20 @@
 	let pickerOpen = $state(false);
 	let pickerQuery = $state('');
 
+	// Add folder, as under the chat form: the card's picker, which lists Browse for the computer's own
 	function openPicker(): void {
 		pickerQuery = '';
 		pickerOpen = true;
 	}
 
-	// the same commit as the chat form's: the preference, and a note in the conversation once it has one
-	async function changeDirectory(next: string | null): Promise<void> {
-		await conversationsStore.preferences.setCwd(next);
+	// the folders the Finder gave, from the picker's Browse row
+	async function addFolders(picked: string[]): Promise<void> {
+		await chatStore.setFolders([...folders, ...picked]);
+	}
 
-		if (conversationsStore.activeConversation)
-			await chatStore.recordCwdChange(next?.trim() || null);
+	// the same commit as the chat form's: a folder picked is added, clearing drops them all
+	async function changeDirectory(next: string | null): Promise<void> {
+		await chatStore.setFolders(next?.trim() ? [...folders, next] : []);
 	}
 
 	$effect(() => {
@@ -203,8 +213,8 @@
 						'cursor-pointer hover:bg-(--action-ghost-hover)',
 						!directory && 'text-muted-foreground'
 					]}
-					onclick={openPicker}
-					title={directory ?? undefined}
+					onclick={() => void openPicker()}
+					title={folders.join('\n') || undefined}
 					type="button"
 				>
 					<Folder class={ICON_CLASS} />
@@ -217,6 +227,7 @@
 					anchor={folderRow}
 					{directory}
 					isOpen={pickerOpen}
+					onAdd={(picked) => void addFolders(picked)}
 					onChange={(next) => void changeDirectory(next)}
 					onClose={() => (pickerOpen = false)}
 					showChip={false}
