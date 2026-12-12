@@ -112,8 +112,6 @@
 	const isChromeOverlay = $derived(isTitlebarToggleShown && deviceStore.isDesktopChromium);
 	// elsewhere the toggle shows on hover, as in a macOS sidebar
 	const isToggleOnHover = $derived(isTitlebarToggleShown && !isChromeOverlay);
-	// beside the window buttons, search is a title bar key like the toggle
-	const isTitlebarSearch = $derived(isToggleOnHover);
 
 	/** Swaps between docked and floating without a transition, on the next frames. */
 	function snapDocked(docked: boolean, then?: () => void) {
@@ -854,11 +852,9 @@
 			<div
 				class={[
 					'px-2 flex items-center justify-between',
-					// beside the window buttons, as tall as the title bar less the sidebar's inset above
-					// and below, so its keys center on the buttons
-					isTitlebarToggleShown &&
-						!isChromeOverlay &&
-						'md:h-[calc(var(--titlebar-area-height)-2*var(--sidebar-inset))] md:pr-1'
+					// beside the window buttons the sidebar has no top padding: the row keeps the
+					// corner's inset for the search key
+					isTitlebarToggleShown && !isChromeOverlay && 'md:pt-2'
 				]}
 			>
 				<!-- the window buttons sit where the logo would, and the title bar's key toggles the sidebar -->
@@ -905,18 +901,15 @@
 				</div>
 
 				<!-- search is a round key across from the logo, in place of a Search row among the
-				     sidebar's actions; it hides with the collapsed strip's content. Beside the window
-				     buttons it is a title bar key like the toggle, as far from the edge as they are -->
+				     sidebar's actions; it hides with the collapsed strip's content -->
 				{#if !isStripHidden}
 					<ActionIcon
 						ariaLabel="Search"
-						class={isTitlebarSearch
-							? 'size-7 rounded-md text-foreground hover:bg-muted-foreground/15!'
-							: `size-10 rounded-full! md:size-9 ${CORNER_KEY_FILL}`}
+						class="size-10 rounded-full! md:size-9 {CORNER_KEY_FILL}"
 						icon={Search}
-						iconSize={isTitlebarSearch ? 'size-4' : 'size-4.5 md:size-4'}
+						iconSize="size-4.5 md:size-4"
 						onclick={() => handleSidebarAction(SidebarAction.SEARCH)}
-						size={isTitlebarSearch ? undefined : 'lg'}
+						size="lg"
 						tooltip={isOnMobile ? undefined : 'Search'}
 					/>
 				{/if}
