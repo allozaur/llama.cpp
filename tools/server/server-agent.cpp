@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <fstream>
 #include <queue>
+#include <sstream>
 #include <unordered_set>
 
 static constexpr const char * AGENT_PI          = "pi";
@@ -29,14 +30,46 @@ static const std::unordered_set<std::string> AGENT_PI_COMMANDS = {
 //   {"active": [names], "client": [definitions]}, it first registers the client's own tools, which the client runs
 //   when asked in an input dialog, and makes the named tools the active ones
 static constexpr const char * AGENT_PI_EXTENSION = R"JS(
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 const PERMISSION_DIALOG_TITLE = 'llama-harness:tool-permission';
 const CLIENT_TOOL_DIALOG_TITLE = 'llama-harness:client-tool';
 const TOOLS_COMMAND = 'llama-harness-tools';
 const TOOLS_NOTIFICATION_PREFIX = 'llama-harness:tools ';
+// the instructions Pi reads from its own folder, read here from the conversation's other folders
+const CONTEXT_FILE_NAMES = ['AGENTS.md', 'CLAUDE.md'];
+const FOLDERS_SECTION = 'folders';
+
+// a folder as the model works on it: its worktree copy and branch, when it has one
+function folderLine({ branch, folder, path }) {
+	return branch ? `- ${folder}, as its worktree copy ${path} on branch ${branch}: work in the copy` : `- ${folder}`;
+}
+
+function foldersSection(folders) {
+	if (folders.length === 1) {
+		const [{ branch, folder, path }] = folders;
+
+		return `You work in ${path}, a worktree of ${folder} on branch ${branch}: change files there, not in ${folder}.`;
+	}
+
+	return [
+		'You work in these folders. Commands and relative paths run in the first; reach the others by absolute path.',
+		...folders.map(folderLine)
+	].join('\n');
+}
+
+function contextFilesOf(path) {
+	return CONTEXT_FILE_NAMES.map((name) => join(path, name))
+		.filter((file) => existsSync(file))
+		.map((file) => ({ content: readFileSync(file, 'utf8'), path: file }));
+}
 
 export default function llamaChat(pi) {
 	// the tools the client runs itself, e.g. the browser's: it also asks for permission itself
 	const clientTools = new Map();
+	// the conversation's folders, Pi's own first, as the client sends them with each prompt
+	let folders = [];
 
 	function registerClientTool({ description, name, parameters }) {
 		const definition = JSON.stringify({ description, parameters });
@@ -71,9 +104,10 @@ export default function llamaChat(pi) {
 		description: 'Report the tools to the client, and set the active ones and the client\'s own',
 		handler: async (args, ctx) => {
 			if (args?.trim()) {
-				const { active, client = [] } = JSON.parse(args);
+				const { active, client = [], folders: sent } = JSON.parse(args);
 
 				client.forEach(registerClientTool);
+				if (sent) folders = sent;
 				pi.setActiveTools(active);
 			}
 
@@ -83,6 +117,25 @@ export default function llamaChat(pi) {
 				.map((tool) => ({ description: tool.description, name: tool.name, parameters: tool.parameters }));
 
 			ctx.ui.notify(TOOLS_NOTIFICATION_PREFIX + JSON.stringify({ active: pi.getActiveTools(), tools }), 'info');
+		}
+	});
+
+	// one folder outside a worktree is Pi's own, which its prompt names already
+	pi.on('before_agent_start', async (event) => {
+		const options = event.systemPromptOptions;
+
+		if (folders.length > 1 || folders[0]?.branch) {
+			options.sections[FOLDERS_SECTION] = foldersSection(folders);
+		} else {
+			delete options.sections[FOLDERS_SECTION];
+		}
+
+		const loaded = new Set(options.contextFiles.map(({ path }) => path));
+
+		for (const { path } of folders.slice(1)) {
+			for (const file of contextFilesOf(path)) {
+				if (!loaded.has(file.path)) options.contextFiles.push(file);
+			}
 		}
 	});
 
@@ -127,6 +180,63 @@ static std::filesystem::path agent_home() {
         home = common_get_env("USERPROFILE");
     }
     return std::filesystem::path(home) / ".llama";
+}
+
+// the file Pi keeps a session in, its newest when there are several: none for a new session
+static std::filesystem::path agent_session_file(const std::filesystem::path & dir, const std::string & id) {
+    std::error_code ec;
+    std::filesystem::path newest;
+    std::filesystem::file_time_type newest_time;
+    const std::string suffix = "_" + id + ".jsonl";
+    for (const auto & entry : std::filesystem::directory_iterator(dir, ec)) {
+        const std::string name = entry.path().filename().string();
+        if (!entry.is_regular_file(ec) || !string_ends_with(name, suffix)) {
+            continue;
+        }
+        const auto time = entry.last_write_time(ec);
+        if (newest.empty() || time > newest_time) {
+            newest      = entry.path();
+            newest_time = time;
+        }
+    }
+    return newest;
+}
+
+// moves a session to the folder it runs in now: Pi keeps a session's folder in the file's first
+// line, and resumes it in that folder, history and all; false if the file can't be read or written
+static bool agent_move_session(const std::filesystem::path & file, const std::string & cwd) {
+    std::ifstream in(file, std::ios::binary);
+    std::string header;
+    if (!std::getline(in, header)) {
+        return false;
+    }
+    json head;
+    try {
+        head = json::parse(header);
+    } catch (const std::exception &) {
+        return false;
+    }
+    if (!head.is_object()) {
+        return false;
+    }
+    if (json_value(head, "cwd", std::string()) == cwd) {
+        return true;
+    }
+    head["cwd"] = cwd;
+    std::stringstream rest;
+    rest << in.rdbuf();
+    in.close();
+    const std::filesystem::path moved = file.string() + ".moving";
+    {
+        std::ofstream out(moved, std::ios::binary | std::ios::trunc);
+        out << head.dump() << "\n" << rest.str();
+        if (!out) {
+            return false;
+        }
+    }
+    std::error_code ec;
+    std::filesystem::rename(moved, file, ec);
+    return !ec;
 }
 
 json server_agent::to_json() const {
@@ -325,7 +435,16 @@ std::shared_ptr<server_agent_session> server_agent::start(const std::string & id
     if (ephemeral) {
         config.args.push_back("--no-session");
     } else {
-        config.args.insert(config.args.end(), {"--session-dir", (agent_home() / "pi-sessions").string(), "--session-id", id});
+        // a conversation whose folder changed takes its session along: Pi would start an empty one
+        const std::filesystem::path sessions_dir = agent_home() / "pi-sessions";
+        const std::filesystem::path file = agent_session_file(sessions_dir, id);
+        const std::string run_dir = dir.empty() ? std::filesystem::current_path(ec).string() : dir;
+        config.args.insert(config.args.end(), {"--session-dir", sessions_dir.string()});
+        if (!file.empty() && agent_move_session(file, run_dir)) {
+            config.args.insert(config.args.end(), {"--session", file.string()});
+        } else {
+            config.args.insert(config.args.end(), {"--session-id", id});
+        }
     }
     if (!model.empty()) {
         config.args.insert(config.args.end(), {"--provider", AGENT_PI_PROVIDER, "--model", model});

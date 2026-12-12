@@ -78,8 +78,10 @@ import type {
 	ToolExecutionResult
 } from '#lib/chat/types/index.ts';
 import { createAsyncQueue } from '#lib/chat/utils/async-queue.ts';
+import { folderInWorktree, worktreeBranchOf } from '#lib/chat/utils/git-worktree.ts';
 import {
 	isAbortError,
+	sessionFolders,
 	throwIfAborted,
 	timingsTokens,
 	toolCwdOf,
@@ -855,7 +857,14 @@ class AgenticStore {
 	 * too, and has the app run their calls.
 	 */
 	private hostedHarness(conversationId: string, model: string): Harness {
-		const cwd = conversationsStore.conversations.find(({ id }) => id === conversationId)?.cwd;
+		const conversation = conversationsStore.conversations.find(({ id }) => id === conversationId);
+		// Pi runs where the app's own tools would: the first folder's worktree, or the folder
+		const cwd = toolCwdOf(conversation);
+		const folders = sessionFolders(conversation).map(({ folder, worktree }) => ({
+			branch: worktree ? worktreeBranchOf(worktree) : undefined,
+			folder,
+			path: worktree ? folderInWorktree(folder, worktree) : folder
+		}));
 		const replay = this.replays.delete(conversationId);
 		// a tool Pi has under the same name stays Pi's, behind its permission prompt
 		const piTools = new Set(
@@ -882,6 +891,7 @@ class AgenticStore {
 
 				return decision !== ToolPermissionDecision.DENY;
 			},
+			folders,
 			isClientTool: (name) => !piTools.has(name),
 			model: model || undefined,
 			open: (signal) =>
