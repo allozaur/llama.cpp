@@ -29,8 +29,10 @@ import {
 	PI_COMMAND_PREFIX,
 	PI_PERMISSION_DIALOG_TITLE,
 	PI_PROVIDER,
+	PI_STREAMING_BEHAVIOR,
 	type PiContentPart,
 	type PiDialogRequest,
+	type PiFolder,
 	type PiImageContent,
 	type PiMessage,
 	type PiPermissionRequest,
@@ -38,6 +40,7 @@ import {
 	type PiToolResult
 } from '#lib/chat/agents/pi/protocol.ts';
 import { piToolsPrompt } from '#lib/chat/agents/pi/tools.ts';
+import { parseCwdMessage, parseFoldersMessage } from '#lib/chat/utils/path-display.ts';
 
 const DATA_URL_REGEX = /^data:([^;,]+);base64,(.+)$/s;
 const DIALOG_METHODS: ReadonlySet<string> = new Set(['select', 'confirm', 'input', 'editor']);
@@ -60,8 +63,15 @@ export interface PiHarnessOptions {
 	model?: string;
 	/** Follows the run Pi is in, from its start, in place of prompting it. */
 	replay?: boolean;
+	/** Every folder the conversation works in, told to Pi with each prompt. */
+	folders?: PiFolder[];
 	/** Opens the conversation's Pi session. Aborting the signal closes it. */
 	open: (signal: AbortSignal) => Promise<PiSession>;
+}
+
+/** Whether a message is the app's note of the conversation's folders changing. */
+function isFolderNote(text: string): boolean {
+	return parseCwdMessage(text) !== null || parseFoldersMessage(text) !== null;
 }
 
 function emptyTotals(): LlmTotals {
@@ -136,7 +146,10 @@ async function nextPrompt(
 
 	const message = textOf(messages[last].content);
 	const images = imagesOf(messages[last].content);
-	const earlier = messages.slice(0, last).filter(({ role }) => TRANSCRIPT_SPEAKERS[role]);
+	// the app's notes of a folder change are for its own loop: Pi has the folders in its prompt
+	const earlier = messages
+		.slice(0, last)
+		.filter(({ content, role }) => TRANSCRIPT_SPEAKERS[role] && !isFolderNote(textOf(content)));
 	const earlierUsers = earlier.filter(({ role }) => role === 'user');
 	const { messages: piMessages } = await session.command<{ messages: PiMessage[] }>({
 		type: 'get_messages'
@@ -172,7 +185,7 @@ export function createPiHarness(options: PiHarnessOptions): Harness {
 }
 
 async function* run(
-	{ authorize, isClientTool = () => false, model, open, replay = false }: PiHarnessOptions,
+	{ authorize, folders, isClientTool = () => false, model, open, replay = false }: PiHarnessOptions,
 	messages: Message[],
 	tools: Tool[],
 	signal?: AbortSignal,
@@ -217,7 +230,8 @@ async function* run(
 				active: tools.map((tool) => tool.definition.function.name),
 				client: tools
 					.map((tool) => tool.definition.function)
-					.filter(({ name }) => isClientTool(name))
+					.filter(({ name }) => isClientTool(name)),
+				folders
 			}),
 			type: 'prompt'
 		});
@@ -228,6 +242,8 @@ async function* run(
 			images: images.length > 0 ? images : undefined,
 			// Pi reads a leading slash as one of its commands: the user's words are never one
 			message: message.startsWith(PI_COMMAND_PREFIX) ? ` ${message}` : message,
+			// a message sent while Pi still runs joins that run before its next model call
+			streamingBehavior: PI_STREAMING_BEHAVIOR,
 			type: 'prompt'
 		});
 	}

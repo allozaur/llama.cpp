@@ -13,6 +13,8 @@ export const PI_TOOLS_COMMAND = 'llama-harness-tools';
 export const PI_TOOLS_NOTIFICATION_PREFIX = 'llama-harness:tools ';
 // Pi's built-in provider for llama-server
 export const PI_PROVIDER = 'llama.cpp';
+/** How a prompt sent while Pi runs reaches it: steered into that run, before its next model call. */
+export const PI_STREAMING_BEHAVIOR = 'steer';
 
 export interface PiImageContent {
 	data: string;
@@ -92,7 +94,12 @@ export type PiRecord =
 
 export type PiCommand =
 	| { type: 'abort' | 'get_messages' | 'new_session' }
-	| { images?: PiImageContent[]; message: string; type: 'prompt' }
+	| {
+			images?: PiImageContent[];
+			message: string;
+			streamingBehavior?: typeof PI_STREAMING_BEHAVIOR;
+			type: 'prompt';
+	  }
 	| { modelId: string; provider: string; type: 'set_model' };
 
 export type PiDialogResponse = { id: string; type: 'extension_ui_response' } & (
@@ -125,6 +132,16 @@ export interface PiToolsReport {
 export interface PiToolSelection {
 	active: string[];
 	client: PiToolInfo[];
+	/** Every folder the conversation works in, the one Pi runs in first. */
+	folders?: PiFolder[];
+}
+
+/** A folder of the conversation, and where its tools work on it: the folder, or its worktree copy. */
+export interface PiFolder {
+	/** The worktree's branch, when the folder is worked on in a worktree. */
+	branch?: string;
+	folder: string;
+	path: string;
 }
 
 /** A tool call, in the extension's permission dialog and in its client tool dialog. */
