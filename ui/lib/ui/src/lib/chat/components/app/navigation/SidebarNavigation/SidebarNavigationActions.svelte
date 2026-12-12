@@ -6,7 +6,7 @@
 		SIDEBAR_ACTIONS_ITEMS,
 		SIDEBAR_ROW_RADIUS_CLASS
 	} from '#lib/chat/constants/index.ts';
-	import { SidebarAction, TitlebarLayout } from '#lib/chat/enums/index.ts';
+	import { SidebarAction } from '#lib/chat/enums/index.ts';
 	import { deviceStore, uiStore } from '#lib/chat/stores/index.ts';
 	import type { DesktopIconStripItem } from '#lib/chat/types/index.ts';
 	import { hapticTap } from '#lib/chat/utils/index.ts';
@@ -21,35 +21,20 @@
 		onAction?: (action: SidebarAction) => void;
 		/** Follows a route item, so a phone can open its page behind the sidebar and then close it. */
 		onNavigate?: (go: () => Promise<unknown>) => void;
-		/** Lists Search too, where the sidebar has no round search key at its top. */
-		showSearch?: boolean;
 	}
 
-	let {
-		class: className,
-		items = SIDEBAR_ACTIONS_ITEMS,
-		onAction,
-		onNavigate,
-		showSearch = false
-	}: Props = $props();
+	let { class: className, items = SIDEBAR_ACTIONS_ITEMS, onAction, onNavigate }: Props = $props();
 
-	// search is the round key at the top of the sidebar, or a row here when the title bar holds the
-	// sidebar's toggle and the sidebar has no header for it. The models manager stays desktop-only: a
-	// phone picks its models in the selector, and reaches a new chat and the settings from the keys
-	// pinned at its bottom instead. Models and Settings wait behind their settings
+	// the models manager stays desktop-only: a phone picks its models in the selector, and reaches a
+	// new chat and the settings from the keys pinned at its bottom instead. Models and Settings wait behind their settings
 	const PHONE_HIDDEN_ACTIONS: SidebarAction[] = [
 		SidebarAction.MANAGE_MODELS,
 		SidebarAction.NEW_CHAT,
 		SidebarAction.SETTINGS
 	];
-	const hasSearchKey = $derived(
-		deviceStore.titlebarLayout !== TitlebarLayout.NATIVE_OVERLAY &&
-			deviceStore.titlebarLayout !== TitlebarLayout.CHROME_OVERLAY
-	);
 	const actions = $derived(
 		items.filter(
 			(item) =>
-				!(hasSearchKey && item.action === SidebarAction.SEARCH) &&
 				uiStore.isSidebarActionShown(item.action) &&
 				!(deviceStore.isMobile && item.action && PHONE_HIDDEN_ACTIONS.includes(item.action))
 		)

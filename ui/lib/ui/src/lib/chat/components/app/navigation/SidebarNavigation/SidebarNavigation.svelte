@@ -789,11 +789,9 @@
 			{:else}
 				<SidebarNavigationHeader
 					{isLogoToggle}
-					{isOnMobile}
 					{isStripHidden}
 					onLogoEnter={peek}
 					onLogoLeave={() => (isPeekSuppressed = false)}
-					onSearch={() => handleSidebarAction(SidebarAction.SEARCH)}
 					onStart={goToStart}
 					onToggle={toggleExpandedMode}
 				/>
@@ -812,15 +810,14 @@
 					: 'md:mt-6'} {isStripHidden ? 'md:opacity-0 md:invisible' : ''}"
 				inert={isStripHidden}
 			>
-				<!-- a phone has New chat and Settings pinned under the conversations and Search across
-				     from the logo, so only the Library is listed here; the actions read as far under the
+				<!-- a phone has New chat and Settings pinned under the conversations, so only Search
+				     and the Library are listed here; the actions read as far under the
 				     logo as the conversations read under them: the logo is a filled key and a row's label
 				     sits inside its own padding, so the margin above is the larger one -->
 				<SidebarNavigationActions
 					class="px-2"
 					onAction={handleSidebarAction}
 					onNavigate={navigateBehind}
-					showSearch={isTitlebarToggleShown}
 				/>
 
 				<!-- on a phone only the conversations scroll, down to the screen's foot: they fade out
