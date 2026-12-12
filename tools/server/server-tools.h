@@ -53,6 +53,9 @@ struct server_tools {
                server_mcp & mcp_mgr,
                const std::string & tools_runtime);
 
+    // the coding agent that runs the UI's conversations (--agent): GET /tools lists it as an entry of type "agent"
+    json agent;
+
     server_http_context::handler_t handle_get;
     server_http_context::handler_t handle_post;
     server_http_context::handler_t handle_tasks_events; // GET    /tools/tasks/events?conv_ids=a,b

@@ -16,6 +16,7 @@
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
 	import { Check, Server } from '@lucide/svelte';
 	import { Logo } from '#lib/chat/components/app/index.ts';
+	import { ToolGroupLogo } from '#lib/chat/components/app/misc/index.ts';
 	import {
 		BUILT_IN_TOOLS_GROUP_KEY,
 		BUILT_IN_TOOLS_LOGO_SIZE,
@@ -98,7 +99,9 @@
 						{:else if favicon}
 							<img alt="" class="{ICON_CLASS_DEFAULT} shrink-0 rounded-sm" src={favicon} />
 						{:else}
-							<Server class="{ICON_CLASS_DEFAULT} shrink-0" />
+							<ToolGroupLogo {group}>
+								<Server class="{ICON_CLASS_DEFAULT} shrink-0" />
+							</ToolGroupLogo>
 						{/if}
 					{/snippet}
 

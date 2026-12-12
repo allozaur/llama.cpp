@@ -2,14 +2,15 @@ import {
 	PI_TOOLS_COMMAND,
 	PI_TOOLS_NOTIFICATION_PREFIX,
 	type PiSession,
+	type PiToolSelection,
 	type PiToolsReport
 } from '#lib/chat/agents/pi/protocol.ts';
 
 export const PI_TOOLS_UNAVAILABLE_ERROR = 'Pi did not report its tools.';
 
-/** The prompt that runs the tools command, with the tools to make active when given. */
-export function piToolsPrompt(active?: string[]): string {
-	return active ? `/${PI_TOOLS_COMMAND} ${JSON.stringify(active)}` : `/${PI_TOOLS_COMMAND}`;
+/** The prompt that runs the tools command, with the tools to offer the model when given. */
+export function piToolsPrompt(selection?: PiToolSelection): string {
+	return selection ? `/${PI_TOOLS_COMMAND} ${JSON.stringify(selection)}` : `/${PI_TOOLS_COMMAND}`;
 }
 
 /** Pi's tools, built-in and from its extensions, as the session's Pi reports them. */

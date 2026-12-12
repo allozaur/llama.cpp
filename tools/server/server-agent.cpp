@@ -34,18 +34,53 @@ static const std::unordered_set<std::string> AGENT_PI_COMMANDS = {
 //   its argument (a JSON array) the active ones, when it has one
 static constexpr const char * AGENT_PI_EXTENSION = R"JS(
 const PERMISSION_DIALOG_TITLE = 'llama-harness:tool-permission';
+const CLIENT_TOOL_DIALOG_TITLE = 'llama-harness:client-tool';
 const TOOLS_COMMAND = 'llama-harness-tools';
 const TOOLS_NOTIFICATION_PREFIX = 'llama-harness:tools ';
 
 export default function llamaChat(pi) {
+	// the tools the client runs itself, e.g. the browser's: it also asks for permission itself
+	const clientTools = new Set();
+
+	function registerClientTool({ description, name, parameters }) {
+		if (clientTools.has(name)) return;
+
+		clientTools.add(name);
+		pi.registerTool({
+			description,
+			label: name,
+			name,
+			parameters,
+			async execute(toolCallId, input, signal, onUpdate, ctx) {
+				const answer = await ctx.ui.input(
+					CLIENT_TOOL_DIALOG_TITLE,
+					JSON.stringify({ input, toolCallId, toolName: name })
+				);
+
+				if (answer === undefined) throw new Error('The tool did not run.');
+
+				const { content, isError } = JSON.parse(answer);
+
+				if (isError) throw new Error(content);
+
+				return { content: [{ type: 'text', text: content }], details: undefined };
+			}
+		});
+	}
+
 	pi.registerCommand(TOOLS_COMMAND, {
-		description: 'Report the tools to the client, and set the active ones',
+		description: 'Report the tools to the client, and set the active ones and the client\'s own',
 		handler: async (args, ctx) => {
-			if (args?.trim()) pi.setActiveTools(JSON.parse(args));
+			if (args?.trim()) {
+				const { active, client } = JSON.parse(args);
+
+				client.forEach(registerClientTool);
+				pi.setActiveTools(active);
+			}
 
 			const tools = pi
 				.getAllTools()
-				.filter((tool) => tool.exposure !== 'hidden')
+				.filter((tool) => tool.exposure !== 'hidden' && !clientTools.has(tool.name))
 				.map((tool) => ({ description: tool.description, name: tool.name, parameters: tool.parameters }));
 
 			ctx.ui.notify(TOOLS_NOTIFICATION_PREFIX + JSON.stringify({ active: pi.getActiveTools(), tools }), 'info');
@@ -53,6 +88,8 @@ export default function llamaChat(pi) {
 	});
 
 	pi.on('tool_call', async (event, ctx) => {
+		if (clientTools.has(event.toolName)) return;
+
 		const allowed = await ctx.ui.confirm(
 			PERMISSION_DIALOG_TITLE,
 			JSON.stringify({ input: event.input, toolCallId: event.toolCallId, toolName: event.toolName })
@@ -92,6 +129,10 @@ static std::string agent_session_dir() {
     return (std::filesystem::path(home) / ".llama" / "pi-sessions").string();
 }
 
+json server_agent::to_json() const {
+    return {{"display_name", AGENT_PI_LABEL}, {"tool", name}, {"type", "agent"}};
+}
+
 bool server_agent::is_known(const std::string & name) {
     return name == AGENT_PI;
 }
@@ -103,9 +144,6 @@ server_agent::server_agent(const std::string & name, const std::string & base_ur
     std::ofstream(path) << AGENT_PI_EXTENSION;
     extension_path = path.string();
 
-    handle_status = [this](const server_http_req &) -> server_http_res_ptr {
-        return agent_res(200, {{"agent", {{"id", this->name}, {"label", AGENT_PI_LABEL}}}});
-    };
 
     handle_events = [this](const server_http_req & req) -> server_http_res_ptr {
         const std::string id = req.get_param("id");

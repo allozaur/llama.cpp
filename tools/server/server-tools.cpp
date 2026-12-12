@@ -3081,6 +3081,9 @@ void server_tools::setup(const std::vector<std::string> & enabled_tools,
             for (const auto & t : tools) {
                 result.push_back(t->to_json());
             }
+            if (!agent.is_null()) {
+                result.push_back(agent);
+            }
             res->data = safe_json_to_str(result);
         } catch (const std::exception & e) {
             SRV_ERR("got exception: %s\n", e.what());

@@ -5,6 +5,7 @@
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
 	import { ChevronDown, ChevronRight } from '@lucide/svelte';
 	import { TruncatedText } from '#lib/chat/components/app/index.ts';
+	import { ToolGroupLogo } from '#lib/chat/components/app/misc/index.ts';
 	import {
 		BUILT_IN_TOOLS_GROUP_KEY,
 		BUILT_IN_TOOLS_LOGO_GLYPH,
@@ -62,6 +63,8 @@
 						{#if GroupIdentity && member.serverId}
 							<GroupIdentity groupId={member.serverId} label={group.label} />
 						{:else}
+							<ToolGroupLogo {group} />
+
 							<TruncatedText class="font-medium" text={group.label} />
 						{/if}
 					</span>
