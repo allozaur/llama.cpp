@@ -1,5 +1,5 @@
-import { capImageDataUrlSize } from '#lib/utils/cap-img-size.ts';
-import { getJpegOrientationFromDataUrl } from '#lib/utils/jpeg-orientation.ts';
+import { capImageDataUrlSize } from '@ggml-org/llama-ui/chat/utils/cap-img-size.ts';
+import { getJpegOrientationFromDataUrl } from '@ggml-org/llama-ui/chat/utils/jpeg-orientation.ts';
 import { describe, expect, it } from 'vitest';
 
 // Real 64x32 jpegs generated with Pillow, quality 90. The upright picture is

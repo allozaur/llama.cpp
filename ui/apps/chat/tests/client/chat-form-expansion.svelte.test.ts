@@ -4,7 +4,7 @@
 
 import ChatFormTestWrapper from './components/ChatFormTestWrapper.svelte';
 import { EditorView } from '@codemirror/view';
-import { conversationsStore } from '#lib/stores/index.ts';
+import { conversationsStore } from '@ggml-org/llama-ui/chat/stores/index.ts';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';

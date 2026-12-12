@@ -16,15 +16,15 @@ import {
 	CORS_PROXY,
 	CORS_PROXY_ENDPOINT,
 	MCP_OAUTH_LOCALSTORAGE_KEY
-} from '#lib/constants/index.ts';
+} from '@ggml-org/llama-ui/chat/constants/index.ts';
 import {
 	McpCredentialsRequiredError,
 	mcpOAuthRedirectUrl,
 	mcpOAuthStorage,
 	MCPService,
 	McpSignInRequiredError
-} from '#lib/extensions/mcp/client.ts';
-import { mcpOAuthFlow } from '#lib/extensions/mcp/oauth/flow.svelte.ts';
+} from '@ggml-org/llama-ui/chat/extensions/mcp/client.ts';
+import { mcpOAuthFlow } from '@ggml-org/llama-ui/chat/extensions/mcp/oauth/flow.svelte.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const APP = 'http://localhost:8080';

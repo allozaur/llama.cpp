@@ -1,7 +1,7 @@
 <script lang="ts" module>
 	import { capabilities } from './fixtures';
+	import McpCapabilitiesBadges from '@ggml-org/llama-ui/chat/extensions/mcp/components/McpCapabilitiesBadges.svelte';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import McpCapabilitiesBadges from '#lib/extensions/mcp/components/McpCapabilitiesBadges.svelte';
 
 	const { Story } = defineMeta({
 		component: McpCapabilitiesBadges,

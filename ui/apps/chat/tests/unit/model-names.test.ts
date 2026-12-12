@@ -1,4 +1,4 @@
-import { isValidModelName, normalizeModelName } from '#lib/utils/model-names.ts';
+import { isValidModelName, normalizeModelName } from '@ggml-org/llama-ui/chat/utils/model-names.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('normalizeModelName', () => {

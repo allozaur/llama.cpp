@@ -51,9 +51,11 @@
 		"check:design": "node scripts/design-md.js --check",
 		"design:tokens": "node scripts/design-md.js",
 		"reset": "rm -rf .svelte-kit node_modules",
-		"format": "eslint --fix . && prettier --write .",
+		"format": "eslint --fix . && prettier --write . && npm run format:chat-core",
+		"format:chat-core": "prettier --config .prettierrc --write ../../lib/ui/src/lib/chat && cd ../../lib/ui && eslint --config ../../apps/chat/eslint.config.js --fix src/lib/chat",
 		"format:files": "sh -c 'eslint --fix \"$@\" && prettier --write \"$@\"' sh",
-		"lint": "svelte-kit sync && prettier --check . && eslint .",
+		"lint": "svelte-kit sync && prettier --check . && eslint . && npm run lint:chat-core",
+		"lint:chat-core": "prettier --config .prettierrc --check ../../lib/ui/src/lib/chat && cd ../../lib/ui && eslint --config ../../apps/chat/eslint.config.js src/lib/chat",
 		"test": "npm run test:ui -- --run && npm run test:client -- --run && npm run test:unit -- --run && npm run test:e2e",
 		"test:e2e": "playwright test",
 		"test:e2e:pwa": "playwright test tests/e2e/pwa.e2e.ts",
@@ -171,8 +173,5 @@
 		"postcss-selector-parser": "7.1.6",
 		"sharp": "0.35.5",
 		"valibot": "1.4.2"
-	},
-	"imports": {
-		"#lib/*": "./src/lib/*"
 	}
 }

@@ -5,21 +5,24 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#lib/services/local-skills.service.ts', async (importOriginal) => {
-	const actual = await importOriginal<typeof import('#lib/services/local-skills.service.ts')>();
+vi.mock('@ggml-org/llama-ui/chat/services/local-skills.service.ts', async (importOriginal) => {
+	const actual =
+		await importOriginal<
+			typeof import('@ggml-org/llama-ui/chat/services/local-skills.service.ts')
+		>();
 
 	return {
 		LocalSkillsService: { format: actual.LocalSkillsService.format, list: vi.fn(), read: vi.fn() }
 	};
 });
 vi.mock(
-	'#lib/components/app/chat/ChatMessages/ChatMessageActions/ChatMessageActionCard/ChatMessageActionCardSkillDetail.svelte',
+	'@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessageActions/ChatMessageActionCard/ChatMessageActionCardSkillDetail.svelte',
 	() => ({ default: () => {} })
 );
 
 const offeredTools = vi.hoisted(() => ({ names: [] as string[] }));
 
-vi.mock('#lib/stores/tools.svelte.ts', () => ({
+vi.mock('@ggml-org/llama-ui/chat/stores/tools.svelte.ts', () => ({
 	toolsStore: {
 		get serverTools() {
 			return offeredTools.names.map((name) => ({ function: { name } }));
@@ -31,12 +34,15 @@ import {
 	LOCAL_SKILL_APPROVALS_LOCALSTORAGE_KEY,
 	LOCAL_SKILL_FOLDERS,
 	LOCAL_SKILLS_SOURCE_ID
-} from '#lib/constants/index.ts';
-import { BuiltInTool } from '#lib/enums/index.ts';
-import type { ComposerHandle } from '#lib/extensions/index.ts';
-import { type LocalSkill, LocalSkillsService } from '#lib/services/local-skills.service.ts';
-import { skillsStore } from '#lib/stores/skills.svelte.ts';
-import type { ChatUploadedFile } from '#lib/types/index.ts';
+} from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { BuiltInTool } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type { ComposerHandle } from '@ggml-org/llama-ui/chat/extensions/index.ts';
+import {
+	type LocalSkill,
+	LocalSkillsService
+} from '@ggml-org/llama-ui/chat/services/local-skills.service.ts';
+import { skillsStore } from '@ggml-org/llama-ui/chat/stores/skills.svelte.ts';
+import type { ChatUploadedFile } from '@ggml-org/llama-ui/chat/types/index.ts';
 
 const list = vi.mocked(LocalSkillsService.list);
 const read = vi.mocked(LocalSkillsService.read);
@@ -122,7 +128,7 @@ describe('a skill of a folder in a chat', () => {
 	async function freshLocal() {
 		vi.resetModules();
 
-		const { skillsStore: fresh } = await import('#lib/stores/skills.svelte.ts');
+		const { skillsStore: fresh } = await import('@ggml-org/llama-ui/chat/stores/skills.svelte.ts');
 		const [source] = fresh.sources;
 
 		return { entries: await source.list(), fresh, source };

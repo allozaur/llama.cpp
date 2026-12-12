@@ -4,9 +4,9 @@
 // chat's alike, and sits inset by the strip's padding.
 import '../../src/app.css';
 import { activateMcp } from '../helpers/mcp';
-import SidebarNavigationActions from '#lib/components/app/navigation/SidebarNavigation/SidebarNavigationActions.svelte';
-import { SETTINGS_KEYS, SIDEBAR_ACTIONS_ITEMS } from '#lib/constants/index.ts';
-import { settingsStore } from '#lib/stores/index.ts';
+import SidebarNavigationActions from '@ggml-org/llama-ui/chat/components/app/navigation/SidebarNavigation/SidebarNavigationActions.svelte';
+import { SETTINGS_KEYS, SIDEBAR_ACTIONS_ITEMS } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { settingsStore } from '@ggml-org/llama-ui/chat/stores/index.ts';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';

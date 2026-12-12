@@ -1,8 +1,8 @@
 <script lang="ts" module>
+	import SettingsChatMcpServersTab from '@ggml-org/llama-ui/chat/components/app/settings/SettingsChat/SettingsChatMcpServersTab.svelte';
+	import { ExtensionRegistry } from '@ggml-org/llama-ui/chat/extensions/index.ts';
+	import { contributeSettings } from '@ggml-org/llama-ui/chat/extensions/mcp/settings.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import SettingsChatMcpServersTab from '#lib/components/app/settings/SettingsChat/SettingsChatMcpServersTab.svelte';
-	import { ExtensionRegistry } from '#lib/extensions/index.ts';
-	import { contributeSettings } from '#lib/extensions/mcp/settings.ts';
 	import { expect } from 'storybook/test';
 
 	// the MCP section of the settings: what extensions manage there, e.g. the MCP servers

@@ -1,7 +1,7 @@
 <script lang="ts" module>
 	import { SERVER_HOME } from './fixtures';
+	import ChatFormInput from '@ggml-org/llama-ui/chat/components/app/chat/ChatForm/ChatFormInput/ChatFormInput.svelte';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ChatFormInput from '#lib/components/app/chat/ChatForm/ChatFormInput/ChatFormInput.svelte';
 	import StateGallery from '$llama-ui-stories/helpers/StateGallery.svelte';
 	import StateGalleryItem from '$llama-ui-stories/helpers/StateGalleryItem.svelte';
 

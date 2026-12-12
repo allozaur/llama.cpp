@@ -3,7 +3,7 @@ import {
 	sheetFrameAt,
 	type SheetRects,
 	shiftSheetRects
-} from '#lib/components/app/chat/ChatForm/chat-form-expand.ts';
+} from '@ggml-org/llama-ui/chat/components/app/chat/ChatForm/chat-form-expand.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('sheetFrameAt', () => {

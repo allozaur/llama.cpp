@@ -1,4 +1,4 @@
-import { readGgufMetadata } from '#lib/utils/gguf-metadata.ts';
+import { readGgufMetadata } from '@ggml-org/llama-ui/chat/utils/gguf-metadata.ts';
 import { describe, expect, it } from 'vitest';
 
 type Entry =

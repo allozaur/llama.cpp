@@ -1,6 +1,6 @@
 <script lang="ts" module>
+	import { DialogConfirmation } from '@ggml-org/llama-ui/chat/components/app/index.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import { DialogConfirmation } from '#lib/components/app/index.ts';
 
 	// the shared confirm dialog; Enter confirms
 	const { Story } = defineMeta({

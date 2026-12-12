@@ -1,8 +1,8 @@
 <script lang="ts" module>
+	import ChatScreenStreamResumeStatus from '@ggml-org/llama-ui/chat/components/app/chat/ChatScreen/ChatScreenStreamResumeStatus.svelte';
+	import { StreamConnectionState } from '@ggml-org/llama-ui/chat/enums/index.ts';
+	import { chatStore } from '@ggml-org/llama-ui/chat/stores/index.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ChatScreenStreamResumeStatus from '#lib/components/app/chat/ChatScreen/ChatScreenStreamResumeStatus.svelte';
-	import { StreamConnectionState } from '#lib/enums/index.ts';
-	import { chatStore } from '#lib/stores/index.ts';
 
 	const { Story } = defineMeta({
 		component: ChatScreenStreamResumeStatus,

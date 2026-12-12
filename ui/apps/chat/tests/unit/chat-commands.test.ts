@@ -1,8 +1,8 @@
 // The `/` picker lists the built-in commands with the ones extensions
 // contribute around them; without contributions only the built-in ones remain.
 
-import type { ComposerCommand, ComposerHandle } from '#lib/extensions/index.ts';
-import { getChatCommands } from '#lib/utils/chat-commands.ts';
+import type { ComposerCommand, ComposerHandle } from '@ggml-org/llama-ui/chat/extensions/index.ts';
+import { getChatCommands } from '@ggml-org/llama-ui/chat/utils/chat-commands.ts';
 import { describe, expect, it, vi } from 'vitest';
 
 const OPTIONS = {

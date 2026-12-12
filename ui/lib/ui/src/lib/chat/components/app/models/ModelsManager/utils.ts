@@ -1,0 +1,419 @@
+import {
+	LOCAL_BACKEND_ID,
+	type ModalityKey,
+	type ModelSidecar,
+	SPEC_TYPE
+} from '#lib/chat/constants/index.ts';
+import { ModelCapability, ModelGroupKind, ModelsTableGroupKind } from '#lib/chat/enums/index.ts';
+import { HuggingFaceService, ModelsService } from '#lib/chat/services/index.ts';
+import { modelsStore } from '#lib/chat/stores/index.ts';
+import { presetOptions } from '#lib/chat/stores/models/overrides.ts';
+import type {
+	ModelDownloadEntry,
+	ModelDownloadFilesProgress,
+	ModelOption,
+	ModelSidecarBadge,
+	ModelSidecarFile
+} from '#lib/chat/types/models.js';
+import {
+	detectThinkingSupport,
+	detectToolUseSupport,
+	formatFileSize,
+	repoOf
+} from '#lib/chat/utils/index.ts';
+
+export * from '#lib/chat/stores/models/overrides.ts';
+
+/** One repo of the table, with the rows it ships as. */
+export interface ModelQuantGroup {
+	base: ModelOption;
+	key: string;
+	kind: ModelGroupKind;
+	quants: ModelOption[];
+	/** Draft sidecars already on disk, shown as checked sub-lines. */
+	sidecarBadges?: ModelSidecarBadge[];
+}
+
+/** True when any of the manager's filters narrows the table. */
+export function hasActiveFilters(
+	contextLimit: number,
+	modalities: ModalityKey[],
+	capabilities: ModelCapability[]
+): boolean {
+	return contextLimit > 0 || modalities.length > 0 || capabilities.length > 0;
+}
+
+/** Byte counts of a tracked download: live while it runs, frozen while paused. */
+export function downloadProgressFor(repoWithTag: string): ModelDownloadFilesProgress | null {
+	return (
+		modelsStore.status.getDownloadProgress(repoWithTag) ??
+		modelsStore.status.getPausedDownloadProgress(repoWithTag)
+	);
+}
+
+/**
+ * One table row per tracked download, listed like any other model. A paused download
+ * is already in the router's listing, so its own option is reused; a fresh one is
+ * synthesized for its tag alone.
+ */
+export function downloadGroups(
+	entries: ModelDownloadEntry[],
+	models: ModelOption[],
+	sidecarsFor: (repo: string) => ModelSidecarBadge[]
+): ModelQuantGroup[] {
+	return entries.map((entry) => {
+		const listed = models.find((candidate) => candidate.model === entry.repoWithTag);
+		// the synthesized option carries backendId, which ModelOption drops on
+		// assignment, so the callers spread it instead of typing this as one
+		const option = listed ?? {
+			backendId: LOCAL_BACKEND_ID,
+			capabilities: [],
+			id: entry.repoWithTag,
+			model: entry.repoWithTag,
+			name: entry.repoWithTag
+		};
+		// a draft still coming down badges the id, an on-disk one keeps its sub-line
+		const sidecars = sidecarsFor(repoOf(entry.repoWithTag));
+		const pending = sidecars.filter((badge) => badge.pending);
+
+		return {
+			base: { ...option, draftSidecars: pending },
+			key: `download::${entry.repoWithTag}`,
+			kind: ModelGroupKind.QUANTS,
+			quants: [{ ...option, draftSidecars: pending }],
+			sidecarBadges: sidecars.filter((badge) => !badge.pending)
+		};
+	});
+}
+
+/** Model with this qualified id or raw name, from the listing or else the tracked downloads. */
+export function findModelOption(
+	key: string | null,
+	models: ModelOption[],
+	downloads: ModelQuantGroup[]
+): ModelOption | null {
+	if (!key) return null;
+
+	const matches = (candidate: ModelOption) => candidate.id === key || candidate.model === key;
+
+	return models.find(matches) ?? downloads.find((group) => matches(group.base))?.base ?? null;
+}
+
+/** One collapsible block of the manager's table. */
+export interface ModelsTableGroup {
+	/** One entry per repo, its quants hanging off it. */
+	items: ModelQuantGroup[];
+	key: string;
+	kind: ModelsTableGroupKind;
+	label: string;
+}
+
+/** A draft a model can speculate with, and whether a load would use it. */
+export interface ModelDraft {
+	/** The draft a load would use, from the server's own arguments or from the settings. */
+	active: boolean;
+	kind: ModelSidecar | null;
+	/** Repo the draft comes from; null when the file sits in the model's own repo. */
+	model: string | null;
+	params: string | null;
+	quant: string | null;
+}
+
+/** Repo an id belongs to: the id without its quant tag. */
+function draftRepoOf(modelId: string): string | null {
+	return repoOf(modelId) || null;
+}
+
+/** Sidecar a `--spec-type` value names, e.g. `draft-mtp` -> mtp. */
+function sidecarFromSpecType(specType: string | null | undefined): ModelSidecar | null {
+	if (!specType) return null;
+
+	const entry = Object.entries(SPEC_TYPE).find(([, value]) => value === specType);
+
+	return (entry?.[0] as ModelSidecar | undefined) ?? null;
+}
+
+/**
+ * Repo a draft path names. A Hub cache path carries it (`models--org--name`), a plain
+ * file next to the model does not, so that falls back to the file name.
+ */
+function repoFromDraftPath(path: string): string {
+	const cached = /models--([^/]+)[/]/.exec(path);
+
+	if (cached) {
+		const [org, ...rest] = cached[1].split('--');
+
+		if (rest.length > 0) return `${org}/${rest.join('--')}`;
+	}
+
+	return path.split(/[/]/).pop() ?? path;
+}
+
+/**
+ * Draft the server's own launch arguments point at. The router reports the arguments a
+ * model loads with, so this is what a load would really speculate with.
+ */
+export function draftFromArgs(args: string[] | undefined, option: ModelOption): ModelDraft | null {
+	const flag = args?.indexOf('--model-draft') ?? -1;
+	const path = flag === -1 ? null : (args?.[flag + 1] ?? null);
+
+	if (!path) return null;
+
+	const parsed = ModelsService.parseModelId(path.split(/[/\\]/).pop() ?? path);
+	const repo = repoFromDraftPath(path);
+
+	return {
+		active: true,
+		kind: sidecarFromSpecType(args?.[(args?.indexOf('--spec-type') ?? -1) + 1]) ?? parsed.sidecar,
+		model: repo === draftRepoOf(option.model) ? null : repo,
+		params: parsed.params
+			? `${parsed.params}${parsed.activatedParams ? `-${parsed.activatedParams}` : ''}`
+			: null,
+		quant: parsed.quantization
+	};
+}
+
+/** Draft the load settings name, resolved against the model's own repo. */
+export function draftFromSetting(option: ModelOption, value?: string | null): ModelDraft | null {
+	const id = value?.trim();
+
+	if (!id || id === 'off') return null;
+
+	const parsed = ModelsService.parseModelId(id);
+
+	return {
+		active: true,
+		kind: parsed.sidecar,
+		model: draftRepoOf(id) === draftRepoOf(option.model) ? null : id,
+		params: parsed.params
+			? `${parsed.params}${parsed.activatedParams ? `-${parsed.activatedParams}` : ''}`
+			: null,
+		quant: parsed.quantization
+	};
+}
+
+/**
+ * Drafts of a model, in the order they matter: what the server loads with, else what the
+ * settings name, then any other sidecar the model's own repo ships.
+ */
+export function modelDraftsFor(option: ModelOption, settingValue?: string | null): ModelDraft[] {
+	const args = modelsStore.routerModels.find((model) => model.id === option.model)?.status?.args;
+	const configured = draftFromArgs(args, option) ?? draftFromSetting(option, settingValue);
+
+	return modelDrafts(option, sidecarFilesFor(option), configured);
+}
+
+/** Draft sidecars a listing reported for the model's repo: the router lists none yet. */
+export function sidecarFilesFor(_option: ModelOption): ModelSidecarFile[] {
+	return [];
+}
+
+/**
+ * Drafts to show for a model: the one the load settings name, plus any draft sidecar
+ * the model's own repo ships. The configured one is the active draft; a sidecar that
+ * is merely on disk stays visible but idle.
+ */
+export function modelDrafts(
+	option: ModelOption,
+	available: ModelSidecarFile[] = [],
+	configured?: ModelDraft | null
+): ModelDraft[] {
+	const drafts: ModelDraft[] = [];
+
+	if (configured) drafts.push(configured);
+
+	for (const file of available) {
+		// a sidecar a load already points at is the active draft, not a second entry
+		if (drafts.some((draft) => draft.kind === file.kind)) continue;
+
+		drafts.push({
+			active: false,
+			kind: file.kind,
+			model: null,
+			params: file.params,
+			quant: file.quant
+		});
+	}
+
+	return drafts;
+}
+
+/** Controls in a model row that act on their own, so a row click passes them by. */
+const ROW_CONTROL_SELECTOR = 'button, a, input, [role="menuitem"]';
+
+/** Whether a click on a model row landed on one of its own controls. */
+export function isRowControlClick(event: MouseEvent): boolean {
+	return event.target instanceof Element && event.target.closest(ROW_CONTROL_SELECTOR) !== null;
+}
+
+/** Context the model runs with: what a loaded model reports. */
+export function configuredContext(option: ModelOption): number | null {
+	return modelsStore.isModelRunning(option.model)
+		? modelsStore.props.getModelContextSize(option.model)
+		: null;
+}
+
+/**
+ * Capability a model reports: true or false once its listing or its chat template
+ * answers, null while the Hub record that carries the template is not read yet.
+ */
+export function modelCapability(option: ModelOption, capability: ModelCapability): boolean | null {
+	if (option.capabilities.includes(capability)) return true;
+
+	const details = HuggingFaceService.cachedDetails(option.model);
+
+	// only the chat template answers this, and it arrives with the Hub record
+	if (details === undefined) return null;
+
+	const template = details?.gguf?.chat_template ?? '';
+
+	return capability === ModelCapability.TOOL_USE
+		? detectToolUseSupport(template)
+		: detectThinkingSupport(template);
+}
+
+/**
+ * Context a model reports: the provider listing first, then the cached Hub record.
+ * Null while neither of them has answered.
+ */
+export function modelContextLength(option: ModelOption): number | null {
+	return (
+		option.contextLength ??
+		HuggingFaceService.cachedDetails(option.model)?.gguf?.context_length ??
+		null
+	);
+}
+
+/** File size of a local GGUF, when the router reported one. */
+export function modelSizeLabel(option: ModelOption): string | null {
+	const bytes = option.meta?.size;
+
+	if (typeof bytes === 'number' && bytes > 0) return formatFileSize(bytes);
+
+	return null;
+}
+
+export function modelQuantLabel(option: ModelOption): string | null {
+	return option.parsedId?.quantization ?? null;
+}
+
+/**
+ * File size of the model's own quant. The router reports one for some servers;
+ * otherwise a local GGUF reads it from its repo tree, the same source the
+ * discovery details use. Returns null when neither knows.
+ */
+export async function resolveModelSize(option: ModelOption): Promise<string | null> {
+	const reported = modelSizeLabel(option);
+
+	if (reported) return reported;
+
+	// the repo tree lookup only happens while the Hub is on
+	if (!HuggingFaceService.isEnabled()) return null;
+
+	const [repo, quant] = option.model.split(':');
+
+	if (!repo || !quant) return null;
+
+	const tree = await HuggingFaceService.getTree(repo);
+	const file = HuggingFaceService.collapseGgufShards(
+		HuggingFaceService.filterByExtension(tree, '.gguf')
+	).find((entry) => {
+		const meta = HuggingFaceService.extractQuantMeta(entry.path);
+
+		return meta?.quant === quant && !meta.sidecar;
+	});
+
+	return file?.size ? formatFileSize(file.size) : null;
+}
+
+/** Fold the quants of one repo into a single entry, so the table shows one row per model. */
+export function groupModelQuants(models: ModelOption[]): ModelQuantGroup[] {
+	const groups = new Map<string, ModelQuantGroup>();
+
+	for (const option of models) {
+		const key = repoOf(option.model);
+		const group = groups.get(key);
+
+		if (group) {
+			group.quants.push(option);
+
+			continue;
+		}
+
+		groups.set(key, { base: option, key, kind: ModelGroupKind.QUANTS, quants: [option] });
+	}
+
+	return Array.from(groups.values()).flatMap((group) => {
+		const kind = groupKind(group.quants);
+		const modelIds = group.quants.map((option) => option.model);
+
+		// the very same id twice is not a quant set; keep those rows apart
+		if (modelIds.length > 1 && modelIds.every((model) => model === modelIds[0])) {
+			return group.quants.map((option) => ({
+				...group,
+				base: option,
+				key: `${group.key}::${option.id}`,
+				kind: ModelGroupKind.VARIANTS,
+				quants: [option]
+			}));
+		}
+
+		return [{ ...group, kind }];
+	});
+}
+
+/** What a group folds: quants or variants of one repo. */
+function groupKind(quants: ModelOption[]): ModelGroupKind {
+	const isQuant = quants.every(
+		(option) => (option.parsedId ?? ModelsService.parseModelId(option.model)).quantization
+	);
+
+	return isQuant ? ModelGroupKind.QUANTS : ModelGroupKind.VARIANTS;
+}
+
+/** The option llama-server's preset names the context window by. */
+const PRESET_OPTION_CONTEXT_LENGTH = 'ctx-size';
+
+/**
+ * The context length the server's configuration fixes for a model: its --models-preset file
+ * or llama-server's own command line names one. Null when neither does, so the window is
+ * picked when the model loads and an override can change it.
+ */
+export function presetContextLength(preset: string | undefined): number | null {
+	const value = Number(presetOptions(preset).get(PRESET_OPTION_CONTEXT_LENGTH));
+
+	return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/**
+ * Split the repos of a section into the quants that are hidden and the ones that
+ * are not, so a partly hidden repo lists in both blocks instead of dragging its
+ * visible quants into the hidden one.
+ */
+export function splitHiddenQuants(
+	entries: ModelQuantGroup[],
+	isHidden: (option: ModelOption) => boolean
+): { hidden: ModelQuantGroup[]; local: ModelQuantGroup[] } {
+	const hidden: ModelQuantGroup[] = [];
+	const local: ModelQuantGroup[] = [];
+
+	for (const entry of entries) {
+		const hiddenQuants = entry.quants.filter((quant) => isHidden(quant));
+		const localQuants = entry.quants.filter((quant) => !isHidden(quant));
+
+		if (hiddenQuants.length > 0) {
+			hidden.push({
+				...entry,
+				base: hiddenQuants[0],
+				key: `${entry.key}::hidden`,
+				quants: hiddenQuants
+			});
+		}
+
+		if (localQuants.length > 0) {
+			local.push({ ...entry, base: localQuants[0], quants: localQuants });
+		}
+	}
+
+	return { hidden, local };
+}

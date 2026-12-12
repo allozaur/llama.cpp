@@ -1,6 +1,6 @@
 <script lang="ts">
+	import ModelsSelectorSheet from '@ggml-org/llama-ui/chat/components/app/models/ModelsSelector/ModelsSelectorSheet.svelte';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
-	import ModelsSelectorSheet from '#lib/components/app/models/ModelsSelector/ModelsSelectorSheet.svelte';
 	import type { ComponentProps } from 'svelte';
 
 	let props: ComponentProps<typeof ModelsSelectorSheet> = $props();

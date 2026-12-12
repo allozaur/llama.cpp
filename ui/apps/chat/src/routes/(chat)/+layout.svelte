@@ -1,13 +1,22 @@
 <script lang="ts">
-	import { ChatScreen, ChatScreenSidePanel, ChatTabs } from '#lib/components/app/index.ts';
+	import {
+		ChatScreen,
+		ChatScreenSidePanel,
+		ChatTabs
+	} from '@ggml-org/llama-ui/chat/components/app/index.ts';
 	import {
 		CHAT_SIDE_PANEL_SLIDE_MS,
 		CHAT_TABS_OFFSET_CLASS,
 		NEW_CHAT_TAB_ID
-	} from '#lib/constants/index.ts';
-	import { ChatFormMovePhase } from '#lib/enums/index.ts';
-	import { useChatSidePanelLayout } from '#lib/hooks/use-chat-side-panel-layout.svelte.ts';
-	import { chatSidePanelStore, settingsStore, tabsStore, uiStore } from '#lib/stores/index.ts';
+	} from '@ggml-org/llama-ui/chat/constants/index.ts';
+	import { ChatFormMovePhase } from '@ggml-org/llama-ui/chat/enums/index.ts';
+	import { useChatSidePanelLayout } from '@ggml-org/llama-ui/chat/hooks/use-chat-side-panel-layout.svelte.ts';
+	import {
+		chatSidePanelStore,
+		settingsStore,
+		tabsStore,
+		uiStore
+	} from '@ggml-org/llama-ui/chat/stores/index.ts';
 	import { page } from '$app/state';
 	import { fade } from 'svelte/transition';
 

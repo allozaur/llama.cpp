@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#lib/services/database.service.ts', () => ({
+vi.mock('@ggml-org/llama-ui/chat/services/database.service.ts', () => ({
 	DatabaseService: {
 		createPrompt: vi.fn(),
 		deletePrompt: vi.fn(),
@@ -9,13 +9,16 @@ vi.mock('#lib/services/database.service.ts', () => ({
 	}
 }));
 
-import { PROMPT_LIBRARY_LABEL, PROMPT_LIBRARY_SOURCE_ID } from '#lib/constants/index.ts';
-import { SpecialFileType } from '#lib/enums/index.ts';
-import type { ComposerHandle } from '#lib/extensions/index.ts';
-import { DatabaseService } from '#lib/services/database.service.ts';
-import { promptsStore } from '#lib/stores/prompts.svelte.ts';
-import type { DatabasePrompt } from '#lib/types/database.js';
-import type { ChatUploadedFile } from '#lib/types/index.ts';
+import {
+	PROMPT_LIBRARY_LABEL,
+	PROMPT_LIBRARY_SOURCE_ID
+} from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { SpecialFileType } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type { ComposerHandle } from '@ggml-org/llama-ui/chat/extensions/index.ts';
+import { DatabaseService } from '@ggml-org/llama-ui/chat/services/database.service.ts';
+import { promptsStore } from '@ggml-org/llama-ui/chat/stores/prompts.svelte.ts';
+import type { DatabasePrompt } from '@ggml-org/llama-ui/chat/types/database.js';
+import type { ChatUploadedFile } from '@ggml-org/llama-ui/chat/types/index.ts';
 
 const createMock = vi.mocked(DatabaseService.createPrompt);
 const deleteMock = vi.mocked(DatabaseService.deletePrompt);

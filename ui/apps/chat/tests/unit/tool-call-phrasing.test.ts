@@ -4,13 +4,13 @@ import {
 	humanizeArgKey,
 	simpleToolArgFields
 } from '@ggml-org/llama-harness';
-import { AgenticSectionType, BuiltInTool } from '#lib/enums/index.ts';
-import type { AgenticSection } from '#lib/types/index.ts';
+import { AgenticSectionType, BuiltInTool } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type { AgenticSection } from '@ggml-org/llama-ui/chat/types/index.ts';
 import {
 	describeToolActivity,
 	describeToolCall,
 	summarizeToolCalls
-} from '#lib/utils/tool-call-phrasing.ts';
+} from '@ggml-org/llama-ui/chat/utils/tool-call-phrasing.ts';
 import { describe, expect, it } from 'vitest';
 
 function call(

@@ -1,4 +1,4 @@
-import { GLOB, SEARCH } from '#lib/constants/index.ts';
+import { GLOB, SEARCH } from '@ggml-org/llama-ui/chat/constants/index.ts';
 import {
 	buildCaseInsensitiveGlob,
 	buildFuzzyGlobs,
@@ -11,7 +11,7 @@ import {
 	splitPathQuery,
 	toHomeRelativeQuery,
 	toScopeSeparators
-} from '#lib/utils/index.ts';
+} from '@ggml-org/llama-ui/chat/utils/index.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('splitPathQuery', () => {

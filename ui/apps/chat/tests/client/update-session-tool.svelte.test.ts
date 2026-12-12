@@ -4,16 +4,16 @@ import {
 	buildUpdateSessionToolDefinition,
 	UPDATE_SESSION_SUMMARY_MAX_CHARS,
 	UPDATE_SESSION_SYSTEM_INSTRUCTION
-} from '#lib/constants/index.ts';
-import { MessageRole } from '#lib/enums/index.ts';
-import { UpdateSessionService } from '#lib/services/index.ts';
-import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
-import type { DatabaseSession } from '#lib/types/database.js';
+} from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { MessageRole } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { UpdateSessionService } from '@ggml-org/llama-ui/chat/services/index.ts';
+import { conversationsStore } from '@ggml-org/llama-ui/chat/stores/conversations/index.svelte.ts';
+import type { DatabaseSession } from '@ggml-org/llama-ui/chat/types/database.js';
 import {
 	parseUpdateSessionParams,
 	UpdateSessionError,
 	withSessionSummaryInstruction
-} from '#lib/utils/index.ts';
+} from '@ggml-org/llama-ui/chat/utils/index.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const SESSION: DatabaseSession = {

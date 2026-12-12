@@ -3,10 +3,10 @@
 // that would actually run, and the row must keep the command beside the
 // description.
 
-import ChatMessageActionCardPermissionRequest from '#lib/components/app/chat/ChatMessages/ChatMessageActions/ChatMessageActionCard/ChatMessageActionCardPermissionRequest.svelte';
-import ChatMessageAgentTrace from '#lib/components/app/chat/ChatMessages/ChatMessageAgentTrace.svelte';
-import { BuiltInTool, MessageRole, MessageType } from '#lib/enums/index.ts';
-import type { DatabaseMessage } from '#lib/types/index.ts';
+import ChatMessageActionCardPermissionRequest from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessageActions/ChatMessageActionCard/ChatMessageActionCardPermissionRequest.svelte';
+import ChatMessageAgentTrace from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessageAgentTrace.svelte';
+import { BuiltInTool, MessageRole, MessageType } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type { DatabaseMessage } from '@ggml-org/llama-ui/chat/types/index.ts';
 import { tick } from 'svelte';
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';

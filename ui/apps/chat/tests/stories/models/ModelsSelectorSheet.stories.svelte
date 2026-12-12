@@ -1,8 +1,8 @@
 <script lang="ts" module>
+	import ModelsSelectorSheet from '@ggml-org/llama-ui/chat/components/app/models/ModelsSelector/ModelsSelectorSheet.svelte';
+	import { MODELS_SHEET_TEXT } from '@ggml-org/llama-ui/chat/constants/index.ts';
+	import type { GroupedModelOptions, ModelItem } from '@ggml-org/llama-ui/chat/utils/index.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ModelsSelectorSheet from '#lib/components/app/models/ModelsSelector/ModelsSelectorSheet.svelte';
-	import { MODELS_SHEET_TEXT } from '#lib/constants/index.ts';
-	import type { GroupedModelOptions, ModelItem } from '#lib/utils/index.ts';
 	import { expect, screen } from 'storybook/test';
 
 	// a phone's model picker: a short sheet with the models in reach (the chat's, the loaded,

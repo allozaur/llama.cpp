@@ -8,11 +8,11 @@
 		seedStores,
 		ServerRole
 	} from './fixtures';
+	import ChatFormContextGauge from '@ggml-org/llama-ui/chat/components/app/chat/ChatForm/ChatFormContextGauge/ChatFormContextGauge.svelte';
+	import { gaugePopupClose } from '@ggml-org/llama-ui/chat/components/app/chat/ChatForm/ChatFormContextGauge/gauge-popup.svelte.ts';
+	import ChatFormSessionDrawer from '@ggml-org/llama-ui/chat/components/app/chat/ChatForm/ChatFormSessionDrawer.svelte';
+	import { deviceStore } from '@ggml-org/llama-ui/chat/stores/index.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ChatFormContextGauge from '#lib/components/app/chat/ChatForm/ChatFormContextGauge/ChatFormContextGauge.svelte';
-	import { gaugePopupClose } from '#lib/components/app/chat/ChatForm/ChatFormContextGauge/gauge-popup.svelte.ts';
-	import ChatFormSessionDrawer from '#lib/components/app/chat/ChatForm/ChatFormSessionDrawer.svelte';
-	import { deviceStore } from '#lib/stores/index.ts';
 	import { userEvent, within } from 'storybook/test';
 
 	const { Story } = defineMeta({

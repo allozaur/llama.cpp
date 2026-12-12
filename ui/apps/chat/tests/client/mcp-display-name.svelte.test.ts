@@ -1,6 +1,6 @@
-import McpServerForm from '#lib/extensions/mcp/components/McpServerForm.svelte';
-import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
-import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
+import McpServerForm from '@ggml-org/llama-ui/chat/extensions/mcp/components/McpServerForm.svelte';
+import { mcpStore } from '@ggml-org/llama-ui/chat/extensions/mcp/stores/index.svelte.ts';
+import { settingsStore } from '@ggml-org/llama-ui/chat/stores/settings/index.svelte.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 

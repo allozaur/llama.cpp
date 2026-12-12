@@ -7,9 +7,9 @@
 		LibraryPrompts,
 		LibrarySkills,
 		SearchInput
-	} from '#lib/components/app/index.ts';
-	import { APP_NAME, LIBRARY_TABS } from '#lib/constants/index.ts';
-	import { LibraryTab } from '#lib/enums/index.ts';
+	} from '@ggml-org/llama-ui/chat/components/app/index.ts';
+	import { APP_NAME, LIBRARY_TABS } from '@ggml-org/llama-ui/chat/constants/index.ts';
+	import { LibraryTab } from '@ggml-org/llama-ui/chat/enums/index.ts';
 
 	let tab = $state(LibraryTab.PROMPTS);
 	let query = $state('');

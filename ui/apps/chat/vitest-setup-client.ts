@@ -1,7 +1,7 @@
 /// <reference types="@vitest/browser/matchers" />
 /// <reference types="@vitest/browser/providers/playwright" />
 
-import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
+import { agentMode } from '@ggml-org/llama-ui/chat/stores/agent-mode.svelte.ts';
 import { beforeEach, vi } from 'vitest';
 
 // Mock fetch for API calls during client tests.

@@ -3,11 +3,11 @@
 	+ key that opens it.
 -->
 <script lang="ts">
+	import ChatFormActionAddDrawer from '@ggml-org/llama-ui/chat/components/app/chat/ChatForm/ChatFormActions/ChatFormActionAdd/ChatFormActionAddDrawer.svelte';
+	import { ATTACHMENT_MENU_TEXT } from '@ggml-org/llama-ui/chat/constants/index.ts';
+	import { setChatFormActionsContext } from '@ggml-org/llama-ui/chat/contexts/index.ts';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import { Plus } from '@lucide/svelte';
-	import ChatFormActionAddDrawer from '#lib/components/app/chat/ChatForm/ChatFormActions/ChatFormActionAdd/ChatFormActionAddDrawer.svelte';
-	import { ATTACHMENT_MENU_TEXT } from '#lib/constants/index.ts';
-	import { setChatFormActionsContext } from '#lib/contexts/index.ts';
 
 	interface Props {
 		/** The model takes images, so the sheet offers the camera. */

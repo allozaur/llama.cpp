@@ -1,6 +1,6 @@
 <script lang="ts" module>
+	import SidebarNavigation from '@ggml-org/llama-ui/chat/components/app/navigation/SidebarNavigation/SidebarNavigation.svelte';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import SidebarNavigation from '#lib/components/app/navigation/SidebarNavigation/SidebarNavigation.svelte';
 	import { waitFor } from 'storybook/test';
 
 	const { Story } = defineMeta({
@@ -62,7 +62,8 @@
 	asChild
 	name="Default"
 	play={async () => {
-		const { conversationsStore } = await import('#lib/stores/conversations/index.svelte.ts');
+		const { conversationsStore } =
+			await import('@ggml-org/llama-ui/chat/stores/conversations/index.svelte.ts');
 
 		waitFor(() =>
 			setTimeout(() => {
@@ -80,7 +81,8 @@
 	asChild
 	name="With filed-away chats, out of the list"
 	play={async () => {
-		const { conversationsStore } = await import('#lib/stores/conversations/index.svelte.ts');
+		const { conversationsStore } =
+			await import('@ggml-org/llama-ui/chat/stores/conversations/index.svelte.ts');
 
 		waitFor(() =>
 			setTimeout(() => {

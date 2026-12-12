@@ -1,6 +1,6 @@
+import type { VoiceRecorderLike } from '@ggml-org/llama-ui/chat/hooks/use-chat-form-voice.svelte.ts';
 import type { VoiceSessionOptions, VoiceSessionResult } from '@ggml-org/llama-voice';
 import { VoiceRecorderStatus } from '@ggml-org/llama-voice';
-import type { VoiceRecorderLike } from '#lib/hooks/use-chat-form-voice.svelte.ts';
 
 /** A transcript the test resolves when it wants. */
 export function deferred<T>() {

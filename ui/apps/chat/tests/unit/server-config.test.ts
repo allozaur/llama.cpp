@@ -4,7 +4,7 @@ import {
 	normalizeServerBase,
 	serverUrl,
 	setServerBase
-} from '#lib/utils/server-config.ts';
+} from '@ggml-org/llama-ui/chat/utils/server-config.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/paths', () => ({ asset: (path: string) => `./${path}` }));

@@ -1,4 +1,4 @@
-import { parseSseJsonStream } from '#lib/utils/sse.ts';
+import { parseSseJsonStream } from '@ggml-org/llama-ui/chat/utils/sse.ts';
 import { describe, expect, it } from 'vitest';
 
 function makeSseResponse(events: string[]): Response {

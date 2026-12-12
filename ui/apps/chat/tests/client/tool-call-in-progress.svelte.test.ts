@@ -5,11 +5,14 @@
 // folds it back on its own once the result lands; a finished call stays closed until
 // it is pointed at. A manual toggle always overrides the default, in both directions.
 
-import ChatMessageAgentTrace from '#lib/components/app/chat/ChatMessages/ChatMessageAgentTrace.svelte';
-import { COLLAPSIBLE_TRANSITION_MS, SETTINGS_KEYS } from '#lib/constants/index.ts';
-import { MessageRole, MessageType } from '#lib/enums/index.ts';
-import { settingsStore } from '#lib/stores/index.ts';
-import type { DatabaseMessage } from '#lib/types/index.ts';
+import ChatMessageAgentTrace from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessageAgentTrace.svelte';
+import {
+	COLLAPSIBLE_TRANSITION_MS,
+	SETTINGS_KEYS
+} from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { MessageRole, MessageType } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { settingsStore } from '@ggml-org/llama-ui/chat/stores/index.ts';
+import type { DatabaseMessage } from '@ggml-org/llama-ui/chat/types/index.ts';
 import { tick } from 'svelte';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';

@@ -7,7 +7,7 @@ import {
 	wheelZoomFactor,
 	zoomAt,
 	zoomAtCenter
-} from '#lib/utils/diagram-viewport.ts';
+} from '@ggml-org/llama-ui/chat/utils/diagram-viewport.ts';
 import { describe, expect, it } from 'vitest';
 
 // where the diagram point (x, y) shows on screen

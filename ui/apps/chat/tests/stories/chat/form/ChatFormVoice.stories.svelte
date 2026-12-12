@@ -8,9 +8,9 @@
 		seedStores,
 		ServerRole
 	} from './fixtures';
+	import { SETTINGS_KEYS, VOICE_MODE_MESSAGE } from '@ggml-org/llama-ui/chat/constants/index.ts';
+	import { VoiceInputMode } from '@ggml-org/llama-ui/chat/enums/index.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import { SETTINGS_KEYS, VOICE_MODE_MESSAGE } from '#lib/constants/index.ts';
-	import { VoiceInputMode } from '#lib/enums/index.ts';
 	import { expect, waitFor } from 'storybook/test';
 
 	const { Story } = defineMeta({

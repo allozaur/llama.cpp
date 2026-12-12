@@ -2,10 +2,10 @@
 // is on its way is attached once, and a mention's attachment leaves with it even when another
 // mention's path starts the same way.
 
-import { FILE_URI_PREFIX } from '#lib/constants/index.ts';
-import { useChatScreenFileUpload } from '#lib/hooks/use-chat-screen-file-upload.svelte.ts';
-import { ReadMediaService } from '#lib/services/read-media.service.ts';
-import { encodeFileLinkPath } from '#lib/utils/index.ts';
+import { FILE_URI_PREFIX } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { useChatScreenFileUpload } from '@ggml-org/llama-ui/chat/hooks/use-chat-screen-file-upload.svelte.ts';
+import { ReadMediaService } from '@ggml-org/llama-ui/chat/services/read-media.service.ts';
+import { encodeFileLinkPath } from '@ggml-org/llama-ui/chat/utils/index.ts';
 import { afterEach, expect, it, vi } from 'vitest';
 
 const SHOT = '/Users/demo/Desktop/shot.png';

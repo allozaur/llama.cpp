@@ -1,7 +1,7 @@
 <script lang="ts" module>
+	import CollapsibleTerminalBlock from '@ggml-org/llama-ui/chat/components/app/content/CollapsibleTerminalBlock.svelte';
 	import { SquareTerminal } from '@lucide/svelte';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import CollapsibleTerminalBlock from '#lib/components/app/content/CollapsibleTerminalBlock.svelte';
 
 	const { Story } = defineMeta({
 		component: CollapsibleTerminalBlock,

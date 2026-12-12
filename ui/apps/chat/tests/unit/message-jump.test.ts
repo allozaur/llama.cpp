@@ -1,9 +1,9 @@
 // A jump to a message (from a file in the Library to where it was sent) lands on the
 // row that shows the message: its own, or the row of the turn it is drawn in.
 
-import { MessageRole, MessageType } from '#lib/enums/index.ts';
-import type { DatabaseMessage } from '#lib/types/database.js';
-import { findMessageRowId } from '#lib/utils/message-jump.ts';
+import { MessageRole, MessageType } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type { DatabaseMessage } from '@ggml-org/llama-ui/chat/types/database.js';
+import { findMessageRowId } from '@ggml-org/llama-ui/chat/utils/message-jump.ts';
 import { describe, expect, it } from 'vitest';
 
 function message(id: string, role: MessageRole, parent: string | null): DatabaseMessage {

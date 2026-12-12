@@ -1,7 +1,7 @@
 <script lang="ts">
+	import ChatForm from '@ggml-org/llama-ui/chat/components/app/chat/ChatForm/ChatForm.svelte';
+	import type { VoiceRecorderLike } from '@ggml-org/llama-ui/chat/hooks/use-chat-form-voice.svelte.ts';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
-	import ChatForm from '#lib/components/app/chat/ChatForm/ChatForm.svelte';
-	import type { VoiceRecorderLike } from '#lib/hooks/use-chat-form-voice.svelte.ts';
 
 	interface Props {
 		/** A reply is streaming: the form offers stop in place of send. */

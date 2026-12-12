@@ -5,12 +5,17 @@
 // standing in for the x-tool-cwd value that only arrives with the result
 // message.
 
-import ChatMessageToolCallBlockExecShellCommand from '#lib/components/app/chat/ChatMessages/ChatMessage/ChatMessageToolCall/ChatMessageToolCallBlockExecShellCommand.svelte';
-import ChatMessageAgentTrace from '#lib/components/app/chat/ChatMessages/ChatMessageAgentTrace.svelte';
-import { SETTINGS_KEYS } from '#lib/constants/index.ts';
-import { AgenticSectionType, BuiltInTool, MessageRole, MessageType } from '#lib/enums/index.ts';
-import { conversationsStore, settingsStore } from '#lib/stores/index.ts';
-import type { AgenticSection, DatabaseMessage } from '#lib/types/index.ts';
+import ChatMessageToolCallBlockExecShellCommand from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessage/ChatMessageToolCall/ChatMessageToolCallBlockExecShellCommand.svelte';
+import ChatMessageAgentTrace from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessageAgentTrace.svelte';
+import { SETTINGS_KEYS } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import {
+	AgenticSectionType,
+	BuiltInTool,
+	MessageRole,
+	MessageType
+} from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { conversationsStore, settingsStore } from '@ggml-org/llama-ui/chat/stores/index.ts';
+import type { AgenticSection, DatabaseMessage } from '@ggml-org/llama-ui/chat/types/index.ts';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';

@@ -1,4 +1,4 @@
-import { tryParseToolResultObject } from '#lib/utils/index.ts';
+import { tryParseToolResultObject } from '@ggml-org/llama-ui/chat/utils/index.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('tryParseToolResultObject', () => {

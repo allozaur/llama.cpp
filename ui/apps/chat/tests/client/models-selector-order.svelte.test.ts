@@ -3,12 +3,12 @@
 // that wear the parameters and the quant, with the tags only on request.
 
 import ModelsSelectorListWrapper from './components/ModelsSelectorListWrapper.svelte';
-import { SETTINGS_KEYS } from '#lib/constants/index.ts';
-import { ServerRole } from '#lib/enums/index.ts';
-import { serverStore } from '#lib/stores/llama-server.svelte.ts';
-import { modelsStore } from '#lib/stores/models/index.svelte.ts';
-import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
-import type { ModelOption } from '#lib/types/index.ts';
+import { SETTINGS_KEYS } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { ServerRole } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { serverStore } from '@ggml-org/llama-ui/chat/stores/llama-server.svelte.ts';
+import { modelsStore } from '@ggml-org/llama-ui/chat/stores/models/index.svelte.ts';
+import { settingsStore } from '@ggml-org/llama-ui/chat/stores/settings/index.svelte.ts';
+import type { ModelOption } from '@ggml-org/llama-ui/chat/types/index.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 

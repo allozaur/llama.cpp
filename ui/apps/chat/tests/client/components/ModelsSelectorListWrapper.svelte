@@ -1,7 +1,7 @@
 <script lang="ts">
+	import ModelsSelectorList from '@ggml-org/llama-ui/chat/components/app/models/ModelsSelector/ModelsSelectorList.svelte';
+	import type { GroupedModelOptions, ModelItem } from '@ggml-org/llama-ui/chat/utils/index.ts';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
-	import ModelsSelectorList from '#lib/components/app/models/ModelsSelector/ModelsSelectorList.svelte';
-	import type { GroupedModelOptions, ModelItem } from '#lib/utils/index.ts';
 
 	interface Props {
 		currentModel: string | null;

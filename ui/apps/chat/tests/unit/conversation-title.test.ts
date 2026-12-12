@@ -1,4 +1,7 @@
-import { generateConversationTitle, stripMentionLinks } from '#lib/utils/index.ts';
+import {
+	generateConversationTitle,
+	stripMentionLinks
+} from '@ggml-org/llama-ui/chat/utils/index.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('stripMentionLinks', () => {

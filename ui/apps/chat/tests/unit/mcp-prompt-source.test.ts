@@ -4,7 +4,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#lib/extensions/mcp/stores/index.svelte.ts', () => ({
+vi.mock('@ggml-org/llama-ui/chat/extensions/mcp/stores/index.svelte.ts', () => ({
 	mcpStore: {
 		ensureInitialized: vi.fn(),
 		getAllPrompts: vi.fn(),
@@ -16,26 +16,38 @@ vi.mock('#lib/extensions/mcp/stores/index.svelte.ts', () => ({
 		isFeatureEnabled: true
 	}
 }));
-vi.mock('#lib/extensions/mcp/components/McpLogo.svelte', () => ({ default: () => {} }));
-vi.mock('#lib/extensions/mcp/components/contributions/PromptMcpCard.svelte', () => ({
+vi.mock('@ggml-org/llama-ui/chat/extensions/mcp/components/McpLogo.svelte', () => ({
 	default: () => {}
 }));
-vi.mock('#lib/stores/index.ts', () => ({
+vi.mock(
+	'@ggml-org/llama-ui/chat/extensions/mcp/components/contributions/PromptMcpCard.svelte',
+	() => ({
+		default: () => {}
+	})
+);
+vi.mock('@ggml-org/llama-ui/chat/stores/index.ts', () => ({
 	conversationsStore: {
 		preferences: { isCategoryEnabled: () => true, isServerToolsEnabled: () => true }
 	}
 }));
 
-import { SpecialFileType } from '#lib/enums/index.ts';
-import type { ComposerHandle, ExtensionContext, PromptSource } from '#lib/extensions/index.ts';
+import { SpecialFileType } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type {
+	ComposerHandle,
+	ExtensionContext,
+	PromptSource
+} from '@ggml-org/llama-ui/chat/extensions/index.ts';
 import {
 	MCP_PROMPT_ARGUMENTS_PICKER_ID,
 	promptArguments
-} from '#lib/extensions/mcp/prompt-arguments.svelte.ts';
-import { contributePrompts } from '#lib/extensions/mcp/prompts.ts';
-import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
-import type { MCPPromptInfo } from '#lib/extensions/mcp/types.ts';
-import type { ChatUploadedFile, MCPServerSettingsEntry } from '#lib/types/index.ts';
+} from '@ggml-org/llama-ui/chat/extensions/mcp/prompt-arguments.svelte.ts';
+import { contributePrompts } from '@ggml-org/llama-ui/chat/extensions/mcp/prompts.ts';
+import { mcpStore } from '@ggml-org/llama-ui/chat/extensions/mcp/stores/index.svelte.ts';
+import type { MCPPromptInfo } from '@ggml-org/llama-ui/chat/extensions/mcp/types.ts';
+import type {
+	ChatUploadedFile,
+	MCPServerSettingsEntry
+} from '@ggml-org/llama-ui/chat/types/index.ts';
 
 const SERVERS: MCPServerSettingsEntry[] = [
 	{ enabled: true, id: 'srv-1', name: 'Docs', url: 'https://docs.example.com/mcp' },

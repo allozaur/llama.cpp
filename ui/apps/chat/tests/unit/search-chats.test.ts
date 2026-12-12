@@ -1,11 +1,15 @@
 import {
 	SEARCH_CHATS_OUTPUT_MAX_CHARS,
 	SEARCH_CHATS_PATTERN_MAX_CHARS
-} from '#lib/constants/index.ts';
-import { MessageRole, MessageType } from '#lib/enums/index.ts';
-import type { DatabaseMessage, DatabaseSession } from '#lib/types/database.js';
-import { formatLocalIso } from '#lib/utils/formatters.ts';
-import { parseSearchChatsParams, searchChats, SearchChatsError } from '#lib/utils/search-chats.ts';
+} from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { MessageRole, MessageType } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type { DatabaseMessage, DatabaseSession } from '@ggml-org/llama-ui/chat/types/database.js';
+import { formatLocalIso } from '@ggml-org/llama-ui/chat/utils/formatters.ts';
+import {
+	parseSearchChatsParams,
+	searchChats,
+	SearchChatsError
+} from '@ggml-org/llama-ui/chat/utils/search-chats.ts';
 import { describe, expect, it } from 'vitest';
 
 type Turn = [role: 'user' | 'assistant' | 'tool', content: string];

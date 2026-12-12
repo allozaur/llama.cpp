@@ -3,10 +3,10 @@
 import {
 	DISABLED_TOOL_KEYS_LOCALSTORAGE_KEY,
 	SEARCH_CHATS_TOOL_KEY
-} from '#lib/constants/index.ts';
-import { DatabaseService } from '#lib/services/database.service.ts';
-import { MigrationService } from '#lib/services/migration.service.ts';
-import type { ExportedSession } from '#lib/types/database.js';
+} from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { DatabaseService } from '@ggml-org/llama-ui/chat/services/database.service.ts';
+import { MigrationService } from '@ggml-org/llama-ui/chat/services/migration.service.ts';
+import type { ExportedSession } from '@ggml-org/llama-ui/chat/types/database.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const MIGRATION_ID = 'search-chats-default-enabled-v1';

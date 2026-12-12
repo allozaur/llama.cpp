@@ -1,7 +1,11 @@
 // See https://svelte.dev/docs/kit/types#app.d.ts
 // for information about these interfaces
 
-import { ModelModality, ServerModelStatus, ServerRole } from '#lib/enums/index.ts';
+import {
+	ModelModality,
+	ServerModelStatus,
+	ServerRole
+} from '@ggml-org/llama-ui/chat/enums/index.ts';
 // Import chat types from dedicated module
 import type {
 	// API types
@@ -55,7 +59,7 @@ import type {
 	SettingsConfigType,
 	SettingsConfigValue,
 	SettingsFieldConfig
-} from '#lib/types/index.ts';
+} from '@ggml-org/llama-ui/chat/types/index.ts';
 
 declare global {
 	// namespace App {

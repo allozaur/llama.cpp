@@ -1,9 +1,12 @@
 <script lang="ts">
-	import type { ComposerCommand, ComposerHandle } from '#lib/extensions/index.ts';
+	import type {
+		ComposerCommand,
+		ComposerHandle
+	} from '@ggml-org/llama-ui/chat/extensions/index.ts';
 	import {
 		useChatFormPickers,
 		type UseChatFormPickersReturn
-	} from '#lib/hooks/use-chat-form-pickers.svelte.ts';
+	} from '@ggml-org/llama-ui/chat/hooks/use-chat-form-pickers.svelte.ts';
 
 	interface Props {
 		/** The slash commands extensions contribute. */

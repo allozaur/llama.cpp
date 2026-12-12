@@ -5,8 +5,8 @@ import {
 	colorLevelBgClass,
 	colorLevelFromPercent,
 	colorLevelValueTextClass
-} from '#lib/components/app/chat/ChatForm/ChatFormContextGauge/context-gauge.ts';
-import { ColorLevel } from '#lib/enums/index.ts';
+} from '@ggml-org/llama-ui/chat/components/app/chat/ChatForm/ChatFormContextGauge/context-gauge.ts';
+import { ColorLevel } from '@ggml-org/llama-ui/chat/enums/index.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('context gauge colours', () => {

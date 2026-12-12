@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { ServerErrorSplash } from '#lib/components/app/index.ts';
-	import { APP_NAME, HTTP_STATUS, ROUTES } from '#lib/constants/index.ts';
-	import { goto } from '#lib/utils/navigation.ts';
+	import { ServerErrorSplash } from '@ggml-org/llama-ui/chat/components/app/index.ts';
+	import { APP_NAME, HTTP_STATUS, ROUTES } from '@ggml-org/llama-ui/chat/constants/index.ts';
+	import { goto } from '@ggml-org/llama-ui/chat/utils/navigation.ts';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 

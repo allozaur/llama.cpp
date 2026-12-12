@@ -2,9 +2,9 @@
 // setting, the MCP servers behind theirs, and the settings - in that order, a chat first and the
 // app around it last.
 import { activateMcp } from '../helpers/mcp';
-import SidebarNavigationActions from '#lib/components/app/navigation/SidebarNavigation/SidebarNavigationActions.svelte';
-import { SETTINGS_KEYS } from '#lib/constants/index.ts';
-import { settingsStore } from '#lib/stores/index.ts';
+import SidebarNavigationActions from '@ggml-org/llama-ui/chat/components/app/navigation/SidebarNavigation/SidebarNavigationActions.svelte';
+import { SETTINGS_KEYS } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { settingsStore } from '@ggml-org/llama-ui/chat/stores/index.ts';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';

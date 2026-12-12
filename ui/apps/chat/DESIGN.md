@@ -925,7 +925,7 @@ sidebar is 18rem wide by default, can be resized, and collapses to a 3rem strip.
 The page runs under the status bar and over the home indicator (`viewport-fit=cover`), which
 an installed iPhone app always shows and a browser tab mostly does not. The insets are
 `--safe-area-top` and `--safe-area-bottom` (0 where there is none). Anything pinned to a screen
-edge keeps clear of them with the safe-area utilities from `src/lib/styles/safe-area.css`,
+edge keeps clear of them with the safe-area utilities from `ui/lib/ui/src/lib/chat/styles/safe-area.css`,
 never a hand-written `calc()`:
 
 - `pt-safe`, `pb-safe`: padding of just the inset, e.g. a sheet that fills the screen.

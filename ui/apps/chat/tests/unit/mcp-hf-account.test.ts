@@ -2,7 +2,7 @@
 // Hub's MCP endpoint fails closed, and the token never replaces an Authorization the user set.
 
 import { isHuggingFaceMcpUrl } from '@ggml-org/llama-huggingface';
-import { huggingFaceAccountHeaders } from '#lib/extensions/mcp/hf-account.ts';
+import { huggingFaceAccountHeaders } from '@ggml-org/llama-ui/chat/extensions/mcp/hf-account.ts';
 import { describe, expect, it } from 'vitest';
 
 const HUB = 'https://huggingface.co/mcp';

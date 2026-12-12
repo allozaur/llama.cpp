@@ -1,4 +1,7 @@
-import { isExitCodeSummaryLine, parseExecShellCommandExitStatus } from '#lib/utils/index.ts';
+import {
+	isExitCodeSummaryLine,
+	parseExecShellCommandExitStatus
+} from '@ggml-org/llama-ui/chat/utils/index.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('parseExecShellCommandExitStatus', () => {

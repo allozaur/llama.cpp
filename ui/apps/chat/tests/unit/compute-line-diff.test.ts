@@ -1,5 +1,9 @@
-import { DiffLineKind } from '#lib/enums/index.ts';
-import { computeLineDiff, type DiffLine, renderUnifiedDiff } from '#lib/utils/index.ts';
+import { DiffLineKind } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import {
+	computeLineDiff,
+	type DiffLine,
+	renderUnifiedDiff
+} from '@ggml-org/llama-ui/chat/utils/index.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('computeLineDiff', () => {

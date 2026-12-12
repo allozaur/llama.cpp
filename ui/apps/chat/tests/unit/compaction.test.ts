@@ -1,6 +1,6 @@
-import { COMPACTION } from '#lib/constants/index.ts';
-import { AttachmentType, MessageRole, MessageType } from '#lib/enums/index.ts';
-import type { DatabaseMessage } from '#lib/types/index.ts';
+import { COMPACTION } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { AttachmentType, MessageRole, MessageType } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type { DatabaseMessage } from '@ggml-org/llama-ui/chat/types/index.ts';
 import {
 	canCompactMessages,
 	compactionCut,
@@ -13,7 +13,7 @@ import {
 	shouldAutoCompact,
 	sliceAtLastCompaction,
 	toolActivityOf
-} from '#lib/utils/index.ts';
+} from '@ggml-org/llama-ui/chat/utils/index.ts';
 import { describe, expect, it } from 'vitest';
 
 const CONV_ID = 'conv';

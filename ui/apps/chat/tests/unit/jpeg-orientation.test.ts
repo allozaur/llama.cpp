@@ -1,4 +1,7 @@
-import { getJpegOrientationFromDataUrl, isJpegMimeType } from '#lib/utils/jpeg-orientation.ts';
+import {
+	getJpegOrientationFromDataUrl,
+	isJpegMimeType
+} from '@ggml-org/llama-ui/chat/utils/jpeg-orientation.ts';
 import { describe, expect, it } from 'vitest';
 
 // Builds the TIFF payload of an APP1 segment holding a single IFD0 entry

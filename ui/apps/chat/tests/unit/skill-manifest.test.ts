@@ -1,7 +1,10 @@
 // A SKILL.md names and describes its skill in a frontmatter, which the Library reads
 // to list the skill; the instructions after it are what a reader opens.
 
-import { parseSkillFrontmatter, skillInstructions } from '#lib/utils/skill-manifest.ts';
+import {
+	parseSkillFrontmatter,
+	skillInstructions
+} from '@ggml-org/llama-ui/chat/utils/skill-manifest.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('the frontmatter of a SKILL.md', () => {

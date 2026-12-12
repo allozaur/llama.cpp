@@ -1,12 +1,12 @@
 <script lang="ts" module>
-	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import { SettingsSheet } from '#lib/components/app/settings/index.ts';
+	import { SettingsSheet } from '@ggml-org/llama-ui/chat/components/app/settings/index.ts';
 	import {
 		SETTINGS_CHAT_SECTIONS,
 		SETTINGS_SEARCH_TEXT,
 		SETTINGS_SECTION_SLUGS,
 		SETTINGS_SHEET_TEXT
-	} from '#lib/constants/index.ts';
+	} from '@ggml-org/llama-ui/chat/constants/index.ts';
+	import { defineMeta } from '@storybook/addon-svelte-csf';
 	import { screen } from 'storybook/test';
 
 	// a phone's settings: a full-height sheet. Its first page has the search, the essentials and a

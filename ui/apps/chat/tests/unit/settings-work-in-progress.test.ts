@@ -8,8 +8,8 @@ import {
 	SETTINGS_CHAT_SECTIONS,
 	SETTINGS_KEYS,
 	SETTINGS_SECTION_SLUGS
-} from '#lib/constants/index.ts';
-import { SettingsFieldType } from '#lib/enums/index.ts';
+} from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { SettingsFieldType } from '@ggml-org/llama-ui/chat/enums/index.ts';
 import { describe, expect, it } from 'vitest';
 
 function displayField(key: string) {

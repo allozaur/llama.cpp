@@ -1,5 +1,5 @@
-import { NEW_CHAT_TAB_ID } from '#lib/constants/index.ts';
-import { resolveWindowCloseTab } from '#lib/utils/chat-tabs.ts';
+import { NEW_CHAT_TAB_ID } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { resolveWindowCloseTab } from '@ggml-org/llama-ui/chat/utils/chat-tabs.ts';
 import { describe, expect, it } from 'vitest';
 
 const chatPage = (id: string) => ({ params: { id }, route: { id: '/(chat)/chat/[id]' } });

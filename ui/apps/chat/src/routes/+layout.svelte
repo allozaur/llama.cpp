@@ -13,8 +13,8 @@
 		MenuIcon,
 		Onboarding,
 		SidebarNavigation
-	} from '#lib/components/app/index.ts';
-	import { PwaMetaTags, PwaRefreshAlert } from '#lib/components/pwa/index.ts';
+	} from '@ggml-org/llama-ui/chat/components/app/index.ts';
+	import { PwaMetaTags, PwaRefreshAlert } from '@ggml-org/llama-ui/chat/components/pwa/index.ts';
 	import {
 		BOX_BORDER,
 		CHAT_FORM_CHROME_FADE_MS,
@@ -28,15 +28,15 @@
 		ROUTES,
 		SETTINGS_KEYS,
 		TOOLTIP_DELAY_DURATION
-	} from '#lib/constants/index.ts';
-	import { MimeTypeApplication } from '#lib/enums/index.ts';
-	import { useDropImport } from '#lib/hooks/use-drop-import.svelte.ts';
-	import { useKeyboardShortcuts } from '#lib/hooks/use-keyboard-shortcuts.svelte.ts';
-	import { usePwa } from '#lib/hooks/use-pwa.svelte.ts';
-	import { useSidebarReveal } from '#lib/hooks/use-sidebar-reveal.svelte.ts';
-	import { RouterService } from '#lib/services/router.service.ts';
-	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
-	import { startHuggingFace } from '#lib/stores/huggingface.svelte.ts';
+	} from '@ggml-org/llama-ui/chat/constants/index.ts';
+	import { MimeTypeApplication } from '@ggml-org/llama-ui/chat/enums/index.ts';
+	import { useDropImport } from '@ggml-org/llama-ui/chat/hooks/use-drop-import.svelte.ts';
+	import { useKeyboardShortcuts } from '@ggml-org/llama-ui/chat/hooks/use-keyboard-shortcuts.svelte.ts';
+	import { usePwa } from '@ggml-org/llama-ui/chat/hooks/use-pwa.svelte.ts';
+	import { useSidebarReveal } from '@ggml-org/llama-ui/chat/hooks/use-sidebar-reveal.svelte.ts';
+	import { RouterService } from '@ggml-org/llama-ui/chat/services/router.service.ts';
+	import { agentMode } from '@ggml-org/llama-ui/chat/stores/agent-mode.svelte.ts';
+	import { startHuggingFace } from '@ggml-org/llama-ui/chat/stores/huggingface.svelte.ts';
 	import {
 		chatStore,
 		conversationsStore,
@@ -48,11 +48,11 @@
 		toolsStore,
 		uiStore,
 		versionStore
-	} from '#lib/stores/index.ts';
-	import { initStores } from '#lib/stores/init.ts';
-	import { hapticTap } from '#lib/utils/index.ts';
-	import { goto, syncLinkHistoryMode } from '#lib/utils/navigation.ts';
-	import { serverUrl } from '#lib/utils/server-config.ts';
+	} from '@ggml-org/llama-ui/chat/stores/index.ts';
+	import { initStores } from '@ggml-org/llama-ui/chat/stores/init.ts';
+	import { hapticTap } from '@ggml-org/llama-ui/chat/utils/index.ts';
+	import { goto, syncLinkHistoryMode } from '@ggml-org/llama-ui/chat/utils/navigation.ts';
+	import { serverUrl } from '@ggml-org/llama-ui/chat/utils/server-config.ts';
 	import { browser } from '$app/env';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
@@ -261,7 +261,7 @@
 		updateFavicon();
 	});
 
-	// an installed app replaces history on link clicks too, see #lib/utils/navigation.ts
+	// an installed app replaces history on link clicks too, see @ggml-org/llama-ui/chat/utils/navigation.ts
 	$effect(() => {
 		void deviceStore.isStandalone;
 
