@@ -4,7 +4,7 @@
 	let { children } = $props();
 </script>
 
-<!-- a new session starts with the form where a conversation has it, at the bottom -->
-<ChatPagesLayout centerFormOnNewChat={false}>
+<!-- a new session starts as a conversation goes on: the form at the bottom, the side panel beside -->
+<ChatPagesLayout centerFormOnNewChat={false} sidePanelOnNewChat>
 	{@render children?.()}
 </ChatPagesLayout>
