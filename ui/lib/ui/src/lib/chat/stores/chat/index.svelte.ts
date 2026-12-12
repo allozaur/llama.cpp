@@ -12,7 +12,6 @@
 import { type ContextOverflowError, isContextOverflowError } from '@ggml-org/llama-harness';
 import {
 	COMPACTION,
-	CWD_CLEARED_TEXT,
 	MS_PER_SECOND,
 	REASONING_EFFORT_TOKENS,
 	SETTINGS_KEYS,
@@ -55,7 +54,6 @@ import type {
 	ErrorDialogState,
 	PromptLink
 } from '#lib/chat/types/index.ts';
-import { worktreeBranch } from '#lib/chat/utils/git-worktree.ts';
 import {
 	canCompactMessages,
 	compactionCut,
@@ -64,7 +62,7 @@ import {
 	estimateTokens,
 	filterByLeafNodeId,
 	findMessageById,
-	formatCwdMessage,
+	formatFoldersMessage,
 	generateConversationTitle,
 	getConversationModel,
 	isAbortError,
@@ -72,11 +70,11 @@ import {
 	normalizeModelName,
 	overflowKeptSteps,
 	promptLinkExtra,
+	sessionFolders,
 	shouldAutoCompact,
 	sliceAtLastCompaction,
 	timingsTokens,
-	toolActivityOf,
-	toolCwdOf
+	toolActivityOf
 } from '#lib/chat/utils/index.ts';
 import { SvelteMap } from 'svelte/reactivity';
 
@@ -526,19 +524,22 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 	}
 
 	/**
-	 * Record a working-directory change into chat history as a synthetic
-	 * user message, so the model sees it on its next turn (the client
-	 * sends the cwd itself via the x-tool-cwd header on tool calls).
+	 * Record the active conversation's folders into chat history as a synthetic
+	 * user message, so the model sees them on its next turn (the client
+	 * sends the first one itself via the x-tool-cwd header on tool calls).
 	 * A plain user message is used because some chat templates reject
 	 * tool messages without a preceding tool call.
 	 */
-	async recordCwdChange(cwd: string | null): Promise<void> {
-		// the note is for an agent's tools, which a server without `--agent` does not run
-		if (!agentMode.fromServer) return;
+	async recordFoldersChange(): Promise<void> {
+		const active = conversationsStore.activeConversation;
 
-		const content = cwd
-			? formatCwdMessage(cwd, await toolsStore.resolveServerHome())
-			: CWD_CLEARED_TEXT;
+		// the note is for an agent's tools, which a server without `--agent` does not run
+		if (!agentMode.fromServer || !active) return;
+
+		const content = formatFoldersMessage(
+			sessionFolders(active),
+			await toolsStore.resolveServerHome()
+		);
 		// Reuse the trailing cwd row when it is already the last message, so
 		// repeated picks update it in place instead of stacking another row.
 		const last = conversationsStore.activeMessages[conversationsStore.activeMessages.length - 1];
@@ -781,22 +782,16 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 					sysOrRootId = systemMessage.id;
 				}
 
-				// Reflect a working directory picked on the new-chat screen into
-				// chat history before the first user message, so the model sees
-				// it on its first turn. createConversation() has already threaded
-				// the pending pick onto the conversation.
+				// Reflect the folders picked on the new-chat screen into chat
+				// history before the first user message, so the model sees them
+				// on its first turn. createConversation() has already threaded
+				// the pending picks onto the conversation.
 				// only an agent session works in a folder: a chat without `--agent` is told of none
 				if (currentConv.cwd && agentMode.fromServer) {
 					const cwdMessage = await this.addMessage(
 						MessageRole.USER,
-						formatCwdMessage(
-							toolCwdOf(currentConv) ?? currentConv.cwd,
-							await toolsStore.resolveServerHome(),
-							// in a worktree of its own, the model is told whose it is and on which branch
-							currentConv.worktree
-								? { branch: worktreeBranch(currentConv.id), repo: currentConv.cwd }
-								: undefined
-						),
+						// a folder in a worktree of the session's own comes with its copy there and branch
+						formatFoldersMessage(sessionFolders(currentConv), await toolsStore.resolveServerHome()),
 						MessageType.TEXT,
 						sysOrRootId,
 						undefined,
@@ -864,11 +859,11 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 			this.setChatReasoning(convId, false);
 		}
 	}
+
 	setChatReasoning(convId: string, reasoning: boolean): void {
 		if (reasoning) this.chatReasoningStates.set(convId, true);
 		else this.chatReasoningStates.delete(convId);
 	}
-
 	setChatStreaming(
 		convId: string,
 		response: string,
@@ -885,6 +880,16 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 	setEditModeActive(handler: (files: File[]) => void): void {
 		this.isEditModeActive = true;
 		this.addFilesHandler = handler;
+	}
+
+	/**
+	 * Sets the folders the chat works in, the first the one its tools run in, and once it has a
+	 * conversation, notes the change in it for the model.
+	 */
+	async setFolders(folders: readonly string[]): Promise<void> {
+		await conversationsStore.preferences.setFolders(folders);
+
+		if (conversationsStore.activeConversation) await this.recordFoldersChange();
 	}
 
 	showErrorDialog(state: ErrorDialogState | null): void {

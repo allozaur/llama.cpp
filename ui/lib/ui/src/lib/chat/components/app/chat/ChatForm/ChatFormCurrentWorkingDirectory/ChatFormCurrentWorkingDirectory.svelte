@@ -13,6 +13,7 @@
 		CHAT_FORM_CHIP_TRANSITION_MS,
 		CHAT_FORM_CONTROL_TEXT_CLASS,
 		CHAT_FORM_PANEL_GAP_PX,
+		CLEAR_FOLDERS_LABEL,
 		DEFAULT_MOBILE_BREAKPOINT,
 		HOME_TILDE,
 		SEARCH,
@@ -45,9 +46,14 @@
 	interface Props {
 		class?: string;
 		disabled?: boolean;
+		/** The folder the chat's tools run in, the first of `folders`. */
 		directory?: string | null;
-		/** The session's own worktree, which the chip's hover names. */
-		worktree?: string | null;
+		/** Every folder the chat works in, which the chip counts and its hover card lists. */
+		folders?: string[];
+		/** The worktree a folder's tools work in, which the chip's hover card names. */
+		worktreeOf?: (folder: string) => string | null | undefined;
+		/** Removes a folder, from the chip's hover card. */
+		onRemove?: (folder: string) => void;
 		/** Controlled open state; the host owns it so the chip, the + menu and the
 		 * `/cwd` slash command open the picker through the same path. */
 		isOpen: boolean;
@@ -61,7 +67,7 @@
 		onChange?: (directory: string | null) => void;
 		/** Lets the host refocus the chat input after the popover closes. */
 		onClose?: () => void;
-		/** Fired when the chip is clicked so the host can open the picker. */
+		/** Fired when the chip is clicked, so the host can add a folder (the Finder's picker or this one). */
 		onOpen?: () => void;
 		/** Renders the chip trigger; off when the host anchors its own trigger. */
 		showChip?: boolean;
@@ -77,15 +83,17 @@
 		directory = null,
 		disabled = false,
 		embedded = false,
+		folders = [],
 		inline = false,
 		isOpen,
 		onChange,
 		onClose,
 		onOpen,
+		onRemove,
 		query = $bindable(''),
 		showChip = true,
 		showWorktreeToggle = false,
-		worktree = null
+		worktreeOf
 	}: Props = $props();
 
 	// File System Access API is opt-in (Chrome / Edge / Opera): the popover
@@ -357,12 +365,12 @@
 		}
 	}
 
-	// the chip leaves with the directory it showed, instead of emptying while it fades out; one
-	// that stays (cleared, with the folder tools still on) shows it cleared
-	let chipDirectory = $state<string | null>(null);
+	// the chip leaves with the folders it showed, instead of emptying while it fades out; one
+	// that stays (cleared, with the folder tools still on) shows them cleared
+	let chipFolders = $state<string[]>([]);
 
 	$effect(() => {
-		if (directory || showChip) chipDirectory = directory;
+		if (folders.length > 0 || showChip) chipFolders = folders;
 	});
 
 	// A route change swaps the chip along with the whole form, which fades on its own: only a
@@ -439,10 +447,11 @@
 			type="button"
 		>
 			<ChatFormCurrentWorkingDirectoryChip
-				directory={showChip ? directory : chipDirectory}
+				folders={showChip ? folders : chipFolders}
 				{homeBase}
+				{onRemove}
 				{showTooltip}
-				{worktree}
+				{worktreeOf}
 			/>
 		</button>
 	</div>
@@ -461,7 +470,7 @@
 					bind:value={query}
 					class="min-w-0 flex-1"
 					onClose={closePicker}
-					placeholder="Choose working directory"
+					placeholder="Choose a folder to add"
 				/>
 
 				<!-- the grip carries the environment (this folder, its computer and branch) off to
@@ -522,7 +531,7 @@
 			>
 				<X class="size-4 shrink-0 text-muted-foreground" />
 
-				<span>Clear working directory</span>
+				<span>{CLEAR_FOLDERS_LABEL}</span>
 			</button>
 		{/if}
 

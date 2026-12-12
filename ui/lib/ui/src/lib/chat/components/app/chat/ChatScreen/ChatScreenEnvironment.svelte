@@ -26,6 +26,7 @@
 		ENVIRONMENT_TOOLS_LABEL,
 		ENVIRONMENT_WORKTREE_LABEL,
 		ENVIRONMENT_WORKTREE_TOOLTIP,
+		FOLDERS_COUNT_LABEL,
 		SET_WORKING_DIRECTORY_LABEL,
 		SWITCH_SIZE,
 		TOOL_UI
@@ -41,7 +42,12 @@
 		toolsStore
 	} from '#lib/chat/stores/index.ts';
 	import type { GitHead } from '#lib/chat/utils/git-head.ts';
-	import { abbreviateHome, abbreviateWorkingDir } from '#lib/chat/utils/index.ts';
+	import {
+		abbreviateHome,
+		abbreviateWorkingDir,
+		canPickNativeFolders,
+		pickNativeFolders
+	} from '#lib/chat/utils/index.ts';
 	import { page } from '$app/state';
 
 	const ROW_CLASS = CHAT_SIDE_PANEL_ROW_CLASS;
@@ -66,9 +72,15 @@
 	// what a hover over the Worktree label shows; the folder row keeps the folder picked
 	const worktree = $derived(conversationsStore.activeConversation?.worktree ?? null);
 	const gitDirectory = $derived(worktree ?? directory);
-	// the path as the chip under the form shows it, shortened the same way
+	const folders = $derived(conversationsStore.preferences.folders);
+	// the folders as the chip under the form shows them: one by its path shortened the same way,
+	// more by how many
 	const folderLabel = $derived(
-		directory ? abbreviateWorkingDir(directory, toolsStore.serverHome) : SET_WORKING_DIRECTORY_LABEL
+		folders.length === 0
+			? SET_WORKING_DIRECTORY_LABEL
+			: folders.length === 1
+				? abbreviateWorkingDir(folders[0], toolsStore.serverHome)
+				: FOLDERS_COUNT_LABEL(folders.length)
 	);
 	// the working directory matters while the tools that use it are on; one already set stays shown
 	const showFolder = $derived(
@@ -89,17 +101,23 @@
 	let pickerOpen = $state(false);
 	let pickerQuery = $state('');
 
-	function openPicker(): void {
+	// Add folder, as under the chat form: the Finder's picker in Llama Code's macOS app, else the card's
+	async function openPicker(): Promise<void> {
+		if (canPickNativeFolders()) {
+			const picked = await pickNativeFolders();
+
+			if (picked.length > 0) await chatStore.setFolders([...folders, ...picked]);
+
+			return;
+		}
+
 		pickerQuery = '';
 		pickerOpen = true;
 	}
 
-	// the same commit as the chat form's: the preference, and a note in the conversation once it has one
+	// the same commit as the chat form's: a folder picked is added, clearing drops them all
 	async function changeDirectory(next: string | null): Promise<void> {
-		await conversationsStore.preferences.setCwd(next);
-
-		if (conversationsStore.activeConversation)
-			await chatStore.recordCwdChange(next?.trim() || null);
+		await chatStore.setFolders(next?.trim() ? [...folders, next] : []);
 	}
 
 	$effect(() => {
@@ -203,8 +221,8 @@
 						'cursor-pointer hover:bg-(--action-ghost-hover)',
 						!directory && 'text-muted-foreground'
 					]}
-					onclick={openPicker}
-					title={directory ?? undefined}
+					onclick={() => void openPicker()}
+					title={folders.join('\n') || undefined}
 					type="button"
 				>
 					<Folder class={ICON_CLASS} />

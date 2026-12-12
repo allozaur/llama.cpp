@@ -52,9 +52,9 @@
 		void goto(RouterService.chat(session.id));
 	}
 
-	/** Sets the folder for the chat about to start, as picking it under the form does. */
+	/** Starts the chat about to start in that folder alone. */
 	function startIn(cwd: string) {
-		void conversationsStore.preferences.setCwd(cwd);
+		void conversationsStore.preferences.setFolders([cwd]);
 	}
 
 	const VIEW_CLASS = 'col-start-1 row-start-1 min-w-0';
