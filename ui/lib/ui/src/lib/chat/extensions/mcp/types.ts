@@ -134,11 +134,11 @@ export interface RecommendedMCPServer {
 	name: string;
 	description: string;
 	url: string;
-	/** Local asset path (e.g. "/recommended-mcp/context7.png") for the card favicon. Used regardless of theme. */
+	/** URL of a bundled asset for the card favicon. Used regardless of theme. */
 	iconUrl?: string;
-	/** Light-theme favicon (e.g. "/recommended-mcp/github-light.png"). Preferred over `iconUrl` when paired with `iconUrlDark`. */
+	/** Light-theme favicon. Preferred over `iconUrl` when paired with `iconUrlDark`. */
 	iconUrlLight?: string;
-	/** Dark-theme favicon (e.g. "/recommended-mcp/github-dark.png"). Preferred over `iconUrl` when paired with `iconUrlLight`. */
+	/** Dark-theme favicon. Preferred over `iconUrl` when paired with `iconUrlLight`. */
 	iconUrlDark?: string;
 	/** When true, picking this recommendation also flips the form's "Authorization" switch on so the user can paste a Bearer token right away. */
 	needsAuthorization?: boolean;

@@ -1,10 +1,10 @@
-import { build } from 'esbuild';
+import type { build } from 'esbuild';
 import { dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import type { Plugin } from 'vite';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const VENDORS_DIR = resolve(__dirname, '../../../lib/ui/src/lib/chat/vendors');
+const VENDORS_DIR = resolve(__dirname, '../vendors');
 const VIRTUAL_ID = 'virtual:nerdamer';
 const RESOLVED_ID = '\0' + VIRTUAL_ID;
 
@@ -15,10 +15,12 @@ const RESOLVED_ID = '\0' + VIRTUAL_ID;
  * Flags mirror the upstream
  * build (esbuild --bundle --minify --format=iife --global-name=nerdamer),
  * so only human readable source lives in the repo and minification is a
- * build artifact. Vendored under ui/lib/ui/src/lib/chat/vendors/, upstream snapshot:
+ * build artifact. Vendored under ../vendors/, upstream snapshot:
  * https://github.com/together-science/nerdamer-prime/commit/1936145f8af306ec0d883b9bfd7730aedd175c24
+ *
+ * The app passes its own esbuild's `build`, see llamaUiPlugin for why.
  */
-export function nerdamerPlugin(): Plugin {
+export function nerdamerPlugin(bundle: typeof build): Plugin {
 	let bundled: string | null = null;
 
 	return {
@@ -26,7 +28,7 @@ export function nerdamerPlugin(): Plugin {
 			if (id !== RESOLVED_ID) return undefined;
 
 			if (bundled === null) {
-				const result = await build({
+				const result = await bundle({
 					alias: {
 						'big-integer': resolve(VENDORS_DIR, 'big-integer/BigInteger.js'),
 						'decimal.js': resolve(VENDORS_DIR, 'decimal.js/decimal.js')

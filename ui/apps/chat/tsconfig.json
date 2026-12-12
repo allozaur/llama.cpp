@@ -109,7 +109,9 @@
 			],
 			"$llama-ui-stories/*": ["../../lib/ui/tests/stories/*"],
 			"@ggml-org/llama-harness": ["../../lib/harness/src/index.ts"],
-			"@ggml-org/llama-harness/trace": ["../../lib/harness/src/trace/index.ts"]
+			"@ggml-org/llama-harness/trace": ["../../lib/harness/src/trace/index.ts"],
+			"vite": ["./node_modules/vite/dist/node/index.d.ts"],
+			"esbuild": ["./node_modules/esbuild"]
 		},
 		"sourceMap": true,
 		"strict": true

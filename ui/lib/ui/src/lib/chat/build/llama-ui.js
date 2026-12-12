@@ -2,19 +2,20 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 /**
- * Llama UI (@ggml-org/llama-ui, in ui/lib/ui) has no build step in the repo: this app compiles it
- * from source. vite.config.ts (through vite-plugin-llama-ui.ts) and tsconfig.json share what that
- * takes; tests/unit/llama-ui-tsconfig-paths.test.ts checks that tsconfig.json's paths match:
+ * Llama UI (@ggml-org/llama-ui, in ui/lib/ui) has no build step in the repo: the apps in ui/apps
+ * compile it from source. An app's vite.config.ts (through vite-plugin-llama-ui.ts) and its
+ * tsconfig.json share what that takes; its tests/unit/llama-ui-tsconfig-paths.test.ts checks that
+ * tsconfig.json's paths match:
  *
  * - LLAMA_UI_EXPORTS maps the entry points of the package to their sources, as the exports of
  *   its package.json map them to its build, so an import reads the same either way.
  * - LLAMA_UI_DEPENDENCIES lists what those sources import. They sit outside this folder, so
- *   walking up from them would not find this app's node_modules, and would find a second copy
- *   of Svelte if ui/lib/ui has its own install. Both configs resolve these names from this
+ *   walking up from them would not find the app's node_modules, and would find a second copy
+ *   of Svelte if ui/lib/ui has its own install. Both configs resolve these names from the
  *   app's node_modules instead.
  */
 // with forward slashes on every platform, as Vite writes the paths of the modules it handles
-const root = fileURLToPath(new URL('../../../lib/ui/', import.meta.url)).replace(/\\/g, '/');
+const root = fileURLToPath(new URL('../../../../', import.meta.url)).replace(/\\/g, '/');
 const packageJson = JSON.parse(readFileSync(`${root}package.json`, 'utf8'));
 const source = `${root}src/lib`;
 /** [import specifier, source path]; `*` stands for one path segment or more. */
@@ -54,7 +55,7 @@ export const LLAMA_UI_ALIASES = LLAMA_UI_EXPORTS.map(([specifier, path]) => ({
 
 /**
  * The entry points and the dependencies as TypeScript paths.
- * @param {string} nodeModules this app's node_modules, as the tsconfig that takes the paths sees it
+ * @param {string} nodeModules the app's node_modules, as the tsconfig that takes the paths sees it
  */
 export function llamaUiPaths(nodeModules) {
 	/** @type {Record<string, string[]>} */

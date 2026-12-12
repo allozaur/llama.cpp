@@ -1,4 +1,4 @@
-import { BUILD_CONFIG } from '../../../lib/ui/src/lib/chat/constants/pwa.constants.ts';
+import { BUILD_CONFIG } from '../constants/pwa.constants.ts';
 import { existsSync, writeFileSync } from 'node:fs';
 import { resolve } from 'path';
 import type { Plugin } from 'vite';
@@ -34,6 +34,8 @@ export function buildInfoPlugin(): Plugin {
 			},
 			order: 'post'
 		},
+		// after SvelteKit, whose adapter writes the output this adds to
+		enforce: 'post',
 		name: 'llamacpp:build-info'
 	};
 }
