@@ -27,7 +27,6 @@ import {
 	createPiHarness,
 	hasPiRun,
 	openPiSession,
-	piSessionIdOf,
 	type PiSessionOptions,
 	type PiTrust,
 	PiTrustError
@@ -35,7 +34,6 @@ import {
 import {
 	COMPACTION,
 	DEFAULT_AGENTIC_CONFIG,
-	HARNESS_RUN_LOCALSTORAGE_KEY,
 	NEWLINE,
 	SETTINGS_KEYS
 } from '#lib/chat/constants/index.ts';
@@ -62,6 +60,7 @@ import { ChatService } from '#lib/chat/services/index.ts';
 import { AgenticGates } from '#lib/chat/stores/agentic/gates.svelte.ts';
 import { conversationsStore } from '#lib/chat/stores/conversations/index.svelte.ts';
 import { harnessStore } from '#lib/chat/stores/harness.svelte.ts';
+import { harnessSessionsStore, hostedRunKey } from '#lib/chat/stores/harness-sessions.svelte.ts';
 import { modelsStore } from '#lib/chat/stores/models/index.svelte.ts';
 import { settingsStore } from '#lib/chat/stores/settings/index.svelte.ts';
 import { toolsStore } from '#lib/chat/stores/tools.svelte.ts';
@@ -187,10 +186,6 @@ function withTotalTime<T extends ChatMessageTimings | undefined>(timings: T, sta
 // the permission card's stand-in call when Pi asks whether to trust a folder
 const PROJECT_TRUST_CALL_NAME = 'project_trust';
 const PROJECT_TRUST_CALL_PREFIX = 'project-trust:';
-
-function hostedRunKey(conversationId: string): string {
-	return `${HARNESS_RUN_LOCALSTORAGE_KEY}.${conversationId}`;
-}
 
 class AgenticStore {
 	// permission, continue and steering gates the loop waits on between turns
@@ -447,7 +442,11 @@ class AgenticStore {
 
 		if (!localStorage.getItem(runKey)) return false;
 
-		if (await hasPiRun(piSessionIdOf(conversationId))) {
+		const conversation = conversationsStore.conversations.find(({ id }) => id === conversationId);
+
+		if (
+			await hasPiRun(conversation ? harnessSessionsStore.sessionIdOf(conversation) : conversationId)
+		) {
 			this.replays.add(conversationId);
 
 			return true;
@@ -908,6 +907,9 @@ class AgenticStore {
 			path: worktree ? folderInWorktree(folder, worktree) : folder
 		}));
 		const replay = this.replays.delete(conversationId);
+		const sessionId = conversation
+			? harnessSessionsStore.sessionIdOf(conversation)
+			: conversationId;
 		// a tool Pi has under the same name stays Pi's, behind its permission prompt
 		const piTools = new Set(
 			(toolsStore.providerFor(ToolSource.HARNESS)?.entries() ?? []).map(
@@ -937,7 +939,6 @@ class AgenticStore {
 			isClientTool: (name) => !piTools.has(name),
 			model: model || undefined,
 			open: async (signal) => {
-				const sessionId = piSessionIdOf(conversationId);
 				const options: PiSessionOptions = {
 					cwd: cwd ?? undefined,
 					model: model || undefined,
@@ -963,7 +964,10 @@ class AgenticStore {
 
 				for await (const event of pi.run(...args)) {
 					// only a run that ended: a stream cut by a reload is one to follow again
-					if (event.type === HarnessEventType.DONE) localStorage.removeItem(runKey);
+					if (event.type === HarnessEventType.DONE) {
+						localStorage.removeItem(runKey);
+						await harnessSessionsStore.ran(conversationId, sessionId);
+					}
 
 					yield event;
 				}

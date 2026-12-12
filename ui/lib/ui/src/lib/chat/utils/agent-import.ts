@@ -31,6 +31,8 @@ export interface AgentImportSession {
 	id: string;
 	/** The folder the session worked in, which makes it an agent session here. */
 	cwd?: string;
+	/** The coding agent that keeps the session's record and goes on with it, e.g. `pi`. */
+	harness?: string;
 	/** Title from the source; the first user message is used when it is empty. */
 	name?: string;
 	source: AgentImportSource;
@@ -171,12 +173,14 @@ function sessionTitle(session: AgentImportSession, turns: AgentImportTurn[]): st
  * Turns a parsed session into the records the conversation import takes: a root message and
  * one chain of messages under it. Returns null when the session has no user or assistant turn.
  */
-export function buildAgentImportConversation(session: AgentImportSession): ExportedSession | null {
+export function buildAgentImportConversation(
+	session: AgentImportSession,
+	convId = agentImportConversationId(session.source, session.id)
+): ExportedSession | null {
 	const turns = normalizeTurns(session.turns);
 
 	if (!turns.some((turn) => turn.role !== MessageRole.TOOL)) return null;
 
-	const convId = agentImportConversationId(session.source, session.id);
 	const firstTimestamp = turns.find((turn) => turn.timestamp)?.timestamp ?? 0;
 	const root: DatabaseMessage = {
 		children: [],
@@ -219,6 +223,7 @@ export function buildAgentImportConversation(session: AgentImportSession): Expor
 	return {
 		conv: {
 			...(session.cwd ? { agent: true, cwd: session.cwd } : {}),
+			...(session.harness ? { harness: session.harness, harnessSessionId: session.id } : {}),
 			currNode: messages[messages.length - 1].id,
 			id: convId,
 			lastModified: timestamp,

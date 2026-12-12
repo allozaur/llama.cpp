@@ -1,4 +1,3 @@
-import { piSessionIdOf } from '@ggml-org/llama-ui/chat/agents/pi/session.ts';
 import { AgentImportSource } from '@ggml-org/llama-ui/chat/enums/agent-import.enums.ts';
 import { MessageRole } from '@ggml-org/llama-ui/chat/enums/index.ts';
 import {
@@ -103,9 +102,18 @@ describe('parsePiSession', () => {
 		const [conversation] = parseAgentImportFile(text);
 		const convId = agentImportConversationId(AgentImportSource.PI, SESSION_ID);
 
-		expect(conversation.conv).toMatchObject({ agent: true, cwd: CWD, id: convId, title: 'Files' });
-		expect(piSessionIdOf(convId)).toBe(SESSION_ID);
-		expect(piSessionIdOf(SESSION_ID)).toBe(SESSION_ID);
+		expect(conversation.conv).toMatchObject({
+			agent: true,
+			cwd: CWD,
+			harness: 'pi',
+			harnessSessionId: SESSION_ID,
+			id: convId,
+			title: 'Files'
+		});
 		expect(buildAgentImportConversation(parsePiSession(text)!)?.messages).toHaveLength(5);
+		// made again under a chat's own id, as when Pi's file changed
+		expect(
+			buildAgentImportConversation(parsePiSession(text)!, 'chat-1')?.messages[1]
+		).toMatchObject({ convId: 'chat-1', id: 'chat-1-0' });
 	});
 });

@@ -570,6 +570,30 @@ server_agent::server_agent(const std::string & name, const std::string & base_ur
         return res;
     };
 
+    handle_delete = [this](const server_http_req & req) -> server_http_res_ptr {
+        const std::string id = req.get_param("id");
+        if (!agent_valid_session_id(id)) {
+            return agent_error(400, "invalid session id");
+        }
+        {
+            std::lock_guard<std::mutex> lk(mutex);
+            auto it = sessions.find(id);
+            if (it != sessions.end()) {
+                it->second->listener++;
+                it->second->proc->close();
+                sessions.erase(it);
+            }
+        }
+        // every copy: one moved between folders may have left another behind
+        std::error_code ec;
+        for (const auto & file : agent_session_files()) {
+            if (agent_session_id_of(file) == id) {
+                std::filesystem::remove(file, ec);
+            }
+        }
+        return agent_res(200, json::object());
+    };
+
     handle_command = [this](const server_http_req & req) -> server_http_res_ptr {
         auto session = find(req.get_param("id"));
         if (!session) {

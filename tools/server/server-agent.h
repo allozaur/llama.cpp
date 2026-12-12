@@ -25,6 +25,7 @@
 //   GET  /agent/sessions                 the agent's stored sessions, newest first: {"sessions": [{id, cwd, created,
 //                                        modified, size, title}]}, Pi's own and those `pi` ran in a terminal
 //   GET  /agent/sessions/:id             a stored session's file, in the agent's own format
+//   DELETE /agent/sessions/:id           stops the session's child and deletes its file
 //
 // a folder with project files Pi loads only once trusted (`.pi/settings.json`, `.agents/skills`, ...) and no saved
 // decision gets a 409 {"trust": {"folder"}} from /events; ?trust=yes|no answers for this child, always|never saves
@@ -68,6 +69,7 @@ public:
     server_http_context::handler_t handle_command;
     server_http_context::handler_t handle_list;
     server_http_context::handler_t handle_read;
+    server_http_context::handler_t handle_delete;
 
 private:
     std::string name;

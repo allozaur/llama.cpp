@@ -7,10 +7,10 @@ export type {
 	PiTrust
 } from '#lib/chat/agents/pi/protocol.ts';
 export {
+	deletePiSession,
 	hasPiRun,
 	listPiSessions,
 	openPiSession,
-	piSessionIdOf,
 	type PiSessionOptions,
 	PiTrustError,
 	readPiSession
