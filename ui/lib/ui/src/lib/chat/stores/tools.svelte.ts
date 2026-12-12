@@ -10,6 +10,7 @@
 
 import { AGENT_ENABLED, SERVER_TOOLS_ENABLED } from '#lib/chat/constants/app.constants.ts';
 import {
+	APP_RUN_TOOL_SOURCES,
 	DISABLED_TOOL_CATEGORIES_LOCALSTORAGE_KEY,
 	DISABLED_TOOL_KEYS_LOCALSTORAGE_KEY,
 	HOME_TILDE,
@@ -105,11 +106,13 @@ class ToolsStore {
 
 	/** The providers switched on: the ones whose tools are offered. */
 	get enabledProviders(): ToolProvider[] {
-		// a coding agent that runs the conversations offers its own tools and none of the app's
+		// a coding agent that runs the conversations offers its own tools in place of llama-server's,
+		// next to the ones the app runs itself: the browser's and the MCP servers'
 		return this.providers.filter(
 			(provider) =>
 				(provider.enabled?.() ?? true) &&
-				(provider.source === ToolSource.HARNESS) === harnessStore.isHosted
+				(APP_RUN_TOOL_SOURCES.includes(provider.source) ||
+					(provider.source === ToolSource.HARNESS) === harnessStore.isHosted)
 		);
 	}
 
@@ -191,7 +194,11 @@ class ToolsStore {
 		this._toolsEndpointUnreachable = false;
 
 		if ('infos' in probe) {
-			const toolInfos = probe.infos;
+			// a coding agent running the loop is listed as an entry of its own, not a tool
+			const agent = probe.infos.find((info) => info.type === ServerToolType.AGENT);
+			const toolInfos = probe.infos.filter((info) => info.type !== ServerToolType.AGENT);
+
+			harnessStore.set(agent ? { id: agent.tool, label: agent.display_name } : null);
 
 			this._serverToolInfos = toolInfos;
 			this._serverTools = toolInfos.map((info) => info.definition);
@@ -221,6 +228,7 @@ class ToolsStore {
 		}
 
 		agentMode.serverToolsKnown = true;
+		harnessStore.settle();
 	}
 
 	/**

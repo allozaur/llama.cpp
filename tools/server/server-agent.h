@@ -17,7 +17,6 @@
 // `--agent pi` runs Pi (https://pi.dev), one `pi --mode rpc` child per conversation, with this server as its model
 // provider. A page cannot start a process, so the server does, and relays the child's JSONL over HTTP as it is:
 //
-//   GET  /agent                          the agent, e.g. {"agent":{"id":"pi","label":"Pi"}}
 //   GET  /agent/sessions/:id/events      every record the child writes, as NDJSON. the first request for a session
 //                                        starts the child: ?cwd= is its folder, ?model= its model and ?ephemeral=1
 //                                        keeps the agent from storing the session
@@ -44,7 +43,9 @@ public:
     server_agent(const std::string & name, const std::string & base_url);
     ~server_agent();
 
-    server_http_context::handler_t handle_status;
+    // the agent's entry in the GET /tools listing, e.g. {"display_name":"Pi","tool":"pi","type":"agent"}
+    json to_json() const;
+
     server_http_context::handler_t handle_events;
     server_http_context::handler_t handle_command;
 

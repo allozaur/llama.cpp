@@ -18,6 +18,8 @@ export enum ToolEnvironment {
 
 /** The `type` of a tool in llama-server's `/tools` listing. */
 export enum ServerToolType {
+	/** Not a tool: the coding agent that runs the conversations, from `--agent` */
+	AGENT = 'agent',
 	/** A tool of one of the MCP servers llama-server runs, from `--mcp-servers-config` */
 	MCP = 'mcp',
 	SERVER = 'server'

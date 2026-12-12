@@ -41,8 +41,9 @@ export function initStores(): Promise<void> {
 		// where llama-server keeps the settings in ui.json, they come from there
 		void settingsStore.syncWithFile();
 		permissionsStore.initialize();
-		toolsStore.initialize();
+		// before the tools store: its first listing names the agent
 		harnessStore.initialize();
+		toolsStore.initialize();
 
 		// extensions start once the settings they read are in place, without holding the app back:
 		// what they contribute shows up as it lands, and a flow waits for it. A hot update of this
