@@ -2,6 +2,7 @@
 #include "server-context.h"
 #include "server-http.h"
 #include "server-models.h"
+#include "server-agent.h"
 #include "server-cors-proxy.h"
 #include "server-storage.h"
 #include "server-stream.h"
@@ -256,6 +257,7 @@ static bool server_setup_features(
         server_tools & tools,
         server_storage & storage,
         server_ui_settings & ui_settings,
+        std::unique_ptr<server_agent> & agent,
         server_role_type role_type) {
     // return 403 for disabled features
     server_http_context::handler_t res_403 = [](const server_http_req &) {
@@ -302,6 +304,26 @@ static bool server_setup_features(
     } else {
         ctx_http.get ("/cors-proxy",      ex_wrapper(res_403));
         ctx_http.post("/cors-proxy",      ex_wrapper(res_403));
+    }
+
+    // a coding agent as the UI's loop (EXPERIMENTAL): the server starts it and relays its protocol
+    if (!params.agent_harness.empty()) {
+        if (!server_agent::is_known(params.agent_harness)) {
+            SRV_ERR("--agent: unknown agent '%s'\n", params.agent_harness.c_str());
+            return false;
+        }
+        // the agent runs its models on --agent-base-url when given, else on this server
+        std::string base_url = params.agent_base_url;
+        if (base_url.empty()) {
+            const std::string & host = params.hostnames.empty() ? std::string() : params.hostnames.front();
+            const bool any_addr = host.empty() || host == "0.0.0.0" || host == "::" || string_ends_with(host, ".sock");
+            base_url = "http://" + (any_addr ? std::string("127.0.0.1") : host) + ":" + std::to_string(params.port);
+        }
+        agent = std::make_unique<server_agent>(params.agent_harness, base_url);
+        ctx_http.get ("/agent",                      ex_wrapper(agent->handle_status));
+        ctx_http.get ("/agent/sessions/:id/events",  ex_wrapper(agent->handle_events));
+        ctx_http.post("/agent/sessions/:id/command", ex_wrapper(agent->handle_command));
+        warn_names.push_back("coding agent: " + params.agent_harness + " (experimental)");
     }
 
     try {
@@ -588,6 +610,7 @@ static int server_run_router(common_params & params, int argc, char ** argv, con
 
     // note: this is guaranteed to out-live ctx_http and tools
     server_mcp mcp_mgr;
+    std::unique_ptr<server_agent> agent; // declared before the HTTP context so it outlives its handlers
     server_storage storage;
     server_ui_settings ui_settings;
 
@@ -657,7 +680,7 @@ static int server_run_router(common_params & params, int argc, char ** argv, con
         models_routes->router_streams_lookup,
         models_routes->router_stream_delete);
 
-    if (!server_setup_features(ctx_http, params, mcp_mgr, tools, storage, ui_settings, SERVER_ROLE_ROUTER)) {
+    if (!server_setup_features(ctx_http, params, mcp_mgr, tools, storage, ui_settings, agent, SERVER_ROLE_ROUTER)) {
         return 1;
     }
 
@@ -748,6 +771,7 @@ static int server_run_instance(common_params & params, server_role & role, commo
 
     // note: this is guaranteed to out-live ctx_http and tools
     server_mcp mcp_mgr;
+    std::unique_ptr<server_agent> agent; // declared before the HTTP context so it outlives its handlers
     server_storage storage;
     server_ui_settings ui_settings;
 
@@ -773,7 +797,7 @@ static int server_run_instance(common_params & params, server_role & role, commo
         })));
     }
 
-    if (!server_setup_features(ctx_http, params, mcp_mgr, tools, storage, ui_settings, SERVER_ROLE_INSTANCE)) {
+    if (!server_setup_features(ctx_http, params, mcp_mgr, tools, storage, ui_settings, agent, SERVER_ROLE_INSTANCE)) {
         return 1;
     }
 

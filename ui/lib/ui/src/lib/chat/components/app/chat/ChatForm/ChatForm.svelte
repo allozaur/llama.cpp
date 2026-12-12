@@ -79,6 +79,7 @@
 		type VoiceRecorderLike
 	} from '#lib/chat/hooks/use-chat-form-voice.svelte.ts';
 	import { agentMode } from '#lib/chat/stores/agent-mode.svelte.ts';
+	import { harnessStore } from '#lib/chat/stores/harness.svelte.ts';
 	import {
 		chatSidePanelStore,
 		chatStore,
@@ -281,7 +282,8 @@
 	// the mode is for llama-server's own tools: without them, MCP servers' calls ask as in Auto
 	// a session read without the agent features shows the approvals it ran under
 	let showPermissionMode = $derived(
-		conversationsStore.preferences.areServerToolsOn() ||
+		harnessStore.isHosted ||
+			conversationsStore.preferences.areServerToolsOn() ||
 			(agentControls && conversationsStore.preferences.isCategoryEnabled(ToolSource.SERVER))
 	);
 	// the row keeps its room only for what shows in it: a phone, where the model is in the form,

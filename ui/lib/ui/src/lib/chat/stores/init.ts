@@ -1,6 +1,7 @@
 // direct imports, not via the barrel, to avoid circular deps
 import { conversationsStore } from './conversations/index.svelte';
 import { groupsStore } from './groups.svelte';
+import { harnessStore } from './harness.svelte';
 import { permissionsStore } from './permissions.svelte';
 import { promptsStore } from './prompts.svelte';
 import { sessionSyncStore } from './session-sync.svelte';
@@ -41,6 +42,7 @@ export function initStores(): Promise<void> {
 		void settingsStore.syncWithFile();
 		permissionsStore.initialize();
 		toolsStore.initialize();
+		harnessStore.initialize();
 
 		// extensions start once the settings they read are in place, without holding the app back:
 		// what they contribute shows up as it lands, and a flow waits for it. A hot update of this

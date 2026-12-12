@@ -122,3 +122,45 @@ export const TOOL_CHANGE_CONFIRM_TEXT = {
 		'Tools go at the start of the context, so the next message processes the whole conversation again. In a long conversation that takes a while.',
 	TITLE: 'Change tools mid-conversation?'
 } as const;
+
+/** Pi's built-in tools, which run when Pi is the agent behind the chat. */
+export const PI_TOOL_PHRASING: Readonly<Record<string, ToolCallPhrasing>> = {
+	bash: {
+		object: 'a command',
+		past: 'Ran',
+		present: 'Running',
+		summary: ToolCallSummaryKind.COMMAND
+	},
+	edit: { object: 'a file', past: 'Edited', present: 'Editing', summary: ToolCallSummaryKind.EDIT },
+	find: {
+		object: 'files',
+		past: 'Listed',
+		present: 'Listing',
+		quoteTarget: true,
+		summary: ToolCallSummaryKind.SEARCH,
+		targetObject: 'files matching'
+	},
+	grep: {
+		object: 'files',
+		past: 'Searched',
+		present: 'Searching',
+		quoteTarget: true,
+		summary: ToolCallSummaryKind.SEARCH,
+		targetObject: 'for'
+	},
+	ls: {
+		object: 'a folder',
+		past: 'Listed',
+		present: 'Listing',
+		summary: ToolCallSummaryKind.OTHER
+	},
+	read: { object: 'a file', past: 'Read', present: 'Reading', summary: ToolCallSummaryKind.READ },
+	write: { object: 'a file', past: 'Wrote', present: 'Writing', summary: ToolCallSummaryKind.WRITE }
+};
+
+// the argument that names what a Pi tool acted on, for the tools that take no path
+export const PI_TOOL_TARGET_ARG: Readonly<Record<string, string>> = {
+	bash: 'command',
+	find: 'pattern',
+	grep: 'pattern'
+};

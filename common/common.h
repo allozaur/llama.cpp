@@ -708,6 +708,8 @@ struct common_params {
     // UI configs
     bool ui = true;
     bool ui_mcp_proxy = false;
+    std::string agent_harness;  // a coding agent that runs the UI's conversations in place of its own loop, e.g. "pi" (--agent pi)
+    std::string agent_base_url; // the server the agent runs its models on (--agent-base-url), this one if empty
     bool ui_mcp_proxy_allow_private_urls = false; // allow the MCP CORS proxy to reach local or private addresses
     bool ui_storage = false;    // keep Llama Chat's sessions on disk, synced with each browser
     std::string ui_storage_dir; // empty: fs_get_llama_directory(), ~/.llama
