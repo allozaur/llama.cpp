@@ -34,7 +34,9 @@
 	import type { GlobSearchChildResult } from '#lib/chat/types/glob.js';
 	import {
 		abbreviateHome,
+		canPickNativeFolders,
 		isIMEComposing,
+		pickNativeFolders,
 		runFolderSearch,
 		toHomeRelativeQuery
 	} from '#lib/chat/utils/index.ts';
@@ -66,6 +68,8 @@
 		/** The chat form's card: the panel opens under it, as wide as it is. */
 		anchor?: HTMLElement | null;
 		onChange?: (directory: string | null) => void;
+		/** Adds the folders chosen in the Finder, in Llama Code's macOS app. */
+		onAdd?: (folders: string[]) => void;
 		/** Lets the host refocus the chat input after the popover closes. */
 		onClose?: () => void;
 		/** Fired when the chip is clicked, so the host can add a folder (the Finder's picker or this one). */
@@ -87,6 +91,7 @@
 		folders = [],
 		inline = false,
 		isOpen,
+		onAdd,
 		onChange,
 		onClose,
 		onOpen,
@@ -97,8 +102,9 @@
 		worktreeOf
 	}: Props = $props();
 
-	// File System Access API is opt-in (Chrome / Edge / Opera): the popover
-	// exposes a "Browse" button only when available.
+	// Browse, the last row: the Finder's picker in Llama Code's macOS app, which gives paths, else the
+	// File System Access API where the browser has it (Chrome / Edge / Opera), which gives a name
+	const finderSupported = canPickNativeFolders();
 	const pickerSupported =
 		typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function';
 
@@ -259,7 +265,20 @@
 	// to a server-side path first. A folder the server cannot locate keeps the
 	// previous cwd and fails visibly instead of committing a bare leaf name.
 	async function browseNative() {
-		if (disabled || !window.showDirectoryPicker) return;
+		if (disabled) return;
+
+		if (finderSupported) {
+			const picked = await pickNativeFolders();
+
+			if (picked.length > 0) {
+				onAdd?.(picked);
+				closePicker();
+			}
+
+			return;
+		}
+
+		if (!window.showDirectoryPicker) return;
 
 		try {
 			const handle = await window.showDirectoryPicker();
@@ -413,6 +432,9 @@
 
 	// where the search looks: beside the results it found, and before anything is typed in the
 	// picker's own search field (the + menu, the chip), so it says where typing will look; an
+	// the Finder needs no search: it gives paths. The browser's picker is resolved through it
+	const canBrowse = $derived(finderSupported || (pickerSupported && fileSearchEnabled));
+
 	// inline `/cwd` shows nothing until a letter follows the command
 	const showsScope = $derived(
 		!!homeBase && fileSearchEnabled && (queryResults.length > 0 || (!inline && !query.trim()))
@@ -423,7 +445,7 @@
 		!inline ||
 			!fileSearchEnabled ||
 			(!!query.trim() && (search.isSearching || queryResults.length > 0 || !!searchError)) ||
-			pickerSupported ||
+			canBrowse ||
 			!!directory
 	);
 
@@ -506,8 +528,8 @@
 			/>
 		{/if}
 
-		<!-- a popover shows only its search field until something is typed; a phone's drawer keeps them -->
-		{#if pickerSupported && fileSearchEnabled && (inDrawer || !!query.trim())}
+		<!-- Browse is always listed; Clear only once something is typed, or in a phone's drawer -->
+		{#if canBrowse}
 			<button
 				class={[
 					'flex cursor-pointer items-center outline-hidden select-none hover:bg-accent hover:text-accent-foreground',
@@ -520,7 +542,7 @@
 			>
 				<FolderOpen class="size-4 shrink-0 text-muted-foreground" />
 
-				<span>Browse</span>
+				<span>{finderSupported ? 'Browse in Finder' : 'Browse on this computer'}</span>
 			</button>
 		{/if}
 
