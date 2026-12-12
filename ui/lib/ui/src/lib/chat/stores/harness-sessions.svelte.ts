@@ -10,15 +10,11 @@
 
 import { deletePiSession, listPiSessions, readPiSession } from '#lib/chat/agents/pi/index.ts';
 import { HARNESS_RUN_LOCALSTORAGE_KEY } from '#lib/chat/constants/index.ts';
-import { AgentImportSource } from '#lib/chat/enums/agent-import.enums.ts';
 import { DatabaseService } from '#lib/chat/services/database.service.ts';
 // direct import between stores, not via the barrel, to avoid circular deps
 import { harnessStore } from '#lib/chat/stores/harness.svelte.ts';
 import type { DatabaseSession } from '#lib/chat/types/index.ts';
-import {
-	agentImportConversationId,
-	buildAgentImportConversation
-} from '#lib/chat/utils/agent-import.ts';
+import { buildAgentImportConversation } from '#lib/chat/utils/agent-import.ts';
 import { parsePiSession } from '#lib/chat/utils/agent-import-pi.ts';
 
 const PI = 'pi';
@@ -118,15 +114,15 @@ class HarnessSessionsStore {
 				continue;
 			}
 
-			// one started outside the app: its messages are read from Pi's file when it is opened
+			// one started outside the app: its messages are read from Pi's file when it is opened. Under
+			// Pi's own id, so another page that adds it writes the same row
 			await DatabaseService.applyRemoteSession(
 				{
 					agent: true,
 					currNode: '',
 					cwd: session.cwd || undefined,
 					harness: PI,
-					harnessSessionId: session.id,
-					id: agentImportConversationId(AgentImportSource.PI, session.id),
+					id: session.id,
 					lastModified: session.modified,
 					title: session.title || UNTITLED
 				},
