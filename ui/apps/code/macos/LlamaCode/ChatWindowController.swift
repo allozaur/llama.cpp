@@ -111,6 +111,8 @@ final class ChatWindowController: NSObject, NSWindowDelegate {
     ))
     contentController.addUserScript(WKUserScript(
       source: ChatMicrophone.script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    contentController.addUserScript(WKUserScript(
+      source: ChatFolderPicker.script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
     // Retained by the content controller until `windowWillClose` removes it.
     contentController.add(self, name: ChatTitlebar.messageHandlerName)
 
@@ -119,6 +121,8 @@ final class ChatWindowController: NSObject, NSWindowDelegate {
     contentController.addScriptMessageHandler(
       microphone, contentWorld: .page, name: ChatMicrophone.messageHandlerName)
     self.microphone = microphone
+    contentController.addScriptMessageHandler(
+      ChatFolderPicker(webView: webView), contentWorld: .page, name: ChatFolderPicker.messageHandlerName)
     webView.navigationDelegate = self
     webView.uiDelegate = self
     webView.allowsBackForwardNavigationGestures = true
@@ -231,6 +235,8 @@ final class ChatWindowController: NSObject, NSWindowDelegate {
       forName: ChatTitlebar.messageHandlerName)
     webView?.configuration.userContentController.removeScriptMessageHandler(
       forName: ChatMicrophone.messageHandlerName, contentWorld: .page)
+    webView?.configuration.userContentController.removeScriptMessageHandler(
+      forName: ChatFolderPicker.messageHandlerName, contentWorld: .page)
     microphone?.stop()
     microphone = nil
     popups.forEach { $0.close() }
