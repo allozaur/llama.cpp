@@ -1,3 +1,4 @@
+#include "server-mcp.h"
 #include "server-storage.h"
 
 #include <cstdlib>
@@ -196,4 +197,53 @@ bool server_storage::setup(const common_params & params) {
     };
 
     return true;
+}
+
+//
+// server_ui_settings
+//
+
+json server_ui_settings::to_json() {
+    if (path.empty()) {
+        return { { "writable", false } };
+    }
+    std::lock_guard<std::mutex> lock(mtx);
+    return { { "writable", true }, { "path", path.string() }, { "settings", fs::exists(path) ? read_json_file(path) : json(nullptr) } };
+}
+
+void server_ui_settings::setup(const common_params & params) {
+    const bool reachable_by_owner_only = server_listens_on_loopback_only(params.hostnames) || !params.api_keys.empty();
+    if (params.cors_origins != "*" && reachable_by_owner_only && std::getenv(SERVER_ENV_ROUTER_PORT) == nullptr) {
+        try {
+            path = server_user_config_dir() / "ui.json";
+        } catch (const std::exception & e) {
+            SRV_DBG("no user-level UI settings file: %s\n", e.what());
+        }
+    }
+
+    handle_get = [this](const server_http_req &) {
+        return res_json(200, to_json());
+    };
+
+    // a body that isn't a JSON object throws, which ex_wrapper turns into a 400
+    handle_post = [this](const server_http_req & req) {
+        if (path.empty()) {
+            return res_json(403, { { "error", format_error_response("the UI settings can't be saved here", ERROR_TYPE_PERMISSION) } });
+        }
+        const json settings = json::parse(req.body);
+        if (!settings.is_object()) {
+            throw std::invalid_argument("the UI settings must be a JSON object");
+        }
+        {
+            std::lock_guard<std::mutex> lock(mtx);
+            fs::path target = path;
+            std::error_code ec;
+            // write through a symlink, so a file linked from elsewhere stays a link
+            if (fs::is_symlink(target, ec)) {
+                target = fs::canonical(target);
+            }
+            fs_write_atomic(target, settings.dump(2) + "\n");
+        }
+        return res_json(200, to_json());
+    };
 }

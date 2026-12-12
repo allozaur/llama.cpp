@@ -255,6 +255,7 @@ static bool server_setup_features(
         server_mcp & mcp_mgr,
         server_tools & tools,
         server_storage & storage,
+        server_ui_settings & ui_settings,
         server_role_type role_type) {
     // return 403 for disabled features
     server_http_context::handler_t res_403 = [](const server_http_req &) {
@@ -314,6 +315,11 @@ static bool server_setup_features(
     ctx_http.get ("/mcp/servers", ex_wrapper(mcp_mgr.url_servers.handle_get));
     ctx_http.post("/mcp/servers", ex_wrapper(mcp_mgr.url_servers.handle_post));
     ctx_http.del ("/mcp/servers", ex_wrapper(mcp_mgr.url_servers.handle_delete));
+
+    // Llama Chat's settings in ~/.config/llama/ui.json
+    ui_settings.setup(params);
+    ctx_http.get ("/storage/settings", ex_wrapper(ui_settings.handle_get));
+    ctx_http.post("/storage/settings", ex_wrapper(ui_settings.handle_post));
 
     // Llama Chat's sessions on disk, the record each browser's IndexedDB syncs with
     bool storage_enabled = false;
@@ -583,6 +589,7 @@ static int server_run_router(common_params & params, int argc, char ** argv, con
     // note: this is guaranteed to out-live ctx_http and tools
     server_mcp mcp_mgr;
     server_storage storage;
+    server_ui_settings ui_settings;
 
     // the router loads no model, its context stays empty; the routes it does not proxy still need one
     server_context ctx_server;
@@ -650,7 +657,7 @@ static int server_run_router(common_params & params, int argc, char ** argv, con
         models_routes->router_streams_lookup,
         models_routes->router_stream_delete);
 
-    if (!server_setup_features(ctx_http, params, mcp_mgr, tools, storage, SERVER_ROLE_ROUTER)) {
+    if (!server_setup_features(ctx_http, params, mcp_mgr, tools, storage, ui_settings, SERVER_ROLE_ROUTER)) {
         return 1;
     }
 
@@ -742,6 +749,7 @@ static int server_run_instance(common_params & params, server_role & role, commo
     // note: this is guaranteed to out-live ctx_http and tools
     server_mcp mcp_mgr;
     server_storage storage;
+    server_ui_settings ui_settings;
 
     // struct that contains llama context and inference
     server_context ctx_server;
@@ -765,7 +773,7 @@ static int server_run_instance(common_params & params, server_role & role, commo
         })));
     }
 
-    if (!server_setup_features(ctx_http, params, mcp_mgr, tools, storage, SERVER_ROLE_INSTANCE)) {
+    if (!server_setup_features(ctx_http, params, mcp_mgr, tools, storage, ui_settings, SERVER_ROLE_INSTANCE)) {
         return 1;
     }
 
