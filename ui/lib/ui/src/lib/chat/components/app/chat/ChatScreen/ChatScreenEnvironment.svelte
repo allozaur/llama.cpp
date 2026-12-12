@@ -42,12 +42,7 @@
 		toolsStore
 	} from '#lib/chat/stores/index.ts';
 	import type { GitHead } from '#lib/chat/utils/git-head.ts';
-	import {
-		abbreviateHome,
-		abbreviateWorkingDir,
-		canPickNativeFolders,
-		pickNativeFolders
-	} from '#lib/chat/utils/index.ts';
+	import { abbreviateHome, abbreviateWorkingDir } from '#lib/chat/utils/index.ts';
 	import { page } from '$app/state';
 
 	const ROW_CLASS = CHAT_SIDE_PANEL_ROW_CLASS;
@@ -101,18 +96,15 @@
 	let pickerOpen = $state(false);
 	let pickerQuery = $state('');
 
-	// Add folder, as under the chat form: the Finder's picker in Llama Code's macOS app, else the card's
-	async function openPicker(): Promise<void> {
-		if (canPickNativeFolders()) {
-			const picked = await pickNativeFolders();
-
-			if (picked.length > 0) await chatStore.setFolders([...folders, ...picked]);
-
-			return;
-		}
-
+	// Add folder, as under the chat form: the card's picker, which lists Browse for the computer's own
+	function openPicker(): void {
 		pickerQuery = '';
 		pickerOpen = true;
+	}
+
+	// the folders the Finder gave, from the picker's Browse row
+	async function addFolders(picked: string[]): Promise<void> {
+		await chatStore.setFolders([...folders, ...picked]);
 	}
 
 	// the same commit as the chat form's: a folder picked is added, clearing drops them all
@@ -235,6 +227,7 @@
 					anchor={folderRow}
 					{directory}
 					isOpen={pickerOpen}
+					onAdd={(picked) => void addFolders(picked)}
 					onChange={(next) => void changeDirectory(next)}
 					onClose={() => (pickerOpen = false)}
 					showChip={false}
