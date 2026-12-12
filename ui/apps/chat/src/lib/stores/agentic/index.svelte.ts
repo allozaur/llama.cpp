@@ -74,7 +74,7 @@ import type {
 	ToolExecutionResult
 } from '#lib/types/index.ts';
 import { createAsyncQueue } from '#lib/utils/async-queue.ts';
-import { isAbortError, throwIfAborted, timingsTokens } from '#lib/utils/index.ts';
+import { isAbortError, throwIfAborted, timingsTokens, toolCwdOf } from '#lib/utils/index.ts';
 import { toolResultMediaParts } from '#lib/utils/media-content-parts.ts';
 import { SvelteMap } from 'svelte/reactivity';
 
@@ -614,7 +614,7 @@ class AgenticStore {
 							event.toolCall.id,
 							event.content,
 							undefined,
-							conversationsStore.activeConversation?.cwd
+							toolCwdOf(conversationsStore.activeConversation)
 						);
 
 						streamedResults.set(event.toolCall.id, {

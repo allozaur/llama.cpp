@@ -52,6 +52,7 @@ import type {
 	DatabaseMessageExtra,
 	ErrorDialogState
 } from '#lib/types/index.ts';
+import { worktreeBranch } from '#lib/utils/git-worktree.ts';
 import {
 	canCompactMessages,
 	compactionCut,
@@ -70,7 +71,8 @@ import {
 	shouldAutoCompact,
 	sliceAtLastCompaction,
 	timingsTokens,
-	toolActivityOf
+	toolActivityOf,
+	toolCwdOf
 } from '#lib/utils/index.ts';
 import { SvelteMap } from 'svelte/reactivity';
 
@@ -847,7 +849,14 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 				if (currentConv.cwd && agentMode.fromServer) {
 					const cwdMessage = await this.addMessage(
 						MessageRole.USER,
-						formatCwdMessage(currentConv.cwd, await toolsStore.resolveServerHome()),
+						formatCwdMessage(
+							toolCwdOf(currentConv) ?? currentConv.cwd,
+							await toolsStore.resolveServerHome(),
+							// in a worktree of its own, the model is told whose it is and on which branch
+							currentConv.worktree
+								? { branch: worktreeBranch(currentConv.id), repo: currentConv.cwd }
+								: undefined
+						),
 						MessageType.TEXT,
 						sysOrRootId,
 						undefined,

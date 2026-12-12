@@ -431,6 +431,9 @@ export {
 // Svelte actions
 export { nearViewport } from './near-viewport';
 
+// localStorage, read and written without a throw
+export { readStoredJson, readStoredText, writeStoredJson, writeStoredText } from './local-storage';
+
 // Voice: what a recording becomes for the conversation's model
 export {
 	type DictationModelInput,
