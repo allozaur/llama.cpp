@@ -10,16 +10,25 @@
 	import { useChatSidePanelLayout } from '#lib/chat/hooks/use-chat-side-panel-layout.svelte.ts';
 	import { chatSidePanelStore, settingsStore, tabsStore, uiStore } from '#lib/chat/stores/index.ts';
 	import { page } from '$app/state';
-	import type { Snippet } from 'svelte';
+	import { type Snippet, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 
 	interface Props {
 		children?: Snippet;
 		/** Whether a new chat lifts its form to the screen's middle, or keeps it at the bottom (see ChatScreen). */
 		centerFormOnNewChat?: boolean;
+		/** Whether the new-chat screen has the side panel beside it, as an agent session does. */
+		sidePanelOnNewChat?: boolean;
 	}
 
-	let { centerFormOnNewChat = true, children }: Props = $props();
+	let { centerFormOnNewChat = true, children, sidePanelOnNewChat = false }: Props = $props();
+
+	// before the panel's layout first reads it, so a new chat opens with the panel already there
+	chatSidePanelStore.onNewChat = untrack(() => sidePanelOnNewChat);
+
+	$effect.pre(() => {
+		chatSidePanelStore.onNewChat = sidePanelOnNewChat;
+	});
 
 	// the new-chat screen is the bare `#/` route (no conversation id)
 	let showCenteredEmpty = $derived(!page.params.id);
@@ -54,7 +63,7 @@
 		<ChatScreen {centerFormOnNewChat} {showCenteredEmpty} />
 	</div>
 
-	<!-- a conversation's own: the new-chat screen has nothing yet for it to show -->
+	<!-- an agent session's, and the new-chat screen's where the app asks for it -->
 	{#if sidePanel.isPanelShown}
 		<ChatScreenSidePanel
 			cleared={sidePanel.isPanelCleared}

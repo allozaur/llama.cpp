@@ -90,6 +90,11 @@ class ChatSidePanelStore {
 	isResizing = $state(false);
 	/** A panel just dropped at the side, and where it was let go: its card glides in from there. */
 	landing = $state<{ from: DOMRect; panel: ChatSidePanel } | null>(null);
+	/**
+	 * The new-chat screen has the panel too, as an agent session does: an app whose every chat is
+	 * one (Llama Code) shows where it will work and how much room the model has from the start.
+	 */
+	onNewChat = $state(false);
 	/** The panel's width in px once its edge was dragged, null for the default. */
 	width = $state<number | null>(loadWidth());
 
@@ -161,6 +166,8 @@ class ChatSidePanelStore {
 	 */
 	get isSessionPage(): boolean {
 		if (this.#heldId !== null) return true;
+
+		if (page.route.id === ROUTES.START) return this.onNewChat;
 
 		if (page.route.id !== ROUTES.CHAT) return false;
 
