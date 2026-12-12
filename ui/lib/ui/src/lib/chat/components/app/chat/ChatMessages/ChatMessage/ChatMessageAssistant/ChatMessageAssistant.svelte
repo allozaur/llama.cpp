@@ -14,7 +14,13 @@
 	import { getChatMessageEditContext } from '#lib/chat/contexts/index.ts';
 	import { MessageRole } from '#lib/chat/enums/index.ts';
 	import { useProcessingState } from '#lib/chat/hooks/use-processing-state.svelte.ts';
-	import { chatStore, modelsStore, serverStore, settingsStore } from '#lib/chat/stores/index.ts';
+	import {
+		agenticStore,
+		chatStore,
+		modelsStore,
+		serverStore,
+		settingsStore
+	} from '#lib/chat/stores/index.ts';
 	import { hasAgenticContent, modelLoadProgressText } from '#lib/chat/utils/index.ts';
 
 	interface Props {
@@ -50,7 +56,11 @@
 	// A reply that ran the agentic loop ( it called tools ) is an Agent Trace;
 	// a basic chat reply is just its reasoning and its answer. A live reply
 	// becomes a trace the moment its first tool call streams in.
-	const isAgentTrace = $derived(hasAgenticContent(message, toolMessages));
+	// a question asked before any tool runs, such as Pi's on trusting a folder, shows on the trace too
+	const isAgentTrace = $derived(
+		hasAgenticContent(message, toolMessages) ||
+			(isLastAssistantMessage && !!agenticStore.getPendingPermissionRequest(message.convId))
+	);
 
 	let isCurrentlyLoading = $derived(chatStore.isLoading);
 	let isStreaming = $derived(chatStore.isStreaming());
