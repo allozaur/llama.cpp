@@ -3,9 +3,6 @@
 	import { Settings, SquarePen } from '@lucide/svelte';
 	import {
 		ActionIcon,
-		DialogConversationArchive,
-		DialogConversationDelete,
-		DialogConversationRename,
 		DialogConversationShare,
 		DialogDiscoverModels,
 		DialogGroup,
@@ -16,6 +13,7 @@
 		ModelsManagerModelDrawer,
 		SettingsSheet,
 		SidebarNavigationActions,
+		SidebarNavigationConversationDialogs,
 		SidebarNavigationConversationList,
 		SidebarNavigationHeader,
 		SidebarNavigationTitlebarToggle
@@ -23,29 +21,24 @@
 	import {
 		ROUTES,
 		SETTINGS_SECTION_SLUGS,
-		SIDEBAR_COLLAPSE_WIDTH,
-		SIDEBAR_COLLAPSED_WIDTH,
 		SIDEBAR_CONTENT_FADE_MS,
 		SIDEBAR_KEYS_TEXT,
-		SIDEBAR_MAX_WIDTH,
 		SIDEBAR_MIN_WIDTH,
-		SIDEBAR_OVERSTRETCH_PX,
 		SIDEBAR_REVEAL_ACTION_DELAY_MS,
-		SIDEBAR_SETTLE_MS,
 		SIDEBAR_TOGGLE_MS,
 		SIDEBAR_TOP_INSET
 	} from '#lib/constants/index.ts';
 	import { SidebarAction, TitlebarLayout } from '#lib/enums/index.ts';
 	import { useKeyboardShortcuts } from '#lib/hooks/use-keyboard-shortcuts.svelte.ts';
-	import { useMarqueeSelection } from '#lib/hooks/use-marquee-selection.svelte.ts';
+	import { useSidebarResize } from '#lib/hooks/use-sidebar-resize.svelte.ts';
+	import { useSidebarSelection } from '#lib/hooks/use-sidebar-selection.svelte.ts';
 	import { RouterService } from '#lib/services/router.service.ts';
 	import { chatStore, conversationsStore, deviceStore, uiStore } from '#lib/stores/index.ts';
 	import type { SettingsTarget } from '#lib/types/index.ts';
-	import { buildConversationTree, hapticTap, remToPx } from '#lib/utils/index.ts';
+	import { hapticTap } from '#lib/utils/index.ts';
 	import { goto } from '#lib/utils/navigation.ts';
 	import { page } from '$app/state';
-	import { tick, untrack } from 'svelte';
-	import { SvelteSet } from 'svelte/reactivity';
+	import { tick } from 'svelte';
 	import { fade } from 'svelte/transition';
 
 	const { handleKeydown } = useKeyboardShortcuts({
@@ -145,10 +138,15 @@
 		}
 	}
 
+	// a filed-away chat shows in no section, so a selection never reaches it
+	const sidebarConversations = $derived(
+		conversationsStore.conversations.filter((c) => !c.archived)
+	);
+
+	const selection = useSidebarSelection(() => sidebarConversations);
+
 	$effect(() => {
-		if (!uiStore.isSidebarExpanded) {
-			if (isSelectionMode) exitSelectionMode();
-		}
+		if (!uiStore.isSidebarExpanded && selection.isSelectionMode) selection.exit();
 	});
 
 	$effect(() => {
@@ -165,9 +163,6 @@
 		afterMobileClose(() => (searchOpen = true));
 	}
 
-	let isSelectionMode = $state(false);
-	let selectedIds = new SvelteSet<string>();
-
 	let settingsDialogOpen = $state(false);
 	// where the settings open: a setting picked in the search, or their first page
 	let settingsTarget = $state<SettingsTarget | null>(null);
@@ -183,230 +178,9 @@
 	});
 	// a phone's settings: a sheet over the page, where a desktop or tablet opens the dialog
 	let settingsSheetOpen = $state(false);
-	let renameDraft = $state('');
-	let renameOriginalTitle = $state('');
-
-	// a filed-away chat shows in no section, so a selection never reaches it
-	const sidebarConversations = $derived(
-		conversationsStore.conversations.filter((c) => !c.archived)
-	);
-
-	const renderedOrderIds = $derived(
-		buildConversationTree(sidebarConversations).map((t) => t.conversation.id)
-	);
-
-	const allSelectedArePinned = $derived.by(() => {
-		if (selectedIds.size === 0) return false;
-
-		const convs = conversationsStore.conversations;
-
-		for (const id of selectedIds) {
-			const c = convs.find((conv) => conv.id === id);
-
-			if (c && !c.pinned) return false;
-		}
-
-		return true;
-	});
-
-	const pinStateIsMixed = $derived.by(() => {
-		if (selectedIds.size === 0) return false;
-
-		const convs = conversationsStore.conversations;
-
-		let anyPinned = false;
-		let anyUnpinned = false;
-
-		for (const id of selectedIds) {
-			const c = convs.find((conv) => conv.id === id);
-
-			if (!c) continue;
-
-			if (c.pinned) anyPinned = true;
-			else anyUnpinned = true;
-
-			if (anyPinned && anyUnpinned) return true;
-		}
-
-		return false;
-	});
-
-	const visibleSelectionStats = $derived.by(() => {
-		const visibleIds = sidebarConversations.map((c) => c.id);
-
-		let selectedVisible = 0;
-
-		for (const id of visibleIds) {
-			if (selectedIds.has(id)) selectedVisible++;
-		}
-
-		return {
-			selectedVisibleCount: selectedVisible,
-			visibleCount: visibleIds.length
-		};
-	});
-
-	function enterSelectionMode(id?: string) {
-		isSelectionMode = true;
-
-		if (id !== undefined) {
-			selectedIds.add(id);
-		}
-	}
-
-	function exitSelectionMode() {
-		isSelectionMode = false;
-		selectedIds.clear();
-	}
-
-	function toggleSelected(id: string) {
-		if (selectedIds.has(id)) {
-			selectedIds.delete(id);
-		} else {
-			selectedIds.add(id);
-		}
-	}
-
-	function toggleSelectAllVisible() {
-		const visibleIds = sidebarConversations.map((c) => c.id);
-		const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
-
-		if (allSelected) {
-			for (const id of visibleIds) selectedIds.delete(id);
-		} else {
-			for (const id of visibleIds) selectedIds.add(id);
-		}
-	}
-
-	async function handleBulkDelete() {
-		const ids = Array.from(selectedIds);
-
-		if (ids.length === 0) return;
-
-		await conversationsStore.bulkDeleteConversations(ids);
-		exitSelectionMode();
-	}
-
-	async function handleBulkPinToggle() {
-		const ids = Array.from(selectedIds);
-
-		if (ids.length === 0) return;
-
-		await conversationsStore.bulkToggleConversationPin(ids);
-	}
-
-	/** A chat filed away, with its fork family, leaves the sidebar and so the selection. */
-	function dropArchivedFromSelection() {
-		const shown = new Set(sidebarConversations.map((c) => c.id));
-
-		for (const id of [...selectedIds]) {
-			if (!shown.has(id)) selectedIds.delete(id);
-		}
-	}
-
-	async function handleBulkArchive() {
-		const ids = Array.from(selectedIds);
-
-		if (ids.length === 0) return;
-
-		await conversationsStore.bulkSetConversationsArchived(ids, true);
-		dropArchivedFromSelection();
-	}
-
-	async function handleBulkExport() {
-		const ids = Array.from(selectedIds);
-
-		if (ids.length === 0) return;
-
-		await conversationsStore.bulkExportConversations(ids);
-	}
-
-	const marquee = useMarqueeSelection({
-		enabled: () => isSelectionMode,
-		orderedIds: () => renderedOrderIds,
-		selectedIds: () => selectedIds
-	});
-
-	function handleRowMouseDown(id: string, event: MouseEvent) {
-		if (!isSelectionMode) return;
-
-		marquee.rowMouseDown(id, event);
-	}
-
-	function handleSelectionClick(id: string, options: { shiftKey: boolean }): void {
-		if (!isSelectionMode) return;
-
-		marquee.rowClick(id, options.shiftKey);
-	}
 
 	function selectConversation(id: string) {
 		navigateBehind(() => goto(RouterService.chat(id)));
-	}
-
-	// the sidebar hosts the rename and delete dialogs for every conversation menu, tabs included
-	let renameTarget = $derived(
-		conversationsStore.conversations.find((conv) => conv.id === uiStore.conversationRenameId)
-	);
-
-	let renameTargetId = $derived(renameTarget?.id);
-
-	// a fresh draft every time the rename dialog opens, not when the conversation changes under it
-	$effect.pre(() => {
-		if (!renameTargetId) return;
-
-		untrack(() => {
-			renameOriginalTitle = renameTarget?.name ?? '';
-			renameDraft = renameOriginalTitle;
-		});
-	});
-
-	async function handleRenameConfirm() {
-		const id = renameTarget?.id;
-
-		if (!id) return;
-
-		const nextName = renameDraft.trim();
-
-		if (!nextName || nextName === renameOriginalTitle.trim()) return;
-
-		await conversationsStore.updateConversationName(id, nextName);
-
-		uiStore.conversationRenameId = null;
-	}
-
-	function handleRenameCancel() {
-		uiStore.conversationRenameId = null;
-		renameDraft = '';
-		renameOriginalTitle = '';
-	}
-
-	async function handleDeleteConfirm() {
-		const id = uiStore.conversationDeleteId;
-
-		uiStore.conversationDeleteId = null;
-
-		if (!id) return;
-
-		await conversationsStore.deleteConversation(id, { deleteWithForks: false });
-	}
-
-	function handleDeleteCancel() {
-		uiStore.conversationDeleteId = null;
-	}
-
-	async function handleArchiveConfirm() {
-		const id = uiStore.conversationArchiveId;
-
-		uiStore.conversationArchiveId = null;
-
-		if (!id) return;
-
-		await conversationsStore.setConversationArchived(id, true);
-		dropArchivedFromSelection();
-	}
-
-	function handleArchiveCancel() {
-		uiStore.conversationArchiveId = null;
 	}
 
 	function handleStopGeneration(id: string) {
@@ -447,118 +221,7 @@
 	}
 
 	let asideEl = $state<HTMLElement | null>(null);
-	/** Set briefly after a drag ends past a bound, while the width springs back to it. */
-	let isSettling = $state(false);
-
-	// the tab bar sits outside the sidebar, so the width lives on the root
-	$effect(() => {
-		const width = uiStore.sidebarWidth;
-
-		if (width === null) {
-			document.documentElement.style.removeProperty('--sidebar-width');
-		} else {
-			document.documentElement.style.setProperty('--sidebar-width', `${width}px`);
-		}
-	});
-
-	// labels and the conversation list fade with the live width, so they follow
-	// both the toggle's width transition and a drag below the minimum width
-	$effect(() => {
-		const el = asideEl;
-
-		if (!el) return;
-
-		const collapsedPx = remToPx(SIDEBAR_COLLAPSED_WIDTH);
-		const minPx = remToPx(SIDEBAR_MIN_WIDTH);
-		const observer = new ResizeObserver(([entry]) => {
-			const fade = (entry.contentRect.width - collapsedPx) / (minPx - collapsedPx);
-
-			el.style.setProperty('--sidebar-fade', String(Math.min(1, Math.max(0, fade))));
-		});
-
-		observer.observe(el);
-
-		return () => observer.disconnect();
-	});
-
-	function handleResizePointerDown(event: PointerEvent) {
-		if (!asideEl || isOnMobile) return;
-
-		event.preventDefault();
-
-		const handle = event.currentTarget as HTMLElement;
-		const left = asideEl.getBoundingClientRect().left;
-		const minPx = remToPx(SIDEBAR_MIN_WIDTH);
-		const maxPx = remToPx(SIDEBAR_MAX_WIDTH);
-		const collapsePx = remToPx(SIDEBAR_COLLAPSE_WIDTH);
-		const startWidth = uiStore.sidebarWidth;
-
-		let willCollapse = false;
-
-		handle.setPointerCapture(event.pointerId);
-		uiStore.isSidebarResizing = true;
-
-		/** Rubber-band offset: grows with the distance, ever slower, never past the overstretch. */
-		function stretch(distance: number): number {
-			return SIDEBAR_OVERSTRETCH_PX * (1 - 1 / (distance / SIDEBAR_OVERSTRETCH_PX + 1));
-		}
-
-		function onPointerMove(moveEvent: PointerEvent) {
-			const pointerWidth = moveEvent.clientX - left;
-
-			// past either bound the edge resists harder the further it is pulled,
-			// until a pull below the collapse width snaps it to the pointer
-			willCollapse = pointerWidth < collapsePx;
-
-			const width = willCollapse
-				? Math.max(0, pointerWidth)
-				: pointerWidth < minPx
-					? minPx - stretch(minPx - pointerWidth)
-					: pointerWidth > maxPx
-						? maxPx + stretch(pointerWidth - maxPx)
-						: pointerWidth;
-
-			// persisted once on release, not on every move
-			uiStore.sidebarWidth = Math.round(width);
-		}
-
-		function onPointerUp() {
-			handle.removeEventListener('pointermove', onPointerMove);
-			handle.removeEventListener('pointerup', onPointerUp);
-			handle.removeEventListener('pointercancel', onPointerCancel);
-
-			uiStore.isSidebarResizing = false;
-
-			// it reopens at its width from before the drag, without springing on the way out
-			if (willCollapse) {
-				uiStore.sidebarWidth = startWidth;
-				toggleExpandedMode();
-
-				return;
-			}
-
-			if (uiStore.sidebarWidth === startWidth) return;
-
-			const width = uiStore.sidebarWidth ?? minPx;
-			const clamped = Math.min(maxPx, Math.max(minPx, width));
-
-			if (clamped !== width) {
-				isSettling = true;
-				setTimeout(() => (isSettling = false), SIDEBAR_SETTLE_MS);
-			}
-
-			uiStore.setSidebarWidth(Math.round(clamped));
-		}
-
-		function onPointerCancel() {
-			willCollapse = false;
-			onPointerUp();
-		}
-
-		handle.addEventListener('pointermove', onPointerMove);
-		handle.addEventListener('pointerup', onPointerUp);
-		handle.addEventListener('pointercancel', onPointerCancel);
-	}
+	const resize = useSidebarResize(() => asideEl, toggleExpandedMode);
 
 	/** A dialog owns the screen on a phone, so the expanded list steps aside for it. */
 	function openDialog(open: () => void): void {
@@ -632,7 +295,7 @@
 			// desktop only: on a phone the background follows the reveal frame by frame
 			'md:transition-[width,padding,margin,background-color,box-shadow,backdrop-filter] md:duration-200 md:ease-out',
 			(uiStore.isSidebarResizing || isSnapping) && 'md:duration-0',
-			isSettling && 'md:duration-300 md:ease-[cubic-bezier(0.34,1.56,0.64,1)]',
+			resize.isSettling && 'md:duration-300 md:ease-[cubic-bezier(0.34,1.56,0.64,1)]',
 			isDocked && !uiStore.isSidebarExpanded ? 'md:w-12' : 'md:w-(--sidebar-width)',
 			(uiStore.isSidebarExpanded || (isFloating && isPeeking)) &&
 				'md:sidebar-surface max-md:shadow-(--elevation-surface)',
@@ -703,30 +366,28 @@
 					class="flex min-h-0 flex-1 flex-col overflow-y-auto opacity-(--sidebar-fade) max-md:pb-6 max-md:mask-[linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]"
 				>
 					<SidebarNavigationConversationList
-						{allSelectedArePinned}
-						allVisibleSelected={visibleSelectionStats.visibleCount > 0 &&
-							visibleSelectionStats.selectedVisibleCount === visibleSelectionStats.visibleCount}
+						allSelectedArePinned={selection.allSelectedArePinned}
+						allVisibleSelected={selection.allVisibleSelected}
 						class="px-2"
 						conversations={conversationsStore.conversations}
 						{currentChatId}
-						{isSelectionMode}
-						onBulkArchive={handleBulkArchive}
-						onBulkDelete={handleBulkDelete}
-						onBulkExport={handleBulkExport}
-						onBulkPinToggle={handleBulkPinToggle}
-						onCloseSelection={exitSelectionMode}
-						onEnterSelectionMode={enterSelectionMode}
-						onRowMouseDown={handleRowMouseDown}
+						isSelectionMode={selection.isSelectionMode}
+						onBulkArchive={selection.bulkArchive}
+						onBulkDelete={selection.bulkDelete}
+						onBulkExport={selection.bulkExport}
+						onBulkPinToggle={selection.bulkPinToggle}
+						onCloseSelection={selection.exit}
+						onEnterSelectionMode={selection.enter}
+						onRowMouseDown={selection.rowMouseDown}
 						onSelect={selectConversation}
-						onSelectAllToggle={toggleSelectAllVisible}
-						onSelectionClick={handleSelectionClick}
+						onSelectAllToggle={selection.toggleAllVisible}
+						onSelectionClick={selection.selectionClick}
 						onStop={handleStopGeneration}
-						onToggleSelect={toggleSelected}
-						{pinStateIsMixed}
-						{selectedIds}
-						someVisibleSelected={visibleSelectionStats.selectedVisibleCount > 0 &&
-							visibleSelectionStats.selectedVisibleCount < visibleSelectionStats.visibleCount}
-						visibleCount={visibleSelectionStats.visibleCount}
+						onToggleSelect={selection.toggle}
+						pinStateIsMixed={selection.pinStateIsMixed}
+						selectedIds={selection.selectedIds}
+						someVisibleSelected={selection.someVisibleSelected}
+						visibleCount={selection.visibleCount}
 					/>
 				</div>
 
@@ -771,7 +432,7 @@
 				class="peer absolute inset-y-3 -right-1 z-20 hidden w-2 cursor-ew-resize touch-none select-none md:block"
 				data-slot="sidebar-resize-handle"
 				ondblclick={() => uiStore.setSidebarWidth(null)}
-				onpointerdown={handleResizePointerDown}
+				onpointerdown={resize.handlePointerDown}
 				title="Drag to resize or hide, double-click to reset"
 			></div>
 
@@ -802,25 +463,7 @@
 	/>
 {/if}
 
-<DialogConversationRename
-	bind:open={() => !!renameTarget, (open) => !open && handleRenameCancel()}
-	bind:value={renameDraft}
-	currentTitle={renameOriginalTitle}
-	onCancel={handleRenameCancel}
-	onConfirm={handleRenameConfirm}
-/>
-
-<DialogConversationArchive
-	bind:open={() => uiStore.conversationArchiveId !== null, (open) => !open && handleArchiveCancel()}
-	onCancel={handleArchiveCancel}
-	onConfirm={handleArchiveConfirm}
-/>
-
-<DialogConversationDelete
-	bind:open={() => uiStore.conversationDeleteId !== null, (open) => !open && handleDeleteCancel()}
-	onCancel={handleDeleteCancel}
-	onConfirm={handleDeleteConfirm}
-/>
+<SidebarNavigationConversationDialogs onArchived={selection.dropHidden} />
 
 <DialogSettingsChat
 	bind:open={settingsDialogOpen}

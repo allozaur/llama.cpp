@@ -195,6 +195,12 @@ export { default as SidebarNavigationHeader } from './SidebarNavigation/SidebarN
 export { default as SidebarNavigationTitlebarToggle } from './SidebarNavigation/SidebarNavigationTitlebarToggle.svelte';
 
 /**
+ * **SidebarNavigationConversationDialogs** - The rename, archive and delete dialogs for every
+ * conversation menu, tabs included, opened through `uiStore`.
+ */
+export { default as SidebarNavigationConversationDialogs } from './SidebarNavigation/SidebarNavigationConversationDialogs.svelte';
+
+/**
  * **ConversationActions** - The actions a conversation's menus offer
  *
  * Owns which actions a conversation has and what they do: open in a new tab,
