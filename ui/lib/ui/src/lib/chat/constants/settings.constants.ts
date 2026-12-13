@@ -242,6 +242,16 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				key: SETTINGS_KEYS.MAX_IMAGE_RESOLUTION,
 				label: 'Maximum image resolution (megapixels)',
 				type: SettingsFieldType.INPUT
+			},
+			{
+				defaultValue: false,
+				help: '',
+				isEssential: true,
+				key: SETTINGS_KEYS.SHOW_ADVANCED_SETTINGS,
+				label: 'Show advanced settings',
+				// the phone's sheet has an Advanced page of its own instead
+				platform: SettingsPlatform.DESKTOP,
+				type: SettingsFieldType.CHECKBOX
 			}
 		],
 		slug: SETTINGS_SECTION_SLUGS.GENERAL,
@@ -727,6 +737,14 @@ export const SETTINGS_FEATURE_FIELDS: SettingsFieldConfig[] = FIRST_LEVEL_FIELDS
 	FEATURE_KEYS.includes(field.key)
 );
 
+/**
+ * The switch that lists the advanced sections in the menu, at the foot of General. Llama Code
+ * lists them always, so it has none.
+ */
+export const SETTINGS_ADVANCED_SWITCH_FIELDS: SettingsFieldConfig[] = ADVANCED_ENABLED
+	? []
+	: FIRST_LEVEL_FIELDS.filter((field) => field.key === SETTINGS_KEYS.SHOW_ADVANCED_SETTINGS);
+
 /** The models manager switch, among the feature switches in General: the models are an app surface of their own, not a hidden preference. */
 export const SETTINGS_MODELS_MANAGER_FIELDS: SettingsFieldConfig[] = SETTINGS_CHAT_SECTIONS.flatMap(
 	(section) => section.fields ?? []
@@ -736,6 +754,7 @@ export const SETTINGS_MODELS_MANAGER_FIELDS: SettingsFieldConfig[] = SETTINGS_CH
 export const SETTINGS_ESSENTIAL_FIELDS: SettingsFieldConfig[] = FIRST_LEVEL_FIELDS.filter(
 	(field) =>
 		!FEATURE_KEYS.includes(field.key) &&
+		field.key !== SETTINGS_KEYS.SHOW_ADVANCED_SETTINGS &&
 		// the tabs come with the advanced build
 		(ADVANCED_ENABLED || field.key !== SETTINGS_KEYS.SESSION_TABS)
 ).sort((a, b) => ESSENTIAL_TYPE_ORDER.indexOf(a.type) - ESSENTIAL_TYPE_ORDER.indexOf(b.type));

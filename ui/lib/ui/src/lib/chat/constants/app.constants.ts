@@ -17,9 +17,9 @@ export const AGENT_ENABLED = import.meta.env?.VITE_PUBLIC_AGENTIC !== 'false';
 export const SERVER_TOOLS_ENABLED = import.meta.env?.VITE_PUBLIC_SERVER_TOOLS === 'true';
 
 /**
- * Whether this build has the advanced settings, the models manager and the conversation tabs:
- * Llama Code's does (`VITE_PUBLIC_ADVANCED=true`). Llama Chat's has the first settings page
- * alone, and every setting it doesn't show runs at its default (see `BASIC_HIDDEN_SETTING_KEYS`).
+ * Whether this build lists every settings section from the start and has the models manager and
+ * the conversation tabs: Llama Code's does (`VITE_PUBLIC_ADVANCED=true`). Llama Chat's lists the
+ * advanced sections once the switch at the foot of General is on.
  */
 export const ADVANCED_ENABLED = import.meta.env?.VITE_PUBLIC_ADVANCED === 'true';
 

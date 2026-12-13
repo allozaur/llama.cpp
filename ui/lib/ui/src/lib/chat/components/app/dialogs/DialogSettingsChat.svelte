@@ -1,8 +1,12 @@
 <script lang="ts">
 	import * as Dialog from '@ggml-org/llama-ui/ui/dialog';
 	import { SettingsChat } from '#lib/chat/components/app/settings/index.ts';
-	import { ADVANCED_ENABLED, SETTINGS_DIALOG_MAX_WIDTH } from '#lib/chat/constants/index.ts';
-	import { deviceStore } from '#lib/chat/stores/index.ts';
+	import {
+		ADVANCED_ENABLED,
+		SETTINGS_DIALOG_MAX_WIDTH,
+		SETTINGS_KEYS
+	} from '#lib/chat/constants/index.ts';
+	import { deviceStore, settingsStore } from '#lib/chat/stores/index.ts';
 
 	interface Props {
 		open?: boolean;
@@ -15,7 +19,9 @@
 	let { initialKey, initialSection, onOpenChange, open = $bindable(false) }: Props = $props();
 
 	// the menu rides the advanced switch, and the dialog widens for it
-	let showMenu = $state(ADVANCED_ENABLED);
+	let showMenu = $state(
+		ADVANCED_ENABLED || settingsStore.config[SETTINGS_KEYS.SHOW_ADVANCED_SETTINGS] === true
+	);
 
 	const TITLE = 'Settings';
 
@@ -30,7 +36,7 @@
 		     and the fade have something to happen against. With the first page alone, the dialog is
 		     as tall as it, up to the window's height -->
 	<Dialog.Content
-		class="md:w-[calc(100vw-4rem)]! transition-[max-width] duration-300 ease-out {ADVANCED_ENABLED
+		class="md:w-[calc(100vw-4rem)]! transition-[max-width] duration-300 ease-out {showMenu
 			? 'md:h-[calc(100vh-4rem)]! md:max-h-254!'
 			: 'md:max-h-[calc(100vh-4rem)]!'} {showMenu
 			? SETTINGS_DIALOG_MAX_WIDTH.WITH_MENU

@@ -121,7 +121,7 @@
 
 	// every other setting, in sections by topic; a setting for another kind of device is left out
 	const advancedSections = $derived(
-		(ADVANCED_ENABLED ? settingsAdvancedSections(agentMode.fromServer) : [])
+		settingsAdvancedSections(agentMode.fromServer)
 			.map((entry) => ({
 				...entry,
 				groups: entry.groups.map(form.shownOnThisDevice).filter((group) => group.fields.length > 0)
@@ -467,17 +467,15 @@
 
 	{@render sectionRows(dataSections)}
 
-	{#if ADVANCED_ENABLED}
-		<InsetList caption={SETTINGS_SHEET_TEXT.SAVED_NOTE}>
-			<InsetListRow
-				chevron
-				icon={SlidersHorizontal}
-				onclick={() => openPage({ id: SettingsSheetPage.ADVANCED })}
-			>
-				<span class="flex-1">{SETTINGS_SHEET_TEXT.ADVANCED}</span>
-			</InsetListRow>
-		</InsetList>
-	{/if}
+	<InsetList caption={SETTINGS_SHEET_TEXT.SAVED_NOTE}>
+		<InsetListRow
+			chevron
+			icon={SlidersHorizontal}
+			onclick={() => openPage({ id: SettingsSheetPage.ADVANCED })}
+		>
+			<span class="flex-1">{SETTINGS_SHEET_TEXT.ADVANCED}</span>
+		</InsetListRow>
+	</InsetList>
 {/snippet}
 
 {#snippet sectionRow(entry: SettingsSection, label: string = entry.title)}
