@@ -9,7 +9,6 @@
 	import { FolderPlus, MoreHorizontal, Pin } from '@lucide/svelte';
 	import { ContextMenuActions, DropdownMenuActions } from '#lib/components/app/index.ts';
 	import {
-		SIDEBAR_ROW_SLIDE_MS,
 		SIDEBAR_SECTION_IDS,
 		SIDEBAR_SECTION_PREVIEW_COUNT,
 		SIDEBAR_SHOW_MORE_ROW_CLASS
@@ -25,7 +24,7 @@
 	import type { MenuAction } from '#lib/types/index.ts';
 	import { buildConversationTree } from '#lib/utils/index.ts';
 	import { flip } from 'svelte/animate';
-	import { slide } from 'svelte/transition';
+	import { fade } from 'svelte/transition';
 
 	interface Props {
 		class: string;
@@ -323,7 +322,7 @@
 				<ul class="flex w-full min-w-0 flex-col md:gap-0.5 {className}">
 					{#each previewOf(SIDEBAR_SECTION_IDS.PINNED, pinnedConversations) as { conversation, depth } (conversation.id)}
 						<li
-							transition:slide={{ duration: SIDEBAR_ROW_SLIDE_MS }}
+							transition:fade={uiStore.sidebarRowTransition(SIDEBAR_SECTION_IDS.PINNED)}
 							class="group/item relative p-0"
 						>
 							{@render conversationItem(conversation, depth)}
@@ -379,7 +378,7 @@
 				<ul class="flex w-full min-w-0 flex-col md:gap-0.5">
 					{#each previewOf(SIDEBAR_SECTION_IDS.RECENT, unpinnedConversations) as { conversation, depth } (conversation.id)}
 						<li
-							transition:slide={{ duration: SIDEBAR_ROW_SLIDE_MS }}
+							transition:fade={uiStore.sidebarRowTransition(SIDEBAR_SECTION_IDS.RECENT)}
 							class="group/item relative p-0"
 						>
 							{@render conversationItem(conversation, depth)}
