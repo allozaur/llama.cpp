@@ -133,16 +133,14 @@ describe('ChatForm expansion', () => {
 		expect(isExpanded()).toBe(false);
 	});
 
-	it('expands on a phone only by hand', async () => {
+	it('keeps the small form on a phone, which has no expanded editor', async () => {
 		await page.viewport(PHONE.width, PHONE.height);
 
-		const { isExpanded, toggle, write } = await renderForm();
+		const { container, isExpanded, write } = await renderForm();
 
 		await write('# Title\n\n- item\n- another\n');
 		expect(isExpanded()).toBe(false);
-
-		await toggle();
-		expect(isExpanded()).toBe(true);
+		expect(container.querySelector('button[aria-label="Expand editor"]')).toBeNull();
 	});
 
 	it('starts collapsed in another conversation', async () => {

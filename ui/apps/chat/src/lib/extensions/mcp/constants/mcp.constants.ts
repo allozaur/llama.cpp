@@ -139,3 +139,7 @@ export const MCP_CONFIG_NAME_FALLBACK = 'mcp-server';
 export const MCP_CONFIG_FILE_TEXT = {
 	savedIn: (path: string) => `Saved in ${path}, with the MCP servers llama-server runs.`
 } as const;
+
+/** An MCP server card's logo and name: a size up on a phone, where the card fills the sheet. */
+export const MCP_SERVER_CARD_ICON_CLASS = 'size-icon-lg max-md:size-6';
+export const MCP_SERVER_CARD_NAME_CLASS = 'leading-6 font-medium max-md:text-title';

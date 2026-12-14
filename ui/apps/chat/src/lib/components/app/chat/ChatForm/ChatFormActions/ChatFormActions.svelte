@@ -13,7 +13,6 @@
 		CHAT_FORM_CONTROLS_GROW_MS,
 		ICON_CLASS_DEFAULT,
 		ICON_STRIP_TRANSITION_DURATION,
-		SET_WORKING_DIRECTORY_LABEL,
 		VOICE_MODE_MESSAGE
 	} from '#lib/constants/index.ts';
 	import { setChatFormActionsContext } from '#lib/contexts/index.ts';
@@ -28,7 +27,8 @@
 	} from '#lib/stores/index.ts';
 	import { abbreviateWorkingDir } from '#lib/utils/index.ts';
 	import { cubicInOut } from 'svelte/easing';
-	import { fade, slide } from 'svelte/transition';
+	import { fade } from 'svelte/transition';
+	import { slide } from 'svelte/transition';
 
 	interface Props {
 		canSend?: boolean;
@@ -55,6 +55,10 @@
 			/** It left without a press */
 			unprepare?: () => void;
 		};
+		/** The model picker is open: a phone's form keeps its controls while it is. */
+		isModelSelectorOpen?: boolean;
+		/** Takes the focus when a phone's model picker closes. */
+		onModelSelectorCloseFocus?: () => void;
 		showAddButton?: boolean;
 		showModelSelector?: boolean;
 		/** Draws the context gauge and model selector here; off when the form shows them below. */
@@ -81,6 +85,7 @@
 		disabled = false,
 		inline = false,
 		isLoading = false,
+		isModelSelectorOpen = $bindable(false),
 		isReasoning = false,
 		isSendWaiting = false,
 		isVoiceRefining = false,
@@ -89,6 +94,7 @@
 		onFilesSelect,
 		onFileUpload,
 		onMicClick,
+		onModelSelectorCloseFocus,
 		onStop,
 		onSystemModeExit,
 		onSystemPromptClick,
@@ -180,9 +186,6 @@
 				? abbreviateWorkingDir(workingDirectory, toolsStore.serverHome)
 				: null;
 		},
-		get workingDirectoryLabel() {
-			return this.workingDirectory ?? SET_WORKING_DIRECTORY_LABEL;
-		},
 		get workingDirectoryPath() {
 			return workingDirectory;
 		}
@@ -239,9 +242,11 @@
 			{#if showModelSelector}
 				<!-- the reasoning effort sits in the model picker, under the models -->
 				<ModelsSelector
+					bind:open={isModelSelectorOpen}
 					bind:this={selectorModelRef}
 					{disabled}
 					forceForegroundText
+					onCloseFocus={onModelSelectorCloseFocus}
 					showReasoning
 					useGlobalSelection
 				/>

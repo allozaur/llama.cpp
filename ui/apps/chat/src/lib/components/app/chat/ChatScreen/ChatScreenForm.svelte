@@ -8,11 +8,17 @@
 	import { hapticTap, shouldTypeToFocus } from '#lib/utils/index.ts';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { onMount, tick, untrack } from 'svelte';
+	import { onMount, type Snippet, tick, untrack } from 'svelte';
 
 	interface Props {
+		/** Shown above the form's card and moving with it: the chat screen's alerts. */
+		above?: Snippet;
+		/** Shows the agent's controls under the card: an agent session's, read without them. */
+		agentControls?: boolean;
 		class?: string;
 		disabled?: boolean;
+		/** The form of a session that cannot go on takes nothing, none of its actions either. */
+		inert?: boolean;
 		/** An attachment is on its way (a mentioned file being read): sending waits for it. */
 		isAttaching?: boolean;
 		isLoading?: boolean;
@@ -31,8 +37,11 @@
 	}
 
 	let {
+		above,
+		agentControls = false,
 		class: className,
 		disabled = false,
+		inert = false,
 		isAttaching = false,
 		isLoading = false,
 		onFileMention,
@@ -264,10 +273,13 @@
 		bind:this={chatFormRef}
 		bind:uploadedFiles
 		bind:value={message}
+		{above}
+		{agentControls}
 		attachments={isSystemMode ? [] : attachments}
-		class="mx-auto max-w-3xl {className}"
+		class="mx-auto max-w-(--chat-column-width) {className}"
 		{disabled}
 		expandable
+		{inert}
 		{isLoading}
 		onAttachmentRemove={(index) => (attachments = attachments.filter((_, i) => i !== index))}
 		onFileMention={isSystemMode ? undefined : onFileMention}
@@ -278,7 +290,6 @@
 		onSystemPromptClick={handleSystemPromptClick}
 		onUploadedFileRemove={handleUploadedFileRemove}
 		placeholder={isSystemMode ? 'System message...' : undefined}
-		showBackgroundTasks
 		systemMode={isSystemMode}
 	/>
 </div>

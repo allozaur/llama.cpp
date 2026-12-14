@@ -15,7 +15,10 @@
 	import { InsetList, InsetListRow, InsetListSplitRow } from '@ggml-org/llama-ui/app/sheets';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
 	import { Check, Server } from '@lucide/svelte';
+	import { Logo } from '#lib/components/app/index.ts';
 	import {
+		BUILT_IN_TOOLS_GROUP_KEY,
+		BUILT_IN_TOOLS_LOGO_SIZE,
 		ICON_CLASS_DEFAULT,
 		TOOL_SETTINGS_TEXT,
 		TOOL_SHOWN_ARG_PICK
@@ -86,7 +89,10 @@
 					onclick={() => onOpen({ groupKey: group.key, id: SettingsSheetPage.TOOL_GROUP })}
 				>
 					{#snippet leading()}
-						{#if favicon}
+						<!-- the tools Llama Chat comes with wear its own logo -->
+						{#if group.key === BUILT_IN_TOOLS_GROUP_KEY}
+							<Logo class="shrink-0" style="--size: {BUILT_IN_TOOLS_LOGO_SIZE}" />
+						{:else if favicon}
 							<img alt="" class="{ICON_CLASS_DEFAULT} shrink-0 rounded-sm" src={favicon} />
 						{:else}
 							<Server class="{ICON_CLASS_DEFAULT} shrink-0" />

@@ -401,10 +401,8 @@ export interface ChatFormActionsContext {
 	onAddMenuOpen?: () => void;
 	/** Opens the tools panel under the chat form; set where the + menu offers it. */
 	onToolsClick?: () => void;
-	/** Opens the working directory picker; set where the + menu offers it. */
+	/** Opens the working directory picker; set where the phone's add sheet offers it. */
 	onWorkingDirectoryClick?: () => void;
-	/** The working directory's name in the + menu, or what sets one. */
-	readonly workingDirectoryLabel: string;
 	/** The working directory's abbreviated path, or null when none is set. */
 	readonly workingDirectory: string | null;
 	/** The working directory's full path, as the picker takes it; null when none is set. */

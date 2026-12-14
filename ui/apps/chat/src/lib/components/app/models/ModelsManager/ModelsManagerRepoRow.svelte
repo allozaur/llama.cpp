@@ -14,11 +14,22 @@
 		entry: ModelQuantGroup;
 		expanded: boolean;
 		onToggle: () => void;
+		/** The base organization's avatar, for a repo no family heading stands over. */
+		baseOrgAvatar?: boolean;
+		/** Leave the organization's name out of the id, its family heading carrying it. */
+		hideOrgName?: boolean;
 		/** Left padding in px, from the nesting depth. */
 		indent?: number;
 	}
 
-	let { entry, expanded, indent = 0, onToggle }: Props = $props();
+	let {
+		baseOrgAvatar,
+		entry,
+		expanded,
+		hideOrgName = false,
+		indent = 0,
+		onToggle
+	}: Props = $props();
 
 	let groupLabel = $derived(
 		entry.kind === ModelGroupKind.VARIANTS
@@ -48,7 +59,7 @@
 	tabindex="0"
 >
 	<span class="flex min-w-0 items-center gap-3 max-md:pr-9" style="padding-left: {indent}px">
-		<ModelAvatar option={entry.base} size="size-9" />
+		<ModelAvatar option={entry.base} showBaseModelAvatar={baseOrgAvatar} size="size-9" />
 
 		<span class="min-w-0">
 			<span class="flex min-w-0 items-center gap-1.25">
@@ -57,6 +68,7 @@
 					class="min-w-0"
 					hideCapabilities
 					hideModalities
+					{hideOrgName}
 					hideQuantization
 					modalities={mediaSource.modalities}
 					modelId={entry.base.model}

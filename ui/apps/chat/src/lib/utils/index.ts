@@ -430,6 +430,8 @@ export {
 
 // Svelte actions
 export { nearViewport } from './near-viewport';
+export { holdsOpenSession } from './sidebar-fold';
+export { fitSidebarSection, type SidebarSectionFit } from './sidebar-section-fit';
 
 // localStorage, read and written without a throw
 export { readStoredJson, readStoredText, writeStoredJson, writeStoredText } from './local-storage';

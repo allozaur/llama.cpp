@@ -88,30 +88,14 @@ describe('ChatForm single row', () => {
 		expect(isSingleRow()).toBe(true);
 	});
 
-	it('takes the two rows when the placeholder of an empty form wraps', async () => {
+	it('keeps the one row when an empty form is narrower than its placeholder', async () => {
 		await page.viewport(DESKTOP.width, DESKTOP.height);
 		document.body.style.width = '4rem';
 
 		const { isSingleRow } = await renderForm();
 
+		// the placeholder stays one line, so it never takes the second row
 		await nextLayout();
-		expect(isSingleRow()).toBe(false);
-	});
-
-	it('tries the one row again once a form that wrapped while empty is emptied', async () => {
-		await page.viewport(DESKTOP.width, DESKTOP.height);
-		document.body.style.width = '4rem';
-
-		const { isSingleRow, write } = await renderForm();
-
-		await nextLayout();
-		expect(isSingleRow()).toBe(false);
-
-		document.body.style.width = '';
-		await write('short');
-		expect(isSingleRow()).toBe(false);
-
-		await write('');
 		expect(isSingleRow()).toBe(true);
 	});
 

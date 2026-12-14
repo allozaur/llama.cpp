@@ -17,11 +17,15 @@ import type {
 } from '#lib/types/index.ts';
 import { getAttachmentDisplayItems } from '#lib/utils/index.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 const EXTENSION_ID = 'test-mcp-renderers';
 const MCP_PROMPT_GROUP = 'MCP Prompt message with actions';
 const USER_GROUP = 'User message with actions';
+const MORE_ACTIONS = 'More actions';
+// a phone opens the more actions in a drawer of rows; a desktop in the menu these tests read
+const DESKTOP = { height: 900, width: 1280 };
 const mcpPrompt: DatabaseMessageExtraMcpPrompt = {
 	arguments: { path: 'src/agentic.ts' },
 	content: 'Review the file at src/agentic.ts and list the bugs first.',
@@ -107,6 +111,8 @@ describe('without a renderer', () => {
 
 describe("with MCP's renderers", () => {
 	beforeAll(async () => {
+		await page.viewport(DESKTOP.width, DESKTOP.height);
+
 		extensions.register({
 			id: EXTENSION_ID,
 			load: async () => ({ default: { activate: contributeRenderers } })
@@ -158,8 +164,11 @@ describe("with MCP's renderers", () => {
 		await expect.element(group).toBeVisible();
 		await expect.element(group).toHaveTextContent('list the bugs first');
 		await expect.element(group.getByRole('button', { name: 'Copy' })).toBeVisible();
+		// the fork action waits in the message's menu of more actions
+		await group.getByRole('button', { name: MORE_ACTIONS }).click();
+		await expect.element(screen.getByRole('menuitem', { name: 'Delete' })).toBeVisible();
 		await expect
-			.element(group.getByRole('button', { name: 'Fork conversation' }))
+			.element(screen.getByRole('menuitem', { name: 'Fork conversation' }))
 			.not.toBeInTheDocument();
 		await expect.element(screen.getByRole('group', { name: USER_GROUP })).not.toBeInTheDocument();
 	});
@@ -171,7 +180,8 @@ describe("with MCP's renderers", () => {
 		const group = screen.getByRole('group', { name: USER_GROUP });
 
 		await expect.element(group).toBeVisible();
-		await expect.element(group.getByRole('button', { name: 'Fork conversation' })).toBeVisible();
+		await group.getByRole('button', { name: MORE_ACTIONS }).click();
+		await expect.element(screen.getByRole('menuitem', { name: 'Fork conversation' })).toBeVisible();
 	});
 
 	it('draws an MCP resource with its own preview dialog', async () => {

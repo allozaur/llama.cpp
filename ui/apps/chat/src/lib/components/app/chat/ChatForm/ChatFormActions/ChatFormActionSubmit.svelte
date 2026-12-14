@@ -2,6 +2,7 @@
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
 	import { ArrowUp, LoaderCircle } from '@lucide/svelte';
+	import { CHAT_FORM_KEY_ICON_CLASS } from '#lib/constants/index.ts';
 
 	interface Props {
 		canSend?: boolean;
@@ -37,9 +38,9 @@
 		<span class="sr-only">Send</span>
 
 		{#if loading}
-			<LoaderCircle class="size-icon-md animate-spin" />
+			<LoaderCircle class="{CHAT_FORM_KEY_ICON_CLASS} animate-spin" />
 		{:else}
-			<ArrowUp class="size-icon-md" />
+			<ArrowUp class={CHAT_FORM_KEY_ICON_CLASS} />
 		{/if}
 	</Button>
 {/snippet}
