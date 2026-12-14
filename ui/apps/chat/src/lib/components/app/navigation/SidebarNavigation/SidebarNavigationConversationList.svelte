@@ -213,9 +213,12 @@
 			{@const isDragged = section.id === sidebarDragStore.sectionId}
 
 			<!-- the dragged section follows the pointer and, let go, glides into its slot;
-			     the others slide aside, the dragged one is already where the pointer is -->
+			     the others slide aside, the dragged one is already where the pointer is.
+			     Sections that come or move otherwise, such as on load, don't slide -->
 			<div
-				animate:flip={{ duration: isDragged ? 0 : SECTION_MOVE_MS }}
+				animate:flip={{
+					duration: sidebarDragStore.sectionId && !isDragged ? SECTION_MOVE_MS : 0
+				}}
 				style:transform={isDragged ? `translateY(${sidebarDragStore.sectionOffset}px)` : undefined}
 				class={[
 					// opaque under its tint, so the sections it passes do not show through

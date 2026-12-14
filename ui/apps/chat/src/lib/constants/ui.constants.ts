@@ -44,7 +44,7 @@ export const OPEN_OVERLAY_SELECTOR = [
  */
 export const SIDEBAR_DRAG_HIGHLIGHT_CLASS = 'bg-foreground/6 ring-1 ring-foreground/15 ring-inset';
 
-/** How long the chats a section's "Show more" or "Show less" reveals or hides take to fade. */
+/** How long the chats a section's "Show more" reveals take to fade in. */
 export const SIDEBAR_ROW_FADE_MS = 200;
 
 /** Chats a sidebar section shows before its "Show more" row. */

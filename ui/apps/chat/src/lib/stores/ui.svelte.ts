@@ -133,7 +133,7 @@ class UiStore {
 
 	#isSidebarExpanded = $state(this.loadSidebarExpanded());
 
-	/** The section whose "Show more" or "Show less" was just pressed, while its rows fade. */
+	/** The section whose "Show more" was just pressed, while the rows it reveals fade in. */
 	private revealedSidebarSection = $state<string | null>(null);
 	private revealTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -364,7 +364,7 @@ class UiStore {
 		}
 	}
 
-	/** How a sidebar chat row comes and goes: a fade, for the section whose "Show more" was just pressed; otherwise at once. */
+	/** How a sidebar chat row comes and goes: a fade in, for the section whose "Show more" was just pressed; otherwise at once. */
 	sidebarRowTransition(sectionId: string): { duration: number } {
 		return { duration: this.revealedSidebarSection === sectionId ? SIDEBAR_ROW_FADE_MS : 0 };
 	}
@@ -391,10 +391,12 @@ class UiStore {
 	toggleSidebarSectionExpanded(id: string): void {
 		if (this.expandedSidebarSections.has(id)) {
 			this.expandedSidebarSections.delete(id);
-		} else {
-			this.expandedSidebarSections.add(id);
+			this.revealedSidebarSection = null;
+
+			return;
 		}
 
+		this.expandedSidebarSections.add(id);
 		this.revealedSidebarSection = id;
 		clearTimeout(this.revealTimer);
 		this.revealTimer = setTimeout(() => (this.revealedSidebarSection = null), SIDEBAR_ROW_FADE_MS);
