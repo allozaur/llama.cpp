@@ -2,7 +2,7 @@
 	import ModelsManagerModelConfigurationActions from './ModelsManagerModelConfigurationActions.svelte';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import { X } from '@lucide/svelte';
-	import { ModelAvatar, ModelId } from '#lib/components/app/index.ts';
+	import { ModelAvatar, ModelCapabilities, ModelId } from '#lib/components/app/index.ts';
 	import { ServerModelStatus } from '#lib/enums/index.ts';
 	import { deviceStore } from '#lib/stores/index.ts';
 	import type { ModelOption } from '#lib/types/models.js';
@@ -12,8 +12,8 @@
 		isDownloadPaused?: boolean;
 		isLoaded: boolean;
 		onClose: () => void;
-		/** Opens the manager dialog on the Discover view, focused on this model's repo. */
-		onSeeInDiscover?: () => void;
+		/** Opens the Hub details drawer on this model's repo. */
+		onViewOnHub?: () => void;
 		onRequestCancelDownload?: () => void;
 		onToggleDownload?: () => void;
 		onToggleLoad: () => void;
@@ -30,11 +30,11 @@
 		isLoaded,
 		onClose,
 		onRequestCancelDownload,
-		onSeeInDiscover,
 		onToggleDownload,
 		onToggleLoad,
 		onUseInChat,
 		onUseInNewChat,
+		onViewOnHub,
 		option,
 		status
 	}: Props = $props();
@@ -89,9 +89,12 @@
 
 			<div class="min-w-0">
 				<!-- a phone gives the id a row of its own, with its badges and icons under it -->
+				<!-- capabilities get a badge row of their own under the header -->
 				<ModelId
 					aliases={option.aliases}
 					class="min-w-0"
+					hideCapabilities
+					hideModalities
 					modalities={option.modalities}
 					modelId={option.model}
 					stackId={deviceStore.isMobile}
@@ -123,6 +126,9 @@
 		{/if}
 	</div>
 
+	<!-- capabilities named in badges, the way the model cards and MCP servers show them -->
+	<ModelCapabilities asBadges {option} />
+
 	<!-- a phone floats the actions at the bottom of the pane, where the thumb is -->
 	{#if !isMobile}
 		<ModelsManagerModelConfigurationActions
@@ -131,11 +137,11 @@
 			{isLoaded}
 			{isLoading}
 			{onRequestCancelDownload}
-			{onSeeInDiscover}
 			{onToggleDownload}
 			{onToggleLoad}
 			{onUseInChat}
 			{onUseInNewChat}
+			{onViewOnHub}
 			size="default"
 		/>
 	{/if}

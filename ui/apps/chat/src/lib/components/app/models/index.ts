@@ -56,6 +56,9 @@ export { default as ModelsSection } from './ModelsSection.svelte';
 /** **ModelVoiceRole** - a model's part in voice input (dictation, speech to text, voice), as a badge. */
 export { default as ModelVoiceRole } from './ModelVoiceRole.svelte';
 
+/** Static skeleton of a model card, local or on the Hub. */
+export { default as ModelCardSkeleton } from './ModelCardSkeleton.svelte';
+
 /** Capability and modality icon row, shared by every model-id surface. */
 export { ModelCapabilityIcons } from '@ggml-org/llama-ui/models';
 
