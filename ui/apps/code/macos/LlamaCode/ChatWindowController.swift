@@ -16,6 +16,7 @@ final class ChatWindowController: NSObject, NSWindowDelegate {
   private var window: NSWindow?
   private var webView: ChatWebView?
   private var titleObservation: NSKeyValueObservation?
+  private var urlObservation: NSKeyValueObservation?
   /// Keeps the window buttons placed for the title bar style.
   private var buttonLayout: WindowButtonLayout?
   /// Where each download in flight is being saved, to reveal it once done.
@@ -27,6 +28,10 @@ final class ChatWindowController: NSObject, NSWindowDelegate {
   private var microphone: ChatMicrophone?
   /// Sign-in popups the page has open (see `ChatPopupWindow`).
   private var popups: [ChatPopupWindow] = []
+  /// Whether the page has a reply or a tool call in flight (see `activityScript`).
+  private var isPageBusy = false
+  /// Set while the window is closed but its page is kept running, hidden, for a busy chat.
+  private var isKeptForRun = false
 
   /// The host every in-window URL of the page is rewritten to.
   private static let host = LocalServer.host
@@ -49,6 +54,11 @@ final class ChatWindowController: NSObject, NSWindowDelegate {
   /// has loaded. Off until a page has said so: a standard title bar is right
   /// for any page, while the window buttons would sit over one without the
   /// layout.
+  /// The route the window last showed, its path and `#` fragment, which a window opened on the
+  /// page's bare address goes back to: the app reopens where it was left. Saved as it changes, so a
+  /// quit or a crash keeps it too. A cache, like `lastPageOverlaid`.
+  private static let lastRouteKey = "chatWindowLastRoute"
+
   private static let titlebarOverlaidKey = "chatWindowTitlebarOverlaid"
   private static var lastPageOverlaid: Bool {
     get { UserDefaults.standard.bool(forKey: titlebarOverlaidKey) }
@@ -68,11 +78,12 @@ final class ChatWindowController: NSObject, NSWindowDelegate {
     guard let target = components.url else { return }
 
     if let webView, window != nil {
+      isKeptForRun = false
       if components.query != nil || needsReload {
         webView.load(URLRequest(url: target))
       }
     } else {
-      makeWindow().load(URLRequest(url: target))
+      makeWindow().load(URLRequest(url: Self.restoringLastRoute(target)))
     }
 
     window?.makeKeyAndOrderFront(nil)
@@ -113,6 +124,8 @@ final class ChatWindowController: NSObject, NSWindowDelegate {
       source: ChatMicrophone.script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
     contentController.addUserScript(WKUserScript(
       source: ChatFolderPicker.script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    contentController.addUserScript(WKUserScript(
+      source: Self.activityScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
     // Retained by the content controller until `windowWillClose` removes it.
     contentController.add(self, name: ChatTitlebar.messageHandlerName)
 
@@ -147,6 +160,17 @@ final class ChatWindowController: NSObject, NSWindowDelegate {
       }
     }
 
+    urlObservation = webView.observe(\.url, options: [.new]) { [weak self] webView, _ in
+      MainActor.assumeIsolated {
+        guard let url = webView.url, self?.isWebUI(url) == true,
+          let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        else { return }
+        UserDefaults.standard.set(
+          ["path": components.path, "fragment": components.fragment].compactMapValues { $0 },
+          forKey: Self.lastRouteKey)
+      }
+    }
+
     self.webView = webView
     self.window = window
     setTitlebarOverlaid(Self.lastPageOverlaid)
@@ -156,6 +180,126 @@ final class ChatWindowController: NSObject, NSWindowDelegate {
     window.setFrameUsingName(Self.frameName)
     window.setFrameAutosaveName(Self.frameName)
     return webView
+  }
+
+  /// `url`, or the route the window last showed when `url` is the page's bare address: a link that
+  /// names a page, a model or a prompt goes where it says.
+  private static func restoringLastRoute(_ url: URL) -> URL {
+    guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+      components.query == nil, components.fragment == nil, ["", "/"].contains(components.path),
+      let route = UserDefaults.standard.dictionary(forKey: lastRouteKey) as? [String: String]
+    else { return url }
+    components.path = route["path"] ?? ""
+    components.fragment = route["fragment"]
+    return components.url ?? url
+  }
+
+  /// Tells the window whether the page is busy: a request other than a GET, or a GET to the
+  /// server's `/v1/` routes (a reply rejoined after a drop), in flight, a stream until its body
+  /// ends. Quiet for a few seconds counts as idle, so the gap between a reply and the tool call it
+  /// asks for doesn't, and so does nothing while the form shows its Stop button: a run waiting on
+  /// a permission prompt has nothing in flight.
+  private static let activityScript = """
+    (() => {
+      const handler = window.webkit?.messageHandlers?.\(ChatTitlebar.messageHandlerName);
+      if (!handler) return;
+      const quietMs = 5000;
+      const nativeFetch = window.fetch;
+      let running = 0;
+      let busy = false;
+      let quiet;
+      const isRunShown = () =>
+        [...document.querySelectorAll('button .sr-only')].some((label) => label.textContent === 'Stop');
+      const settle = () => {
+        if (running > 0) return;
+        if (isRunShown()) {
+          quiet = setTimeout(settle, 2000);
+        } else {
+          report(false);
+        }
+      };
+      const report = (value) => {
+        if (value === busy) return;
+        busy = value;
+        handler.postMessage({ type: 'busy', busy });
+      };
+      const isTracked = (input, init) => {
+        const request = input instanceof Request ? input : null;
+        if ((init?.method ?? request?.method ?? 'GET').toUpperCase() !== 'GET') return true;
+        const url = new URL(request ? request.url : String(input), location.href);
+        return url.origin === location.origin && url.pathname.startsWith('/v1/');
+      };
+      window.fetch = function (input, init) {
+        if (!isTracked(input, init)) return nativeFetch.apply(this, arguments);
+        running++;
+        clearTimeout(quiet);
+        report(true);
+        let finished = false;
+        const finish = () => {
+          if (finished) return;
+          finished = true;
+          if (--running === 0) quiet = setTimeout(settle, quietMs);
+        };
+        (init?.signal ?? (input instanceof Request ? input.signal : null))?.addEventListener('abort', finish);
+        return nativeFetch.apply(this, arguments).then(
+          (response) => {
+            if (!response.body || !response.headers.get('content-type')?.includes('event-stream')) {
+              finish();
+              return response;
+            }
+            const reader = response.body.getReader();
+            const body = new ReadableStream({
+              async pull(controller) {
+                try {
+                  const { done, value } = await reader.read();
+                  if (done) {
+                    finish();
+                    controller.close();
+                  } else {
+                    controller.enqueue(value);
+                  }
+                } catch (error) {
+                  finish();
+                  controller.error(error);
+                }
+              },
+              cancel(reason) {
+                finish();
+                return reader.cancel(reason);
+              }
+            });
+            const tracked = new Response(body, response);
+            Object.defineProperties(tracked, {
+              url: { value: response.url },
+              redirected: { value: response.redirected }
+            });
+            return tracked;
+          },
+          (error) => {
+            finish();
+            throw error;
+          }
+        );
+      };
+    })();
+    """
+
+  /// A closed window that was kept for a busy page goes for good once the page is idle.
+  private func setPageBusy(_ busy: Bool) {
+    isPageBusy = busy
+    if !busy, isKeptForRun {
+      window?.close()
+    }
+  }
+
+  /// Saves the window's frame. Autosave can miss the last change -- a window filled to the screen
+  /// from the green button was coming back at its earlier size. Not a full screen one, which would
+  /// come back as a normal window the size of the screen; autosave still holds the frame from
+  /// before full screen.
+  private func saveFrame() {
+    if let window, !window.styleMask.contains(.fullScreen) {
+      window.saveFrame(usingName: Self.frameName)
+    }
   }
 
   /// Gives the title bar to the page, or takes it back.
@@ -217,20 +361,24 @@ final class ChatWindowController: NSObject, NSWindowDelegate {
     buttonLayout?.apply()
   }
 
+  /// Closing the window while the page is busy only hides it: a reply keeps generating on the
+  /// server either way, but the agent loop that runs its tool calls lives in the page. The page
+  /// goes once it's idle (`setPageBusy`), or comes back as it was with the next open.
+  func windowShouldClose(_ sender: NSWindow) -> Bool {
+    guard isPageBusy else { return true }
+    saveFrame()
+    microphone?.stop()
+    sender.orderOut(nil)
+    isKeptForRun = true
+    return false
+  }
+
   func windowWillClose(_ notification: Notification) {
-    // Autosave can miss the last change -- a window filled to the screen
-    // from the green button was coming back at its earlier size -- so the
-    // frame it closes at is saved here as well. Not a full screen one, which
-    // would come back as a normal window the size of the screen; autosave
-    // still holds the frame from before full screen.
-    if let window, !window.styleMask.contains(.fullScreen) {
-      window.saveFrame(usingName: Self.frameName)
-    }
-    // Tear the page down rather than keep it alive hidden: a running chat
-    // would otherwise keep streaming (and the web content process keep its
-    // memory) with no window to show it. History lives in the page's storage,
-    // so the next open picks up where this one left off.
+    saveFrame()
+    // An idle page goes rather than stay alive hidden, holding the web content process's memory.
+    // History lives in the page's storage, so the next open picks up where this one left off.
     titleObservation = nil
+    urlObservation = nil
     webView?.configuration.userContentController.removeScriptMessageHandler(
       forName: ChatTitlebar.messageHandlerName)
     webView?.configuration.userContentController.removeScriptMessageHandler(
@@ -246,6 +394,8 @@ final class ChatWindowController: NSObject, NSWindowDelegate {
     window = nil
     buttonLayout = nil
     needsReload = false
+    isPageBusy = false
+    isKeptForRun = false
   }
 }
 
@@ -266,6 +416,8 @@ extension ChatWindowController: WKScriptMessageHandler {
       if supported != webView?.isTitlebarOverlaid {
         setTitlebarOverlaid(supported)
       }
+    case "busy":
+      setPageBusy(body["busy"] as? Bool ?? false)
     case "drag":
       webView?.isOverDragArea = body["draggable"] as? Bool ?? false
     case "background":
@@ -361,10 +513,12 @@ extension ChatWindowController: WKNavigationDelegate {
   /// their recording.
   func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
     microphone?.stop()
+    setPageBusy(false)
   }
 
   func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
     microphone?.stop()
+    guard !isKeptForRun else { return setPageBusy(false) }
     Self.logger.error("Chat web content process terminated; reloading")
     webView.reload()
   }
