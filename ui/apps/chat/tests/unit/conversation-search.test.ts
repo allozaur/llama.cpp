@@ -1,6 +1,10 @@
-import { AttachmentType, MessageRole, MessageType } from '#lib/enums/index.ts';
-import type { DatabaseMessage } from '#lib/types/database.js';
-import { findMessageMatch, matchSnippet, searchableTexts } from '#lib/utils/conversation-search.ts';
+import { AttachmentType, MessageRole, MessageType } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type { DatabaseMessage } from '@ggml-org/llama-ui/chat/types/database.js';
+import {
+	findMessageMatch,
+	matchSnippet,
+	searchableTexts
+} from '@ggml-org/llama-ui/chat/utils/conversation-search.ts';
 import { describe, expect, it } from 'vitest';
 
 function message(fields: Partial<DatabaseMessage>): DatabaseMessage {

@@ -1,7 +1,7 @@
-import { BACKGROUND_TASK_LOG_MAX_LENGTH } from '#lib/constants/index.ts';
-import { BackgroundTaskStatus } from '#lib/enums/index.ts';
-import type { BackgroundTaskOutput } from '#lib/types/index.ts';
-import { appendTaskOutput } from '#lib/utils/background-tasks.ts';
+import { BACKGROUND_TASK_LOG_MAX_LENGTH } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { BackgroundTaskStatus } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type { BackgroundTaskOutput } from '@ggml-org/llama-ui/chat/types/index.ts';
+import { appendTaskOutput } from '@ggml-org/llama-ui/chat/utils/background-tasks.ts';
 import { describe, expect, it } from 'vitest';
 
 const read = (overrides: Partial<BackgroundTaskOutput>): BackgroundTaskOutput => ({

@@ -14,6 +14,7 @@ on:
       '.github/workflows/ui.yml',
       '.github/workflows/ui-build.yml',
       'ui/apps/chat/**.*',
+      'ui/apps/code/**.*',
       'ui/lib/**.*',
       'tools/server/tests/**.*'
     ]
@@ -23,6 +24,7 @@ on:
       '.github/workflows/ui.yml',
       '.github/workflows/ui-build.yml',
       'ui/apps/chat/**.*',
+      'ui/apps/code/**.*',
       'ui/lib/**.*',
       'tools/server/tests/**.*'
     ]
@@ -223,6 +225,39 @@ jobs:
       - name: Build the package
         run: npm run prepack
         working-directory: ui/lib/harness
+
+  code-checks:
+    name: Code checks
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.inputs.sha || github.event.pull_request.head.sha || github.sha || github.head_ref || github.ref_name }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      # Llama Code's pages and stores are Llama Chat's (ui/lib/ui/src/lib/chat), which Chat's checks
+      # cover: these check Code's own files and that it builds
+      - name: Install dependencies
+        run: npm ci
+        working-directory: ui/apps/code
+
+      - name: Run type checking
+        run: npm run check
+        working-directory: ui/apps/code
+
+      - name: Run linting
+        run: npm run lint
+        working-directory: ui/apps/code
+
+      - name: Build
+        run: npm run build
+        working-directory: ui/apps/code
 
   demo-checks:
     name: Demo harness checks

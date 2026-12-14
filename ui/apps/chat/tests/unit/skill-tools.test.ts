@@ -6,19 +6,23 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#lib/services/database.service.ts', () => ({
+vi.mock('@ggml-org/llama-ui/chat/services/database.service.ts', () => ({
 	DatabaseService: {}
 }));
 
-import { ToolPermissionDecision } from '#lib/enums/index.ts';
-import { BuiltInTool } from '#lib/enums/index.ts';
-import type { SkillEntry, SkillPermission, SkillSource } from '#lib/extensions/index.ts';
-import { SkillToolsService } from '#lib/services/skill-tools.service.ts';
-import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
-import { AgenticGates } from '#lib/stores/agentic/gates.svelte.ts';
-import { permissionsStore } from '#lib/stores/permissions.svelte.ts';
-import { skillsStore } from '#lib/stores/skills.svelte.ts';
-import { toolsStore } from '#lib/stores/tools.svelte.ts';
+import { ToolPermissionDecision } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { BuiltInTool } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type {
+	SkillEntry,
+	SkillPermission,
+	SkillSource
+} from '@ggml-org/llama-ui/chat/extensions/index.ts';
+import { SkillToolsService } from '@ggml-org/llama-ui/chat/services/skill-tools.service.ts';
+import { agentMode } from '@ggml-org/llama-ui/chat/stores/agent-mode.svelte.ts';
+import { AgenticGates } from '@ggml-org/llama-ui/chat/stores/agentic/gates.svelte.ts';
+import { permissionsStore } from '@ggml-org/llama-ui/chat/stores/permissions.svelte.ts';
+import { skillsStore } from '@ggml-org/llama-ui/chat/stores/skills.svelte.ts';
+import { toolsStore } from '@ggml-org/llama-ui/chat/stores/tools.svelte.ts';
 
 function entry(name: string, origin: string, extra: Partial<SkillEntry> = {}): SkillEntry {
 	return { description: `What ${name}\n  is for`, id: `${origin}/${name}`, name, origin, ...extra };

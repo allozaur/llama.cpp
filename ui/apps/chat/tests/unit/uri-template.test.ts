@@ -1,10 +1,10 @@
-import { URI_TEMPLATE_SYMBOLS } from '../../src/lib/constants/uri-template.constants';
+import { URI_TEMPLATE_SYMBOLS } from '@ggml-org/llama-ui/chat/constants/uri-template.constants';
 import {
 	expandTemplate,
 	extractTemplateVariables,
 	isTemplateComplete,
 	normalizeResourceUri
-} from '../../src/lib/utils/uri-template';
+} from '@ggml-org/llama-ui/chat/utils/uri-template';
 import { describe, expect, it } from 'vitest';
 
 describe('extractTemplateVariables', () => {

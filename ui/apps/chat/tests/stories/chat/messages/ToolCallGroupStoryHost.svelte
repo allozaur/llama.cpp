@@ -1,9 +1,9 @@
 <script lang="ts">
 	// Story-only host: keeps the open state of a tool-call group and of each
 	// call in it, as ChatMessageAgentTrace does.
-	import ChatMessageToolCallBlock from '#lib/components/app/chat/ChatMessages/ChatMessage/ChatMessageToolCall/ChatMessageToolCallBlock.svelte';
-	import ChatMessageToolCallGroup from '#lib/components/app/chat/ChatMessages/ChatMessage/ChatMessageToolCall/ChatMessageToolCallGroup.svelte';
-	import type { AgenticSection } from '#lib/types/index.ts';
+	import ChatMessageToolCallBlock from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessage/ChatMessageToolCall/ChatMessageToolCallBlock.svelte';
+	import ChatMessageToolCallGroup from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessage/ChatMessageToolCall/ChatMessageToolCallGroup.svelte';
+	import type { AgenticSection } from '@ggml-org/llama-ui/chat/types/index.ts';
 
 	interface Props {
 		sections: AgenticSection[];

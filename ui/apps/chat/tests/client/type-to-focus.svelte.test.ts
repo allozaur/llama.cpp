@@ -1,4 +1,4 @@
-import { shouldTypeToFocus } from '#lib/utils/type-to-focus.ts';
+import { shouldTypeToFocus } from '@ggml-org/llama-ui/chat/utils/type-to-focus.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 
 function key(key: string, init: KeyboardEventInit = {}) {

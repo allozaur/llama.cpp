@@ -3,11 +3,11 @@
 // called tools is an Agent Trace (ChatMessageAgentTrace), with its calls
 // grouped. hasAgenticContent is what tells them apart.
 
-import ChatMessageAssistantResponse from '#lib/components/app/chat/ChatMessages/ChatMessage/ChatMessageAssistant/ChatMessageAssistantResponse.svelte';
-import ChatMessageAgentTrace from '#lib/components/app/chat/ChatMessages/ChatMessageAgentTrace.svelte';
-import { MessageRole, MessageType } from '#lib/enums/index.ts';
-import type { DatabaseMessage } from '#lib/types/index.ts';
-import { hasAgenticContent } from '#lib/utils/index.ts';
+import ChatMessageAssistantResponse from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessage/ChatMessageAssistant/ChatMessageAssistantResponse.svelte';
+import ChatMessageAgentTrace from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessageAgentTrace.svelte';
+import { MessageRole, MessageType } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type { DatabaseMessage } from '@ggml-org/llama-ui/chat/types/index.ts';
+import { hasAgenticContent } from '@ggml-org/llama-ui/chat/utils/index.ts';
 import { tick } from 'svelte';
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';

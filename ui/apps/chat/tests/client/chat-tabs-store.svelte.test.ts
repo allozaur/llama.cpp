@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#lib/utils/navigation.ts', () => ({ goto: vi.fn() }));
+vi.mock('@ggml-org/llama-ui/chat/utils/navigation.ts', () => ({ goto: vi.fn() }));
 
-import { NEW_CHAT_TAB_ID, SESSION_TABS_LOCALSTORAGE_KEY } from '#lib/constants/index.ts';
-import { TabsStore } from '#lib/stores/tabs.svelte.ts';
-import { goto } from '#lib/utils/navigation.ts';
+import {
+	NEW_CHAT_TAB_ID,
+	SESSION_TABS_LOCALSTORAGE_KEY
+} from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { TabsStore } from '@ggml-org/llama-ui/chat/stores/tabs.svelte.ts';
+import { goto } from '@ggml-org/llama-ui/chat/utils/navigation.ts';
 
 const gotoMock = vi.mocked(goto);
 

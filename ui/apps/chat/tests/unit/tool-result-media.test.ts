@@ -1,10 +1,15 @@
 // Guards the media of a stored tool result: later requests send it as the run that
 // called the tool did, so the model keeps seeing it and the server keeps its cache.
 
-import { AttachmentType, ContentPartType, MessageRole, MessageType } from '#lib/enums/index.ts';
-import { ChatService } from '#lib/services/chat.service.ts';
-import type { DatabaseMessage, DatabaseMessageExtra } from '#lib/types/index.ts';
-import { withoutRepeatedAttachments } from '#lib/utils/media-content-parts.ts';
+import {
+	AttachmentType,
+	ContentPartType,
+	MessageRole,
+	MessageType
+} from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { ChatService } from '@ggml-org/llama-ui/chat/services/chat.service.ts';
+import type { DatabaseMessage, DatabaseMessageExtra } from '@ggml-org/llama-ui/chat/types/index.ts';
+import { withoutRepeatedAttachments } from '@ggml-org/llama-ui/chat/utils/media-content-parts.ts';
 import { describe, expect, it } from 'vitest';
 
 const IMAGE_URL = 'data:image/png;base64,AAAA';

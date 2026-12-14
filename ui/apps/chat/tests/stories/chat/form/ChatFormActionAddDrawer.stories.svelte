@@ -1,8 +1,8 @@
 <script lang="ts" module>
 	import ChatFormAddSheetStoryHost from './ChatFormAddSheetStoryHost.svelte';
 	import { resetPointerEvents } from './fixtures';
+	import { ATTACHMENT_MENU_TEXT } from '@ggml-org/llama-ui/chat/constants/index.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import { ATTACHMENT_MENU_TEXT } from '#lib/constants/index.ts';
 	import { screen } from 'storybook/test';
 
 	// a phone's + menu: a short sheet of grouped rows. Files and the camera open the phone's own

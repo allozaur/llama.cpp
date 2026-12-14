@@ -2,8 +2,8 @@ import photoUrl from '../../fixtures/assets/1.jpg';
 import clipVideoUrl from '../../fixtures/assets/clip.webm';
 import hfLogoUrl from '../../fixtures/assets/hf-logo.svg';
 import toneAudioUrl from '../../fixtures/assets/tone.wav';
-import { AttachmentType, SpecialFileType } from '#lib/enums/index.ts';
-import type { MCPResourceAttachment } from '#lib/extensions/mcp/types.ts';
+import { AttachmentType, SpecialFileType } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type { MCPResourceAttachment } from '@ggml-org/llama-ui/chat/extensions/mcp/types.ts';
 import type {
 	DatabaseMessageExtraAudioFile,
 	DatabaseMessageExtraImageFile,
@@ -13,7 +13,7 @@ import type {
 	DatabaseMessageExtraPdfFile,
 	DatabaseMessageExtraTextFile,
 	DatabaseMessageExtraVideoFile
-} from '#lib/types/index.ts';
+} from '@ggml-org/llama-ui/chat/types/index.ts';
 
 export { clipVideoUrl, hfLogoUrl, photoUrl, toneAudioUrl };
 
@@ -21,7 +21,7 @@ export const gradientImageUrl = `data:image/svg+xml;utf8,${encodeURIComponent(
 	'<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f97316"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs><rect width="320" height="200" fill="url(#g)"/></svg>'
 )}`;
 
-export const sampleCode = `import { serverStore } from '#lib/stores/index.ts';
+export const sampleCode = `import { serverStore } from '@ggml-org/llama-ui/chat/stores/index.ts';
 
 export async function loadProps(): Promise<void> {
 	await serverStore.fetch();

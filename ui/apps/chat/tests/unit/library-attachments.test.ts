@@ -1,15 +1,18 @@
 // The Library lists the files of conversations: which extras count as files, how a
 // message's files are listed and searched, and what a file gives to draw, copy and save.
 
-import { AttachmentType, MessageRole, MessageType } from '#lib/enums/index.ts';
-import type { DatabaseMessage, DatabaseMessageExtra } from '#lib/types/database.js';
+import { AttachmentType, MessageRole, MessageType } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type {
+	DatabaseMessage,
+	DatabaseMessageExtra
+} from '@ggml-org/llama-ui/chat/types/database.js';
 import {
 	attachmentBlob,
 	attachmentImage,
 	attachmentText,
 	isFileAttachment,
 	libraryAttachmentsOf
-} from '#lib/utils/library-attachments.ts';
+} from '@ggml-org/llama-ui/chat/utils/library-attachments.ts';
 import { describe, expect, it } from 'vitest';
 
 // "hello" in base64

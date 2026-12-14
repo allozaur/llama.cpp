@@ -4,9 +4,13 @@ import {
 	BuiltInTool,
 	MessageRole,
 	MessageType
-} from '#lib/enums/index.ts';
-import { chatActivityStore } from '#lib/stores/chat/activity.svelte.ts';
-import { chatStore, conversationsStore, settingsStore } from '#lib/stores/index.ts';
+} from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { chatActivityStore } from '@ggml-org/llama-ui/chat/stores/chat/activity.svelte.ts';
+import {
+	chatStore,
+	conversationsStore,
+	settingsStore
+} from '@ggml-org/llama-ui/chat/stores/index.ts';
 import type {
 	AgenticSection,
 	ApiChatCompletionToolCall,
@@ -18,7 +22,7 @@ import type {
 	DatabaseMessage,
 	DatabaseMessageExtra,
 	SettingsConfigValue
-} from '#lib/types/index.ts';
+} from '@ggml-org/llama-ui/chat/types/index.ts';
 
 export const CONV_ID = 'conv-1';
 export const MODEL_NAME = 'ggml-org/gpt-oss-20b-GGUF';

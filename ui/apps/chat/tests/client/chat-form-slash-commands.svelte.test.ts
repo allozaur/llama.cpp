@@ -5,7 +5,7 @@
 // selection consumes the token.
 
 import ChatFormPickersHarness from './components/ChatFormPickersHarness.svelte';
-import { PROMPTS_PICKER_ID } from '#lib/constants/index.ts';
+import { PROMPTS_PICKER_ID } from '@ggml-org/llama-ui/chat/constants/index.ts';
 import { tick } from 'svelte';
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';

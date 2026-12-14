@@ -1,6 +1,6 @@
 <script lang="ts" module>
+	import ServerErrorSplash from '@ggml-org/llama-ui/chat/components/app/servers/ServerErrorSplash.svelte';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ServerErrorSplash from '#lib/components/app/servers/ServerErrorSplash.svelte';
 
 	// the screen shown when the app can't reach its server
 	const { Story } = defineMeta({

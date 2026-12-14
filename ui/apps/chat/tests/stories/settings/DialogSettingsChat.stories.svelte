@@ -1,6 +1,6 @@
 <script lang="ts" module>
+	import DialogSettingsChat from '@ggml-org/llama-ui/chat/components/app/dialogs/DialogSettingsChat.svelte';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import DialogSettingsChat from '#lib/components/app/dialogs/DialogSettingsChat.svelte';
 
 	// the whole settings dialog; each section has its own story under Settings/Sections
 	const { Story } = defineMeta({

@@ -1,7 +1,7 @@
 <script lang="ts" module>
+	import { KeyValuePairs } from '@ggml-org/llama-ui/chat/components/app/index.ts';
+	import type { KeyValuePair } from '@ggml-org/llama-ui/chat/types/index.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import { KeyValuePairs } from '#lib/components/app/index.ts';
-	import type { KeyValuePair } from '#lib/types/index.ts';
 	import StateGallery from '$llama-ui-stories/helpers/StateGallery.svelte';
 	import StateGalleryItem from '$llama-ui-stories/helpers/StateGalleryItem.svelte';
 

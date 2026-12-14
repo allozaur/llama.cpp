@@ -3,7 +3,7 @@ import {
 	loadHighlightLanguages,
 	splitGluedClosingCodeFences,
 	trimCodePadding
-} from '#lib/utils/code.ts';
+} from '@ggml-org/llama-ui/chat/utils/code.ts';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 beforeAll(() => loadHighlightLanguages());

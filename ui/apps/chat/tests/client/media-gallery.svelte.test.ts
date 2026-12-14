@@ -2,9 +2,9 @@
 // and video in the open thread, in thread order, at the item that was clicked,
 // whether it came from a user attachment or a tool result.
 
-import { AttachmentType, MessageRole, MessageType } from '#lib/enums/index.ts';
-import { conversationsStore, mediaGalleryStore } from '#lib/stores/index.ts';
-import type { DatabaseMessage, DatabaseMessageExtra } from '#lib/types/index.ts';
+import { AttachmentType, MessageRole, MessageType } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { conversationsStore, mediaGalleryStore } from '@ggml-org/llama-ui/chat/stores/index.ts';
+import type { DatabaseMessage, DatabaseMessageExtra } from '@ggml-org/llama-ui/chat/types/index.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 
 function image(name: string): DatabaseMessageExtra {

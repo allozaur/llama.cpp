@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#lib/services/tools.service.ts', () => ({
+vi.mock('@ggml-org/llama-ui/chat/services/tools.service.ts', () => ({
 	ToolsService: { executeToolRaw: vi.fn() }
 }));
 
-import { SEARCH } from '#lib/constants/index.ts';
-import { ToolsService } from '#lib/services/tools.service.ts';
-import { runFolderSearch } from '#lib/utils/index.ts';
+import { SEARCH } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { ToolsService } from '@ggml-org/llama-ui/chat/services/tools.service.ts';
+import { runFolderSearch } from '@ggml-org/llama-ui/chat/utils/index.ts';
 
 const mockExecute = vi.mocked(ToolsService.executeToolRaw);
 

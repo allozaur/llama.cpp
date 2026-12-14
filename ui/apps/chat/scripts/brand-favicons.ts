@@ -1,4 +1,4 @@
-import { FAVICON_PATHS } from '../src/lib/constants/pwa.constants';
+import { FAVICON_PATHS } from '../../../lib/ui/src/lib/chat/constants/pwa.constants';
 import { chmodSync, copyFileSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';

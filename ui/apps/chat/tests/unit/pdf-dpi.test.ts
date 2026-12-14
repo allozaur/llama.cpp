@@ -1,5 +1,9 @@
-import { PDF_RENDERING, SETTING_CONFIG_DEFAULT, SETTINGS_KEYS } from '#lib/constants/index.ts';
-import { clampPdfDpi, pdfDpiToScale } from '#lib/utils/pdf-dpi.ts';
+import {
+	PDF_RENDERING,
+	SETTING_CONFIG_DEFAULT,
+	SETTINGS_KEYS
+} from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { clampPdfDpi, pdfDpiToScale } from '@ggml-org/llama-ui/chat/utils/pdf-dpi.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('pdf-dpi', () => {

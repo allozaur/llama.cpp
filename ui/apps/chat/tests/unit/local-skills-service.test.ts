@@ -3,14 +3,17 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#lib/services/tools.service.ts', () => ({
+vi.mock('@ggml-org/llama-ui/chat/services/tools.service.ts', () => ({
 	ToolsService: { executeToolRaw: vi.fn() }
 }));
 
-import { LOCAL_SKILL_FRONTMATTER_LINES, LOCAL_SKILLS_GLOB } from '#lib/constants/index.ts';
-import { BuiltInTool, GlobSearchType } from '#lib/enums/index.ts';
-import { LocalSkillsService } from '#lib/services/local-skills.service.ts';
-import { ToolsService } from '#lib/services/tools.service.ts';
+import {
+	LOCAL_SKILL_FRONTMATTER_LINES,
+	LOCAL_SKILLS_GLOB
+} from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { BuiltInTool, GlobSearchType } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { LocalSkillsService } from '@ggml-org/llama-ui/chat/services/local-skills.service.ts';
+import { ToolsService } from '@ggml-org/llama-ui/chat/services/tools.service.ts';
 
 const executeToolRaw = vi.mocked(ToolsService.executeToolRaw);
 const FOLDER = '~/.agents/skills';

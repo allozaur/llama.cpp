@@ -1,4 +1,4 @@
-import { withBase } from '#lib/utils/base-path.ts';
+import { withBase } from '@ggml-org/llama-ui/chat/utils/base-path.ts';
 import { version } from '$app/env';
 import { assets, immutable } from '$app/manifest';
 import { self } from '$app/service-worker';

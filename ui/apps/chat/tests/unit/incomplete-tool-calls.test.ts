@@ -1,6 +1,9 @@
-import { MessageRole } from '#lib/enums/index.ts';
-import type { ApiChatCompletionToolCall, ApiChatMessageData } from '#lib/types/api.d.ts';
-import { dropIncompleteToolCalls } from '#lib/utils/incomplete-tool-calls.ts';
+import { MessageRole } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type {
+	ApiChatCompletionToolCall,
+	ApiChatMessageData
+} from '@ggml-org/llama-ui/chat/types/api.d.ts';
+import { dropIncompleteToolCalls } from '@ggml-org/llama-ui/chat/utils/incomplete-tool-calls.ts';
 import { describe, expect, it } from 'vitest';
 
 function call(id: string, args: string, name = 'exec_shell_command'): ApiChatCompletionToolCall {

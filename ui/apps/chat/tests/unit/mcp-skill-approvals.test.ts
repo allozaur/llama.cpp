@@ -1,13 +1,13 @@
 // An approval of a skill is bound to the files the skill had when the user gave
 // it: the app's id of the server, the skill's URI, and every file's digest.
 
-import type { Skill } from '@modelcontextprotocol/client/ext/skills';
 import {
 	type SkillApprovalRecords,
 	SkillApprovals,
 	type SkillApprovalStorage,
 	skillDigestSet
-} from '#lib/extensions/mcp/skills/approvals.ts';
+} from '@ggml-org/llama-ui/chat/extensions/mcp/skills/approvals.ts';
+import type { Skill } from '@modelcontextprotocol/client/ext/skills';
 import { describe, expect, it } from 'vitest';
 
 const DIGEST_A = `sha256:${'a'.repeat(64)}`;

@@ -6,9 +6,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
-import { REPLACE_HISTORY_LINK_ATTRIBUTE } from '#lib/constants/index.ts';
-import { deviceStore } from '#lib/stores/device.svelte.ts';
-import { goto, syncLinkHistoryMode } from '#lib/utils/navigation.ts';
+import { REPLACE_HISTORY_LINK_ATTRIBUTE } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { deviceStore } from '@ggml-org/llama-ui/chat/stores/device.svelte.ts';
+import { goto, syncLinkHistoryMode } from '@ggml-org/llama-ui/chat/utils/navigation.ts';
 import { goto as kitGoto } from '$app/navigation';
 
 const kitGotoMock = vi.mocked(kitGoto);

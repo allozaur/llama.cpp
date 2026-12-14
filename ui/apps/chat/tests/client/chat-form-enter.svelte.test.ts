@@ -4,9 +4,9 @@
 
 import ChatFormTestWrapper from './components/ChatFormTestWrapper.svelte';
 import { EditorView } from '@codemirror/view';
-import { SETTINGS_KEYS } from '#lib/constants/index.ts';
-import { deviceStore } from '#lib/stores/index.ts';
-import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
+import { SETTINGS_KEYS } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { deviceStore } from '@ggml-org/llama-ui/chat/stores/index.ts';
+import { settingsStore } from '@ggml-org/llama-ui/chat/stores/settings/index.svelte.ts';
 import { tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';

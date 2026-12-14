@@ -3,16 +3,19 @@
 // still renders, just without them.
 
 import type { MCPConnection } from '@ggml-org/llama-mcp';
-import SettingsChatToolsTab from '#lib/components/app/settings/SettingsChat/SettingsChatToolsTab.svelte';
-import { DISABLED_TOOL_CATEGORIES_LOCALSTORAGE_KEY } from '#lib/constants/index.ts';
-import { ToolSource } from '#lib/enums/index.ts';
-import { BUILT_IN_EXTENSIONS } from '#lib/extensions/builtin.ts';
-import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
-import { extensions } from '#lib/extensions/registry.svelte.ts';
-import { useToolsPanel, type UseToolsPanelReturn } from '#lib/hooks/use-tools-panel.svelte.ts';
-import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
-import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
-import { toolsStore } from '#lib/stores/tools.svelte.ts';
+import SettingsChatToolsTab from '@ggml-org/llama-ui/chat/components/app/settings/SettingsChat/SettingsChatToolsTab.svelte';
+import { DISABLED_TOOL_CATEGORIES_LOCALSTORAGE_KEY } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { ToolSource } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { BUILT_IN_EXTENSIONS } from '@ggml-org/llama-ui/chat/extensions/builtin.ts';
+import { mcpStore } from '@ggml-org/llama-ui/chat/extensions/mcp/stores/index.svelte.ts';
+import { extensions } from '@ggml-org/llama-ui/chat/extensions/registry.svelte.ts';
+import {
+	useToolsPanel,
+	type UseToolsPanelReturn
+} from '@ggml-org/llama-ui/chat/hooks/use-tools-panel.svelte.ts';
+import { conversationsStore } from '@ggml-org/llama-ui/chat/stores/conversations/index.svelte.ts';
+import { settingsStore } from '@ggml-org/llama-ui/chat/stores/settings/index.svelte.ts';
+import { toolsStore } from '@ggml-org/llama-ui/chat/stores/tools.svelte.ts';
 import { flushSync, tick } from 'svelte';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';

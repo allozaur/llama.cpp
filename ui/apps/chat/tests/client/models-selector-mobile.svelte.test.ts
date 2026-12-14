@@ -1,14 +1,14 @@
 // Guards the phone model picker: the selector serves a phone a bottom sheet with the
 // desktop menu's search and sections, opening on the models in reach when there are any.
 
-import ModelsSelector from '#lib/components/app/models/ModelsSelector/ModelsSelector.svelte';
-import { SETTING_CONFIG_DEFAULT, SETTINGS_KEYS } from '#lib/constants/index.ts';
-import { ServerRole } from '#lib/enums/index.ts';
-import { ModelsService } from '#lib/services/models.service.ts';
-import { serverStore } from '#lib/stores/llama-server.svelte.ts';
-import { modelsStore } from '#lib/stores/models/index.svelte.ts';
-import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
-import type { ModelOption } from '#lib/types/models.js';
+import ModelsSelector from '@ggml-org/llama-ui/chat/components/app/models/ModelsSelector/ModelsSelector.svelte';
+import { SETTING_CONFIG_DEFAULT, SETTINGS_KEYS } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { ServerRole } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { ModelsService } from '@ggml-org/llama-ui/chat/services/models.service.ts';
+import { serverStore } from '@ggml-org/llama-ui/chat/stores/llama-server.svelte.ts';
+import { modelsStore } from '@ggml-org/llama-ui/chat/stores/models/index.svelte.ts';
+import { settingsStore } from '@ggml-org/llama-ui/chat/stores/settings/index.svelte.ts';
+import type { ModelOption } from '@ggml-org/llama-ui/chat/types/models.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';

@@ -1,7 +1,7 @@
 // Guards which model decides the chat form's submit state: the form's own selection
 // always wins over the model of the conversation's last assistant message.
 
-import { getChatFormModelState } from '#lib/utils/model-selection.ts';
+import { getChatFormModelState } from '@ggml-org/llama-ui/chat/utils/model-selection.ts';
 import { describe, expect, it } from 'vitest';
 
 const AVAILABLE = { id: 'org/available:Q4_K_M', model: 'org/available:Q4_K_M' };

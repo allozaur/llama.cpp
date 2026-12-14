@@ -2,7 +2,7 @@ import {
 	buildMcpPromptId,
 	isMcpPromptId,
 	parseMcpPromptId
-} from '#lib/extensions/mcp/prompt-ids.ts';
+} from '@ggml-org/llama-ui/chat/extensions/mcp/prompt-ids.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('MCP prompt ids', () => {

@@ -1,7 +1,7 @@
 import { MODEL_NAME, modelServerProps, seedStores } from '../form/fixtures';
-import { MessageRole, MessageType, ServerRole } from '#lib/enums/index.ts';
-import { DatabaseService } from '#lib/services/database.service.ts';
-import { chatStore, conversationsStore } from '#lib/stores/index.ts';
+import { MessageRole, MessageType, ServerRole } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { DatabaseService } from '@ggml-org/llama-ui/chat/services/database.service.ts';
+import { chatStore, conversationsStore } from '@ggml-org/llama-ui/chat/stores/index.ts';
 
 export const SCREEN_CONVERSATION_ID = 'story-chat-screen';
 

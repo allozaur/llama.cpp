@@ -1,8 +1,11 @@
-import { CONFIG_LOCALSTORAGE_KEY, SETTING_CONFIG_DEFAULT } from '#lib/constants/index.ts';
-import { ParameterSyncService } from '#lib/services/parameter-sync.service.ts';
-import { serverStore } from '#lib/stores/llama-server.svelte.ts';
-import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
-import type { SettingsConfigType } from '#lib/types/index.ts';
+import {
+	CONFIG_LOCALSTORAGE_KEY,
+	SETTING_CONFIG_DEFAULT
+} from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { ParameterSyncService } from '@ggml-org/llama-ui/chat/services/parameter-sync.service.ts';
+import { serverStore } from '@ggml-org/llama-ui/chat/stores/llama-server.svelte.ts';
+import { settingsStore } from '@ggml-org/llama-ui/chat/stores/settings/index.svelte.ts';
+import type { SettingsConfigType } from '@ggml-org/llama-ui/chat/types/index.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 type Primitive = string | number | boolean;

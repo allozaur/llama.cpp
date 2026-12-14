@@ -8,9 +8,9 @@
 // before any output is read, so the section type alone cannot tell a live call
 // from a finished one.
 
-import { AgenticSectionType } from '#lib/enums/index.ts';
-import type { AgenticSection } from '#lib/types/index.ts';
-import { isSectionExpandedByDefault } from '#lib/utils/index.ts';
+import { AgenticSectionType } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type { AgenticSection } from '@ggml-org/llama-ui/chat/types/index.ts';
+import { isSectionExpandedByDefault } from '@ggml-org/llama-ui/chat/utils/index.ts';
 import { describe, expect, it } from 'vitest';
 
 const CALL_ID = 'call-1';

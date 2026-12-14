@@ -1,14 +1,14 @@
 // The registry is the only door between the core and an extension: what an
 // extension contributes is there once it is active, all of it or none.
 
-import { ToolSource } from '#lib/enums/index.ts';
+import { ToolSource } from '@ggml-org/llama-ui/chat/enums/index.ts';
 import type {
 	Extension,
 	ExtensionManifest,
 	FlowHook,
 	ToolProvider
-} from '#lib/extensions/index.ts';
-import { ExtensionRegistry } from '#lib/extensions/index.ts';
+} from '@ggml-org/llama-ui/chat/extensions/index.ts';
+import { ExtensionRegistry } from '@ggml-org/llama-ui/chat/extensions/index.ts';
 import { describe, expect, it, vi } from 'vitest';
 
 function makeProvider(): ToolProvider {

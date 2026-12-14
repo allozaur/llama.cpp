@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { ChatFormPickerList, ChatFormPickerListItem } from '#lib/components/app/chat/index.ts';
+	import {
+		ChatFormPickerList,
+		ChatFormPickerListItem
+	} from '@ggml-org/llama-ui/chat/components/app/chat/index.ts';
 
 	interface Item {
 		id: string;

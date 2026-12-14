@@ -6,7 +6,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#lib/services/database.service.ts', () => ({
+vi.mock('@ggml-org/llama-ui/chat/services/database.service.ts', () => ({
 	DatabaseService: {
 		bulkSetConversationsArchived: vi.fn(),
 		bulkToggleSessionPins: vi.fn(),
@@ -15,9 +15,9 @@ vi.mock('#lib/services/database.service.ts', () => ({
 	}
 }));
 
-import { DatabaseService } from '#lib/services/database.service.ts';
-import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
-import type { DatabaseSession } from '#lib/types/database.js';
+import { DatabaseService } from '@ggml-org/llama-ui/chat/services/database.service.ts';
+import { conversationsStore } from '@ggml-org/llama-ui/chat/stores/conversations/index.svelte.ts';
+import type { DatabaseSession } from '@ggml-org/llama-ui/chat/types/database.js';
 
 const bulkSetConversationsArchivedMock = vi.mocked(DatabaseService.bulkSetConversationsArchived);
 const bulkToggleSessionPinsMock = vi.mocked(DatabaseService.bulkToggleSessionPins);

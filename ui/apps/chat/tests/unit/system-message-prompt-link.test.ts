@@ -1,6 +1,6 @@
-import { AttachmentType, MessageRole } from '#lib/enums/index.ts';
-import { ChatService } from '#lib/services/chat.service.ts';
-import type { DatabaseMessage } from '#lib/types/index.ts';
+import { AttachmentType, MessageRole } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { ChatService } from '@ggml-org/llama-ui/chat/services/chat.service.ts';
+import type { DatabaseMessage } from '@ggml-org/llama-ui/chat/types/index.ts';
 import { describe, expect, it } from 'vitest';
 
 function systemMessage(overrides: Partial<DatabaseMessage> = {}): DatabaseMessage {

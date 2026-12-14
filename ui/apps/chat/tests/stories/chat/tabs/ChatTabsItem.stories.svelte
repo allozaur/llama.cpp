@@ -1,9 +1,13 @@
 <script lang="ts" module>
+	import ChatTabsItem from '@ggml-org/llama-ui/chat/components/app/chat/ChatTabs/ChatTabsItem.svelte';
+	import {
+		NEW_CHAT_LABEL,
+		NEW_CHAT_TAB_ID,
+		ROUTES
+	} from '@ggml-org/llama-ui/chat/constants/index.ts';
+	import { RouterService } from '@ggml-org/llama-ui/chat/services/router.service.ts';
 	import { SquarePen } from '@lucide/svelte';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ChatTabsItem from '#lib/components/app/chat/ChatTabs/ChatTabsItem.svelte';
-	import { NEW_CHAT_LABEL, NEW_CHAT_TAB_ID, ROUTES } from '#lib/constants/index.ts';
-	import { RouterService } from '#lib/services/router.service.ts';
 	import { resolve } from '$app/paths';
 	import StateGallery from '$llama-ui-stories/helpers/StateGallery.svelte';
 	import StateGalleryItem from '$llama-ui-stories/helpers/StateGalleryItem.svelte';

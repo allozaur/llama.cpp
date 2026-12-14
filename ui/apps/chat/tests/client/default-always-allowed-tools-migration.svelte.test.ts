@@ -3,9 +3,9 @@
 import {
 	ALWAYS_ALLOWED_TOOLS_LOCALSTORAGE_KEY,
 	DEFAULT_ALWAYS_ALLOWED_TOOL_KEYS
-} from '#lib/constants/index.ts';
-import { BuiltInTool, ToolSource } from '#lib/enums/index.ts';
-import { MigrationService } from '#lib/services/migration.service.ts';
+} from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { BuiltInTool, ToolSource } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { MigrationService } from '@ggml-org/llama-ui/chat/services/migration.service.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const MIGRATION_ID = 'default-always-allowed-tools-v1';

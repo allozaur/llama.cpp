@@ -1,30 +1,30 @@
 import {
 	extractToolArgPath,
 	parseToolArgs
-} from '#lib/components/app/chat/ChatMessages/ChatMessage/ChatMessageToolCall/parsers/_shared.ts';
+} from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessage/ChatMessageToolCall/parsers/_shared.ts';
 import {
 	parseEditFileMeta,
 	parseEditFileTitleMeta
-} from '#lib/components/app/chat/ChatMessages/ChatMessage/ChatMessageToolCall/parsers/edit-file.ts';
-import { parseExecShellCommandMeta } from '#lib/components/app/chat/ChatMessages/ChatMessage/ChatMessageToolCall/parsers/exec-shell-command.ts';
-import { parseFileGlobSearchMeta } from '#lib/components/app/chat/ChatMessages/ChatMessage/ChatMessageToolCall/parsers/file-glob-search.ts';
-import { parseGrepSearchMeta } from '#lib/components/app/chat/ChatMessages/ChatMessage/ChatMessageToolCall/parsers/grep-search.ts';
-import { parseReadFileMeta } from '#lib/components/app/chat/ChatMessages/ChatMessage/ChatMessageToolCall/parsers/read-file.ts';
-import { parseRunJavascriptMeta } from '#lib/components/app/chat/ChatMessages/ChatMessage/ChatMessageToolCall/parsers/run-javascript.ts';
+} from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessage/ChatMessageToolCall/parsers/edit-file.ts';
+import { parseExecShellCommandMeta } from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessage/ChatMessageToolCall/parsers/exec-shell-command.ts';
+import { parseFileGlobSearchMeta } from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessage/ChatMessageToolCall/parsers/file-glob-search.ts';
+import { parseGrepSearchMeta } from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessage/ChatMessageToolCall/parsers/grep-search.ts';
+import { parseReadFileMeta } from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessage/ChatMessageToolCall/parsers/read-file.ts';
+import { parseRunJavascriptMeta } from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessage/ChatMessageToolCall/parsers/run-javascript.ts';
 import {
 	parseWriteFileMeta,
 	parseWriteFileTitleMeta
-} from '#lib/components/app/chat/ChatMessages/ChatMessage/ChatMessageToolCall/parsers/write-file.ts';
-import { CODE_BLOCK } from '#lib/constants/index.ts';
-import { AgenticSectionType, BuiltInTool } from '#lib/enums/index.ts';
-import type { AgenticSection, WriteFileMeta } from '#lib/types/index.ts';
+} from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessage/ChatMessageToolCall/parsers/write-file.ts';
+import { CODE_BLOCK } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { AgenticSectionType, BuiltInTool } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type { AgenticSection, WriteFileMeta } from '@ggml-org/llama-ui/chat/types/index.ts';
 import {
 	abbreviateHome,
 	abbreviateWorkingDir,
 	formatCwdMessage,
 	lastPathSegment,
 	parseCwdMessage
-} from '#lib/utils/index.ts';
+} from '@ggml-org/llama-ui/chat/utils/index.ts';
 import { describe, expect, it } from 'vitest';
 
 function makeSection(

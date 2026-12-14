@@ -9,8 +9,13 @@ import {
 	SETTINGS_SECTION_SLUGS,
 	VOICE_MODE_MESSAGE,
 	VOICE_TRANSCRIPTION_MODEL_AUTO
-} from '#lib/constants/index.ts';
-import { SettingsFieldType, VoiceInputMode, VoiceMode, VoiceModelRole } from '#lib/enums/index.ts';
+} from '@ggml-org/llama-ui/chat/constants/index.ts';
+import {
+	SettingsFieldType,
+	VoiceInputMode,
+	VoiceMode,
+	VoiceModelRole
+} from '@ggml-org/llama-ui/chat/enums/index.ts';
 import {
 	dictationModelFor,
 	isTranscriptionOnlyModel,
@@ -18,7 +23,7 @@ import {
 	type VoiceModeInput,
 	voiceModeLabel,
 	voiceModelRole
-} from '#lib/utils/voice-mode.ts';
+} from '@ggml-org/llama-ui/chat/utils/voice-mode.ts';
 import { describe, expect, it } from 'vitest';
 
 const base: VoiceModeInput = {

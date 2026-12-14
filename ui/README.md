@@ -11,12 +11,14 @@ ui/
 │   ├── demo/         @ggml-org/llama-demo: scripted demo videos for PRs and docs
 │   └── huggingface/  @ggml-org/llama-huggingface: a Hugging Face account, and sharing to it
 └── apps/
-    └── chat/       Llama Chat, the chat app that llama-server serves
+    ├── chat/       Llama Chat, the chat app that llama-server serves
+    └── code/       Llama Code, the coding agent app, with its native macOS app
 ```
 
 - [`lib/ui`](lib/ui/README.md) draws the parts and handles interaction, with no business logic. It is built with
   `@sveltejs/package` and published to npm as `@ggml-org/llama-ui`. Apps in this repo skip the package: they compile
-  its sources as part of their own build, so they hold no copy of a component, a token or a font.
+  its sources as part of their own build, so they hold no copy of a component, a token or a font. Its `src/lib/chat`
+  is the exception: the stores, services, extensions and pages Llama Chat and Llama Code share, which is not published.
 - [`lib/voice`](lib/voice/README.md) records the microphone and turns speech into text through llama-server, with no
   UI: Llama UI draws the voice parts. It is plain TypeScript built with `tsc`, plus a Svelte entry
   (`@ggml-org/llama-voice/svelte`). Apps in this repo compile its sources too. It is not published to npm yet.
@@ -34,6 +36,9 @@ ui/
 - [`apps/chat`](apps/chat/README.md) talks to llama-server, stores conversations and runs the agentic loop through the
   harness. CMake builds it into llama-server (see `scripts/ui-assets.cmake`), and it is published to npm as
   `@ggml-org/llama-chat` (with `llama-chat` as its short name), so `npx llama-chat` runs it against any llama-server.
+- [`apps/code`](apps/code/README.md) is Llama Chat with llama-server's own tools (the working folder, the approval
+  modes, the background tasks): the same pages, built as an app of its own. A native macOS app bundles it and runs it
+  against the server of the [Llama app](https://github.com/ggml-org/Llama-macOS). It is private, not published to npm.
 
 Each folder is its own npm package with its own `package-lock.json`: run `npm ci` in the one you work on. Building,
 checking and testing `apps/chat` needs no install in `lib/ui`, `lib/voice`, `lib/harness`, `lib/mcp` or `lib/demo`.

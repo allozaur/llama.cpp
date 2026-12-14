@@ -1,7 +1,7 @@
-import { NEWLINE } from '#lib/constants/index.ts';
-import { MessageRole, MessageType } from '#lib/enums/index.ts';
-import { ConversationTransferService } from '#lib/services/conversation-transfer.service.ts';
-import type { ExportedSession } from '#lib/types/database.js';
+import { NEWLINE } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { MessageRole, MessageType } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { ConversationTransferService } from '@ggml-org/llama-ui/chat/services/conversation-transfer.service.ts';
+import type { ExportedSession } from '@ggml-org/llama-ui/chat/types/database.js';
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 

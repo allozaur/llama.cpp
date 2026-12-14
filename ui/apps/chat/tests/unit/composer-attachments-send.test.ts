@@ -4,7 +4,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#lib/services/database.service.ts', () => ({
+vi.mock('@ggml-org/llama-ui/chat/services/database.service.ts', () => ({
 	DatabaseService: {
 		getSession: vi.fn(),
 		getSessionMessages: vi.fn(),
@@ -13,13 +13,13 @@ vi.mock('#lib/services/database.service.ts', () => ({
 	}
 }));
 
-import { AttachmentType } from '#lib/enums/index.ts';
-import type { ComposerAttachments } from '#lib/extensions/index.ts';
-import { extensions } from '#lib/extensions/index.ts';
-import { DatabaseService } from '#lib/services/database.service.ts';
-import { chatStore } from '#lib/stores/chat/index.svelte.ts';
-import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
-import type { DatabaseMessageExtra } from '#lib/types/index.ts';
+import { AttachmentType } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type { ComposerAttachments } from '@ggml-org/llama-ui/chat/extensions/index.ts';
+import { extensions } from '@ggml-org/llama-ui/chat/extensions/index.ts';
+import { DatabaseService } from '@ggml-org/llama-ui/chat/services/database.service.ts';
+import { chatStore } from '@ggml-org/llama-ui/chat/stores/chat/index.svelte.ts';
+import { conversationsStore } from '@ggml-org/llama-ui/chat/stores/conversations/index.svelte.ts';
+import type { DatabaseMessageExtra } from '@ggml-org/llama-ui/chat/types/index.ts';
 import type { Component } from 'svelte';
 
 const CONV_ID = 'conv-a';

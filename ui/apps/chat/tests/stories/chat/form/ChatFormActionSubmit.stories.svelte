@@ -1,6 +1,6 @@
 <script lang="ts" module>
+	import ChatFormActionSubmit from '@ggml-org/llama-ui/chat/components/app/chat/ChatForm/ChatFormActions/ChatFormActionSubmit.svelte';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ChatFormActionSubmit from '#lib/components/app/chat/ChatForm/ChatFormActions/ChatFormActionSubmit.svelte';
 	import StateGallery from '$llama-ui-stories/helpers/StateGallery.svelte';
 	import StateGalleryItem from '$llama-ui-stories/helpers/StateGalleryItem.svelte';
 

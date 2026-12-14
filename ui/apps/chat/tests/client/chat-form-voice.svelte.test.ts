@@ -6,12 +6,16 @@ import { modelServerProps, seedStores } from '../stories/chat/form/fixtures';
 import { deferred, FakeVoiceRecorder } from '../stories/voice/fake-voice-recorder.svelte';
 import ChatFormVoiceTestWrapper from './components/ChatFormVoiceTestWrapper.svelte';
 import { EditorView } from '@codemirror/view';
+import {
+	SETTINGS_KEYS,
+	VOICE_MODE_MESSAGE,
+	VOICE_WARMUP_REST_MS
+} from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { ServerRole, VoiceInputMode } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { voiceTranscriptsStore } from '@ggml-org/llama-ui/chat/stores/index.ts';
+import { parseFilesToMessageExtras } from '@ggml-org/llama-ui/chat/utils/browser-only.ts';
 import { VoiceTranscriptStatus } from '@ggml-org/llama-ui/voice';
 import { VoiceRecorderStatus } from '@ggml-org/llama-voice';
-import { SETTINGS_KEYS, VOICE_MODE_MESSAGE, VOICE_WARMUP_REST_MS } from '#lib/constants/index.ts';
-import { ServerRole, VoiceInputMode } from '#lib/enums/index.ts';
-import { voiceTranscriptsStore } from '#lib/stores/index.ts';
-import { parseFilesToMessageExtras } from '#lib/utils/browser-only.ts';
 import { tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';

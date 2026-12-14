@@ -3,10 +3,10 @@
 // streaming text tokens trigger redundant JSON.parse calls on unchanged
 // tool call data.
 
-import { AgenticSectionType, MessageRole } from '#lib/enums/index.ts';
-import type { ApiChatCompletionToolCall } from '#lib/types/api.js';
-import type { DatabaseMessage } from '#lib/types/database.js';
-import { deriveAgenticSections } from '#lib/utils/agentic.ts';
+import { AgenticSectionType, MessageRole } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type { ApiChatCompletionToolCall } from '@ggml-org/llama-ui/chat/types/api.js';
+import type { DatabaseMessage } from '@ggml-org/llama-ui/chat/types/database.js';
+import { deriveAgenticSections } from '@ggml-org/llama-ui/chat/utils/agentic.ts';
 import { describe, expect, it, vi } from 'vitest';
 
 function makeMessage(overrides: Partial<DatabaseMessage>): DatabaseMessage {

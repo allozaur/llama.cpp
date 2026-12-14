@@ -1,5 +1,5 @@
-import { SANDBOX_TOOL_NAME } from '#lib/constants/index.ts';
-import { SandboxService } from '#lib/services/sandbox.service.ts';
+import { SANDBOX_TOOL_NAME } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { SandboxService } from '@ggml-org/llama-ui/chat/services/sandbox.service.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 const run = (code: string, timeoutMs?: number) =>
@@ -10,7 +10,8 @@ const run = (code: string, timeoutMs?: number) =>
 
 describe('sandbox service', () => {
 	beforeEach(async () => {
-		const { settingsStore } = await import('#lib/stores/settings/index.svelte.ts');
+		const { settingsStore } =
+			await import('@ggml-org/llama-ui/chat/stores/settings/index.svelte.ts');
 
 		settingsStore.config = {
 			...settingsStore.config,

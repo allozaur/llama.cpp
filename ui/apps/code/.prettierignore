@@ -1,0 +1,6 @@
+package-lock.json
+/static/
+/dist/
+/.svelte-kit/
+# the native app (Xcode's files)
+/macos/

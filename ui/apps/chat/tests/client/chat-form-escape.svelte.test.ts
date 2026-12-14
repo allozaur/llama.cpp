@@ -5,8 +5,8 @@
 
 import ChatFormTestWrapper from './components/ChatFormTestWrapper.svelte';
 import { EditorView } from '@codemirror/view';
-import { OPEN_OVERLAY_SELECTOR } from '#lib/constants/index.ts';
-import { chatStore } from '#lib/stores/index.ts';
+import { OPEN_OVERLAY_SELECTOR } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { chatStore } from '@ggml-org/llama-ui/chat/stores/index.ts';
 import { tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';

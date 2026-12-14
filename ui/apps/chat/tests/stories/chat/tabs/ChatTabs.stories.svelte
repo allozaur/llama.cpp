@@ -1,9 +1,13 @@
 <script lang="ts" module>
 	import { tabConversations } from '../screen/fixtures';
+	import ChatTabs from '@ggml-org/llama-ui/chat/components/app/chat/ChatTabs/ChatTabs.svelte';
+	import { NEW_CHAT_TAB_ID } from '@ggml-org/llama-ui/chat/constants/index.ts';
+	import {
+		chatStore,
+		conversationsStore,
+		tabsStore
+	} from '@ggml-org/llama-ui/chat/stores/index.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ChatTabs from '#lib/components/app/chat/ChatTabs/ChatTabs.svelte';
-	import { NEW_CHAT_TAB_ID } from '#lib/constants/index.ts';
-	import { chatStore, conversationsStore, tabsStore } from '#lib/stores/index.ts';
 
 	const { Story } = defineMeta({
 		component: ChatTabs,

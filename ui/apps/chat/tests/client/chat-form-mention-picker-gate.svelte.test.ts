@@ -4,12 +4,12 @@
 // that would only fail with "Search failed".
 
 import { activateBuiltInTools } from '../helpers/built-in-tools';
-import ChatFormPickerMention from '#lib/components/app/chat/ChatForm/ChatFormPickers/ChatFormPickerMention.svelte';
-import { DISABLED_TOOL_KEYS_LOCALSTORAGE_KEY } from '#lib/constants/index.ts';
-import { BuiltInTool } from '#lib/enums/index.ts';
-import { ToolsService } from '#lib/services/tools.service.ts';
-import { toolsStore } from '#lib/stores/tools.svelte.ts';
-import type { OpenAIToolDefinition } from '#lib/types/index.ts';
+import ChatFormPickerMention from '@ggml-org/llama-ui/chat/components/app/chat/ChatForm/ChatFormPickers/ChatFormPickerMention.svelte';
+import { DISABLED_TOOL_KEYS_LOCALSTORAGE_KEY } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { BuiltInTool } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { ToolsService } from '@ggml-org/llama-ui/chat/services/tools.service.ts';
+import { toolsStore } from '@ggml-org/llama-ui/chat/stores/tools.svelte.ts';
+import type { OpenAIToolDefinition } from '@ggml-org/llama-ui/chat/types/index.ts';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';

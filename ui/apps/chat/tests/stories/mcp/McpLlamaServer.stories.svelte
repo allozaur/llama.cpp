@@ -1,10 +1,10 @@
 <script lang="ts" module>
+	import { ServerToolType } from '@ggml-org/llama-ui/chat/enums/index.ts';
+	import McpLlamaServerCard from '@ggml-org/llama-ui/chat/extensions/mcp/components/McpLlamaServerCard.svelte';
+	import McpLlamaServerHowTo from '@ggml-org/llama-ui/chat/extensions/mcp/components/McpLlamaServerHowTo.svelte';
+	import type { LlamaServerMcpServer } from '@ggml-org/llama-ui/chat/extensions/mcp/llama-server.ts';
+	import type { ServerToolInfo } from '@ggml-org/llama-ui/chat/types/index.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import { ServerToolType } from '#lib/enums/index.ts';
-	import McpLlamaServerCard from '#lib/extensions/mcp/components/McpLlamaServerCard.svelte';
-	import McpLlamaServerHowTo from '#lib/extensions/mcp/components/McpLlamaServerHowTo.svelte';
-	import type { LlamaServerMcpServer } from '#lib/extensions/mcp/llama-server.ts';
-	import type { ServerToolInfo } from '#lib/types/index.ts';
 	import StateGallery from '$llama-ui-stories/helpers/StateGallery.svelte';
 	import StateGalleryItem from '$llama-ui-stories/helpers/StateGalleryItem.svelte';
 	import { expect, within } from 'storybook/test';

@@ -7,9 +7,9 @@ import {
 	CONFIG_LOCALSTORAGE_KEY,
 	SETTING_CONFIG_DEFAULT,
 	SETTINGS_KEYS
-} from '#lib/constants/index.ts';
-import { MigrationService } from '#lib/services/migration.service.ts';
-import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
+} from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { MigrationService } from '@ggml-org/llama-ui/chat/services/migration.service.ts';
+import { settingsStore } from '@ggml-org/llama-ui/chat/stores/settings/index.svelte.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 const MODEL_ORG_NAME_KEY_MIGRATION_ID = 'model-org-name-key-v1';

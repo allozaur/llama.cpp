@@ -3,10 +3,10 @@
 // caller that names one flag keeps control of what the avatar shows.
 
 import { activateMcp } from '../helpers/mcp';
-import ModelAvatar from '#lib/components/app/models/ModelAvatar.svelte';
-import { SETTINGS_KEYS } from '#lib/constants/index.ts';
-import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
-import type { ModelOption } from '#lib/types/models.js';
+import ModelAvatar from '@ggml-org/llama-ui/chat/components/app/models/ModelAvatar.svelte';
+import { SETTINGS_KEYS } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { settingsStore } from '@ggml-org/llama-ui/chat/stores/settings/index.svelte.ts';
+import type { ModelOption } from '@ggml-org/llama-ui/chat/types/models.js';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 

@@ -1,5 +1,5 @@
-import type { ModelOption } from '#lib/types/models.js';
-import { pickQuickModels } from '#lib/utils/index.ts';
+import type { ModelOption } from '@ggml-org/llama-ui/chat/types/models.js';
+import { pickQuickModels } from '@ggml-org/llama-ui/chat/utils/index.ts';
 import { describe, expect, it } from 'vitest';
 
 const option = (id: string) => ({ id, model: id, name: id }) as ModelOption;

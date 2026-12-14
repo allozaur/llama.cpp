@@ -1,9 +1,9 @@
 <script lang="ts" module>
+	import ChatFormBackgroundTaskRow from '@ggml-org/llama-ui/chat/components/app/chat/ChatForm/ChatFormBackgroundTasks/ChatFormBackgroundTaskRow.svelte';
+	import { MS_PER_SECOND } from '@ggml-org/llama-ui/chat/constants/index.ts';
+	import { BackgroundTaskStatus } from '@ggml-org/llama-ui/chat/enums/index.ts';
+	import type { BackgroundTask } from '@ggml-org/llama-ui/chat/types/index.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ChatFormBackgroundTaskRow from '#lib/components/app/chat/ChatForm/ChatFormBackgroundTasks/ChatFormBackgroundTaskRow.svelte';
-	import { MS_PER_SECOND } from '#lib/constants/index.ts';
-	import { BackgroundTaskStatus } from '#lib/enums/index.ts';
-	import type { BackgroundTask } from '#lib/types/index.ts';
 	import StateGallery from '$llama-ui-stories/helpers/StateGallery.svelte';
 	import StateGalleryItem from '$llama-ui-stories/helpers/StateGalleryItem.svelte';
 

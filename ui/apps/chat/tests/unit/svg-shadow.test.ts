@@ -1,4 +1,4 @@
-import { readSvgDimension } from '#lib/utils/svg-shadow.ts';
+import { readSvgDimension } from '@ggml-org/llama-ui/chat/utils/svg-shadow.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('svg-shadow readSvgDimension', () => {

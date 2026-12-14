@@ -1,9 +1,9 @@
 <script lang="ts" module>
 	import { libraryPrompts, mcpPrompts, mcpServers, override, seedStores } from './fixtures';
+	import { ChatFormPickerPrompts } from '@ggml-org/llama-ui/chat/components/app/index.ts';
+	import type { ComposerHandle } from '@ggml-org/llama-ui/chat/extensions/index.ts';
+	import { mcpStore } from '@ggml-org/llama-ui/chat/extensions/mcp/stores/index.svelte.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import { ChatFormPickerPrompts } from '#lib/components/app/index.ts';
-	import type { ComposerHandle } from '#lib/extensions/index.ts';
-	import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
 	import { fn } from 'storybook/test';
 	import type { ComponentProps } from 'svelte';
 

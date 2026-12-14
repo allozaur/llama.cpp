@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#lib/services/database.service.ts', () => ({
+vi.mock('@ggml-org/llama-ui/chat/services/database.service.ts', () => ({
 	DatabaseService: { getAllGroups: vi.fn(async () => []), getSessionsWithMessages: vi.fn() }
 }));
 
-import { MessageRole, MessageType } from '#lib/enums/index.ts';
-import { ConversationTransferService } from '#lib/services/conversation-transfer.service.ts';
-import { DatabaseService } from '#lib/services/database.service.ts';
-import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
-import type { DatabaseMessage, DatabaseSession } from '#lib/types/database.js';
-import { filterByLeafNodeId } from '#lib/utils/branching.ts';
+import { MessageRole, MessageType } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { ConversationTransferService } from '@ggml-org/llama-ui/chat/services/conversation-transfer.service.ts';
+import { DatabaseService } from '@ggml-org/llama-ui/chat/services/database.service.ts';
+import { conversationsStore } from '@ggml-org/llama-ui/chat/stores/conversations/index.svelte.ts';
+import type { DatabaseMessage, DatabaseSession } from '@ggml-org/llama-ui/chat/types/database.js';
+import { filterByLeafNodeId } from '@ggml-org/llama-ui/chat/utils/branching.ts';
 
 /**
  * Reproduces the exported-conversation bug:

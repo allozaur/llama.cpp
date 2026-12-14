@@ -4,7 +4,7 @@ import {
 	promptFileName,
 	promptFileStem,
 	serializePromptFile
-} from '#lib/utils/index.ts';
+} from '@ggml-org/llama-ui/chat/utils/index.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('a prompt as a markdown file', () => {

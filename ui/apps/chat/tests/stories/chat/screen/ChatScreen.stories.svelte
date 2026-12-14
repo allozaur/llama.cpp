@@ -6,9 +6,13 @@
 		SCREEN_CONVERSATION_ID,
 		seedNewChat
 	} from './chat-screen.fixtures';
+	import ChatScreen from '@ggml-org/llama-ui/chat/components/app/chat/ChatScreen/ChatScreen.svelte';
+	import {
+		chatStore,
+		conversationsStore,
+		serverStore
+	} from '@ggml-org/llama-ui/chat/stores/index.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ChatScreen from '#lib/components/app/chat/ChatScreen/ChatScreen.svelte';
-	import { chatStore, conversationsStore, serverStore } from '#lib/stores/index.ts';
 	import { expect, waitFor, within } from 'storybook/test';
 
 	const newChatRoute = {

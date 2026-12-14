@@ -9,9 +9,9 @@
 		type StoreSeed,
 		toGlobEntries
 	} from './fixtures';
+	import ChatFormCurrentWorkingDirectory from '@ggml-org/llama-ui/chat/components/app/chat/ChatForm/ChatFormCurrentWorkingDirectory/ChatFormCurrentWorkingDirectory.svelte';
+	import { FileMentionEntryType } from '@ggml-org/llama-ui/chat/enums/index.ts';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import ChatFormCurrentWorkingDirectory from '#lib/components/app/chat/ChatForm/ChatFormCurrentWorkingDirectory/ChatFormCurrentWorkingDirectory.svelte';
-	import { FileMentionEntryType } from '#lib/enums/index.ts';
 	import { fn } from 'storybook/test';
 	import type { ComponentProps } from 'svelte';
 

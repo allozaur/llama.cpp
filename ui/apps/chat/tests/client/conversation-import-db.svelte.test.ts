@@ -1,6 +1,6 @@
-import { MessageRole, MessageType } from '#lib/enums/index.ts';
-import { DatabaseService } from '#lib/services/database.service.ts';
-import type { ExportedSession } from '#lib/types/database.js';
+import { MessageRole, MessageType } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { DatabaseService } from '@ggml-org/llama-ui/chat/services/database.service.ts';
+import type { ExportedSession } from '@ggml-org/llama-ui/chat/types/database.js';
 import { afterEach, describe, expect, it } from 'vitest';
 
 function makeSession(id: string): ExportedSession {

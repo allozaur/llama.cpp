@@ -1,10 +1,13 @@
 <script lang="ts">
 	// Story-only host: sets the per-message contexts that ChatMessage.svelte
 	// normally provides, so ChatMessageActionIcons can render alone.
-	import ChatMessageActionIcons from '#lib/components/app/chat/ChatMessages/ChatMessageActions/ChatMessageActionIcons/ChatMessageActionIcons.svelte';
-	import { setChatMessageActionsContext } from '#lib/contexts/index.ts';
-	import { useChatMessageEditContext } from '#lib/hooks/use-chat-message-edit-context.svelte.ts';
-	import type { ChatMessageDeletionInfo, ChatMessageSiblingInfo } from '#lib/types/index.ts';
+	import ChatMessageActionIcons from '@ggml-org/llama-ui/chat/components/app/chat/ChatMessages/ChatMessageActions/ChatMessageActionIcons/ChatMessageActionIcons.svelte';
+	import { setChatMessageActionsContext } from '@ggml-org/llama-ui/chat/contexts/index.ts';
+	import { useChatMessageEditContext } from '@ggml-org/llama-ui/chat/hooks/use-chat-message-edit-context.svelte.ts';
+	import type {
+		ChatMessageDeletionInfo,
+		ChatMessageSiblingInfo
+	} from '@ggml-org/llama-ui/chat/types/index.ts';
 
 	interface Props {
 		justify: 'start' | 'end';

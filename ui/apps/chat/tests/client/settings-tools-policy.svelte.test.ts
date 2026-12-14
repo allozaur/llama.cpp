@@ -1,11 +1,11 @@
 // Settings > Tools must edit the active conversation policy, not the defaults for future chats.
 
 import { activateBuiltInTools } from '../helpers/built-in-tools';
-import SettingsChatToolsTab from '#lib/components/app/settings/SettingsChat/SettingsChatToolsTab.svelte';
-import { DatabaseService } from '#lib/services/database.service.ts';
-import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
-import { toolsStore } from '#lib/stores/tools.svelte.ts';
-import type { DatabaseSession, OpenAIToolDefinition } from '#lib/types/index.ts';
+import SettingsChatToolsTab from '@ggml-org/llama-ui/chat/components/app/settings/SettingsChat/SettingsChatToolsTab.svelte';
+import { DatabaseService } from '@ggml-org/llama-ui/chat/services/database.service.ts';
+import { conversationsStore } from '@ggml-org/llama-ui/chat/stores/conversations/index.svelte.ts';
+import { toolsStore } from '@ggml-org/llama-ui/chat/stores/tools.svelte.ts';
+import type { DatabaseSession, OpenAIToolDefinition } from '@ggml-org/llama-ui/chat/types/index.ts';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';

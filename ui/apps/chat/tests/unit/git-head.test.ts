@@ -1,4 +1,8 @@
-import { parentPath, parseGitDirPointer, parseGitHead } from '#lib/utils/git-head.ts';
+import {
+	parentPath,
+	parseGitDirPointer,
+	parseGitHead
+} from '@ggml-org/llama-ui/chat/utils/git-head.ts';
 import { describe, expect, it } from 'vitest';
 
 describe('parseGitHead', () => {

@@ -5,20 +5,24 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#lib/services/database.service.ts', () => ({
+vi.mock('@ggml-org/llama-ui/chat/services/database.service.ts', () => ({
 	DatabaseService: {}
 }));
 
 import { activateBuiltInTools } from '../helpers/built-in-tools';
-import { TOOL_SERVER_LABELS } from '#lib/constants/index.ts';
-import { BuiltInTool, ToolSource } from '#lib/enums/index.ts';
-import { customToolProvider } from '#lib/extensions/built-in-tools/custom.ts';
-import type { Extension, ToolProvider } from '#lib/extensions/index.ts';
-import { extensions } from '#lib/extensions/index.ts';
-import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
-import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
-import { toolsStore } from '#lib/stores/tools.svelte.ts';
-import type { OpenAIToolDefinition, ToolEntry, ToolGroup } from '#lib/types/index.ts';
+import { TOOL_SERVER_LABELS } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { BuiltInTool, ToolSource } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import { customToolProvider } from '@ggml-org/llama-ui/chat/extensions/built-in-tools/custom.ts';
+import type { Extension, ToolProvider } from '@ggml-org/llama-ui/chat/extensions/index.ts';
+import { extensions } from '@ggml-org/llama-ui/chat/extensions/index.ts';
+import { agentMode } from '@ggml-org/llama-ui/chat/stores/agent-mode.svelte.ts';
+import { conversationsStore } from '@ggml-org/llama-ui/chat/stores/conversations/index.svelte.ts';
+import { toolsStore } from '@ggml-org/llama-ui/chat/stores/tools.svelte.ts';
+import type {
+	OpenAIToolDefinition,
+	ToolEntry,
+	ToolGroup
+} from '@ggml-org/llama-ui/chat/types/index.ts';
 
 const SERVER_ID = 'srv-1';
 const ICON_URL = 'https://example.com/favicon.ico';

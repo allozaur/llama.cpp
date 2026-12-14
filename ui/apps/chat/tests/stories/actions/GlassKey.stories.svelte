@@ -1,8 +1,8 @@
 <script lang="ts" module>
+	import { GlassKey, MenuIcon } from '@ggml-org/llama-ui/chat/components/app/index.ts';
+	import { ICON_CLASS_DEFAULT } from '@ggml-org/llama-ui/chat/constants/index.ts';
 	import { ArrowDown } from '@lucide/svelte';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import { GlassKey, MenuIcon } from '#lib/components/app/index.ts';
-	import { ICON_CLASS_DEFAULT } from '#lib/constants/index.ts';
 
 	// a round matte glass key over the page: a phone's menu and context gauge keys, and the key
 	// back to a chat's bottom; the text under them shows how the glass softens what scrolls by

@@ -1,7 +1,7 @@
-import { REASONING_TAGS } from '#lib/constants/index.ts';
-import { AgenticSectionType } from '#lib/enums/index.ts';
-import type { AgenticSection } from '#lib/types/agentic.js';
-import { buildAssistantRawOutput } from '#lib/utils/agentic.ts';
+import { REASONING_TAGS } from '@ggml-org/llama-ui/chat/constants/index.ts';
+import { AgenticSectionType } from '@ggml-org/llama-ui/chat/enums/index.ts';
+import type { AgenticSection } from '@ggml-org/llama-ui/chat/types/agentic.js';
+import { buildAssistantRawOutput } from '@ggml-org/llama-ui/chat/utils/agentic.ts';
 import { describe, expect, it } from 'vitest';
 
 function makeSection(

@@ -5,7 +5,7 @@
 <script lang="ts">
 	import { DemoVoiceRecorder } from '../../voice/fake-voice-recorder.svelte';
 	import { demoLevel } from '../../voice/fixtures';
-	import ChatForm from '#lib/components/app/chat/ChatForm/ChatForm.svelte';
+	import ChatForm from '@ggml-org/llama-ui/chat/components/app/chat/ChatForm/ChatForm.svelte';
 	import { untrack } from 'svelte';
 
 	interface Props {
