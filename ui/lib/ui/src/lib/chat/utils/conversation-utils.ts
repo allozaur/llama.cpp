@@ -1,8 +1,9 @@
 /**
  * Utility functions for conversation data manipulation
  */
+import type { SessionFolder } from './path-display';
 import { MessageRole } from '#lib/chat/enums/index.ts';
-import type { DatabaseMessage } from '#lib/chat/types/index.ts';
+import type { DatabaseMessage, DatabaseSession } from '#lib/chat/types/index.ts';
 
 /**
  * The folder a session's tools run in: its own git worktree when it has one, else the folder the
@@ -12,6 +13,49 @@ export function toolCwdOf(
 	session: Pick<DatabaseSession, 'cwd' | 'worktree'> | null | undefined
 ): string | undefined {
 	return session?.worktree ?? session?.cwd;
+}
+
+/** Every folder a session works in, `cwd` first: one for a row from before the list, or none. */
+export function foldersOf(
+	session: Pick<DatabaseSession, 'cwd' | 'folders'> | null | undefined
+): string[] {
+	if (session?.folders?.length) return session.folders;
+
+	return session?.cwd ? [session.cwd] : [];
+}
+
+/** The worktree a session's folder works in, when it has one; `cwd`'s may predate the map. */
+export function worktreeOfFolder(
+	session: Pick<DatabaseSession, 'cwd' | 'worktree' | 'worktrees'> | null | undefined,
+	folder: string
+): string | undefined {
+	return session?.worktrees?.[folder] ?? (folder === session?.cwd ? session?.worktree : undefined);
+}
+
+/** A session's folders, each with the worktree its tools work in there, the first the `cwd`. */
+export function sessionFolders(
+	session: Pick<DatabaseSession, 'cwd' | 'folders' | 'worktree' | 'worktrees'> | null | undefined
+): SessionFolder[] {
+	return foldersOf(session).map((folder) => ({
+		folder,
+		worktree: worktreeOfFolder(session, folder)
+	}));
+}
+
+/** Whether a session started with the Worktree box ticked, so every folder added gets a worktree. */
+export function usesWorktrees(
+	session: Pick<DatabaseSession, 'worktree' | 'worktrees'> | null | undefined
+): boolean {
+	return Boolean(session?.worktrees || session?.worktree);
+}
+
+/** Every worktree a session made, each once: the ones of folders since removed too. */
+export function worktreesOf(
+	session: Pick<DatabaseSession, 'worktree' | 'worktrees'> | null | undefined
+): string[] {
+	const paths = [session?.worktree, ...Object.values(session?.worktrees ?? {})];
+
+	return [...new Set(paths.filter((path): path is string => Boolean(path)))];
 }
 
 /** Whether a session is an agent one, by its mark, or for a row from before it, by its folder. */

@@ -39,7 +39,7 @@ export const RECENT_MODELS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.recentModels`
 /** Model ids kept out of the selector, backend-qualified. */
 export const HIDDEN_MODELS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.hiddenModels`;
 export const REASONING_EFFORT_DEFAULT_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.reasoningEffortDefault`;
-/** The working directory last picked on the new-chat screen, which the next new chat starts in. */
+/** The folders last picked on the new-chat screen, which the next new chat starts in (a JSON list). */
 export const NEW_CHAT_CWD_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.newChatCwd`;
 /** Sidebar conversation sections the user folded. */
 /** Order the user gave the sidebar's sections by dragging their headings. */

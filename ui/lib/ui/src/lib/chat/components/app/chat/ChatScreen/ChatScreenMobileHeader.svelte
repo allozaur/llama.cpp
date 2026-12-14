@@ -1,5 +1,9 @@
 <script lang="ts">
-	import { HOME_TILDE, SET_WORKING_DIRECTORY_LABEL } from '#lib/chat/constants/index.ts';
+	import {
+		FOLDERS_COUNT_LABEL,
+		HOME_TILDE,
+		SET_WORKING_DIRECTORY_LABEL
+	} from '#lib/chat/constants/index.ts';
 	import { conversationsStore, toolsStore } from '#lib/chat/stores/index.ts';
 	import { lastPathSegment } from '#lib/chat/utils/index.ts';
 
@@ -14,14 +18,18 @@
 	const directory = $derived(
 		conversationsStore.activeConversation?.cwd ?? conversationsStore.preferences.pendingCwd
 	);
+	const folderCount = $derived(conversationsStore.preferences.folders.length);
 	const showWorkingDirectory = $derived(conversationsStore.preferences.hasEnabledCwdTools());
-	// the folder's own name: the full path does not fit between the corner keys
+	// the folder's own name: the full path does not fit between the corner keys; more than one by
+	// how many
 	const directoryLabel = $derived(
 		!directory
 			? SET_WORKING_DIRECTORY_LABEL
-			: directory === toolsStore.serverHome
-				? HOME_TILDE
-				: lastPathSegment(directory)
+			: folderCount > 1
+				? FOLDERS_COUNT_LABEL(folderCount)
+				: directory === toolsStore.serverHome
+					? HOME_TILDE
+					: lastPathSegment(directory)
 	);
 </script>
 

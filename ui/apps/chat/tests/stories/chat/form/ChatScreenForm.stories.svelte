@@ -159,11 +159,27 @@
 	beforeEach={() =>
 		seedStores({
 			...modelServer,
-			pendingCwd: `${SERVER_HOME}/llama.cpp/ui/apps/chat`,
+			pendingFolders: [`${SERVER_HOME}/llama.cpp/ui/apps/chat`],
 			serverHome: SERVER_HOME,
 			serverTools: cwdServerTools
 		})}
 	name="WithWorkingDirectory"
+/>
+
+<Story
+	args={{ class: FORM_CLASS }}
+	beforeEach={() =>
+		seedStores({
+			...modelServer,
+			pendingFolders: [
+				`${SERVER_HOME}/llama.cpp/ui/apps/chat`,
+				`${SERVER_HOME}/llama.cpp/tools/server`,
+				`${SERVER_HOME}/llama-brand`
+			],
+			serverHome: SERVER_HOME,
+			serverTools: cwdServerTools
+		})}
+	name="WithSeveralFolders"
 />
 
 <Story

@@ -1,3 +1,4 @@
+import { folderInWorktree, worktreeBranchOf } from './git-worktree';
 import {
 	CWD_CHANGED_PREFIX,
 	CWD_CLEARED_TEXT,
@@ -7,6 +8,15 @@ import {
 	CWD_WORKTREE_REGEX,
 	CWD_WORKTREE_SUFFIX,
 	FILE_URI_PREFIX,
+	FOLDERS_CHANGED_PREFIX,
+	FOLDERS_COMMANDS_RUN_IN,
+	FOLDERS_LINE_PREFIX,
+	FOLDERS_REACH_OTHERS,
+	FOLDERS_WORKTREE_AT,
+	FOLDERS_WORKTREE_END,
+	FOLDERS_WORKTREE_ON_BRANCH,
+	FOLDERS_WORKTREE_REGEX,
+	FOLDERS_WORKTREES_SUFFIX,
 	HOME_TILDE,
 	HOME_TILDE_PREFIX,
 	PATH_SEPARATOR,
@@ -124,4 +134,93 @@ export function parseCwdMessage(content: string): CwdMessageInfo | null {
 	}
 
 	return null;
+}
+
+/** A folder a session works in, and the worktree its tools work in there when it has one. */
+export interface SessionFolder {
+	folder: string;
+	worktree?: string;
+}
+
+/** A folder of a message for more than one: the folder, and its copy in a worktree if it has one. */
+export interface FolderMessageInfo {
+	path: string;
+	display: string;
+	worktree?: { branch: string; display: string; path: string };
+}
+
+const fileLink = (path: string, home: string | null): string =>
+	`[${FILE_URI_PREFIX}${path}](${abbreviateWorkingDir(path, home)})`;
+
+/**
+ * The synthetic message for a session's folders: the cleared text for none, the one-folder message
+ * for one (the worktree it works in first, as before), and for more a line per folder, each with
+ * its copy in a worktree when it has one, then where the commands run.
+ * @param folders - The session's folders, the one its commands run in first
+ */
+export function formatFoldersMessage(folders: SessionFolder[], home: string | null): string {
+	if (folders.length === 0) return CWD_CLEARED_TEXT;
+
+	if (folders.length === 1) {
+		const [{ folder, worktree }] = folders;
+
+		return formatCwdMessage(
+			worktree ?? folder,
+			home,
+			worktree ? { branch: worktreeBranchOf(worktree), repo: folder } : undefined
+		);
+	}
+
+	const lines = folders.map(({ folder, worktree }) => {
+		const line = `${FOLDERS_LINE_PREFIX}${fileLink(folder, home)}`;
+
+		if (!worktree) return line;
+
+		const copy = fileLink(folderInWorktree(folder, worktree), home);
+
+		return `${line}${FOLDERS_WORKTREE_AT}${copy}${FOLDERS_WORKTREE_ON_BRANCH}${worktreeBranchOf(worktree)}${FOLDERS_WORKTREE_END}`;
+	});
+	const [first] = folders;
+	const runIn = fileLink(first.worktree ?? first.folder, home);
+	const worktrees = folders.some((f) => f.worktree) ? FOLDERS_WORKTREES_SUFFIX : '';
+
+	return [
+		FOLDERS_CHANGED_PREFIX,
+		...lines,
+		`${FOLDERS_COMMANDS_RUN_IN}${runIn}${FOLDERS_REACH_OTHERS}${worktrees}`
+	].join('\n');
+}
+
+/** The folders of a message for more than one, as `formatFoldersMessage` wrote them; null for another. */
+export function parseFoldersMessage(content: string): FolderMessageInfo[] | null {
+	const trimmed = content.trim();
+
+	if (!trimmed.startsWith(FOLDERS_CHANGED_PREFIX)) return null;
+
+	const folders: FolderMessageInfo[] = [];
+
+	for (const line of trimmed.split('\n')) {
+		if (!line.startsWith(FOLDERS_LINE_PREFIX)) continue;
+
+		const rest = line.slice(FOLDERS_LINE_PREFIX.length);
+		const link = rest.match(CWD_LINK_REGEX);
+
+		if (!link) continue;
+
+		const worktree = rest.match(FOLDERS_WORKTREE_REGEX);
+
+		folders.push({
+			display: link[2],
+			path: link[1],
+			...(worktree && {
+				worktree: {
+					branch: worktree[3],
+					display: worktree[2],
+					path: worktree[1]
+				}
+			})
+		});
+	}
+
+	return folders;
 }
