@@ -1,0 +1,86 @@
+<script lang="ts">
+	import ModelCardSkeleton from '../ModelCardSkeleton.svelte';
+	import { ModelsSection } from '#lib/components/app/index.ts';
+	import {
+		ModelsDiscoverCard,
+		ModelsDiscoverList
+	} from '#lib/components/app/models/discover/index.ts';
+	import {
+		DISCOVER_ICON,
+		MODEL_CARD_GRID_CLASS,
+		MODELS_SECTION_HEADER_CLASS,
+		MODELS_SECTION_STICKY_CLASS
+	} from '#lib/constants/index.ts';
+	import { ModelsViewMode } from '#lib/enums/index.ts';
+	import { modelsDiscoverStore, uiStore } from '#lib/stores/index.ts';
+
+	interface Props {
+		/** The search term as typed; the store answers it once the debounce settles. */
+		query: string;
+	}
+
+	let { query }: Props = $props();
+
+	// a term the store has not answered yet is still on its way
+	let pending = $derived(
+		modelsDiscoverStore.searching || query.trim() !== modelsDiscoverStore.query
+	);
+	let results = $derived(modelsDiscoverStore.searchResults);
+	let isGrid = $derived(uiStore.modelsViewMode === ModelsViewMode.GRID);
+
+	/** Placeholders while a search is on its way. */
+	const SKELETON_COUNT = 4;
+</script>
+
+{#snippet icon()}
+	<DISCOVER_ICON class="size-icon-sm shrink-0" />
+{/snippet}
+
+<ModelsSection
+	count={pending ? undefined : results.length}
+	error={Boolean(modelsDiscoverStore.searchError)}
+	{icon}
+	label="On Hugging Face"
+	loading={pending}
+	persistKey="hub-results"
+	sectionHeaderClass={MODELS_SECTION_HEADER_CLASS}
+	sticky
+	stickyClass={MODELS_SECTION_STICKY_CLASS}
+>
+	<div class="pb-3">
+		{#if modelsDiscoverStore.searchError && !pending}
+			<p class="px-2 py-3 text-body-sm text-destructive max-md:px-3">
+				{modelsDiscoverStore.searchError}
+			</p>
+		{:else if !pending && results.length === 0}
+			<p class="px-2 py-3 text-body-sm text-muted-foreground max-md:px-3">
+				No GGUF models on Hugging Face match this search.
+			</p>
+		{:else if isGrid}
+			<div class="{MODEL_CARD_GRID_CLASS} px-2 pt-1 max-md:px-3">
+				{#if pending}
+					{#each Array(SKELETON_COUNT) as _, index (index)}
+						<ModelCardSkeleton description />
+					{/each}
+				{:else}
+					{#each results as model (model.id)}
+						<ModelsDiscoverCard
+							active={uiStore.hubModelFocus === model.id}
+							{model}
+							onSelect={(id) => uiStore.openHubModelDetails(id)}
+						/>
+					{/each}
+				{/if}
+			</div>
+		{:else}
+			<ModelsDiscoverList
+				activeId={uiStore.hubModelFocus}
+				loading={pending}
+				loadingSkeletonRowsCount={SKELETON_COUNT}
+				models={results}
+				onSelect={(id) => uiStore.openHubModelDetails(id)}
+				showBaseModelAvatar
+			/>
+		{/if}
+	</div>
+</ModelsSection>

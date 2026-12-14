@@ -1130,8 +1130,8 @@ screens. Status lamps, avatars and the round icon buttons in the chat form are f
   on a phone is a drawer. A new chat has no header yet: it offers "Set working directory" in
   the + menu instead, and no chip sits under the form on a phone. The header steps aside with
   the corner keys while the expanded chat form covers the screen.
-- **Dialog title bar:** a dialog that holds a page of its own, like Settings, MCP Servers,
-  Discover or the background tasks, is a `panel` (`Dialog.Content variant="panel"`) with a
+- **Dialog title bar:** a dialog that holds a page of its own, like Settings, MCP Servers or
+  the background tasks, is a `panel` (`Dialog.Content variant="panel"`) with a
   `bar` header (`Dialog.Header variant="bar"`): the title, any actions for the whole dialog
   and the close in one 44px row over a line, and a `Dialog.Body` under it that scrolls on its
   own while the bar stays put. The bar's title is `text-label` at medium weight. Lines inside

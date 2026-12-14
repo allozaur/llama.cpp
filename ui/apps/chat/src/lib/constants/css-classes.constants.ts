@@ -55,6 +55,19 @@ export const MODELS_SELECTOR_NAME_CLASS = 'font-normal';
 export const MODELS_SELECTOR_FAMILY_HEADING_CLASS =
 	'flex items-center gap-2 px-2 py-1.5 select-none max-md:py-2.5 md:mt-1';
 
+/** Responsive grid of model cards; the minimum matches a carousel card's width. */
+export const MODEL_CARD_GRID_CLASS = 'grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-3';
+
+/** Width of a model card in a horizontal carousel. */
+export const MODEL_CARD_CAROUSEL_CLASS = 'w-72 shrink-0 snap-start';
+
+/** Header band of a section on the models page: the table's, the suggestions' and the Hub results'. */
+export const MODELS_SECTION_HEADER_CLASS =
+	'm-0 rounded-lg px-2 py-2 text-body-sm font-semibold text-foreground/85 select-none transition-colors hover:bg-muted max-md:px-3';
+
+/** A models page section header pinned while its rows scroll under it. */
+export const MODELS_SECTION_STICKY_CLASS = 'sticky z-10 bg-muted/70 backdrop-blur-lg';
+
 /** Column grid shared by every row of the models manager table. Below md the context,
  *  status and actions columns are dropped, so a phone gives the whole width to the
  *  model id and floats the row's last cell at the row's end. */

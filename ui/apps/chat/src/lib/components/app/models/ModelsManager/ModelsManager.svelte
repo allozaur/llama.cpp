@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModelsManagerHubResults from './ModelsManagerHubResults.svelte';
 	import ModelsManagerModelsTable from './ModelsManagerModelsTable.svelte';
 	import {
 		downloadGroups,
@@ -10,17 +11,19 @@
 		type ModelsTableGroup,
 		splitHiddenQuants
 	} from './utils';
+	import { ModelsDiscoverCarousel } from '#lib/components/app/models/discover/index.ts';
 	import {
 		LOCAL_BACKEND_ID,
 		type ModalityKey,
+		MODELS_DISCOVER_SEARCH_DEBOUNCE_MS,
 		MODELS_TABLE_GROUP_LABELS,
 		OPEN_OVERLAY_SELECTOR
 	} from '#lib/constants/index.ts';
 	import { ModelCapability, ModelsTableGroupKind } from '#lib/enums/index.ts';
-	import { modelsStore, uiStore } from '#lib/stores/index.ts';
+	import { modelsDiscoverStore, modelsStore, uiStore } from '#lib/stores/index.ts';
 	import type { ModelOption } from '#lib/types/models.js';
 	import { filterModelOptions } from '#lib/utils/index.ts';
-	import type { Snippet } from 'svelte';
+	import { type Snippet, untrack } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 
 	interface Props {
@@ -47,6 +50,26 @@
 	let selectedId = $derived(
 		findModelOption(uiStore.modelDetailsFocus, allModels, downloads)?.id ?? null
 	);
+
+	// the same term searches the Hub, once typing settles; an empty one clears the results
+	let isHubSearch = $derived(uiStore.isDiscoverEnabled && filter.trim().length > 0);
+
+	$effect(() => {
+		const query = isHubSearch ? filter : '';
+
+		if (!query) {
+			untrack(() => void modelsDiscoverStore.search(''));
+
+			return;
+		}
+
+		const timer = setTimeout(
+			() => untrack(() => void modelsDiscoverStore.search(query)),
+			MODELS_DISCOVER_SEARCH_DEBOUNCE_MS
+		);
+
+		return () => clearTimeout(timer);
+	});
 
 	// the heart belongs to the model, not to the quant it was pressed on
 	let isFavorite = $derived((option: ModelOption) => modelsStore.isFavorite(option.model));
@@ -174,13 +197,25 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<div class={['relative flex min-h-0 flex-1', className]}>
+{#snippet hubResults()}
+	<ModelsManagerHubResults query={filter} />
+{/snippet}
+
+<div class={['relative flex min-h-0 flex-1 flex-col', className]}>
+	<!-- a search owns the page: the suggestions step aside for its results -->
+	{#if uiStore.isDiscoverEnabled && !filter.trim()}
+		<div class="shrink-0 pb-2">
+			<ModelsDiscoverCarousel />
+		</div>
+	{/if}
+
 	<div class="min-h-0 min-w-0 flex-1">
 		<ModelsManagerModelsTable
 			bind:capabilities={capabilityFilter}
 			bind:contextLimit
 			bind:filter
 			bind:modalities={modalityFilter}
+			footer={isHubSearch ? hubResults : undefined}
 			{groups}
 			{isFavorite}
 			onSelect={(option) => uiStore.openModelDetails(option.id)}

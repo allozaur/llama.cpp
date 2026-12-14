@@ -637,8 +637,7 @@
 			{@render row({ ...selectedModel, run: clearSelectedModel }, null, true)}
 		</div>
 
-		<!-- the details pane leaves its right edge to its host, as Discover pads it -->
-		<div class="min-h-0 flex-1 overflow-y-auto pr-6">
+		<div class="min-h-0 flex-1 overflow-y-auto">
 			<ModelsDiscoverDetailsContainer compact modelId={selectedModel.label} />
 		</div>
 	{:else}

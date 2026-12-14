@@ -7,7 +7,6 @@
 		DialogConversationDelete,
 		DialogConversationRename,
 		DialogConversationShare,
-		DialogDiscoverModels,
 		DialogGroup,
 		DialogGroupPicker,
 		DialogMcpServers,
@@ -20,6 +19,7 @@
 		SidebarNavigationHeader,
 		SidebarNavigationTitlebarToggle
 	} from '#lib/components/app/index.ts';
+	import { ModelsDiscoverDetailsDrawer } from '#lib/components/app/models/discover/index.ts';
 	import {
 		ROUTES,
 		SETTINGS_SECTION_SLUGS,
@@ -840,7 +840,7 @@
 
 <DialogMcpServers bind:open={uiStore.mcpServersOpen} />
 
-<DialogDiscoverModels bind:open={uiStore.discoverModelsOpen} />
+<ModelsDiscoverDetailsDrawer />
 
 <DialogGroup />
 
