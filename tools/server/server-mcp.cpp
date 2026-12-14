@@ -136,21 +136,30 @@ static void mcp_pump_ndjson(FILE * f, std::atomic<bool> & running,
 // server_mcp_url_servers
 //
 
-// the user-level folder of Llama Chat's config files, beside the one that holds config.ini (llama.cpp)
-static const char * const MCP_USER_CONFIG_FOLDER = "llama";
+// beside the folder that holds config.ini (llama.cpp)
+std::filesystem::path server_user_config_dir() {
+    return fs_get_config_directory().parent_path() / "llama";
+}
 
 std::filesystem::path server_mcp_user_config_path() {
-    return fs_get_config_directory().parent_path() / MCP_USER_CONFIG_FOLDER / "mcp.json";
+    return server_user_config_dir() / "mcp.json";
+}
+
+json server_user_config_read(const std::filesystem::path & path) {
+    std::ifstream f(path, std::ios::in);
+    if (!f) {
+        return nullptr;
+    }
+    std::stringstream ss;
+    ss << f.rdbuf();
+    return json::parse(ss.str());
 }
 
 // the file's JSON with an "mcpServers" object; a missing file reads as an empty one
 static json mcp_config_read(const std::string & path) {
-    json j = json::object();
-    std::ifstream f(path, std::ios::in);
-    if (f) {
-        std::stringstream ss;
-        ss << f.rdbuf();
-        j = json::parse(ss.str());
+    json j = server_user_config_read(path);
+    if (j.is_null()) {
+        j = json::object();
     }
     if (!j.is_object()) {
         throw std::runtime_error("MCP config is not a JSON object: " + path);
@@ -209,19 +218,19 @@ void server_mcp_apply_user_config(common_params & params) {
 }
 
 // creates the file readable by its owner alone before anything is written to it: it may hold tokens
-static void mcp_write_private(const std::filesystem::path & path, const std::string & data) {
+static void write_private(const std::filesystem::path & path, const std::string & data) {
 #if defined(_WIN32)
     // a new file takes the folder's access list, which under %APPDATA% is the user's own
     std::ofstream f(path, std::ios::out | std::ios::trunc | std::ios::binary);
     if (!f || !(f << data).flush()) {
-        throw std::runtime_error("failed to write MCP config: " + path.string());
+        throw std::runtime_error("failed to write config file: " + path.string());
     }
 #else
     std::error_code ec;
     std::filesystem::remove(path, ec); // one left behind may be readable by others
     const int fd = open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL, S_IRUSR | S_IWUSR);
     if (fd < 0) {
-        throw std::runtime_error("failed to write MCP config: " + path.string());
+        throw std::runtime_error("failed to write config file: " + path.string());
     }
     size_t written = 0;
     while (written < data.size()) {
@@ -232,7 +241,7 @@ static void mcp_write_private(const std::filesystem::path & path, const std::str
         if (n < 0) {
             close(fd);
             std::filesystem::remove(path, ec);
-            throw std::runtime_error("failed to write MCP config: " + path.string());
+            throw std::runtime_error("failed to write config file: " + path.string());
         }
         written += (size_t) n;
     }
@@ -241,8 +250,8 @@ static void mcp_write_private(const std::filesystem::path & path, const std::str
 }
 
 // written to a temporary file then renamed over, so a reader never sees half of it
-static void mcp_config_write(const std::string & path, const json & j) {
-    std::filesystem::path target(path);
+void server_user_config_write(const std::filesystem::path & path, const json & j) {
+    std::filesystem::path target = path;
     std::error_code ec;
     // write through a symlink, so a config linked from elsewhere stays a link
     if (std::filesystem::is_symlink(target, ec)) {
@@ -255,7 +264,7 @@ static void mcp_config_write(const std::string & path, const json & j) {
     if (target.has_parent_path()) {
         std::filesystem::create_directories(target.parent_path());
     }
-    mcp_write_private(tmp, j.dump(2) + "\n");
+    write_private(tmp, j.dump(2) + "\n");
     // private when new, else as the user left it
     const auto status = std::filesystem::status(target, ec);
     if (!ec && std::filesystem::exists(status)) {
@@ -320,7 +329,7 @@ void server_mcp_url_servers::put(const std::string & name, const json & entry) {
         saved.erase("headers");
     }
     servers[name] = saved;
-    mcp_config_write(path, j);
+    server_user_config_write(path, j);
 }
 
 void server_mcp_url_servers::remove(const std::string & name) {
@@ -334,7 +343,7 @@ void server_mcp_url_servers::remove(const std::string & name) {
         throw std::invalid_argument("'" + name + "' runs a command, edit it in " + path);
     }
     servers.erase(name);
-    mcp_config_write(path, j);
+    server_user_config_write(path, j);
 }
 
 server_mcp_url_servers::server_mcp_url_servers() {

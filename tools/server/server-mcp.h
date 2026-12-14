@@ -32,6 +32,15 @@ struct server_mcp_server_config {
     static std::vector<server_mcp_server_config> parse_cursor_format(const json & j);
 };
 
+// the user-level folder of Llama Chat's config files, ~/.config/llama; throws when the config directory is unknown
+std::filesystem::path server_user_config_dir();
+
+// a user-level config file's JSON, null when the file doesn't exist
+json server_user_config_read(const std::filesystem::path & path);
+
+// writes a user-level config file atomically and through a symlink; a new file is readable by its owner only
+void server_user_config_write(const std::filesystem::path & path, const json & j);
+
 // the user-level config file, ~/.config/llama/mcp.json; throws when the config directory is unknown
 std::filesystem::path server_mcp_user_config_path();
 
