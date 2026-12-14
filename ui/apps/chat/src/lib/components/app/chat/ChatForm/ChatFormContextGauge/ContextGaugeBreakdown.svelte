@@ -12,9 +12,13 @@
 		parts: ContextPart[];
 		/** The parts that take room: the bar. */
 		used: ContextPart[];
+		/** The bar alone, without the rows. */
+		barOnly?: boolean;
+		/** The rows alone, under a bar that is drawn elsewhere. */
+		rowsOnly?: boolean;
 	}
 
-	let { parts, used }: Props = $props();
+	let { barOnly = false, parts, rowsOnly = false, used }: Props = $props();
 
 	const PERCENT_DIGITS = 1;
 
@@ -22,40 +26,44 @@
 		part.percent === null ? '' : `${part.percent.toFixed(PERCENT_DIGITS)}%`;
 </script>
 
-<div class="flex h-1.5 w-full gap-px overflow-hidden rounded-full bg-muted">
-	{#each used as part (part.key)}
-		{#if part.tokens > 0 && part.percent !== null}
-			<div
-				style:width="{Math.max(part.percent, CONTEXT_PART_MIN_BAR_PERCENT)}%"
-				class={['h-full shrink-0 transition-[width] duration-300', part.colorClass]}
-				title={part.label}
-			></div>
-		{/if}
-	{/each}
-</div>
+{#if !rowsOnly}
+	<div class="flex h-1.5 w-full gap-px overflow-hidden rounded-full bg-muted">
+		{#each used as part (part.key)}
+			{#if part.tokens > 0 && part.percent !== null}
+				<div
+					style:width="{Math.max(part.percent, CONTEXT_PART_MIN_BAR_PERCENT)}%"
+					class={['h-full shrink-0 transition-[width] duration-300', part.colorClass]}
+					title={part.label}
+				></div>
+			{/if}
+		{/each}
+	</div>
+{/if}
 
-<ul class="flex flex-col gap-2 pt-1 text-caption max-md:gap-3 max-md:text-body-sm">
-	{#each parts as part (part.key)}
-		<li class="flex items-center gap-2">
-			<span
-				aria-hidden="true"
-				class={[
-					'size-2.5 shrink-0 rounded-[3px]',
-					part.colorClass,
-					part.key === CONTEXT_PART.FREE && 'border border-border'
-				]}
-			></span>
+{#if !barOnly}
+	<ul class="flex flex-col gap-2 pt-1 text-caption max-md:gap-3 max-md:text-body-sm">
+		{#each parts as part (part.key)}
+			<li class="flex items-center gap-2">
+				<span
+					aria-hidden="true"
+					class={[
+						'size-2.5 shrink-0 rounded-[3px]',
+						part.colorClass,
+						part.key === CONTEXT_PART.FREE && 'border border-border'
+					]}
+				></span>
 
-			<span class="min-w-0 flex-1 truncate text-muted-foreground" title={part.label}>
-				{part.label}
-			</span>
+				<span class="min-w-0 flex-1 truncate text-muted-foreground" title={part.label}>
+					{part.label}
+				</span>
 
-			<!-- a part not counted by the tokenizer yet shows its rough size -->
-			<span class="font-mono text-muted-foreground">
-				{part.estimated ? '~' : ''}{formatParameters(part.tokens)}
-			</span>
+				<!-- a part not counted by the tokenizer yet shows its rough size -->
+				<span class="font-mono text-muted-foreground">
+					{part.estimated ? '~' : ''}{formatParameters(part.tokens)}
+				</span>
 
-			<span class="w-12 text-right font-mono font-medium">{percentText(part)}</span>
-		</li>
-	{/each}
-</ul>
+				<span class="w-12 text-right font-mono font-medium">{percentText(part)}</span>
+			</li>
+		{/each}
+	</ul>
+{/if}

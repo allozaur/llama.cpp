@@ -16,6 +16,8 @@
 		onLogoEnter: () => void;
 		onLogoLeave: () => void;
 		onSearch: () => void;
+		/** The logo of an open sidebar that doesn't toggle it, on a phone: goes to the start page. */
+		onStart: (event?: MouseEvent) => void;
 		onToggle: () => void;
 	}
 
@@ -26,6 +28,7 @@
 		onLogoEnter,
 		onLogoLeave,
 		onSearch,
+		onStart,
 		onToggle
 	}: Props = $props();
 
@@ -64,7 +67,7 @@
 					: PanelLeftOpen
 				: Logo}
 			iconSize="size-4.5 md:size-4"
-			onclick={!uiStore.isSidebarExpanded || isLogoToggle ? onToggle : undefined}
+			onclick={!uiStore.isSidebarExpanded || isLogoToggle ? onToggle : onStart}
 			size="lg"
 			tooltip={!uiStore.isSidebarExpanded
 				? 'Open Sidebar'

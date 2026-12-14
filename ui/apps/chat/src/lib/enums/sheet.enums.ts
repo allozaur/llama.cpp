@@ -1,7 +1,6 @@
-/** Pages of the phone's Add to chat sheet: its menu, the tool groups and one group's tools. */
+/** Pages of the phone's Add to chat sheet: its menu, the tools settings and the working directory. */
 export enum AddSheetPage {
 	ROOT = 'root',
-	TOOL_GROUP = 'tool-group',
 	TOOLS = 'tools',
 	WORKING_DIRECTORY = 'working-directory'
 }

@@ -84,7 +84,10 @@
 		.collapsible-region-content {
 			min-height: 0;
 			min-width: 0;
-			overflow: clip;
+			/* the row closing over it only: sideways the region does the clipping, at its own
+			   edges, so a region that reaches into its parent's padding keeps what its rows
+			   draw there (a rounded hover, say) */
+			overflow-y: clip;
 		}
 	}
 

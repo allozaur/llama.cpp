@@ -26,7 +26,15 @@ export const BACKGROUND_TASKS_STOP_ALL_LABEL = 'Stop all';
 export const BACKGROUND_TASK_SKIPPED_LABEL = (bytes: number): string =>
 	`[${bytes} earlier bytes dropped]`;
 
-/** The button under a running shell call that lets it go on as a background task */
+/**
+ * The card under a reply's tool calls while a shell command runs: it asks whether the command
+ * should go on as a background task, once the command has run long enough to be worth asking
+ * about - a command that is over in a moment never shows it.
+ */
+export const BACKGROUND_TASK_OFFER_DELAY_MS = 2000;
+export const BACKGROUND_TASK_OFFER_MESSAGE =
+	'This command is still running. Move it to the background?';
+export const BACKGROUND_TASK_KEEP_WAITING_LABEL = 'Keep waiting';
 export const BACKGROUND_TASK_DETACH_LABEL = 'Move to background';
 export const BACKGROUND_TASK_DETACH_TITLE =
 	'Keep it running as a background task and let the agent go on';

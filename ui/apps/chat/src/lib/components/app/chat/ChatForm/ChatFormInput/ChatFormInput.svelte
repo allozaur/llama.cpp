@@ -122,6 +122,11 @@
 		editor?.focus();
 	}
 
+	/** Focus a touch asked for: on a phone too, where it raises the keyboard. */
+	export function focusForTouch() {
+		editor?.focus();
+	}
+
 	/** The element that sets the editor's height. */
 	export function getBox() {
 		return box;
@@ -197,12 +202,27 @@
 		   those lays out the whole conversation again */
 	}
 
+	/* a phone has no expanded editor: the message grows to two thirds of the screen, then scrolls
+	   inside (the scroller below) */
+	@media (width < 48rem) {
+		.chat-form-input {
+			max-height: calc(100dvh * 2 / 3);
+		}
+	}
+
 	.chat-form-input.expanded {
 		max-height: none;
 	}
 
 	.chat-form-input.compact {
 		min-height: 1.5rem;
+	}
+
+	/* The placeholder is one line whatever room the form gives it: while the form changes its rows
+	   the text's width passes through narrow ones, and a placeholder that wrapped there would
+	   jump to two lines and back */
+	.chat-form-input :global(.cm-placeholder) {
+		white-space: nowrap;
 	}
 
 	/* Every box down to the editor takes the wrapper's height, so the editor scrolls inside it */

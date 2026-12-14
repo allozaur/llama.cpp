@@ -1,6 +1,6 @@
 <script lang="ts">
 	import * as Popover from '@ggml-org/llama-ui/ui/popover';
-	import { CHAT_FORM_PICKER_WIDTH_CLASS } from '#lib/constants/index.ts';
+	import { CHAT_FORM_PANEL_GAP_PX, CHAT_FORM_PICKER_WIDTH_CLASS } from '#lib/constants/index.ts';
 	import type { Snippet } from 'svelte';
 
 	interface Props {
@@ -49,7 +49,7 @@
 		onkeydown={onKeydown}
 		preventScroll={false}
 		side="top"
-		sideOffset={12}
+		sideOffset={CHAT_FORM_PANEL_GAP_PX}
 	>
 		{@render children()}
 	</Popover.Content>

@@ -14,16 +14,21 @@
 	interface Props {
 		model: string;
 		class?: string;
+		/** Leave the badge out while the model transcribes this conversation's dictation: the
+		 *  microphone beside it in the selector already says so. */
+		hideWhenDictating?: boolean;
 	}
 
-	let { class: className = '', model }: Props = $props();
+	let { class: className = '', hideWhenDictating = false, model }: Props = $props();
 
 	const ICONS = {
 		[VoiceModelRole.TRANSCRIPTION]: Captions,
 		[VoiceModelRole.VOICE]: AudioLines
 	};
 
-	let role = $derived(voiceStore.roleOf(model));
+	let role = $derived(
+		hideWhenDictating && voiceStore.isDictationModel(model) ? null : voiceStore.roleOf(model)
+	);
 	let description = $derived(
 		role === VoiceModelRole.TRANSCRIPTION
 			? VOICE_MODEL_ROLE_DESCRIPTION.transcription

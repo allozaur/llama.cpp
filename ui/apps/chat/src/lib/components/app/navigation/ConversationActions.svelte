@@ -56,7 +56,7 @@
 		showOpenInNewTab = true
 	}: Props = $props();
 
-	let canOpenInNewTab = $derived(showOpenInNewTab && Boolean(settingsStore.config.sessionTabs));
+	let canOpenInNewTab = $derived(showOpenInNewTab && settingsStore.sessionTabs);
 
 	// a group the chat points at may be gone; then it is in none
 	let groupId = $derived(groupsStore.groupIdOf(conversation));

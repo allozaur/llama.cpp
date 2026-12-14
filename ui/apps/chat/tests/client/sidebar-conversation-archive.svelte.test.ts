@@ -26,8 +26,8 @@ function conversations(): DatabaseSession[] {
 			currNode: null,
 			id: AWAY_PINNED,
 			lastModified: 1000,
-			name: 'A pinned chat filed away',
-			pinned: true
+			pinned: true,
+			title: 'A pinned chat filed away'
 		}
 	];
 }

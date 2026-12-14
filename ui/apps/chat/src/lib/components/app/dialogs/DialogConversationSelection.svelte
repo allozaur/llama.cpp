@@ -39,12 +39,14 @@
 	<Dialog.Portal>
 		<Dialog.Overlay class="z-1000000" />
 
-		<Dialog.Content class="z-1000001 max-w-2xl">
-			<Dialog.Header>
+		<Dialog.Content class="z-1000001 max-w-2xl" variant="panel">
+			<Dialog.Header variant="bar">
 				<Dialog.Title>
 					Select Conversations to {mode === 'export' ? 'Export' : 'Import'}
 				</Dialog.Title>
+			</Dialog.Header>
 
+			<Dialog.Body class="space-y-4">
 				<Dialog.Description>
 					{#if mode === 'export'}
 						Choose which conversations you want to export. Selected conversations will be downloaded
@@ -54,17 +56,17 @@
 						with your existing conversations.
 					{/if}
 				</Dialog.Description>
-			</Dialog.Header>
 
-			<ConversationSelection
-				bind:this={conversationSelectionRef}
-				{conversations}
-				isOpen={open}
-				{messageCountMap}
-				{mode}
-				{onCancel}
-				{onConfirm}
-			/>
+				<ConversationSelection
+					bind:this={conversationSelectionRef}
+					{conversations}
+					isOpen={open}
+					{messageCountMap}
+					{mode}
+					{onCancel}
+					{onConfirm}
+				/>
+			</Dialog.Body>
 		</Dialog.Content>
 	</Dialog.Portal>
 </Dialog.Root>

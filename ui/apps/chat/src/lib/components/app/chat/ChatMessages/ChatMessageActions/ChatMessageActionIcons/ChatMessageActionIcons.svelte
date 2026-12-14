@@ -3,15 +3,17 @@
 	import { Input } from '@ggml-org/llama-ui/ui/input';
 	import { Label } from '@ggml-org/llama-ui/ui/label';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
-	import { ArrowRight, Copy, Edit, GitBranch, RefreshCw, Trash2 } from '@lucide/svelte';
+	import { ArrowRight, Copy, Edit, Ellipsis, GitBranch, RefreshCw, Trash2 } from '@lucide/svelte';
 	import {
 		ActionIcon,
 		ChatMessageActionIconsBranchingControls,
-		DialogConfirmation
+		DialogConfirmation,
+		DropdownMenuActions
 	} from '#lib/components/app/index.ts';
 	import { SHARE_ACTION } from '#lib/constants/index.ts';
 	import { getChatMessageActionsContext, getChatMessageEditContext } from '#lib/contexts/index.ts';
 	import { conversationsStore } from '#lib/stores/index.ts';
+	import type { MenuAction } from '#lib/types/index.ts';
 	import { untrack } from 'svelte';
 
 	interface Props {
@@ -40,6 +42,45 @@
 
 	const messageActions = getChatMessageActionsContext();
 	const editCtx = getChatMessageEditContext();
+
+	const MORE_ACTIONS_LABEL = 'More actions';
+	// the menu's trigger, drawn as one of the row's icons: their size, and no fill of its own
+	const MORE_ACTIONS_TRIGGER_CLASS =
+		'size-5! text-muted-foreground hover:bg-transparent! hover:text-foreground focus:bg-transparent! data-[state=open]:bg-transparent! data-[state=open]:text-foreground';
+	const MORE_ACTIONS_ICON_CLASS = 'size-icon-md';
+
+	// what a message is asked less often than to be copied, edited or answered again
+	const moreActions = $derived.by(() => {
+		const actions: MenuAction[] = [];
+
+		if (onContinue) actions.push({ icon: ArrowRight, label: 'Continue', onclick: onContinue });
+
+		if (messageActions.forkConversation) {
+			actions.push({
+				icon: GitBranch,
+				label: 'Fork conversation',
+				onclick: () => messageActions.setShowForkDialog(true)
+			});
+		}
+
+		if (messageActions.share) {
+			actions.push({
+				icon: SHARE_ACTION.icon,
+				label: SHARE_ACTION.label,
+				onclick: messageActions.share
+			});
+		}
+
+		actions.push({
+			icon: Trash2,
+			label: 'Delete',
+			onclick: messageActions.requestDelete,
+			separator: true,
+			variant: 'destructive'
+		});
+
+		return actions;
+	});
 
 	let forkName = $state('');
 	let forkIncludeAttachments = $state(true);
@@ -73,14 +114,14 @@
 	<div
 		class="{actionsPosition === 'left'
 			? 'left-0'
-			: 'right-0'} flex items-center gap-2 opacity-100 transition-opacity"
+			: 'right-0'} flex items-center gap-2.5 opacity-100 transition-opacity"
 	>
 		{#if messageActions.siblingInfo && messageActions.siblingInfo.totalSiblings > 1}
 			<ChatMessageActionIconsBranchingControls />
 		{/if}
 
 		<div
-			class="pointer-events-auto inset-0 flex items-center gap-1.5 opacity-100 transition-all duration-150"
+			class="pointer-events-auto inset-0 flex items-center gap-2.5 opacity-100 transition-all duration-150"
 		>
 			<ActionIcon {...ACTION_ICON_PROPS} icon={Copy} onclick={messageActions.copy} tooltip="Copy" />
 
@@ -95,38 +136,14 @@
 				/>
 			{/if}
 
-			{#if onContinue}
-				<ActionIcon
-					{...ACTION_ICON_PROPS}
-					icon={ArrowRight}
-					onclick={onContinue}
-					tooltip="Continue"
-				/>
-			{/if}
-
-			{#if messageActions.forkConversation}
-				<ActionIcon
-					{...ACTION_ICON_PROPS}
-					icon={GitBranch}
-					onclick={() => messageActions.setShowForkDialog(true)}
-					tooltip="Fork conversation"
-				/>
-			{/if}
-
-			{#if messageActions.share}
-				<ActionIcon
-					{...ACTION_ICON_PROPS}
-					icon={SHARE_ACTION.icon}
-					onclick={messageActions.share}
-					tooltip={SHARE_ACTION.label}
-				/>
-			{/if}
-
-			<ActionIcon
-				{...ACTION_ICON_PROPS}
-				icon={Trash2}
-				onclick={messageActions.requestDelete}
-				tooltip="Delete"
+			<!-- the rarer actions wait behind the three dots: a menu, or a drawer on a phone -->
+			<DropdownMenuActions
+				actions={moreActions}
+				align={actionsPosition === 'left' ? 'start' : 'end'}
+				triggerClass={MORE_ACTIONS_TRIGGER_CLASS}
+				triggerIcon={Ellipsis}
+				triggerIconClass={MORE_ACTIONS_ICON_CLASS}
+				triggerTooltip={MORE_ACTIONS_LABEL}
 			/>
 		</div>
 	</div>

@@ -137,7 +137,11 @@
 
 {#if groups}
 	{#each windowed as entry (entry.key)}
-		{@const expanded = !collapsed.has(entry.key)}
+		<!-- a group of one has nothing to fold and a heading of one says nothing, so a caller may
+		     leave its heading out: such a group stays open whatever was persisted for it, or its only
+		     row would hide behind a control that is no longer drawn -->
+		{@const solo = entry.rows.length + entry.hidden < 2}
+		{@const expanded = solo || !collapsed.has(entry.key)}
 
 		{#if group}
 			<div class="sticky z-10 {stickyClass}" style={stickyStyle}>
