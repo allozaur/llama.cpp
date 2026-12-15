@@ -6,7 +6,8 @@
 	import { Label } from '@ggml-org/llama-ui/ui/label';
 	import * as RadioGroup from '@ggml-org/llama-ui/ui/radio-group';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
-	import { Check, Download, Trash2 } from '@lucide/svelte';
+	import { Check, Download, MessagesSquare, Trash2 } from '@lucide/svelte';
+	import { AgentImportDialog } from '#lib/components/app/agent-import/index.ts';
 	import { DialogConfirmation, DialogConversationSelection } from '#lib/components/app/index.ts';
 	import SettingsGroup from '#lib/components/app/settings/SettingsGroup.svelte';
 	import { ICON_CLASS_DEFAULT } from '#lib/constants/index.ts';
@@ -40,6 +41,10 @@
 		DELETE_ALL_TITLE: 'Delete All',
 		EXPORT: 'Export',
 		IMPORT: 'Import',
+		IMPORT_FROM_APPS: 'Import from other apps',
+		IMPORT_FROM_APPS_NOTE:
+			'Bring your chat sessions from Claude Code into your conversations. The session files are read in this browser.',
+		IMPORT_FROM_APPS_TITLE: 'Import from other AI apps',
 		IMPORT_NOTE_SHORT:
 			'Conversations, your settings or both, from a .jsonl, a .zip or a .json. You see what each file holds before anything changes.',
 		INCLUDE_SENSITIVE: 'Include API keys and MCP server headers',
@@ -73,6 +78,8 @@
 	let showExportDialog = $state(false);
 	let availableConversations = $state<DatabaseSession[]>([]);
 	let messageCountMap = $state<Map<string, number>>(new Map());
+
+	let showAgentImportDialog = $state(false);
 
 	let showDeleteDialog = $state(false);
 
@@ -170,6 +177,17 @@
 	}
 </script>
 
+{#snippet agentImport()}
+	<SettingsChatImportExportSection
+		IconComponent={MessagesSquare}
+		buttonText={TEXT.IMPORT_FROM_APPS}
+		description={TEXT.IMPORT_FROM_APPS_NOTE}
+		{inset}
+		onclick={() => (showAgentImportDialog = true)}
+		title={TEXT.IMPORT_FROM_APPS_TITLE}
+	/>
+{/snippet}
+
 {#snippet sensitiveNote()}
 	{includeSensitiveData ? TEXT.SENSITIVE_INCLUDED : TEXT.SENSITIVE_LEFT_OUT}
 {/snippet}
@@ -184,6 +202,10 @@
 				<SettingsChatImportDropZone />
 
 				<p class="inset-list-caption">{TEXT.IMPORT_NOTE_SHORT}</p>
+
+				<InsetList class="mt-2">
+					{@render agentImport()}
+				</InsetList>
 			</div>
 		{/if}
 
@@ -257,6 +279,8 @@
 				<h4 class="text-label">{TEXT.IMPORT}</h4>
 
 				<SettingsChatImportDropZone />
+
+				{@render agentImport()}
 			</div>
 		{/if}
 
@@ -351,6 +375,8 @@
 		onConfirm={handleExportConfirm}
 	/>
 {/if}
+
+<AgentImportDialog bind:open={showAgentImportDialog} />
 
 {#if parts.includes('delete')}
 	<DialogConfirmation
