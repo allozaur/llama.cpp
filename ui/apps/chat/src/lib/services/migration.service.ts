@@ -23,8 +23,8 @@ import {
 	SESSION_TABS_LOCALSTORAGE_KEY,
 	SETTINGS_KEYS,
 	STORAGE_APP_NAME,
-	STORAGE_APP_NAME_DEPRECATED
-} from '#lib/constants/index.ts';
+	STORAGE_APP_NAME_DEPRECATED,
+	UPDATE_SESSION_TOOL_KEY} from '#lib/constants/index.ts';
 import { BooleanString, MessageRole } from '#lib/enums/index.ts';
 import { LlamaUiDatabase, sessionFromLegacyConversation } from '#lib/services/database.service.ts';
 import type { McpServerOverride } from '#lib/types/database.js';
@@ -910,6 +910,36 @@ const defaultAlwaysAllowedToolsMigration: Migration = {
 		);
 	}
 };
+const UPDATE_SESSION_ALWAYS_ALLOWED_MIGRATION_ID = 'update-session-always-allowed-v1';
+/**
+ * update_session only changes how sessions are filed in the sidebar (title, summary, group, pin,
+ * archive), all of it undone in a click, so it runs without asking, as the other defaults do. It came after them, so it is added to the list on its own, once.
+ */
+const updateSessionAlwaysAllowedMigration: Migration = {
+	description: 'Always allow the update_session tool',
+	id: UPDATE_SESSION_ALWAYS_ALLOWED_MIGRATION_ID,
+
+	async run(): Promise<void> {
+		let allowed: string[] = [];
+
+		try {
+			const parsed: unknown = JSON.parse(
+				localStorage.getItem(ALWAYS_ALLOWED_TOOLS_LOCALSTORAGE_KEY) ?? '[]'
+			);
+
+			if (Array.isArray(parsed)) {
+				allowed = parsed.filter((key): key is string => typeof key === 'string');
+			}
+		} catch {
+			// an unreadable list starts anew with this tool alone
+		}
+
+		localStorage.setItem(
+			ALWAYS_ALLOWED_TOOLS_LOCALSTORAGE_KEY,
+			JSON.stringify([...new Set([...allowed, UPDATE_SESSION_TOOL_KEY])])
+		);
+	}
+};
 const IN_PROGRESS_COLLAPSED_MIGRATION_ID = 'in-progress-collapsed-default-v1';
 /**
  * Thoughts and tool calls now stay collapsed while a reply generates. The
@@ -1103,7 +1133,8 @@ const migrations: Migration[] = [
 	retiredSettingsKeysMigration,
 	searchChatsDefaultEnabledMigration,
 	sessionTabsRenameMigration,
-	defaultAlwaysAllowedToolsMigration
+	defaultAlwaysAllowedToolsMigration,
+	updateSessionAlwaysAllowedMigration
 ];
 
 export const MigrationService = {
