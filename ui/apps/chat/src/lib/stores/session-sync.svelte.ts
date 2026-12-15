@@ -11,6 +11,7 @@
 import {
 	API_STORAGE_GROUPS,
 	API_STORAGE_SESSIONS,
+	LOCAL_BACKEND_ID,
 	SESSION_SYNC_DEBOUNCE_MS,
 	SESSION_SYNC_REVISIONS_LOCALSTORAGE_KEY
 } from '#lib/constants/index.ts';
@@ -31,6 +32,8 @@ import { browser } from '$app/env';
 
 const HTTP_NOT_FOUND = 404;
 const HTTP_CONFLICT = 409;
+// the record is the local llama-server's, the one serving the app, whichever server chats go to
+const LOCAL = { serverId: LOCAL_BACKEND_ID };
 
 interface StoredSession {
 	messages: DatabaseMessage[];
@@ -85,7 +88,7 @@ class SessionSyncStore {
 		let index: SessionIndex;
 
 		try {
-			index = await apiFetch<SessionIndex>(API_STORAGE_SESSIONS);
+			index = await apiFetch<SessionIndex>(API_STORAGE_SESSIONS, LOCAL);
 		} catch {
 			return;
 		}
@@ -109,7 +112,7 @@ class SessionSyncStore {
 
 	private async fetchSession(id: string): Promise<StoredSession | null> {
 		try {
-			return await apiFetch<StoredSession>(sessionPath(id));
+			return await apiFetch<StoredSession>(sessionPath(id), LOCAL);
 		} catch (error) {
 			if (error instanceof ApiError && error.status === HTTP_NOT_FOUND) return null;
 
@@ -154,7 +157,7 @@ class SessionSyncStore {
 
 	/** Brings in what other browsers wrote, and sends what the record lacks */
 	private async pull(known?: SessionIndex): Promise<void> {
-		const index = known ?? (await apiFetch<SessionIndex>(API_STORAGE_SESSIONS));
+		const index = known ?? (await apiFetch<SessionIndex>(API_STORAGE_SESSIONS, LOCAL));
 
 		let listChanged = false;
 
@@ -202,7 +205,7 @@ class SessionSyncStore {
 	private async pullGroups(): Promise<void> {
 		if (this.groupsDirty) return;
 
-		const remote = await apiFetch<StoredGroups>(API_STORAGE_GROUPS);
+		const remote = await apiFetch<StoredGroups>(API_STORAGE_GROUPS, LOCAL);
 
 		if (remote.rev === this.revisions.groups) return;
 
@@ -234,7 +237,7 @@ class SessionSyncStore {
 				const res = await apiFetchWithParams<{ rev: number }>(
 					sessionPath(id),
 					{ rev: String(rev) },
-					{ method: 'DELETE' }
+					{ ...LOCAL, method: 'DELETE' }
 				);
 
 				this.remember(id, res.rev);
@@ -245,7 +248,8 @@ class SessionSyncStore {
 			const messages = await DatabaseService.getSessionMessages(id);
 			const res = await apiFetch<{ rev: number }>(sessionPath(id), {
 				body: JSON.stringify({ messages, rev, session }),
-				method: 'POST'
+				method: 'POST',
+				...LOCAL
 			});
 
 			this.remember(id, res.rev, session);
@@ -262,14 +266,15 @@ class SessionSyncStore {
 		try {
 			const res = await apiFetch<{ rev: number }>(API_STORAGE_GROUPS, {
 				body: JSON.stringify({ groups, rev: this.revisions.groups ?? 0 }),
-				method: 'POST'
+				method: 'POST',
+				...LOCAL
 			});
 
 			this.revisions.groups = res.rev;
 		} catch (error) {
 			if (!(error instanceof ApiError) || error.status !== HTTP_CONFLICT) throw error;
 
-			const remote = await apiFetch<StoredGroups>(API_STORAGE_GROUPS);
+			const remote = await apiFetch<StoredGroups>(API_STORAGE_GROUPS, LOCAL);
 
 			await DatabaseService.applyRemoteGroups(mergeById(remote.groups, groups));
 			this.revisions.groups = remote.rev;
@@ -309,7 +314,7 @@ class SessionSyncStore {
 
 		if (!remote) {
 			// edited here, deleted there: the edit wins, written over the deletion
-			const index = await apiFetch<SessionIndex>(API_STORAGE_SESSIONS);
+			const index = await apiFetch<SessionIndex>(API_STORAGE_SESSIONS, LOCAL);
 
 			this.remember(id, index[id]?.rev ?? 0);
 		} else {

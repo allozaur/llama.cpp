@@ -51,8 +51,24 @@ export interface OrgGroup {
 	items: ModelItem[];
 }
 
+/** One remote server's section on the remote view. */
+export interface ServerGroup {
+	serverId: string;
+	/** Models the server lists without any search filtering. */
+	catalog: number;
+	error: string | null;
+	/** Rows to render, capped by the display limit. */
+	items: ModelItem[];
+	loading: boolean;
+	/** Rows left after the search filter, before the cap. */
+	matched: number;
+	name: string;
+}
+
 export interface GroupedModelOptions {
 	available: OrgGroup[];
+	/** Remote servers, one section each; none when only the local one is there. */
+	servers?: ServerGroup[];
 }
 
 function matchesModality(option: ModelOption, term: string): boolean {
@@ -185,5 +201,47 @@ export function groupModelOptions(filteredOptions: ModelOption[]): GroupedModelO
 		else available.unshift({ items, orgName: null });
 	}
 
-	return { available };
+	return { available, servers: [] };
+}
+
+/**
+ * Remote servers as sections, one per server, in the given order. Each section
+ * keeps at most `limit` rows; `matched` carries the full count so the caller can
+ * offer the rest.
+ */
+export function groupServerOptions(
+	options: ModelOption[],
+	servers: {
+		serverId: string;
+		catalog: number;
+		error: string | null;
+		loading: boolean;
+		name: string;
+	}[],
+	limit = Infinity,
+	recentIds: readonly string[] = []
+): ServerGroup[] {
+	const byServer = new Map<string, ModelItem[]>();
+	const rank = new Map<string, number>();
+
+	recentIds.forEach((id, index) => rank.set(id, index));
+
+	const rankOf = (id: string) => rank.get(id) ?? Number.MAX_SAFE_INTEGER;
+	// recently used models lead their section, the rest keep the server's order
+	const byRecency = (items: ModelItem[]) =>
+		rank.size === 0 ? items : [...items].sort((a, b) => rankOf(a.option.id) - rankOf(b.option.id));
+
+	for (const option of options) {
+		const serverId = option.serverId ?? '';
+
+		if (!byServer.has(serverId)) byServer.set(serverId, []);
+
+		byServer.get(serverId)!.push({ option });
+	}
+
+	return servers.map((server) => {
+		const items = byRecency(byServer.get(server.serverId) ?? []);
+
+		return { ...server, items: items.slice(0, limit), matched: items.length };
+	});
 }

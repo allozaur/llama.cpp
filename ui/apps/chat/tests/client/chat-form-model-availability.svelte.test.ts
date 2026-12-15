@@ -46,7 +46,7 @@ const isErrorState = (button: HTMLButtonElement) => button.classList.contains('b
 
 beforeEach(() => {
 	serverStore.role = ServerRole.ROUTER;
-	modelsStore.models = [AVAILABLE];
+	modelsStore.activeModels = [AVAILABLE];
 	modelsStore.clearSelection();
 	conversationsStore.activeMessages = [assistantMessage(GONE)];
 });
@@ -54,7 +54,7 @@ beforeEach(() => {
 afterEach(() => {
 	conversationsStore.activeMessages = [];
 	modelsStore.clearSelection();
-	modelsStore.models = [];
+	modelsStore.activeModels = [];
 });
 
 describe('ChatForm model availability', () => {

@@ -48,6 +48,13 @@ export { sessionSyncStore } from './session-sync.svelte';
 // HUGGING FACE ACCOUNT (sharing conversations as traces)
 export { huggingFace } from './huggingface.svelte';
 
+// SERVERS
+export { serversStore } from './servers.svelte';
+export { serversModelsStore } from './serversModels.svelte';
+
+// REMOTE ACCESS (WebRTC tunnels to remote servers)
+export { remoteAccessStore } from './remote-access.svelte';
+
 // MODELS
 export { modelsStore } from './models/index.svelte';
 

@@ -34,6 +34,7 @@
 		SESSION_UNAVAILABLE_MESSAGES_OPACITY
 	} from '#lib/constants/index.ts';
 	import { ChatFormMovePhase, MessageRole } from '#lib/enums/index.ts';
+	import { useBackendAvailability } from '#lib/hooks/use-backend-availability.svelte.ts';
 	import { useChatScreenActiveModel } from '#lib/hooks/use-chat-screen-active-model.svelte.ts';
 	import { useChatScreenDragAndDrop } from '#lib/hooks/use-chat-screen-drag-and-drop.svelte.ts';
 	import { useChatScreenFileUpload } from '#lib/hooks/use-chat-screen-file-upload.svelte.ts';
@@ -172,7 +173,8 @@
 		);
 	});
 	let activeErrorDialog = $derived(chatStore.errorDialogState);
-	let hasPropsError = $derived(!!serverStore.error && !serverStore.isConnecting);
+	const availability = useBackendAvailability();
+	let hasPropsError = $derived(availability.isOffline && !serverStore.isConnecting);
 	let isCurrentConversationLoading = $derived(chatStore.isLoading || chatStore.isStreaming());
 	let chatFormBottomPosition = $derived.by(() => {
 		if (!deviceStore.isMobile) return CHAT_FORM_BOTTOM_OFFSET.desktop;
