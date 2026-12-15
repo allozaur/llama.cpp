@@ -16,6 +16,8 @@
 		VOICE_MODE_MESSAGE
 	} from '#lib/constants/index.ts';
 	import { setChatFormActionsContext } from '#lib/contexts/index.ts';
+	import type { PromptUse } from '#lib/enums/index.ts';
+	import type { PromptEntry, PromptSource } from '#lib/extensions/index.ts';
 	import { useChatFormModel } from '#lib/hooks/use-chat-form-model.svelte.ts';
 	import { useShowContextGauge } from '#lib/hooks/use-context-gauge.svelte.ts';
 	import { ChatService } from '#lib/services/index.ts';
@@ -76,6 +78,7 @@
 		onAddMenuOpen?: () => void;
 		onToolsClick?: () => void;
 		onWorkingDirectoryChange?: (directory: string | null) => void;
+		onPromptUse?: (source: PromptSource, entry: PromptEntry, use: PromptUse) => void;
 		onWorkingDirectoryClick?: () => void;
 	}
 
@@ -95,6 +98,7 @@
 		onFileUpload,
 		onMicClick,
 		onModelSelectorCloseFocus,
+		onPromptUse,
 		onStop,
 		onSystemModeExit,
 		onSystemPromptClick,
@@ -168,6 +172,9 @@
 		},
 		get onFileUpload() {
 			return onFileUpload;
+		},
+		get onPromptUse() {
+			return onPromptUse;
 		},
 		get onSystemPromptClick() {
 			return onSystemPromptClick;

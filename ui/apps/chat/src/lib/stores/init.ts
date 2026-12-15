@@ -2,6 +2,7 @@
 import { conversationsStore } from './conversations/index.svelte';
 import { groupsStore } from './groups.svelte';
 import { permissionsStore } from './permissions.svelte';
+import { promptsStore } from './prompts.svelte';
 import { sessionSyncStore } from './session-sync.svelte';
 import { settingsStore } from './settings/index.svelte';
 import { tabsStore } from './tabs.svelte';
@@ -50,6 +51,7 @@ export function initStores(): Promise<void> {
 
 		void versionStore.initialize();
 		void groupsStore.initialize();
+		void promptsStore.initialize();
 
 		// the full conversation list loads in the background; once it is back,
 		// prune persisted tabs against the conversations that still exist

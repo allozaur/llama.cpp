@@ -16,6 +16,7 @@
 export const IDXDB_TABLES = {
 	groups: 'groups',
 	messages: 'messages',
+	prompts: 'prompts',
 	sessions: 'conversations'
 } as const;
 
@@ -23,6 +24,7 @@ export const IDXDB_TABLES = {
 export const IDXDB_STORE_SCHEMAS = {
 	groups: 'id, updatedAt, name',
 	messages: 'id, convId, type, role, timestamp, parent, children',
+	prompts: 'id, lastModified, name',
 	// indexed as an older build declares it, `name` included: a changed index means a new version
 	sessions: 'id, lastModified, currNode, name'
 } as const;
@@ -33,5 +35,8 @@ export const IDXDB_STORES_V1 = {
 	[IDXDB_TABLES.sessions]: IDXDB_STORE_SCHEMAS.sessions
 } as const;
 
+/** Schema version that added the groups table. */
+export const IDXDB_VERSION_GROUPS = 2;
+
 /** Schema version new Dexie instances open the database at; bump with a new version block. */
-export const IDXDB_VERSION = 2;
+export const IDXDB_VERSION = 3;

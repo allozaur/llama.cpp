@@ -7,6 +7,11 @@ export type {
 	ComposerPickerExports,
 	ComposerPickerProps
 } from '#lib/extensions/points/composer.ts';
+export type {
+	PromptCardProps,
+	PromptEntry,
+	PromptSource
+} from '#lib/extensions/points/prompts.ts';
 export { findAttachmentRenderer, findMessageRenderer } from './points/renderers';
 export type {
 	AttachmentRenderer,
