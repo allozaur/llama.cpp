@@ -42,6 +42,8 @@ export const FILE_TYPE_ICONS = {
 	[FileTypeCategory.VIDEO]: VideoIcon
 } as const;
 
+export const DEFAULT_FILE_ICON = FileIcon;
+
 /** The mark for a model, wherever one is listed. */
 export const MODEL_ICON = ModelIcon;
 

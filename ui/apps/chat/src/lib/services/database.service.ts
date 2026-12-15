@@ -612,6 +612,15 @@ export class DatabaseService {
 	}
 
 	/**
+	 * Deletes a prompt from the library. Messages made from it keep their content.
+	 *
+	 * @param id - Prompt ID
+	 */
+	static async deletePrompt(id: string): Promise<void> {
+		await db[IDXDB_TABLES.prompts].delete(id);
+	}
+
+	/**
 	 * Deletes a conversation and all its messages.
 	 *
 	 * @param id - Conversation ID
@@ -646,15 +655,6 @@ export class DatabaseService {
 			await db[IDXDB_TABLES.sessions].delete(id);
 			await db[IDXDB_TABLES.messages].where('convId').equals(id).delete();
 		});
-	}
-
-	/**
-	 * Deletes a prompt from the library. Messages made from it keep their content.
-	 *
-	 * @param id - Prompt ID
-	 */
-	static async deletePrompt(id: string): Promise<void> {
-		await db[IDXDB_TABLES.prompts].delete(id);
 	}
 
 	/**
@@ -765,12 +765,43 @@ export class DatabaseService {
 	}
 
 	/**
+	 * Gets all prompts in the library, most recently edited first.
+	 *
+	 * @returns Array of prompts
+	 */
+	static async getAllPrompts(): Promise<DatabasePrompt[]> {
+		return await db[IDXDB_TABLES.prompts].orderBy('lastModified').reverse().toArray();
+	}
+
+	/**
 	 * Gets all conversations, sorted by last modified time (newest first).
 	 *
 	 * @returns Array of conversations
 	 */
 	static async getAllSessions(): Promise<DatabaseSession[]> {
 		return await db[IDXDB_TABLES.sessions].orderBy('lastModified').reverse().toArray();
+	}
+
+	/**
+	 * Reads the messages `holds` accepts, newest first, a page at a time, so a long history
+	 * is never read as a whole.
+	 *
+	 * @param holds - Whether a message belongs in the result
+	 * @param limit - How many messages to return at most
+	 * @param upTo - Only messages this old or older, to go on from the last one of a page
+	 */
+	static async getMessagesHolding(
+		holds: (message: DatabaseMessage) => boolean,
+		limit: number,
+		upTo?: number
+	): Promise<DatabaseMessage[]> {
+		const messages = db[IDXDB_TABLES.messages];
+		const range =
+			upTo === undefined
+				? messages.orderBy('timestamp')
+				: messages.where('timestamp').belowOrEqual(upTo);
+
+		return await range.reverse().filter(holds).limit(limit).toArray();
 	}
 
 	/**
@@ -781,15 +812,6 @@ export class DatabaseService {
 	 */
 	static async getMessagesSince(timestamp: number): Promise<DatabaseMessage[]> {
 		return await db[IDXDB_TABLES.messages].where('timestamp').aboveOrEqual(timestamp).toArray();
-	}
-
-	/**
-	 * Gets all prompts in the library, most recently edited first.
-	 *
-	 * @returns Array of prompts
-	 */
-	static async getAllPrompts(): Promise<DatabasePrompt[]> {
-		return await db[IDXDB_TABLES.prompts].orderBy('lastModified').reverse().toArray();
 	}
 
 	/**
@@ -1012,6 +1034,19 @@ export class DatabaseService {
 	}
 
 	/**
+	 * Updates a prompt in the library.
+	 *
+	 * @param id - Prompt ID
+	 * @param updates - Partial updates to apply
+	 */
+	static async updatePrompt(
+		id: string,
+		updates: Partial<Omit<DatabasePrompt, 'id'>>
+	): Promise<void> {
+		await db[IDXDB_TABLES.prompts].update(id, updates);
+	}
+
+	/**
 	 * Updates a conversation. `lastModified` is never stamped implicitly;
 	 * pass it in `updates` to bump the conversation in recency ordering.
 	 *
@@ -1024,19 +1059,6 @@ export class DatabaseService {
 		updates: Partial<Omit<DatabaseSession, 'id'>>
 	): Promise<void> {
 		await db[IDXDB_TABLES.sessions].update(id, updates);
-	}
-
-	/**
-	 * Updates a prompt in the library.
-	 *
-	 * @param id - Prompt ID
-	 * @param updates - Partial updates to apply
-	 */
-	static async updatePrompt(
-		id: string,
-		updates: Partial<Omit<DatabasePrompt, 'id'>>
-	): Promise<void> {
-		await db[IDXDB_TABLES.prompts].update(id, updates);
 	}
 
 	/**
