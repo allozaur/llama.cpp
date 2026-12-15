@@ -105,11 +105,11 @@ describe('server ui_settings application semantics', () => {
 });
 
 describe('syncable scope (spec section 4)', () => {
-	it('sampling params keep their live server twin, ui settings carry none', async () => {
+	it('no setting carries a live server twin: sampling is set per model', async () => {
 		const { ParameterSyncService } = await import('#lib/services/parameter-sync.service.ts');
 
-		expect(ParameterSyncService.canSyncParameter('temperature')).toBe(true);
-		expect(ParameterSyncService.canSyncParameter('samplers')).toBe(true);
+		expect(ParameterSyncService.canSyncParameter('temperature')).toBe(false);
+		expect(ParameterSyncService.canSyncParameter('samplers')).toBe(false);
 		expect(ParameterSyncService.canSyncParameter('theme')).toBe(false);
 		expect(ParameterSyncService.canSyncParameter('systemMessage')).toBe(false);
 		expect(ParameterSyncService.canSyncParameter('apiKey')).toBe(false);

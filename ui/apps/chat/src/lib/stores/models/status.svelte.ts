@@ -22,6 +22,7 @@ import { HuggingFaceService } from '#lib/services/huggingface.service.ts';
 import { ModelsService } from '#lib/services/models.service.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { serverStore } from '#lib/stores/llama-server.svelte.ts';
+import { loadOptionsFor, loadOverrides } from '#lib/stores/models/overrides.ts';
 import type { ModelPropsManager } from '#lib/stores/models/props.svelte.ts';
 // explicit type imports: the app.d.ts globals resolve to `any`, so import the real types
 import type {
@@ -428,12 +429,18 @@ export class ModelStatusManager {
 	 */
 	getDraftSidecars(modelId: string): ModelSidecarBadge[] {
 		const repo = repoOf(modelId);
-		// one badge per kind: the args know the quant of this model's draft, the
-		// listing carries repo-wide kinds only, and a draft still coming down is
-		// pending rather than on disk
-		const merged = [...(this.draftSidecarsByModel.get(modelId) ?? [])];
+		// the args know the draft this model runs with, and its quant: that is the one it shows.
+		// The kinds a repo merely has on disk are choices, shown only while none is configured,
+		// or a model set up for one draft would look as if it ran them all
+		const configured = this.draftSidecarsByModel.get(modelId) ?? [];
+		const merged = [...configured];
+		// a draft still coming down is pending rather than on disk
+		const sources =
+			configured.length > 0
+				? [this.pendingSidecarsByRepo]
+				: [this.listedSidecarsByRepo, this.pendingSidecarsByRepo];
 
-		for (const source of [this.listedSidecarsByRepo, this.pendingSidecarsByRepo]) {
+		for (const source of sources) {
 			for (const badge of source.get(repo) ?? []) {
 				if (!merged.some((b) => b.kind === badge.kind && b.repo === badge.repo)) {
 					merged.push(badge);
@@ -502,6 +509,7 @@ export class ModelStatusManager {
 		return this.loadingStates.get(modelId) ?? false;
 	}
 
+	/** Loads a model with the load settings saved for it on the Models page, wherever it is loaded from. */
 	async load(modelId: string): Promise<void> {
 		if (this.host.isModelLoaded(modelId)) return;
 
@@ -518,7 +526,12 @@ export class ModelStatusManager {
 		reachedLoaded.catch(() => {});
 
 		try {
-			await ModelsService.load(modelId);
+			const entry = this.host.routerModels.find((model) => model.id === modelId);
+
+			await ModelsService.load(
+				modelId,
+				loadOptionsFor(loadOverrides()[modelId], entry?.status?.preset)
+			);
 			await reachedLoaded;
 			toast.success(`Model loaded: ${this.host.toDisplayName(modelId)}`);
 		} catch (error) {
@@ -589,6 +602,22 @@ export class ModelStatusManager {
 		this.statusReaderActive = true;
 		this.statusAbort = new AbortController();
 		void this.runStatusReader(this.statusAbort.signal);
+	}
+
+	/**
+	 * A model the server lists as loading carries where its load stands. A page that opens or
+	 * reloads mid-load takes it from there: the feed only reports the next stage change, which
+	 * can be a long way off while a draft or projector loads.
+	 */
+	syncLoadProgress(): void {
+		for (const model of this.host.routerModels) {
+			const progress = model.status?.progress;
+
+			if (model.status?.value === ServerModelStatus.LOADING && progress) {
+				// the feed's own updates are newer than a listing, so a listing never overwrites one
+				if (!this.loadProgress.has(model.id)) this.loadProgress.set(model.id, progress);
+			}
+		}
 	}
 
 	/**

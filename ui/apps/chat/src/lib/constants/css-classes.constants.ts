@@ -55,11 +55,15 @@ export const MODELS_SELECTOR_NAME_CLASS = 'font-normal';
 export const MODELS_SELECTOR_FAMILY_HEADING_CLASS =
 	'flex items-center gap-2 px-2 py-1.5 select-none max-md:py-2.5 md:mt-1';
 
-/** Column grid shared by every row of the models manager table. Below md the context,
- *  status and actions columns are dropped, so a phone gives the whole width to the
- *  model id and floats the row's last cell at the row's end. */
+/** Column grid shared by every row of the models list: the model, its status, its actions.
+ *  Below md the status column is dropped, so a phone gives the whole width to the model id
+ *  and floats the row's last cell at the row's end. */
 export const MODEL_ROW_GRID_CLASS =
-	'grid grid-cols-[minmax(0,1fr)] items-center gap-3 md:grid-cols-[minmax(0,1fr)_11rem_3rem_4.5rem] md:gap-4';
+	'grid grid-cols-[minmax(0,1fr)] items-center gap-3 md:grid-cols-[minmax(0,1fr)_3rem_3rem] md:gap-4';
+
+/** The line of facts under a model's name in the models list, in line with the name. */
+export const MODEL_ROW_META_CLASS =
+	'flex min-w-0 items-center gap-1.5 text-caption text-muted-foreground';
 
 /** Last cell of a row: its actions menu, or its fold control. A phone floats it at the
  *  row's end, inside the clearance the first cell leaves in front of it. */
@@ -133,3 +137,11 @@ export const CHAT_FORM_TYPING_BOTTOM_CLASS = {
 	browser: 'max-md:has-[[contenteditable]:focus]:-bottom-2',
 	installedApp: 'max-md:has-[[contenteditable]:focus]:bottom-1'
 } as const;
+
+/** A Hugging Face model's details drawer: room for the model card's README. */
+export const HUB_MODEL_DRAWER_CLASS =
+	'data-[vaul-drawer-direction=bottom]:h-[85dvh] data-[vaul-drawer-direction=bottom]:max-h-[85dvh] data-[vaul-drawer-direction=right]:w-[48rem] data-[vaul-drawer-direction=right]:max-w-[calc(100vw-2rem)] data-[vaul-drawer-direction=right]:sm:max-w-[48rem]';
+
+/** An installed model's details drawer: its configuration fields, two thirds of the Hub drawer. */
+export const MODEL_DETAILS_DRAWER_CLASS =
+	'data-[vaul-drawer-direction=bottom]:h-[85dvh] data-[vaul-drawer-direction=bottom]:max-h-[85dvh] data-[vaul-drawer-direction=right]:w-[32rem] data-[vaul-drawer-direction=right]:max-w-[calc(100vw-2rem)] data-[vaul-drawer-direction=right]:sm:max-w-[32rem]';
