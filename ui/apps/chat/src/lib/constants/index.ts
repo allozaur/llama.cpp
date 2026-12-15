@@ -5,6 +5,7 @@ export * from './agentic.constants';
 export * from './api-endpoints.constants';
 export * from './app.constants';
 export * from './background-tasks.constants';
+export * from './environment.constants';
 export * from './backend.constants';
 export * from './chat-tabs.constants';
 export * from './database.constants';

@@ -6,12 +6,18 @@
  * overrides, reasoning effort, cwd) live in ConversationPreferences,
  * composed as {@link ConversationsStore.preferences}.
  */
-import { NEW_CHAT_TAB_ID, ROUTES } from '#lib/constants/index.ts';
-import { MessageRole } from '#lib/enums/index.ts';
+import {
+	NEW_CHAT_TAB_ID,
+	ROUTES,
+	SETTINGS_KEYS,
+	WORKTREE_KEPT_MESSAGE
+} from '#lib/constants/index.ts';
+import { MessageRole, WorktreeRemoval } from '#lib/enums/index.ts';
 import { ConversationTransferService } from '#lib/services/conversation-transfer.service.ts';
 import { DatabaseService } from '#lib/services/database.service.ts';
 import { MigrationService } from '#lib/services/migration.service.ts';
 import { RouterService } from '#lib/services/router.service.ts';
+import { WorktreeService } from '#lib/services/worktree.service.ts';
 import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { draftMessagesStore } from '#lib/stores/chat/drafts.svelte.ts';
@@ -172,6 +178,7 @@ class ConversationsStore implements ConversationsPreferencesHost {
 				this.activeConversation !== null && idsToRemove.has(this.activeConversation.id);
 
 			await DatabaseService.bulkDeleteSessions([...idsToRemove]);
+			this.removeWorktreesOf(idsToRemove);
 
 			this.conversations = this.conversations.filter((c) => !idsToRemove.has(c.id));
 			this.notifyConversationsDeleted([...idsToRemove]);
@@ -342,6 +349,18 @@ class ConversationsStore implements ConversationsPreferencesHost {
 		this.preferences.pendingCwd = null;
 		this.preferences.pendingGroupId = null;
 
+		// the Worktree box ticked: the chat's tools work in a worktree of its own, made now that the
+		// session has an id to name it by; the folder picked stays the one it shows. Outside a
+		// repository the tools work in the folder itself
+		if (pendingCwd && settingsStore.config[SETTINGS_KEYS.AGENTIC_USE_WORKTREE_FOR_CWD] === true) {
+			const worktree = await WorktreeService.create(pendingCwd, conversation.id);
+
+			if (worktree) {
+				conversation.worktree = worktree;
+				await DatabaseService.updateSession(conversation.id, { worktree });
+			}
+		}
+
 		this.conversations = [conversation, ...this.conversations];
 		this.activeConversation = conversation;
 		this.activeMessages = [];
@@ -369,6 +388,7 @@ class ConversationsStore implements ConversationsPreferencesHost {
 			const allIds = allConversations.map((c) => c.id);
 
 			await DatabaseService.bulkDeleteSessions(allIds);
+			this.removeWorktreesOf(allIds, allConversations);
 
 			this.clearActiveConversation();
 			this.conversations = [];
@@ -391,6 +411,8 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	async deleteConversation(convId: string, options?: { deleteWithForks?: boolean }): Promise<void> {
 		try {
 			await DatabaseService.deleteSession(convId, options);
+			// read from the list before they leave it: the forks too, when they go
+			this.removeWorktreesOf(options?.deleteWithForks ? this.withForks(convId) : [convId]);
 
 			if (options?.deleteWithForks) {
 				// Collect all descendants recursively
@@ -911,6 +933,14 @@ class ConversationsStore implements ConversationsPreferencesHost {
 		await goto(resolve(ROUTES.START));
 	}
 
+	private notifyConversationsDeleted(convIds: string[]): void {
+		if (convIds.length === 0) return;
+
+		for (const listener of this.conversationDeletionListeners) {
+			listener(convIds);
+		}
+	}
+
 	/**
 	 *
 	 *
@@ -919,12 +949,40 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	 *
 	 */
 
-	private notifyConversationsDeleted(convIds: string[]): void {
-		if (convIds.length === 0) return;
+	/**
+	 * Removes the worktrees of the sessions deleted, in the background, each only while it holds no
+	 * work: one with changes stays, and a toast says where. Their branches stay either way.
+	 * @param ids - The sessions deleted
+	 * @param sessions - The sessions as they were, the deleted ones still among them
+	 */
+	private removeWorktreesOf(ids: Iterable<string>, sessions = this.conversations): void {
+		const deleted = new Set(ids);
+		// a fork shares its parent's worktree: it stays while a session left still works in it
+		const inUse = new Set(sessions.filter((c) => !deleted.has(c.id)).map((c) => c.worktree));
+		const paths = new Set(
+			sessions.flatMap((c) => (deleted.has(c.id) && c.worktree ? [c.worktree] : []))
+		);
 
-		for (const listener of this.conversationDeletionListeners) {
-			listener(convIds);
+		for (const path of paths) {
+			if (inUse.has(path)) continue;
+
+			void WorktreeService.remove(path).then((result) => {
+				if (result === WorktreeRemoval.KEPT) toast.warning(WORKTREE_KEPT_MESSAGE(path));
+			});
 		}
+	}
+
+	/** A conversation and every fork below it, the ones that go when it goes with its forks. */
+	private withForks(convId: string): string[] {
+		const ids = [convId];
+
+		for (let i = 0; i < ids.length; i++) {
+			for (const c of this.conversations) {
+				if (c.forkedFromConversationId === ids[i] && !ids.includes(c.id)) ids.push(c.id);
+			}
+		}
+
+		return ids;
 	}
 }
 

@@ -11,13 +11,17 @@
  * rows these options persist onto.
  */
 
-import { REASONING_EFFORT_DEFAULT_LOCALSTORAGE_KEY } from '#lib/constants/index.ts';
+import {
+	NEW_CHAT_CWD_LOCALSTORAGE_KEY,
+	REASONING_EFFORT_DEFAULT_LOCALSTORAGE_KEY
+} from '#lib/constants/index.ts';
 import { MessageRole, ReasoningEffort, ToolPermissionMode, ToolSource } from '#lib/enums/index.ts';
 import { DatabaseService } from '#lib/services/database.service.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { permissionsStore } from '#lib/stores/permissions.svelte.ts';
 import { toolsStore } from '#lib/stores/tools.svelte.ts';
 import type { DatabaseMessage, DatabaseSession, ToolEntry, ToolGroup } from '#lib/types/index.ts';
+import { readStoredText, writeStoredText } from '#lib/utils/index.ts';
 
 /** Load reasoning effort default from localStorage, DEFAULT defers to the server */
 function loadReasoningEffortDefault(): ReasoningEffort {
@@ -76,10 +80,11 @@ export class ConversationPreferences {
 	 * Working directory picked on the empty new-chat screen, before any
 	 * conversation exists. Consumed by `chatStore.sendMessage()`, which
 	 * records it into chat history as a synthetic message on first send.
-	 * Cleared by `loadConversation` and `clearActiveConversation` so a
-	 * stale pick can't bleed onto an unrelated chat.
+	 * Dropped by `loadConversation` so it can't bleed onto an unrelated chat, and
+	 * back from storage on the next new-chat screen: every new chat starts in the
+	 * folder last picked there, until it is cleared there.
 	 */
-	pendingCwd = $state<string | null>(null);
+	pendingCwd = $state<string | null>(readStoredText(NEW_CHAT_CWD_LOCALSTORAGE_KEY));
 
 	/**
 	 * Group the chat about to start goes into, picked before any conversation
@@ -234,7 +239,7 @@ export class ConversationPreferences {
 	/** Reload persisted defaults, e.g. when the active conversation is cleared. */
 	resetPending(): void {
 		this.pendingReasoningEffort = loadReasoningEffortDefault();
-		this.pendingCwd = null;
+		this.pendingCwd = readStoredText(NEW_CHAT_CWD_LOCALSTORAGE_KEY);
 	}
 
 	/**
@@ -253,6 +258,7 @@ export class ConversationPreferences {
 		// No chat yet - buffer for the first chat the user creates.
 		if (!this.host.activeConversation) {
 			this.pendingCwd = trimmed ?? null;
+			writeStoredText(NEW_CHAT_CWD_LOCALSTORAGE_KEY, this.pendingCwd);
 
 			return;
 		}
