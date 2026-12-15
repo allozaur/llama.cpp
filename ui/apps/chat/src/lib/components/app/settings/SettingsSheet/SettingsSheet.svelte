@@ -84,7 +84,9 @@
 	// the first page's own settings: the essential ones, but for the theme, which has the tiles
 	const essentialFields = $derived(
 		SETTINGS_ESSENTIAL_FIELDS.filter(
-			(field) => field.key !== SETTINGS_KEYS.THEME && isSettingShownOn(field, deviceStore.isMobile)
+			(field) =>
+				field.key !== SETTINGS_KEYS.THEME &&
+				isSettingShownOn(field, deviceStore.isMobile, agentMode.fromServer)
 		)
 	);
 	// as in the settings dialog's General: the look first, the texts, then the features
