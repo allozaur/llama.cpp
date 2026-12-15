@@ -26,11 +26,16 @@
 		SIDEBAR_COLLAPSE_WIDTH,
 		SIDEBAR_COLLAPSED_WIDTH,
 		SIDEBAR_CONTENT_FADE_MS,
+		SIDEBAR_DEFAULT_WIDTH,
 		SIDEBAR_KEYS_TEXT,
+		SIDEBAR_LIST_END_GAP_PHONE_PX,
+		SIDEBAR_LIST_SCROLLER_ATTRIBUTE,
 		SIDEBAR_MAX_WIDTH,
 		SIDEBAR_MIN_WIDTH,
 		SIDEBAR_OVERSTRETCH_PX,
+		SIDEBAR_PEEK_QUIET_MS,
 		SIDEBAR_REVEAL_ACTION_DELAY_MS,
+		SIDEBAR_REVEAL_DRAWN_WAIT_MAX_MS,
 		SIDEBAR_SETTLE_MS,
 		SIDEBAR_TOGGLE_MS,
 		SIDEBAR_TOP_INSET
@@ -38,11 +43,13 @@
 	import { SidebarAction, TitlebarLayout } from '#lib/enums/index.ts';
 	import { useKeyboardShortcuts } from '#lib/hooks/use-keyboard-shortcuts.svelte.ts';
 	import { useMarqueeSelection } from '#lib/hooks/use-marquee-selection.svelte.ts';
+	import { usePeekArea } from '#lib/hooks/use-peek-area.svelte.ts';
 	import { RouterService } from '#lib/services/router.service.ts';
 	import { chatStore, conversationsStore, deviceStore, uiStore } from '#lib/stores/index.ts';
 	import type { SettingsTarget } from '#lib/types/index.ts';
 	import { buildConversationTree, hapticTap, remToPx } from '#lib/utils/index.ts';
 	import { goto } from '#lib/utils/navigation.ts';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { tick, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -56,10 +63,14 @@
 	});
 
 	let innerWidth = $state(0);
+	/** A phone's floating keys: the list scrolls under them and keeps their height clear at its end. */
+	let keysHeight = $state(0);
 	/** Set while the collapsed sidebar is revealed by hovering its logo, until the pointer leaves it. */
 	let isPeeking = $state(false);
 	/** Set after the toggle closes the sidebar under the pointer, until the pointer leaves the logo. */
 	let isPeekSuppressed = $state(false);
+	/** Until when a hover does not peek: a moment after the peeked sidebar was used and left. */
+	let peekQuietUntil = 0;
 	/** Keeps the collapsed sidebar in its strip-width slot while it slides closed or before it slides open. */
 	let isDocked = $state(false);
 	/** Drops the transitions for the frame the sidebar swaps between docked and floating, out of sight. */
@@ -98,6 +109,13 @@
 		);
 	}
 
+	// a phone's logo, with the sidebar open, goes to the start and steps the sidebar aside once the
+	// start is drawn behind it, as a chat picked from the list does
+	function goToStart(event?: MouseEvent) {
+		event?.preventDefault();
+		navigateBehind(() => goto(resolve(ROUTES.START)));
+	}
+
 	function toggleExpandedMode() {
 		clearTimeout(dockTimeout);
 
@@ -111,6 +129,7 @@
 			// slide closed at strip width, kept hidden under the pointer, then float once out of sight
 			isPeeking = false;
 			isPeekSuppressed = true;
+			peekArea.suppress();
 			isDocked = true;
 			uiStore.isSidebarExpanded = false;
 			dockTimeout = setTimeout(() => snapDocked(false), SIDEBAR_TOGGLE_MS);
@@ -134,10 +153,34 @@
 	}
 
 	function peek() {
-		if (!isPeekSuppressed) {
+		if (!isPeekSuppressed && performance.now() >= peekQuietUntil) {
 			isPeeking = true;
 		}
 	}
+
+	/**
+	 * The peeked sidebar did its job (a chat opened, a dialog): it goes at once, and the pointer
+	 * still resting where it was does not bring it straight back.
+	 */
+	function dismissPeek() {
+		if (!isPeeking) return;
+
+		isPeeking = false;
+		peekQuietUntil = performance.now() + SIDEBAR_PEEK_QUIET_MS;
+	}
+
+	// hidden, the sidebar also peeks from the part of the screen it covers when open, as the side
+	// panel does from the right: the pointer resting there a moment shows it
+	const peekArea = usePeekArea({
+		enabled: () =>
+			!uiStore.isSidebarExpanded &&
+			!isOnMobile &&
+			!isPeeking &&
+			performance.now() >= peekQuietUntil,
+		onPeek: peek,
+		side: 'left',
+		width: () => uiStore.sidebarWidth ?? remToPx(SIDEBAR_DEFAULT_WIDTH)
+	});
 
 	function handleAsideFocusOut(event: FocusEvent) {
 		if (!asideEl?.contains(event.relatedTarget as Node | null)) {
@@ -157,12 +200,16 @@
 		}
 	});
 
-	let currentChatId = $derived(page.params.id);
+	// on a phone the sidebar stays open until the chat a tap picked has drawn: the tapped row takes
+	// the highlight at once and keeps it, so the list changes once, not again when the route does
+	let chosenChatId = $state<string | undefined>();
+	let currentChatId = $derived(chosenChatId ?? page.params.id);
 	let searchOpen = $state(false);
 
-	// a phone shows the search as a full-height sheet, once the sidebar has stepped aside
+	// a phone's search sheet rises over the sidebar, which stays open behind it, as under the
+	// settings sheet; a chat picked there opens as one picked from the list does
 	function openSearch() {
-		afterMobileClose(() => (searchOpen = true));
+		searchOpen = true;
 	}
 
 	let isSelectionMode = $state(false);
@@ -340,6 +387,8 @@
 	}
 
 	function selectConversation(id: string) {
+		if (deviceStore.isMobile && uiStore.isSidebarExpanded) chosenChatId = id;
+
 		navigateBehind(() => goto(RouterService.chat(id)));
 	}
 
@@ -419,15 +468,51 @@
 	 * slides back. Anything else navigates at once.
 	 */
 	function navigateBehind(go: () => Promise<unknown>): void {
+		dismissPeek();
+
 		if (!deviceStore.isMobile || !uiStore.isSidebarExpanded) {
 			void go();
 
 			return;
 		}
 
+		const from = page.params.id;
+
+		uiStore.messagesDrawnFor = null;
+
 		void go()
 			.then(tick)
-			.finally(() => requestAnimationFrame(() => (uiStore.isSidebarExpanded = false)));
+			.then(() => messagesDrawn(from))
+			.finally(() =>
+				requestAnimationFrame(() => {
+					uiStore.isSidebarExpanded = false;
+					chosenChatId = undefined;
+				})
+			);
+	}
+
+	/**
+	 * Resolves once the session the route is on has drawn its messages, and the frame that drew
+	 * them is over. Drawing a long session takes a frame several times the usual: a sidebar that
+	 * slid shut meanwhile would stop midway and jump to its end.
+	 */
+	function messagesDrawn(from: string | undefined): Promise<void> {
+		const id = page.params.id === from ? undefined : page.params.id;
+		const startedAt = performance.now();
+
+		return new Promise((resolve) => {
+			const check = () => {
+				const waited = performance.now() - startedAt;
+
+				if (!id || uiStore.messagesDrawnFor === id || waited > SIDEBAR_REVEAL_DRAWN_WAIT_MAX_MS) {
+					requestAnimationFrame(() => resolve());
+				} else {
+					requestAnimationFrame(check);
+				}
+			};
+
+			check();
+		});
 	}
 
 	/**
@@ -539,7 +624,7 @@
 
 			if (uiStore.sidebarWidth === startWidth) return;
 
-			const width = uiStore.sidebarWidth ?? minPx;
+			const width = uiStore.sidebarWidth ?? remToPx(SIDEBAR_DEFAULT_WIDTH);
 			const clamped = Math.min(maxPx, Math.max(minPx, width));
 
 			if (clamped !== width) {
@@ -567,6 +652,8 @@
 
 	/** Runs a sidebar action, whether picked from the icon strip, the search dialog or a shortcut. */
 	function handleSidebarAction(action: SidebarAction): void {
+		dismissPeek();
+
 		switch (action) {
 			case SidebarAction.NEW_CHAT:
 				navigateBehind(() => conversationsStore.openNewChat({ inNewTab: true }));
@@ -620,10 +707,12 @@
 		bind:this={asideEl}
 		style:--sidebar-top={SIDEBAR_TOP_INSET[titlebarLayout]}
 		class={[
-			'fixed md:sticky top-0 left-0 md:left-0 md:ml-2 pt-2 z-0 w-(--sidebar-reveal)',
+			// desktop: inset from the window by --sidebar-inset on its sides, and at the top by what its
+			// title bar leaves (see SIDEBAR_TOP_INSET)
+			'fixed md:sticky top-0 left-0 md:left-0 md:ml-(--sidebar-inset) pt-2 z-0 w-(--sidebar-reveal)',
 			// over the tabs in the title bar (z-25) while it peeks
 			isTitlebarToggleShown ? 'md:z-26' : 'md:z-20',
-			'h-dvh md:top-(--sidebar-top) md:mt-(--sidebar-top) md:h-[calc(100dvh-var(--sidebar-top)-0.625rem)]',
+			'h-dvh md:top-(--sidebar-top) md:mt-(--sidebar-top) md:h-[calc(100dvh-var(--sidebar-top)-var(--sidebar-inset))]',
 			// phone: it stays put under the page, which slides aside to uncover it
 			isOnMobile && 'bg-(--sidebar-reveal-bg)',
 			// concentric with the footer group inset in it (--surface-sidebar-radius in app.css)
@@ -674,6 +763,7 @@
 					onLogoEnter={peek}
 					onLogoLeave={() => (isPeekSuppressed = false)}
 					onSearch={() => handleSidebarAction(SidebarAction.SEARCH)}
+					onStart={goToStart}
 					onToggle={toggleExpandedMode}
 				/>
 			{/if}
@@ -684,23 +774,32 @@
 			<div
 				in:fade={{ duration: SIDEBAR_CONTENT_FADE_MS }}
 				out:fade={{ duration: SIDEBAR_CONTENT_FADE_MS }}
-				class="flex min-h-0 flex-1 flex-col gap-7 max-md:mt-6 md:gap-1 md:transition-opacity md:duration-150 md:ease-out {isStripHidden
+				style:--sidebar-keys-height="{keysHeight}px"
+				style:--sidebar-list-end-gap="{SIDEBAR_LIST_END_GAP_PHONE_PX}px"
+				class="flex min-h-0 flex-1 flex-col gap-7 max-md:relative max-md:mt-6 md:gap-5 {isTitlebarToggleShown
+					? ''
+					: 'md:mt-6'} md:transition-opacity md:duration-150 md:ease-out {isStripHidden
 					? 'md:opacity-0 md:invisible'
 					: ''}"
 				inert={isStripHidden}
 			>
-				<!-- a phone has New chat and Settings pinned under the conversations instead -->
+				<!-- a phone has New chat and Settings pinned under the conversations instead; the
+				     actions read as far under the logo as the conversations read under them: the logo
+				     is a filled key and a row's label sits inside its own padding, so the margin above
+				     is the larger one -->
 				{#if !isOnMobile}
 					<SidebarNavigationActions
-						class="px-2 md:mb-3 {isTitlebarToggleShown ? '' : 'md:mt-3'}"
+						class="px-2"
 						onAction={handleSidebarAction}
 						onNavigate={navigateBehind}
 					/>
 				{/if}
 
-				<!-- on a phone only the conversations scroll, fading out above the pinned keys -->
+				<!-- on a phone only the conversations scroll, down to the screen's foot: they fade out
+				     under the floating keys, and end a gap above them -->
 				<div
-					class="flex min-h-0 flex-1 flex-col overflow-y-auto opacity-(--sidebar-fade) max-md:pb-6 max-md:mask-[linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]"
+					{...{ [SIDEBAR_LIST_SCROLLER_ATTRIBUTE]: '' }}
+					class="flex min-h-0 flex-1 flex-col overflow-y-auto opacity-(--sidebar-fade) max-md:pb-[calc(var(--sidebar-keys-height)+var(--sidebar-list-end-gap))] max-md:mask-[linear-gradient(to_bottom,black_calc(100%-var(--sidebar-keys-height)),transparent)]"
 				>
 					<SidebarNavigationConversationList
 						{allSelectedArePinned}
@@ -734,7 +833,10 @@
 				     corner, New chat to the right; on a wider screen those actions sit at the top of the
 				     sidebar with the rest -->
 				{#if isOnMobile}
-					<div class="flex shrink-0 items-center justify-between px-2 pb-safe-3">
+					<div
+						bind:clientHeight={keysHeight}
+						class="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between px-2 pb-safe-3 *:pointer-events-auto"
+					>
 						<ActionIcon
 							ariaLabel={SIDEBAR_KEYS_TEXT.SETTINGS}
 							class="matte-key size-12 rounded-full! bg-card! hover:bg-card! dark:bg-muted-foreground/15! dark:hover:bg-muted-foreground/15!"
@@ -832,11 +934,7 @@
 	<SettingsSheet bind:open={settingsSheetOpen} target={settingsTarget} />
 {/if}
 
-<DialogSearch
-	bind:open={searchOpen}
-	onAction={handleSidebarAction}
-	onOpenSetting={openSettingsAt}
-/>
+<DialogSearch bind:open={searchOpen} navigate={navigateBehind} onOpenSetting={openSettingsAt} />
 
 <DialogMcpServers bind:open={uiStore.mcpServersOpen} />
 

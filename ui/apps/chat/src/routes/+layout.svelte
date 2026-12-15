@@ -430,10 +430,14 @@
 				// clear of the title bar strip when the page runs under the title bar
 				'min-w-0 flex-1 md:pt-(--titlebar-area-height)',
 				deviceStore.isMobile && 'relative z-10 bg-background',
-				// the installed iOS app sizes the locked, slid page to the screen less its status bar,
-				// so it reaches down by that much more; locked, it cannot scroll by it
+				// the installed iOS app may size the locked, slid page to the screen less its status
+				// bar, so it reaches down by that much more, but never past the screen: where the
+				// locked viewport is the whole screen already, a page taller than it would have its
+				// bottom that far down, and a session landing there would sit under the header
 				deviceStore.isMobile &&
-					(sidebarReveal.isRevealed ? 'min-h-[calc(100dvh+var(--safe-area-top))]' : 'min-h-dvh'),
+					(sidebarReveal.isRevealed
+						? 'min-h-[min(100lvh,calc(100dvh+var(--safe-area-top)))]'
+						: 'min-h-dvh'),
 				deviceStore.isMobile &&
 					sidebarReveal.dragOffset === null &&
 					'transition-transform duration-300 ease-sheet',

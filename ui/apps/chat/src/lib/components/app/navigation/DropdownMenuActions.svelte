@@ -1,8 +1,9 @@
 <script lang="ts">
 	import MenuActionsList from './MenuActionsList.svelte';
+	import { InsetList, InsetListRow, SheetHeader } from '@ggml-org/llama-ui/app/sheets';
+	import { SHEET_CONTENT_CLASS } from '@ggml-org/llama-ui/constants';
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import * as DropdownMenu from '@ggml-org/llama-ui/ui/dropdown-menu';
-	import { Separator } from '@ggml-org/llama-ui/ui/separator';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
 	import { KeyboardShortcutInfo } from '#lib/components/app/index.ts';
 	import { MenuKind } from '#lib/enums/index.ts';
@@ -14,6 +15,8 @@
 		triggerIcon: Component;
 		triggerTooltip?: string;
 		triggerClass?: string;
+		/** Size of the trigger's icon, for a trigger that sits among icons of another size. */
+		triggerIconClass?: string;
 		actions: MenuAction[];
 		align?: 'start' | 'center' | 'end';
 		/** Anchors the menu to this element instead of its trigger, and keeps it a menu on a phone too, for one opened by a press-and-hold. */
@@ -28,12 +31,27 @@
 		open = $bindable(false),
 		triggerClass = '',
 		triggerIcon,
+		triggerIconClass = 'h-3 w-3',
 		triggerTooltip
 	}: Props = $props();
 
 	// a phone shows the same actions in a drawer, where a thumb reaches them and every
 	// row is a touch target of its own
 	let isMobile = $derived(deviceStore.isMobile && !anchor);
+
+	const DEFAULT_TITLE = 'Actions';
+
+	// the phone's sheet groups its rows where the menu draws a separator
+	const actionGroups = $derived.by(() => {
+		const groups: MenuAction[][] = [];
+
+		for (const action of actions) {
+			if (groups.length === 0 || action.separator) groups.push([action]);
+			else groups[groups.length - 1].push(action);
+		}
+
+		return groups;
+	});
 
 	function runAction(action: MenuAction, event: Event) {
 		open = false;
@@ -54,49 +72,44 @@
 		}}
 		type="button"
 	>
-		{@render iconComponent(triggerIcon, 'h-3 w-3')}
+		{@render iconComponent(triggerIcon, triggerIconClass)}
 
 		{#if triggerTooltip}
 			<span class="sr-only">{triggerTooltip}</span>
 		{/if}
 	</button>
 
+	<!-- a sheet like the form's Add and model sheets: the close key and title, then the actions
+	     as inset rows, a new group at each separator -->
 	<Drawer.Root bind:open>
-		<Drawer.Content>
-			<Drawer.Header>
-				<Drawer.Title>{triggerTooltip ?? 'Actions'}</Drawer.Title>
-			</Drawer.Header>
+		<Drawer.Content class="gap-0 {SHEET_CONTENT_CLASS}">
+			<SheetHeader title={triggerTooltip ?? DEFAULT_TITLE} />
 
-			<div class="flex flex-col px-2 pb-4">
-				{#each actions as action, index (action.label)}
-					{#if action.separator && index > 0}
-						<Separator class="my-1" />
-					{/if}
+			<div class="flex flex-col gap-4 overflow-y-auto px-3 pb-[max(1rem,var(--safe-area-bottom))]">
+				{#each actionGroups as group (group[0].label)}
+					<InsetList>
+						{#each group as action (action.label)}
+							<InsetListRow
+								class={action.variant === 'destructive' ? 'text-destructive' : undefined}
+								disabled={action.disabled}
+								icon={action.icon}
+								onclick={(event: Event) => runAction(action, event)}
+							>
+								<span class="flex min-w-0 flex-1 flex-col text-left">
+									{action.label}
 
-					<button
-						class="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-md px-3 text-left text-body-sm transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50 {action.variant ===
-						'destructive'
-							? 'text-destructive'
-							: ''}"
-						disabled={action.disabled}
-						onclick={(event) => runAction(action, event)}
-						type="button"
-					>
-						{@render iconComponent(action.icon, 'size-icon-md shrink-0')}
+									<!-- a phone has no hover, so the hint sits under the label -->
+									{#if action.tooltip}
+										<span class="text-caption text-muted-foreground">{action.tooltip}</span>
+									{/if}
+								</span>
 
-						<span class="flex flex-1 flex-col">
-							{action.label}
-
-							<!-- a phone has no hover, so the hint sits under the label -->
-							{#if action.tooltip}
-								<span class="text-caption text-muted-foreground">{action.tooltip}</span>
-							{/if}
-						</span>
-
-						{#if action.shortcut}
-							<KeyboardShortcutInfo keys={action.shortcut} variant={action.variant} />
-						{/if}
-					</button>
+								{#if action.shortcut}
+									<KeyboardShortcutInfo keys={action.shortcut} variant={action.variant} />
+								{/if}
+							</InsetListRow>
+						{/each}
+					</InsetList>
 				{/each}
 			</div>
 		</Drawer.Content>
@@ -112,7 +125,7 @@
 						class="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md p-0 text-label transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus:outline-none disabled:pointer-events-none disabled:opacity-50 data-[state=open]:bg-accent data-[state=open]:text-accent-foreground {triggerClass}"
 						onclick={(e) => e.stopPropagation()}
 					>
-						{@render iconComponent(triggerIcon, 'h-3 w-3')}
+						{@render iconComponent(triggerIcon, triggerIconClass)}
 
 						{#if triggerTooltip}
 							<span class="sr-only">{triggerTooltip}</span>

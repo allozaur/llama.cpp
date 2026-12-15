@@ -19,6 +19,7 @@ export enum KeyboardKey {
 	ARROW_RIGHT = 'ArrowRight',
 	ARROW_UP = 'ArrowUp',
 	B_LOWER = 'b',
+	BACKSPACE = 'Backspace',
 	BRACKET_LEFT = 'BracketLeft',
 	BRACKET_RIGHT = 'BracketRight',
 	COMMA = ',',

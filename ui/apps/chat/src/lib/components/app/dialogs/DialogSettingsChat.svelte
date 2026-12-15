@@ -29,7 +29,7 @@
 	<!-- the width travels between the two measures rather than jumping, so the menu's space
 		     and the fade have something to happen against -->
 	<Dialog.Content
-		class="md:h-[calc(100vh-4rem)]! md:max-h-240! md:w-[calc(100vw-4rem)]! transition-[max-width] duration-300 ease-out {showMenu
+		class="md:h-[calc(100vh-4rem)]! md:max-h-254! md:w-[calc(100vw-4rem)]! transition-[max-width] duration-300 ease-out {showMenu
 			? SETTINGS_DIALOG_MAX_WIDTH.WITH_MENU
 			: SETTINGS_DIALOG_MAX_WIDTH.WITHOUT_MENU}"
 		onOpenAutoFocus={(event) => {

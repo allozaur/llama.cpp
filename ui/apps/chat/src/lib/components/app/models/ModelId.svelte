@@ -1,5 +1,5 @@
 <!--
-	Llama UI's ModelId for a raw model id: parses it, adds the user's display settings (raw names, quantization,
+	Llama UI's ModelId for a raw model id: parses it, adds the user's display settings (raw names,
 	tags) and leaves out the auxiliary sidecars.
 -->
 <script lang="ts">
@@ -20,6 +20,8 @@
 		hideParameters?: boolean;
 		showRaw?: boolean;
 		showRawTooltip?: boolean;
+		/** What the tooltip over the name says, in place of the raw id `showRawTooltip` shows. */
+		tooltip?: string;
 		hideQuantization?: boolean;
 		hideTags?: boolean;
 		aliases?: string[];
@@ -61,6 +63,7 @@
 		showRaw = undefined,
 		showRawTooltip = false,
 		tags,
+		tooltip,
 		...rest
 	}: Props = $props();
 
@@ -91,6 +94,6 @@
 		quantization={resolvedHideQuantization ? undefined : (parsed.quantization ?? undefined)}
 		sidecar={parsed.sidecar ?? undefined}
 		tags={resolvedHideTags ? [] : [...(parsed.tags ?? []), ...(tags ?? [])]}
-		tooltip={showRawTooltip ? modelId : undefined}
+		tooltip={tooltip ?? (showRawTooltip ? modelId : undefined)}
 	/>
 {/if}

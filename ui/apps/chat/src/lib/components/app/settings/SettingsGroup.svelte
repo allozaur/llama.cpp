@@ -18,7 +18,7 @@
 		</h4>
 	{/if}
 
-	<div class="space-y-5">
+	<div class="space-y-6">
 		{@render children()}
 	</div>
 </div>

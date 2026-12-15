@@ -12,6 +12,7 @@
 		NEW_CHAT_LABEL,
 		NEW_CHAT_TAB_ID,
 		SHORTCUT_CLOSE_TAB,
+		SIDEBAR_PEEK_BLOCK_ATTRIBUTE,
 		UI_DATA_ATTRS,
 		UNNAMED_CHAT_LABEL
 	} from '#lib/constants/index.ts';
@@ -154,7 +155,9 @@
 	</ContextMenuActions>
 {/snippet}
 
+<!-- over the bar the pointer is after a tab: the hidden sidebars do not peek from under it -->
 <nav
+	{...{ [SIDEBAR_PEEK_BLOCK_ATTRIBUTE]: '' }}
 	aria-label="Open conversations"
 	class={[
 		'group sticky hidden md:block select-none transition-[padding] duration-200 ease-in-out',

@@ -86,7 +86,9 @@
 {/if}
 
 {#if footer}
-	<div class={['z-20 bg-popover py-1.5', scrollport ? 'shrink-0' : 'sticky bottom-0']}>
+	<!-- under a scroll box of its own nothing scrolls behind the footer, so it stays clear and the
+	     menu's own surface shows through its whole height; stuck over the list it needs a fill -->
+	<div class={['z-20 py-1.5', scrollport ? 'shrink-0' : 'sticky bottom-0 bg-popover']}>
 		<div aria-orientation="horizontal" class="h-px bg-divider mb-1.5 mx-2" role="separator"></div>
 
 		{@render footer()}

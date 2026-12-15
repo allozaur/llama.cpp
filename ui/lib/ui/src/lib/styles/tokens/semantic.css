@@ -138,7 +138,8 @@
 }
 
 .dark {
-	--surface-page: var(--neutral-925);
+	/* a small step lifted off the darkest grey, towards the raised surface: the page reads as dark, not black */
+	--surface-page: color-mix(in oklch, var(--neutral-925) 78%, var(--neutral-900));
 	--surface-muted: var(--neutral-800);
 	--surface-emphasis: var(--neutral-750);
 	--surface-selected: var(--neutral-800);

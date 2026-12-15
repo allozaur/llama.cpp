@@ -21,7 +21,7 @@
 			<Button
 				{...props}
 				aria-label={TEXT.MORE}
-				class="size-7 text-muted-foreground"
+				class="size-7 text-muted-foreground max-md:size-9"
 				size="icon"
 				variant="ghost"
 			>

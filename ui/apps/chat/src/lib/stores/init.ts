@@ -10,6 +10,7 @@ import { versionStore } from './version.svelte';
 import { BUILT_IN_EXTENSIONS } from '#lib/extensions/builtin.ts';
 import { extensions } from '#lib/extensions/index.ts';
 import { MigrationService } from '#lib/services/migration.service.ts';
+import { chatSidePanelStore } from '#lib/stores/chat-side-panel.svelte.ts';
 import { validateApiKey } from '#lib/utils/api-key-validation.ts';
 import { browser } from '$app/env';
 
@@ -38,9 +39,12 @@ export function initStores(): Promise<void> {
 		permissionsStore.initialize();
 		toolsStore.initialize();
 
-		// extensions start once the settings they read are in place, without holding
-		// the app back: what they contribute shows up as it lands, and a flow waits for it
-		for (const manifest of BUILT_IN_EXTENSIONS) extensions.register(manifest);
+		// extensions start once the settings they read are in place, without holding the app back:
+		// what they contribute shows up as it lands, and a flow waits for it. A hot update of this
+		// module (in development) runs it again while the registry keeps what it knew: those stay
+		for (const manifest of BUILT_IN_EXTENSIONS) {
+			if (!extensions.isRegistered(manifest.id)) extensions.register(manifest);
+		}
 
 		void extensions.activateAll();
 
@@ -49,6 +53,9 @@ export function initStores(): Promise<void> {
 
 		// the full conversation list loads in the background; once it is back,
 		// prune persisted tabs against the conversations that still exist
+		// a deleted session's side panel layout goes with it
+		conversationsStore.onConversationsDeleted((ids) => chatSidePanelStore.forget(ids));
+
 		void conversationsStore.initialize().then(() => {
 			tabsStore.init(conversationsStore.conversations.map((c) => c.id));
 			// with --ui-storage, the sessions on disk and the ones here come into step

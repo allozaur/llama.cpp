@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { InsetList, InsetListRow } from '@ggml-org/llama-ui/app/sheets';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import * as Empty from '@ggml-org/llama-ui/ui/empty';
 	import { Plus } from '@lucide/svelte';
@@ -16,6 +17,7 @@
 	import { HealthCheckStatus } from '#lib/extensions/mcp/enums.ts';
 	import { llamaServerMcpServers } from '#lib/extensions/mcp/llama-server.ts';
 	import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
+	import { deviceStore } from '#lib/stores/index.ts';
 	import { goto } from '#lib/utils/navigation.ts';
 	import { page } from '$app/state';
 	import { onMount, type Snippet } from 'svelte';
@@ -158,7 +160,7 @@
 		</div>
 	{:else}
 		<!-- one column: a card reads as a row of the list, and its details open in the same width -->
-		<div class="grid gap-4 {className}">
+		<div class="grid gap-4 max-md:gap-3 {className}">
 			{#each servers as server (server.id)}
 				{#if isServerPending(server.id)}
 					<McpServerCardSkeleton />
@@ -176,25 +178,34 @@
 				<McpLlamaServerCard onDetails={() => (detailsLlamaGroupId = server.groupId)} {server} />
 			{/each}
 
-			<Empty.Root class="border">
-				<Empty.Header>
-					<Empty.Media variant="icon">
-						<Plus />
-					</Empty.Media>
-
-					<Empty.Title>Add another MCP server</Empty.Title>
-
-					<Empty.Description>Connect one by its URL.</Empty.Description>
-				</Empty.Header>
-
-				<Empty.Content>
-					<Button onclick={() => (isAddingServer = true)} size="sm">
-						<Plus />
-
+			{#if deviceStore.isMobile}
+				<!-- a phone adds one from a row of its own, as a sheet's other actions are -->
+				<InsetList>
+					<InsetListRow icon={Plus} onclick={() => (isAddingServer = true)}>
 						Add MCP server
-					</Button>
-				</Empty.Content>
-			</Empty.Root>
+					</InsetListRow>
+				</InsetList>
+			{:else}
+				<Empty.Root class="border">
+					<Empty.Header>
+						<Empty.Media variant="icon">
+							<Plus />
+						</Empty.Media>
+
+						<Empty.Title>Add another MCP server</Empty.Title>
+
+						<Empty.Description>Connect one by its URL.</Empty.Description>
+					</Empty.Header>
+
+					<Empty.Content>
+						<Button onclick={() => (isAddingServer = true)} size="sm">
+							<Plus />
+
+							Add MCP server
+						</Button>
+					</Empty.Content>
+				</Empty.Root>
+			{/if}
 		</div>
 	{/if}
 
