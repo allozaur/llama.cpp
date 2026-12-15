@@ -2,11 +2,12 @@
 // MCP extension on it shows the servers' tools as before, with it off it
 // still renders, just without them.
 
-import type { MCPConnection } from '@ggml-org/llama-mcp';
+import type { MCPConnection, Tool } from '@ggml-org/llama-mcp';
 import SettingsChatToolsTab from '#lib/components/app/settings/SettingsChat/SettingsChatToolsTab.svelte';
 import { DISABLED_TOOL_CATEGORIES_LOCALSTORAGE_KEY } from '#lib/constants/index.ts';
 import { ToolSource } from '#lib/enums/index.ts';
 import { BUILT_IN_EXTENSIONS } from '#lib/extensions/builtin.ts';
+import { McpServerStatus } from '#lib/extensions/mcp/enums.ts';
 import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
 import { extensions } from '#lib/extensions/registry.svelte.ts';
 import { useToolsPanel, type UseToolsPanelReturn } from '#lib/hooks/use-tools-panel.svelte.ts';
@@ -50,8 +51,16 @@ beforeEach(async () => {
 		enabled: true,
 		url: 'https://mcp.example.com/mcp'
 	}).id;
-	vi.spyOn(mcpStore, 'getConnections').mockReturnValue(
-		new Map([[serverId, { tools: [{ name: 'search' }] } as unknown as MCPConnection]])
+	vi.spyOn(mcpStore, 'getServerState').mockImplementation((id) =>
+		id === serverId
+			? {
+					capabilities: { client: {}, server: {} },
+					connection: {} as MCPConnection,
+					logs: [],
+					status: McpServerStatus.CONNECTED,
+					tools: [{ name: 'search' } as Tool]
+				}
+			: { status: McpServerStatus.IDLE }
 	);
 	await extensions.activate(BUILT_IN_TOOLS_ID);
 	await extensions.activate(MCP_ID);
@@ -103,7 +112,7 @@ describe('tools panel', () => {
 	});
 
 	it('checks the MCP servers again when it opens', () => {
-		const run = vi.spyOn(mcpStore, 'runHealthChecksForServers').mockResolvedValue();
+		const run = vi.spyOn(mcpStore, 'connectServers').mockResolvedValue();
 
 		vi.spyOn(toolsStore, 'fetchServerTools').mockResolvedValue();
 		withPanel((panel) => panel.handleOpen());

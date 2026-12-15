@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	import { seedServerHealth, seedSignInStates, servers, signInServers } from './fixtures';
+	import { seedServerStates, seedSignInStates, servers, signInServers } from './fixtures';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
 	import McpServerCard from '#lib/extensions/mcp/components/McpServerCard/McpServerCard.svelte';
 	import StateGallery from '$llama-ui-stories/helpers/StateGallery.svelte';
@@ -22,7 +22,7 @@
 	};
 </script>
 
-<Story asChild beforeEach={seedServerHealth} name="Default">
+<Story asChild beforeEach={seedServerStates} name="Default">
 	<StateGallery columns={2} minItemWidth="24rem">
 		<StateGalleryItem label="Connected">
 			<McpServerCard {...handlers} server={servers.connected} />

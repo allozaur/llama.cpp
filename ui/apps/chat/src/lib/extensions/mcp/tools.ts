@@ -7,7 +7,7 @@
 
 import { JsonSchemaType, ServerToolType, ToolCallType, ToolSource } from '#lib/enums/index.ts';
 import McpToolGroupIdentity from '#lib/extensions/mcp/components/contributions/McpToolGroupIdentity.svelte';
-import { HealthCheckStatus } from '#lib/extensions/mcp/enums.ts';
+import { McpServerStatus } from '#lib/extensions/mcp/enums.ts';
 import {
 	executeLlamaServerMcpTool,
 	isLlamaServerMcpTool,
@@ -79,57 +79,26 @@ function normalizeJsonSchema(schema: Record<string, unknown>): Record<string, un
 	return normalized;
 }
 
-/** Get MCP tools from health check data, used for servers not connected yet */
-function getToolsFromHealthChecks(): {
-	serverId: string;
-	serverName: string;
-	tools: { name: string; description?: string }[];
-}[] {
-	const result: ReturnType<typeof getToolsFromHealthChecks> = [];
-
-	for (const server of mcpStore.getServers()) {
-		if (!server.enabled) continue;
-
-		const health = mcpStore.getHealthCheckState(server.id);
-
-		if (health.status === HealthCheckStatus.SUCCESS && health.tools.length > 0) {
-			result.push({
-				serverId: server.id,
-				serverName: mcpStore.getServerLabel(server),
-				tools: health.tools
-			});
-		}
-	}
-
-	return result;
-}
-
 /**
- * The tools of the servers the browser connects to, normalized: from their
- * connections, or from the health checks while none is connected yet, then
- * the tools of the MCP servers llama-server runs.
+ * The tools of the connected servers the browser connects to, normalized, then the tools of
+ * the MCP servers llama-server runs. A server not connected (yet, or any more) lists none.
  */
 function listTools(): ToolProviderEntry[] {
-	// with Enable MCP off, no server's tools count, not even those a health check listed
+	// with Enable MCP off, no server's tools count
 	if (!mcpStore.isFeatureEnabled) return [];
 
 	const out: ToolProviderEntry[] = [];
-	const connections = mcpStore.getConnections();
-	// a connection can outlive its MCP server for a moment (removed or switched off, closing):
-	// only the saved MCP servers that are on list tools, so every view follows at once
-	const enabledIds = new Set(
-		mcpStore
-			.getServers()
-			.filter((server) => server.enabled)
-			.map((server) => server.id)
-	);
 
-	for (const [serverId, connection] of connections) {
-		if (!enabledIds.has(serverId)) continue;
+	for (const server of mcpStore.getServers()) {
+		const state = mcpStore.getServerState(server.id);
 
-		const groupLabel = mcpStore.getServerDisplayName(serverId);
+		// a connection can outlive its MCP server for a moment (switched off, closing): only the
+		// saved MCP servers that are on list tools, so every view follows at once
+		if (!server.enabled || state.status !== McpServerStatus.CONNECTED) continue;
 
-		for (const tool of connection.tools) {
+		const groupLabel = mcpStore.getServerLabel(server);
+
+		for (const tool of state.tools) {
 			const rawSchema = (tool.inputSchema as Record<string, unknown>) ?? {
 				properties: {},
 				required: [],
@@ -145,29 +114,8 @@ function listTools(): ToolProviderEntry[] {
 					},
 					type: ToolCallType.FUNCTION
 				},
-				groupId: serverId,
+				groupId: server.id,
 				groupLabel
-			});
-		}
-	}
-
-	// only while no server is connected: beside connected ones, a server that did not connect
-	// would offer the model tools without their schemas, which it could not run
-	for (const { serverId, serverName, tools } of connections.size === 0
-		? getToolsFromHealthChecks()
-		: []) {
-		for (const tool of tools) {
-			out.push({
-				definition: {
-					function: {
-						description: tool.description,
-						name: tool.name,
-						parameters: { properties: {}, required: [], type: JsonSchemaType.OBJECT }
-					},
-					type: ToolCallType.FUNCTION
-				},
-				groupId: serverId,
-				groupLabel: serverName
 			});
 		}
 	}
@@ -200,14 +148,14 @@ export function policyEnabledServerIds(): string[] {
 
 /** Enable all tools belonging to a specific MCP server */
 export function enableAllToolsForServer(serverId: string): void {
-	const connection = mcpStore.getConnections().get(serverId);
+	const state = mcpStore.getServerState(serverId);
 
-	if (!connection) return;
+	if (state.status !== McpServerStatus.CONNECTED) return;
 
 	// the server-scoped group key disables every tool regardless of per-tool keys
 	toolsStore.enableTools([
 		toolsStore.getGroupKey(ToolSource.MCP, serverId),
-		...connection.tools.map((tool) => toolsStore.getToolKey(ToolSource.MCP, tool.name, serverId))
+		...state.tools.map((tool) => toolsStore.getToolKey(ToolSource.MCP, tool.name, serverId))
 	]);
 }
 
@@ -259,7 +207,7 @@ const toolProvider: ToolProvider = {
 
 		if (!initialized) console.log('[MCP] Not initialized');
 	},
-	refresh: () => mcpStore.runHealthChecksForServers(mcpStore.getServers().filter((s) => s.enabled)),
+	refresh: () => mcpStore.connectServers(mcpStore.getServers().filter((s) => s.enabled)),
 	serverToolType: ServerToolType.MCP,
 	source: ToolSource.MCP,
 	toolIcon: (toolName) => mcpStore.getServerFaviconForTool(toolName)

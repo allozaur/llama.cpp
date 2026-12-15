@@ -5,13 +5,13 @@
 	import { MCP_SERVER_CARD_TEXT as TEXT } from '#lib/extensions/mcp/constants/index.ts';
 
 	interface Props {
-		isHealthChecking: boolean;
+		isConnecting: boolean;
 		onEdit: () => void;
 		onRefresh: () => void;
 		onDelete: () => void;
 	}
 
-	let { isHealthChecking, onDelete, onEdit, onRefresh }: Props = $props();
+	let { isConnecting, onDelete, onEdit, onRefresh }: Props = $props();
 </script>
 
 <!-- the everyday changes, one click away; the details carry everything else -->
@@ -37,7 +37,7 @@
 			{TEXT.EDIT}
 		</DropdownMenu.Item>
 
-		<DropdownMenu.Item disabled={isHealthChecking} onclick={onRefresh}>
+		<DropdownMenu.Item disabled={isConnecting} onclick={onRefresh}>
 			<RefreshCw />
 
 			{TEXT.RECONNECT}

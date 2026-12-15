@@ -8,6 +8,7 @@
 	import { bearerTokenOf } from '#lib/extensions/mcp/bearer-token.ts';
 	import McpServerCardSignInRow from '#lib/extensions/mcp/components/McpServerCard/McpServerCardSignInRow.svelte';
 	import { MCP_SIGN_IN_TEXT as TEXT } from '#lib/extensions/mcp/constants/index.ts';
+	import { McpConnectMode } from '#lib/extensions/mcp/enums.ts';
 	import { huggingFaceAccountCanSignIn } from '#lib/extensions/mcp/hf-account.ts';
 	import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
 	import { huggingFace } from '#lib/stores/index.ts';
@@ -75,9 +76,7 @@
 
 	/** Connects again, with the account's token if there is one, without it otherwise. */
 	async function reconnect() {
-		await mcpStore.disconnectServer(server.id);
-		mcpStore.clearHealthCheck(server.id);
-		await mcpStore.runHealthCheck(server, true);
+		await mcpStore.connectServer(server, McpConnectMode.FRESH);
 	}
 </script>
 
