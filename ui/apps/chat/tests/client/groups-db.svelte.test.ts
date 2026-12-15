@@ -11,10 +11,10 @@ afterEach(async () => {
 
 	await Promise.all(groups.map((group) => DatabaseService.deleteGroup(group.id)));
 
-	const conversations = await DatabaseService.getAllConversations();
+	const conversations = await DatabaseService.getAllSessions();
 
 	await Promise.all(
-		conversations.map((conversation) => DatabaseService.deleteConversation(conversation.id))
+		conversations.map((conversation) => DatabaseService.deleteSession(conversation.id))
 	);
 });
 
@@ -48,14 +48,14 @@ describe('DatabaseService groups', () => {
 
 	it('takes the chats out of a deleted group and keeps them', async () => {
 		await DatabaseService.createGroup(makeGroup('a'));
-		const inGroup = await DatabaseService.createConversation('in', { groupId: 'a' });
-		const elsewhere = await DatabaseService.createConversation('out', { groupId: 'b' });
+		const inGroup = await DatabaseService.createSession('in', { groupId: 'a' });
+		const elsewhere = await DatabaseService.createSession('out', { groupId: 'b' });
 
 		await DatabaseService.deleteGroup('a');
 
 		expect(await DatabaseService.getAllGroups()).toEqual([]);
-		expect((await DatabaseService.getConversation(inGroup.id))?.groupId).toBeUndefined();
-		expect((await DatabaseService.getConversation(elsewhere.id))?.groupId).toBe('b');
+		expect((await DatabaseService.getSession(inGroup.id))?.groupId).toBeUndefined();
+		expect((await DatabaseService.getSession(elsewhere.id))?.groupId).toBe('b');
 	});
 
 	it("sorts imported chats into the file's group, by id, then by name, else a new one", async () => {
@@ -63,18 +63,18 @@ describe('DatabaseService groups', () => {
 		await DatabaseService.createGroup({ ...makeGroup('b'), name: 'Research' });
 
 		const chat = (id: string, groupId?: string) => ({
-			conv: { currNode: '', groupId, id, lastModified: 0, name: id },
+			conv: { currNode: '', groupId, id, lastModified: 0, title: id },
 			messages: []
 		});
 
-		await DatabaseService.importConversations([
+		await DatabaseService.importSessions([
 			{ ...chat('same-id', 'a'), group: { id: 'a', name: 'Other name' } },
 			{ ...chat('same-name', 'x'), group: { id: 'x', name: 'Research' } },
 			{ ...chat('new-group', 'y'), group: { id: 'y', name: 'Travel' } },
 			chat('dangling', 'gone')
 		]);
 
-		const groupOf = async (id: string) => (await DatabaseService.getConversation(id))?.groupId;
+		const groupOf = async (id: string) => (await DatabaseService.getSession(id))?.groupId;
 
 		expect(await groupOf('same-id')).toBe('a');
 		expect(await groupOf('same-name')).toBe('b');
@@ -85,14 +85,14 @@ describe('DatabaseService groups', () => {
 
 	it('keeps a forked chat in the group of the chat it was forked from', async () => {
 		await DatabaseService.createGroup(makeGroup('a'));
-		const source = await DatabaseService.createConversation('source', { groupId: 'a' });
+		const source = await DatabaseService.createSession('source', { groupId: 'a' });
 		const rootId = await DatabaseService.createRootMessage(source.id);
-		const fork = await DatabaseService.forkConversation(source.id, rootId, {
+		const fork = await DatabaseService.forkSession(source.id, rootId, {
 			includeAttachments: false,
-			name: 'fork'
+			title: 'fork'
 		});
 
 		expect(fork.groupId).toBe('a');
-		expect((await DatabaseService.getConversation(fork.id))?.groupId).toBe('a');
+		expect((await DatabaseService.getSession(fork.id))?.groupId).toBe('a');
 	});
 });

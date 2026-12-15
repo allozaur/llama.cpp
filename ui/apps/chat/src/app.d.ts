@@ -34,8 +34,6 @@ import type {
 	ChatMessageType,
 	ChatRole,
 	ChatUploadedFile,
-	// Database types
-	DatabaseConversation,
 	DatabaseMessage,
 	DatabaseMessageExtra,
 	DatabaseMessageExtraAudioFile,
@@ -44,8 +42,10 @@ import type {
 	DatabaseMessageExtraPdfFile,
 	DatabaseMessageExtraTextFile,
 	DatabaseMessageExtraVideoFile,
-	ExportedConversation,
-	ExportedConversations,
+	// Database types
+	DatabaseSession,
+	ExportedSession,
+	ExportedSessions,
 	ModelLoadProgress,
 	// Model types
 	ModelModalities,
@@ -100,7 +100,7 @@ declare global {
 		ChatRole,
 		ChatUploadedFile,
 		// Database types
-		DatabaseConversation,
+		DatabaseSession,
 		DatabaseMessage,
 		DatabaseMessageExtra,
 		DatabaseMessageExtraAudioFile,
@@ -109,8 +109,8 @@ declare global {
 		DatabaseMessageExtraTextFile,
 		DatabaseMessageExtraPdfFile,
 		DatabaseMessageExtraLegacyContext,
-		ExportedConversation,
-		ExportedConversations,
+		ExportedSession,
+		ExportedSessions,
 		// Enum types
 		ModelModality,
 		ServerRole,

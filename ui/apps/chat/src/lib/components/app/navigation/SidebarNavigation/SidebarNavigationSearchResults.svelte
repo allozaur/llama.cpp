@@ -5,7 +5,7 @@
 	interface Props {
 		class?: string;
 		searchQuery: string;
-		filteredConversations: DatabaseConversation[];
+		filteredConversations: DatabaseSession[];
 		currentChatId: string | undefined;
 		isSelectionMode?: boolean;
 		selectedIds?: Set<string>;
@@ -57,7 +57,7 @@
 							forkedFromConversationId: conversation.forkedFromConversationId,
 							id: conversation.id,
 							lastModified: conversation.lastModified,
-							name: conversation.name,
+							name: conversation.title,
 							pinned: conversation.pinned
 						}}
 						{depth}

@@ -5,7 +5,7 @@ import SettingsChatToolsTab from '#lib/components/app/settings/SettingsChat/Sett
 import { DatabaseService } from '#lib/services/database.service.ts';
 import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
 import { toolsStore } from '#lib/stores/tools.svelte.ts';
-import type { DatabaseConversation, OpenAIToolDefinition } from '#lib/types/index.ts';
+import type { DatabaseSession, OpenAIToolDefinition } from '#lib/types/index.ts';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
@@ -32,12 +32,12 @@ afterEach(() => {
 
 describe('SettingsChatToolsTab', () => {
 	it('keeps a tool change in the active conversation', async () => {
-		vi.spyOn(DatabaseService, 'updateConversation').mockResolvedValue(undefined);
-		const conversation: DatabaseConversation = {
+		vi.spyOn(DatabaseService, 'updateSession').mockResolvedValue(undefined);
+		const conversation: DatabaseSession = {
 			currNode: null,
 			id: 'conversation-1',
 			lastModified: 0,
-			name: 'Conversation'
+			title: 'Conversation'
 		};
 
 		conversationsStore.activeConversation = conversation;

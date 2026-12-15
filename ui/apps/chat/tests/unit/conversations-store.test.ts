@@ -7,32 +7,32 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('#lib/services/database.service.ts', () => ({
 	DatabaseService: {
-		getConversation: vi.fn(),
-		getConversationMessages: vi.fn(),
-		updateConversation: vi.fn(),
-		updateCurrentNode: vi.fn()
+		getSession: vi.fn(),
+		getSessionMessages: vi.fn(),
+		updateCurrentNode: vi.fn(),
+		updateSession: vi.fn()
 	}
 }));
 
 import { DatabaseService } from '#lib/services/database.service.ts';
 import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
-import type { DatabaseConversation, DatabaseMessage } from '#lib/types/database.js';
+import type { DatabaseMessage, DatabaseSession } from '#lib/types/database.js';
 
-const getConversationMock = vi.mocked(DatabaseService.getConversation);
-const getMessagesMock = vi.mocked(DatabaseService.getConversationMessages);
+const getConversationMock = vi.mocked(DatabaseService.getSession);
+const getMessagesMock = vi.mocked(DatabaseService.getSessionMessages);
 const updateCurrentNodeMock = vi.mocked(DatabaseService.updateCurrentNode);
 
-function makeConversation(overrides: Partial<DatabaseConversation> = {}): DatabaseConversation {
+function makeConversation(overrides: Partial<DatabaseSession> = {}): DatabaseSession {
 	return {
 		currNode: 'node-1',
 		id: 'conv-1',
 		lastModified: 1000,
-		name: 'conversation',
+		title: 'conversation',
 		...overrides
 	};
 }
 
-async function loadActive(conversation: DatabaseConversation, messages: DatabaseMessage[]) {
+async function loadActive(conversation: DatabaseSession, messages: DatabaseMessage[]) {
 	getConversationMock.mockResolvedValue(conversation);
 	getMessagesMock.mockResolvedValue(messages);
 
@@ -44,8 +44,8 @@ beforeEach(() => {
 	getMessagesMock.mockReset();
 	updateCurrentNodeMock.mockReset();
 	updateCurrentNodeMock.mockResolvedValue(undefined);
-	vi.mocked(DatabaseService.updateConversation).mockReset();
-	vi.mocked(DatabaseService.updateConversation).mockResolvedValue(undefined);
+	vi.mocked(DatabaseService.updateSession).mockReset();
+	vi.mocked(DatabaseService.updateSession).mockResolvedValue(undefined);
 });
 
 describe('active conversation identity', () => {
@@ -96,10 +96,10 @@ describe('active conversation identity', () => {
 		await loadActive(makeConversation(), []);
 		const before = conversationsStore.activeConversation;
 
-		conversationsStore.applyConversationUpdate('conv-1', { name: 'renamed', pinned: true });
+		conversationsStore.applyConversationUpdate('conv-1', { pinned: true, title: 'renamed' });
 
 		expect(conversationsStore.activeConversation).toBe(before);
-		expect(conversationsStore.activeConversation?.name).toBe('renamed');
+		expect(conversationsStore.activeConversation?.title).toBe('renamed');
 		expect(conversationsStore.activeConversation?.pinned).toBe(true);
 	});
 

@@ -1,11 +1,11 @@
 import { NEWLINE } from '#lib/constants/index.ts';
 import { MessageRole, MessageType } from '#lib/enums/index.ts';
 import { ConversationTransferService } from '#lib/services/conversation-transfer.service.ts';
-import type { ExportedConversation } from '#lib/types/database.js';
+import type { ExportedSession } from '#lib/types/database.js';
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 
-function makeSession(id: string): ExportedConversation {
+function makeSession(id: string): ExportedSession {
 	return {
 		conv: { currNode: `${id}-msg`, id, lastModified: 0, name: `Chat ${id}` },
 		messages: [
@@ -20,7 +20,7 @@ function makeSession(id: string): ExportedConversation {
 				type: MessageType.TEXT
 			}
 		]
-	} as unknown as ExportedConversation;
+	} as unknown as ExportedSession;
 }
 
 /**

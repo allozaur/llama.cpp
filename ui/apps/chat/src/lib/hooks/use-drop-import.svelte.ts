@@ -33,11 +33,11 @@ const IMPORT_FILE_EXTENSIONS: string[] = [
 ];
 
 type DroppedExport =
-	| { data: ExportedConversation[]; kind: 'conversations' }
+	| { data: ExportedSession[]; kind: 'conversations' }
 	| { data: SettingsExportType; kind: 'settings' };
 
-function isExportedConversation(item: unknown): item is ExportedConversation {
-	const candidate = item as Partial<ExportedConversation> | null;
+function isExportedConversation(item: unknown): item is ExportedSession {
+	const candidate = item as Partial<ExportedSession> | null;
 
 	return Boolean(candidate?.conv?.id) && Array.isArray(candidate?.messages);
 }
@@ -85,8 +85,8 @@ async function readExports(file: File): Promise<DroppedExport[]> {
  * Collapses several exports of the same conversation (e.g. the same chat
  * exported twice) to the most recently modified one, keeping the drop order.
  */
-function keepNewestPerConversation(items: ExportedConversation[]): ExportedConversation[] {
-	const newest: Record<string, ExportedConversation> = {};
+function keepNewestPerConversation(items: ExportedSession[]): ExportedSession[] {
+	const newest: Record<string, ExportedSession> = {};
 
 	for (const item of items) {
 		const current = newest[item.conv.id];
@@ -135,13 +135,13 @@ export function useDropImport() {
 	// All dialog state lives in one reactive object so it stays reactive when
 	// exposed through the hook and bound from the layout.
 	const ui = $state({
-		availableConversations: [] as DatabaseConversation[],
+		availableConversations: [] as DatabaseSession[],
 		bulkMessageCountMap: new SvelteMap() as SvelteMap<string, number>,
-		fullImportData: [] as ExportedConversation[],
-		importedConversations: [] as DatabaseConversation[],
+		fullImportData: [] as ExportedSession[],
+		importedConversations: [] as DatabaseSession[],
 		// The single conversation just imported, offered to open right away.
-		openImported: null as { alreadyInLibrary: boolean; conv: DatabaseConversation } | null,
-		previewData: null as ExportedConversation | null,
+		openImported: null as { alreadyInLibrary: boolean; conv: DatabaseSession } | null,
+		previewData: null as ExportedSession | null,
 		selectionMessageCountMap: new SvelteMap() as SvelteMap<string, number>,
 		settingsData: null as SettingsExportType | null,
 		settingsDiff: [] as SettingsDiffEntry[],
@@ -158,7 +158,7 @@ export function useDropImport() {
 	});
 
 	// conversations of a full backup, shown once its settings preview closes
-	let pendingConversations: ExportedConversation[] | null = null;
+	let pendingConversations: ExportedSession[] | null = null;
 
 	setDropImportContext({ importExports });
 
@@ -200,7 +200,7 @@ export function useDropImport() {
 
 	async function importExports(files: File[]): Promise<File[]> {
 		const exports = await Promise.all(files.map(readExports));
-		const allConversations: ExportedConversation[] = [];
+		const allConversations: ExportedSession[] = [];
 
 		for (const dropped of exports.flat()) {
 			if (dropped.kind === 'settings') {
@@ -225,7 +225,7 @@ export function useDropImport() {
 		return files.filter((_, index) => exports[index].length === 0);
 	}
 
-	function showConversations(allConversations: ExportedConversation[]) {
+	function showConversations(allConversations: ExportedSession[]) {
 		const conversations = keepNewestPerConversation(allConversations);
 		const duplicates = allConversations.length - conversations.length;
 
@@ -280,7 +280,7 @@ export function useDropImport() {
 		if (!ui.previewData) return;
 
 		// IndexedDB cannot clone the reactive proxy, so store a plain copy.
-		const data = $state.snapshot(ui.previewData) as ExportedConversation;
+		const data = $state.snapshot(ui.previewData) as ExportedSession;
 
 		try {
 			const { skipped } = await conversationsStore.importConversationsData([data]);
@@ -297,10 +297,10 @@ export function useDropImport() {
 		}
 	}
 
-	async function handleSelectionConfirm(selectedConversations: DatabaseConversation[]) {
+	async function handleSelectionConfirm(selectedConversations: DatabaseSession[]) {
 		try {
 			const selectedIds = new SvelteSet(selectedConversations.map((c) => c.id));
-			const selectedData = ($state.snapshot(ui.fullImportData) as ExportedConversation[]).filter(
+			const selectedData = ($state.snapshot(ui.fullImportData) as ExportedSession[]).filter(
 				(item) => selectedIds.has(item.conv.id)
 			);
 			const { imported, skipped } = await conversationsStore.importConversationsData(selectedData);
@@ -324,7 +324,7 @@ export function useDropImport() {
 		}
 	}
 
-	function openConversation(conversation: DatabaseConversation) {
+	function openConversation(conversation: DatabaseSession) {
 		ui.showOpenBulk = false;
 		goto(RouterService.chat(conversation.id));
 	}

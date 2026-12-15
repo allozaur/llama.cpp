@@ -28,7 +28,7 @@ export class ConversationTransferService {
 	 * @param data - The exported conversation payload (a single conversation with its messages)
 	 * @param filename - Filename; if omitted, a deterministic name is generated
 	 */
-	static downloadConversationFile(data: ExportedConversation, filename?: string): void {
+	static downloadConversationFile(data: ExportedSession, filename?: string): void {
 		const { conv: conversation, messages: msgs } = data;
 
 		if (!conversation) {
@@ -52,7 +52,7 @@ export class ConversationTransferService {
 	 * @param settings - Settings to add as {@link SETTINGS_ARCHIVE_ENTRY}
 	 */
 	static downloadConversationsArchive(
-		data: ExportedConversation[],
+		data: ExportedSession[],
 		settings?: SettingsExportType
 	): void {
 		if (data.length === 0 && !settings) {
@@ -118,10 +118,10 @@ export class ConversationTransferService {
 	 * @returns The generated filename string
 	 */
 	static generateConversationFilename(
-		conversation: { id?: string; name?: string },
+		conversation: { id?: string; title?: string },
 		msgs?: DatabaseMessage[]
 	): string {
-		const conversationName = (conversation.name ?? '').trim().toLowerCase();
+		const conversationName = (conversation.title ?? '').trim().toLowerCase();
 		const sanitizedName = conversationName
 			.replace(EXPORT_CONV.NON_ALPHANUMERIC_REGEX, EXPORT_CONV.NONALNUM_REPLACEMENT)
 			.replace(EXPORT_CONV.MULTIPLE_UNDERSCORE_REGEX, '_')
@@ -167,12 +167,12 @@ export class ConversationTransferService {
 	 * @param file - The user-selected file
 	 * @returns The parsed conversations with their messages
 	 */
-	static async parseImportFile(file: File): Promise<ExportedConversation[]> {
+	static async parseImportFile(file: File): Promise<ExportedSession[]> {
 		const bytes = new Uint8Array(await file.arrayBuffer());
 
 		if (ZIP_MAGIC.every((byte, index) => bytes[index] === byte)) {
 			const entries = unzipSync(bytes);
-			const sessions: ExportedConversation[] = [];
+			const sessions: ExportedSession[] = [];
 
 			for (const [entryName, entryBytes] of Object.entries(entries)) {
 				if (!entryName.toLowerCase().endsWith(FileExtensionText.JSONL)) continue;
@@ -193,11 +193,11 @@ export class ConversationTransferService {
 		const parsed = JSON.parse(text);
 
 		if (Array.isArray(parsed)) {
-			return parsed;
+			return parsed.map((item: ExportedSession) => ConversationTransferService.withTitle(item));
 		}
 
 		if (parsed && typeof parsed === 'object' && 'conv' in parsed && 'messages' in parsed) {
-			return [parsed];
+			return [ConversationTransferService.withTitle(parsed)];
 		}
 
 		throw new Error(
@@ -213,10 +213,10 @@ export class ConversationTransferService {
 	 * @param text - The JSONL file contents
 	 * @returns The parsed conversations with their messages
 	 */
-	static parseSessionsJsonl(text: string): ExportedConversation[] {
-		const sessions: ExportedConversation[] = [];
+	static parseSessionsJsonl(text: string): ExportedSession[] {
+		const sessions: ExportedSession[] = [];
 
-		let current: ExportedConversation | null = null;
+		let current: ExportedSession | null = null;
 
 		for (const line of text.split(NEWLINE)) {
 			const trimmed = line.trim();
@@ -226,12 +226,14 @@ export class ConversationTransferService {
 			const record = JSON.parse(trimmed);
 
 			if (record.type === SessionRecordType.SESSION) {
-				// Drop the discriminator, harness marker and group; the rest is the conversation.
-				const { group, ...conv } = record;
+				// Drop the discriminator, harness marker and group; the rest is the session.
+				const { group, harness: _harness, type: _type, ...rest } = record;
 
-				delete conv.type;
-				delete conv.harness;
-				current = { conv: conv as DatabaseConversation, messages: [], ...(group ? { group } : {}) };
+				current = {
+					conv: ConversationTransferService.sessionFromImport(rest),
+					messages: [],
+					...(group ? { group } : {})
+				};
 				sessions.push(current);
 			} else if (record.type === SessionRecordType.MESSAGE) {
 				if (!current) {
@@ -260,7 +262,7 @@ export class ConversationTransferService {
 	 * @param data - The exported conversation payload
 	 * @returns The JSONL string (one record per line)
 	 */
-	static serializeSessionToJsonl(data: ExportedConversation): string {
+	static serializeSessionToJsonl(data: ExportedSession): string {
 		const { conv, group, messages } = data;
 		const sessionLine = JSON.stringify({
 			harness: EXPORT_CONV.HARNESS,
@@ -277,6 +279,34 @@ export class ConversationTransferService {
 		});
 
 		return [sessionLine, ...messageLines].join(NEWLINE);
+	}
+
+	/**
+	 * Normalizes the session properties read from an imported file. Files written
+	 * before the conversations-to-sessions rename carry the label as `name`;
+	 * newer ones carry it as `title`. Reads accept both, writes emit only `title`.
+	 *
+	 * @param record - Session properties as they appear in the file
+	 * @returns The same properties with `title` filled in and `name` dropped
+	 */
+	static sessionFromImport(record: Record<string, unknown>): DatabaseSession {
+		const { name, ...rest } = record;
+
+		return {
+			...(rest as object),
+			title: String(record.title ?? name ?? '')
+		} as DatabaseSession;
+	}
+
+	/**
+	 * Applies {@link sessionFromImport} to the conversation of an exported payload
+	 * read from the legacy JSON format, leaving its messages alone.
+	 *
+	 * @param item - A parsed `{ conv, messages }` payload
+	 * @returns The payload with a normalized session row
+	 */
+	static withTitle(item: ExportedSession): ExportedSession {
+		return { ...item, conv: ConversationTransferService.sessionFromImport({ ...item.conv }) };
 	}
 
 	/**

@@ -55,7 +55,7 @@
 		if (!messageActions.showForkDialog) return;
 
 		untrack(() => {
-			forkName = `Fork of ${conversationsStore.activeConversation?.name ?? 'Conversation'}`;
+			forkName = `Fork of ${conversationsStore.activeConversation?.title ?? 'Conversation'}`;
 			forkIncludeAttachments = true;
 		});
 	});

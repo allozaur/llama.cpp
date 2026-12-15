@@ -71,7 +71,7 @@
 	let exportsSettings = $derived(exportScope !== DataExportScope.CONVERSATIONS);
 
 	let showExportDialog = $state(false);
-	let availableConversations = $state<DatabaseConversation[]>([]);
+	let availableConversations = $state<DatabaseSession[]>([]);
 	let messageCountMap = $state<Map<string, number>>(new Map());
 
 	let showDeleteDialog = $state(false);
@@ -114,7 +114,7 @@
 		}
 
 		const conversationsWithMessages = await Promise.all(
-			allConversations.map(async (conv: DatabaseConversation) => ({
+			allConversations.map(async (conv: DatabaseSession) => ({
 				conv,
 				messages: await conversationsStore.getConversationMessages(conv.id)
 			}))
@@ -125,7 +125,7 @@
 		showExportDialog = true;
 	}
 
-	async function handleExportConfirm(selectedConversations: DatabaseConversation[]) {
+	async function handleExportConfirm(selectedConversations: DatabaseSession[]) {
 		try {
 			const allData = await conversationsStore.getConversationsForExport(
 				selectedConversations.map((conv) => conv.id)

@@ -354,8 +354,8 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				defaultValue: false,
 				help: 'Show open chats as tabs above the conversation.',
 				isEssential: true,
-				key: SETTINGS_KEYS.CONVERSATION_TABS,
-				label: 'Conversation tabs',
+				key: SETTINGS_KEYS.SESSION_TABS,
+				label: 'Session tabs',
 				platform: SettingsPlatform.DESKTOP,
 				type: SettingsFieldType.CHECKBOX
 			},

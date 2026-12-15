@@ -4,14 +4,14 @@
 import { MessageRole, MessageType } from '#lib/enums/index.ts';
 import { ConversationSearchService } from '#lib/services/conversation-search.service.ts';
 import { DatabaseService } from '#lib/services/database.service.ts';
-import type { DatabaseConversation, ExportedConversation } from '#lib/types/database.js';
+import type { DatabaseSession, ExportedSession } from '#lib/types/database.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 function makeConversation(
 	id: string,
 	turns: [MessageRole, string][],
 	lastModified: number
-): ExportedConversation {
+): ExportedSession {
 	const messages = turns.map(([role, content], i) => ({
 		children: i + 1 < turns.length ? [`${id}-m${i + 1}`] : [],
 		content,
@@ -24,15 +24,15 @@ function makeConversation(
 	}));
 
 	return {
-		conv: { currNode: messages.at(-1)!.id, id, lastModified, name: id },
+		conv: { currNode: messages.at(-1)!.id, id, lastModified, title: id },
 		messages
-	} as unknown as ExportedConversation;
+	} as unknown as ExportedSession;
 }
 
-let newestFirst: DatabaseConversation[] = [];
+let newestFirst: DatabaseSession[] = [];
 
 beforeEach(async () => {
-	await DatabaseService.importConversations([
+	await DatabaseService.importSessions([
 		makeConversation(
 			'old',
 			[
@@ -46,15 +46,15 @@ beforeEach(async () => {
 		makeConversation('other', [[MessageRole.USER, 'recipe for bread']], 3000)
 	]);
 
-	newestFirst = (await DatabaseService.getAllConversations()).sort(
+	newestFirst = (await DatabaseService.getAllSessions()).sort(
 		(a, b) => b.lastModified - a.lastModified
 	);
 });
 
 afterEach(async () => {
-	const conversations = await DatabaseService.getAllConversations();
+	const conversations = await DatabaseService.getAllSessions();
 
-	await DatabaseService.bulkDeleteConversations(conversations.map((conv) => conv.id));
+	await DatabaseService.bulkDeleteSessions(conversations.map((conv) => conv.id));
 });
 
 describe('ConversationSearchService.searchContent', () => {
