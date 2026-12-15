@@ -13,7 +13,8 @@
 		ATTACHMENT_MENU_TEXT,
 		attachmentTooltipText,
 		CHAT_FORM_PANEL_GAP_PX,
-		ICON_CLASS_DEFAULT
+		ICON_CLASS_DEFAULT,
+		SKILL_ICON
 	} from '#lib/constants/index.ts';
 	import { getChatFormActionsContext } from '#lib/contexts/index.ts';
 	import { AttachmentAction } from '#lib/enums/index.ts';
@@ -134,6 +135,22 @@
 					{/if}
 				</span>
 			</DropdownMenu.Item>
+
+			<!-- opens the picker `/skill` does, while a source offers skills -->
+			{#if chatFormActions.onSkillClick}
+				<DropdownMenu.Item
+					class="flex cursor-pointer items-center gap-2"
+					onclick={() => {
+						// the picker's input takes the focus, not the menu's trigger
+						suppressCloseAutoFocus = true;
+						chatFormActions.onSkillClick?.();
+					}}
+				>
+					<SKILL_ICON class={ICON_CLASS_DEFAULT} />
+
+					<span>{ATTACHMENT_MENU_TEXT.USE_SKILL}</span>
+				</DropdownMenu.Item>
+			{/if}
 
 			<!-- the prompts of every source, each to send in the message or to make the system
 			     message of; always here, as a prompt is not only a system message -->

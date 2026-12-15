@@ -12,6 +12,7 @@ import type {
 } from '#lib/enums/index.ts';
 import type { ComposerCommand } from '#lib/extensions/points/composer.ts';
 import type { PromptEntry, PromptSource } from '#lib/extensions/points/prompts.ts';
+import type { SkillEntry, SkillSource } from '#lib/extensions/points/skills.ts';
 import type { Component } from 'svelte';
 
 /**
@@ -263,6 +264,8 @@ export interface ChatCommandsOptions {
 	hasCwdTools: () => boolean;
 	/** Gates `/system-message`. */
 	canEditSystemMessage: () => boolean;
+	/** Gates `/skill`. */
+	hasSkills: () => boolean;
 }
 
 interface ChatFormCommandBase {
@@ -405,6 +408,10 @@ export interface ChatFormActionsContext {
 	onAddMenuOpen?: () => void;
 	/** Opens the tools panel under the chat form; set where the + menu offers it. */
 	onToolsClick?: () => void;
+	/** Opens the skill picker by the chat form; set while a source offers skills. */
+	onSkillClick?: () => void;
+	/** A skill was picked in the phone's Skills page, to go with the message being written. */
+	onSkillSelect?: (source: SkillSource, entry: SkillEntry) => void;
 	/** A prompt was picked in the Prompt list, with what to use it for. */
 	onPromptUse?: (source: PromptSource, entry: PromptEntry, use: PromptUse) => void;
 	/** Opens the working directory picker; set where the phone's add sheet offers it. */

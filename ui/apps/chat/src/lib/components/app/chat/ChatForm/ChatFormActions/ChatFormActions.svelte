@@ -17,7 +17,12 @@
 	} from '#lib/constants/index.ts';
 	import { setChatFormActionsContext } from '#lib/contexts/index.ts';
 	import type { PromptUse } from '#lib/enums/index.ts';
-	import type { PromptEntry, PromptSource } from '#lib/extensions/index.ts';
+	import type {
+		PromptEntry,
+		PromptSource,
+		SkillEntry,
+		SkillSource
+	} from '#lib/extensions/index.ts';
 	import { useChatFormModel } from '#lib/hooks/use-chat-form-model.svelte.ts';
 	import { useShowContextGauge } from '#lib/hooks/use-context-gauge.svelte.ts';
 	import { ChatService } from '#lib/services/index.ts';
@@ -76,6 +81,8 @@
 		onSystemPromptClick?: () => void;
 		/** Called as the + menu opens. */
 		onAddMenuOpen?: () => void;
+		onSkillClick?: () => void;
+		onSkillSelect?: (source: SkillSource, entry: SkillEntry) => void;
 		onToolsClick?: () => void;
 		onWorkingDirectoryChange?: (directory: string | null) => void;
 		onPromptUse?: (source: PromptSource, entry: PromptEntry, use: PromptUse) => void;
@@ -99,6 +106,8 @@
 		onMicClick,
 		onModelSelectorCloseFocus,
 		onPromptUse,
+		onSkillClick,
+		onSkillSelect,
 		onStop,
 		onSystemModeExit,
 		onSystemPromptClick,
@@ -175,6 +184,12 @@
 		},
 		get onPromptUse() {
 			return onPromptUse;
+		},
+		get onSkillClick() {
+			return onSkillClick;
+		},
+		get onSkillSelect() {
+			return onSkillSelect;
 		},
 		get onSystemPromptClick() {
 			return onSystemPromptClick;

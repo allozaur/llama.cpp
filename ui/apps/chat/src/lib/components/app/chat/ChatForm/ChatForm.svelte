@@ -21,6 +21,7 @@
 		ChatFormPermissionMode,
 		ChatFormPickerPrompts,
 		ChatFormPickers,
+		ChatFormPickerSkills,
 		ChatFormSystemMessageAttachment,
 		ChatFormSystemMessageChip,
 		ChatFormToolsPopover,
@@ -47,6 +48,7 @@
 		PROMPTS_PICKER_ID,
 		SETTING_CONFIG_DEFAULT,
 		SETTINGS_KEYS,
+		SKILLS_PICKER_ID,
 		SYSTEM_MESSAGE_PLACEHOLDER,
 		UI_DATA_ATTRS,
 		VOICE_EDITOR_SELECTOR
@@ -66,7 +68,9 @@
 		type ComposerPicker,
 		extensions,
 		type PromptEntry,
-		type PromptSource
+		type PromptSource,
+		type SkillEntry,
+		type SkillSource
 	} from '#lib/extensions/index.ts';
 	import { useChatFormExpansion } from '#lib/hooks/use-chat-form-expansion.svelte.ts';
 	import { useChatFormPickers } from '#lib/hooks/use-chat-form-pickers.svelte.ts';
@@ -84,6 +88,7 @@
 		modelsStore,
 		serverStore,
 		settingsStore,
+		skillsStore,
 		toolsStore,
 		uiStore,
 		voiceTranscriptsStore
@@ -326,12 +331,18 @@
 		component: ChatFormPickerPrompts,
 		id: PROMPTS_PICKER_ID
 	};
+	// so is the skill picker, over every source of skills
+	const SKILLS_PICKER: ComposerPicker = {
+		component: ChatFormPickerSkills,
+		id: SKILLS_PICKER_ID
+	};
 
 	// what extensions add to the form: slash commands, the pickers they open, and
 	// attachments that wait outside the form's files
 	let contributedCommands = $derived(extensions.contributions('composerCommands'));
 	let contributedPickers = $derived([
 		PROMPTS_PICKER,
+		SKILLS_PICKER,
 		...extensions.contributions('composerPickers')
 	]);
 	let contributedAttachments = $derived(extensions.contributions('composerAttachments'));
@@ -366,6 +377,7 @@
 		getShowModelSelector: () => isModelSelectorShown,
 		getValue: () => value,
 		hasCwdTools: () => conversationsStore.preferences.hasEnabledCwdTools(),
+		hasSkills: () => skillsStore.hasAvailableSources,
 		onCompact: () => chatStore.compactConversation(),
 		onSystemMessage: () => onSystemPromptClick?.({ files: uploadedFiles, message: value }),
 		openModelSelector: openSelector,
@@ -996,6 +1008,16 @@
 		queueMicrotask(() => inputRef?.focus());
 	}
 
+	// the + menu's Use skill opens the picker `/skill` does
+	function handleSkillClick() {
+		pickers.openPicker(SKILLS_PICKER_ID);
+	}
+
+	// a phone picks the skill in the + sheet's own Skills page
+	function handleSkillSelect(source: SkillSource, entry: SkillEntry) {
+		void source.attach(entry, composer);
+	}
+
 	// A flow outside the chat, e.g. the models page returning to it, asks for the
 	// composer back. Focus on a frame of its own, once the route has settled.
 	$effect(() => {
@@ -1403,6 +1425,8 @@
 								? restoreFocusAfterModelSelector
 								: undefined}
 							onPromptUse={handlePromptUse}
+							onSkillClick={skillsStore.hasAvailableSources ? handleSkillClick : undefined}
+							onSkillSelect={skillsStore.hasAvailableSources ? handleSkillSelect : undefined}
 							{onStop}
 							onSystemModeExit={systemMode ? onSystemModeExit : undefined}
 							onSystemPromptClick={() =>
