@@ -1,4 +1,5 @@
 import type { ClientCapabilities, Implementation } from './types.js';
+import type { SKILLS_EXTENSION_ID } from '@modelcontextprotocol/client/ext/skills';
 
 /** What a connection uses when neither the app nor the server config says otherwise. */
 export const MCP_CLIENT_DEFAULTS = {
@@ -70,3 +71,9 @@ export const THEMED_ICON_PAIR_COUNT = 2;
 
 /** What joins the text parts of a read resource. */
 export const RESOURCE_TEXT_CONTENT_SEPARATOR = '\n\n';
+
+/**
+ * The key a server declares the Skills extension (SEP-2640) under, in its capabilities.
+ * Typed by the SDK's own constant, so reading a capability does not load its skills module.
+ */
+export const MCP_SKILLS_EXTENSION_ID: typeof SKILLS_EXTENSION_ID = 'io.modelcontextprotocol/skills';
