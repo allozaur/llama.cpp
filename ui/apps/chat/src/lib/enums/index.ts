@@ -138,6 +138,6 @@ export { AddSheetPage, ModelsSheetPage, SettingsSheetPage } from './sheet.enums'
 
 export { OnboardingStep } from './onboarding.enums';
 
-export { PromptDrift, PromptUse } from './prompt.enums';
+export { PromptDrift, PromptEditorView, PromptUse } from './prompt.enums';
 
 export { LibraryTab } from './library.enums';

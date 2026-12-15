@@ -271,6 +271,17 @@ export {
 	type LibraryAttachment
 } from './library-attachments';
 
+// A library prompt as a markdown file
+export {
+	isSamePromptFile,
+	parsePromptFile,
+	PROMPT_FILE_EXTENSION,
+	promptFileName,
+	promptFileStem,
+	type PromptFileFields,
+	serializePromptFile
+} from './prompt-file';
+
 // A SKILL.md: what it says about its skill, and its instructions
 export {
 	parseSkillFrontmatter,

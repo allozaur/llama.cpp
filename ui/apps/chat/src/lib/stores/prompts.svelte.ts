@@ -14,8 +14,18 @@ import {
 } from '#lib/constants/index.ts';
 import { extensions, type PromptEntry, type PromptSource } from '#lib/extensions/index.ts';
 import { DatabaseService } from '#lib/services/database.service.ts';
+import { PROMPT_FILE_TOOLS, PromptFilesService } from '#lib/services/prompt-files.service.ts';
+import { toolsStore } from '#lib/stores/tools.svelte.ts';
 import type { DatabasePrompt } from '#lib/types/database.js';
-import { promptToUploadedFile, uuid } from '#lib/utils/index.ts';
+import {
+	isSamePromptFile,
+	parsePromptFile,
+	promptFileName,
+	promptFileStem,
+	promptToUploadedFile,
+	serializePromptFile,
+	uuid
+} from '#lib/utils/index.ts';
 import { browser } from '$app/env';
 import { SvelteMap } from 'svelte/reactivity';
 
@@ -27,6 +37,8 @@ export interface PromptDraft {
 	name: string;
 	content: string;
 	description?: string;
+	/** Other lines of the prompt file's frontmatter. */
+	frontmatter?: string;
 }
 
 /** Trims the text fields, dropping an empty description. */
@@ -36,6 +48,7 @@ function normalize(draft: PromptDraft): PromptDraft {
 	return {
 		content: draft.content.trim(),
 		description: description || undefined,
+		frontmatter: draft.frontmatter?.trim() || undefined,
 		name: draft.name.trim()
 	};
 }
@@ -48,7 +61,6 @@ class PromptsStore {
 	prompts = $state<DatabasePrompt[]>([]);
 
 	private initPromise: Promise<void> | null = null;
-
 	/** The library as a source of prompts, the first of `sources`. */
 	private readonly librarySource: PromptSource = {
 		attach: (entry, composer) => {
@@ -82,12 +94,20 @@ class PromptsStore {
 		owns: (promptId) => this.get(promptId) !== undefined,
 		resolve: async (entry) => this.get(entry.id)?.content ?? null
 	};
+
 	/** The revision each kept list was asked at; a failed list has none, so it is asked again. */
 	private readonly listedRevisions = new Map<string, string>();
 	private readonly listing = new Map<string, Promise<void>>();
-
 	/** What each source listed, by source id, kept until the page reloads. */
 	private readonly listings = new SvelteMap<string, PromptEntry[]>();
+
+	/** The sync that runs, or ran last: the next one waits for it. */
+	private syncing: Promise<void> = Promise.resolve();
+
+	/** Whether llama-server offers the tools prompt files are read and written with. */
+	get canSyncFiles(): boolean {
+		return PROMPT_FILE_TOOLS.every((tool) => toolsStore.hasServerTool(tool));
+	}
 
 	/** Where prompts come from: the library, then what extensions add, such as MCP servers. */
 	get sources(): PromptSource[] {
@@ -116,6 +136,7 @@ class PromptsStore {
 		}
 
 		this.prompts = [prompt, ...this.prompts];
+		void this.sync();
 
 		return prompt;
 	}
@@ -158,6 +179,9 @@ class PromptsStore {
 	 * its own, and a source that fails leaves the others' prompts.
 	 */
 	async loadListings(): Promise<void> {
+		// the folder's files are read behind the lists, which follow when a prompt changed
+		if (this.canSyncFiles) void this.sync();
+
 		await Promise.all(
 			this.sources.filter((source) => this.needsListing(source)).map((source) => this.list(source))
 		);
@@ -177,7 +201,16 @@ class PromptsStore {
 			return;
 		}
 
+		const file = this.get(id)?.file;
+
 		this.prompts = this.prompts.filter((prompt) => prompt.id !== id);
+
+		if (file && this.canSyncFiles) {
+			// after a sync that runs, which would write the file again
+			this.syncing = this.syncing
+				.then(() => PromptFilesService.remove(file.name))
+				.catch((error) => console.error('Failed to remove a prompt file:', error));
+		}
 	}
 
 	/**
@@ -200,6 +233,20 @@ class PromptsStore {
 	}
 
 	/**
+	 * Brings the library and the prompts folder in step, where llama-server offers its file
+	 * tools: a file that is new or was edited becomes its prompt, then a prompt that is new
+	 * or was edited becomes its file. Edited on both sides, the file wins. A prompt whose file
+	 * is gone gets it back: only deleting the prompt removes both.
+	 */
+	sync(): Promise<void> {
+		this.syncing = this.syncing
+			.then(() => this.runSync())
+			.catch((error) => console.error('Failed to sync the prompt files:', error));
+
+		return this.syncing;
+	}
+
+	/**
 	 * Edits a prompt and bumps its `lastModified`. An empty name keeps the current one.
 	 *
 	 * @param id - Prompt ID
@@ -215,9 +262,11 @@ class PromptsStore {
 		if (!next.content) return;
 
 		const updated: DatabasePrompt = {
-			...prompt,
+			// a plain copy: the database cannot store the list's reactive rows
+			...($state.snapshot(prompt) as DatabasePrompt),
 			content: next.content,
 			description: next.description,
+			frontmatter: next.frontmatter,
 			lastModified: Date.now(),
 			name: next.name || prompt.name
 		};
@@ -231,6 +280,11 @@ class PromptsStore {
 		}
 
 		this.prompts = this.prompts.map((p) => (p.id === id ? updated : p));
+		void this.sync();
+	}
+
+	private fileNames(): string[] {
+		return this.prompts.flatMap((prompt) => (prompt.file ? [prompt.file.name] : []));
 	}
 
 	private list(source: PromptSource): Promise<void> {
@@ -261,6 +315,78 @@ class PromptsStore {
 		if (source === this.librarySource) return true;
 
 		return this.listedRevisions.get(source.id) !== (source.revision?.() ?? '');
+	}
+
+	private async runSync(): Promise<void> {
+		if (!this.canSyncFiles) return;
+
+		await this.initialize();
+
+		const files = await PromptFilesService.list();
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to one sync
+		const read = new Map<string, DatabasePrompt>();
+
+		for (const file of files) {
+			const fields = parsePromptFile(file.text, promptFileStem(file.name));
+
+			// a file without text is no prompt
+			if (!fields.content) continue;
+
+			const prompt =
+				this.prompts.find((p) => p.file?.name === file.name) ??
+				// a prompt this browser has not linked yet, e.g. written to the folder by another
+				this.prompts.find((p) => !p.file && isSamePromptFile(p, fields));
+
+			if (prompt?.file?.text === file.text) {
+				read.set(file.name, prompt);
+
+				continue;
+			}
+
+			const synced: DatabasePrompt = {
+				...(prompt ?? { id: uuid() }),
+				...fields,
+				file: { ...file },
+				lastModified: prompt && isSamePromptFile(prompt, fields) ? prompt.lastModified : Date.now()
+			};
+
+			await this.store(synced, !prompt);
+			read.set(file.name, synced);
+		}
+
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to one sync
+		const taken = new Set([...files.map((file) => file.name), ...this.fileNames()]);
+
+		for (const prompt of this.prompts) {
+			const file = prompt.file && read.get(prompt.file.name) ? prompt.file : undefined;
+
+			if (file && isSamePromptFile(prompt, parsePromptFile(file.text))) continue;
+
+			const name = prompt.file?.name ?? promptFileName(prompt.name, taken);
+			const text = serializePromptFile(prompt);
+
+			taken.add(name);
+			await PromptFilesService.write(name, text);
+			await this.store({ ...prompt, file: { name, text } }, false);
+		}
+
+		// what the + menu and /prompt list follows the files
+		if (this.listings.has(this.librarySource.id)) await this.list(this.librarySource);
+	}
+
+	/** Writes a synced prompt to the database and to the loaded list, a new one at its top. */
+	private async store(prompt: DatabasePrompt, isNew: boolean): Promise<void> {
+		const row = $state.snapshot(prompt) as DatabasePrompt;
+
+		if (isNew) {
+			await DatabaseService.createPrompt(row);
+			this.prompts = [row, ...this.prompts];
+
+			return;
+		}
+
+		await DatabaseService.updatePrompt(row.id, row);
+		this.prompts = this.prompts.map((p) => (p.id === row.id ? row : p));
 	}
 }
 

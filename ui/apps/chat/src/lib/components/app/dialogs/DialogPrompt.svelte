@@ -4,14 +4,19 @@
 	import * as Dialog from '@ggml-org/llama-ui/ui/dialog';
 	import { Input } from '@ggml-org/llama-ui/ui/input';
 	import { Label } from '@ggml-org/llama-ui/ui/label';
-	import { Textarea } from '@ggml-org/llama-ui/ui/textarea';
+	import * as ToggleGroup from '@ggml-org/llama-ui/ui/toggle-group';
+	import { MarkdownEditor } from '#lib/components/app/index.ts';
 	import {
+		PROMPT_CONTENT_PLACEHOLDER,
 		PROMPT_DESCRIPTION_MAX_LENGTH,
 		PROMPT_DIALOG_HINT,
+		PROMPT_EDITOR_VIEWS,
 		PROMPT_NAME_MAX_LENGTH
 	} from '#lib/constants/index.ts';
+	import { PromptEditorView } from '#lib/enums/index.ts';
 	import type { PromptDraft } from '#lib/stores/prompts.svelte.ts';
 	import type { DatabasePrompt } from '#lib/types/index.ts';
+	import { parsePromptFile, serializePromptFile } from '#lib/utils/index.ts';
 	import { untrack } from 'svelte';
 
 	interface Props {
@@ -33,9 +38,18 @@
 		prompt
 	}: Props = $props();
 
+	/** The box of an editor, the same as a text field's. */
+	const EDITOR_FIELD_CLASS =
+		'max-h-[50vh] min-h-56 cursor-text overflow-y-auto rounded-md border border-(--line-field) bg-(--field-background) matte-well px-3 py-2 text-body-sm transition-[color,box-shadow] focus-within:border-(--line-focus) focus-within:ring-3 focus-within:ring-ring/50';
+
 	let name = $state('');
 	let description = $state('');
 	let content = $state('');
+	/** Other lines of the prompt file's frontmatter, which only the markdown view shows. */
+	let frontmatter = $state<string | undefined>(undefined);
+	let view = $state<PromptEditorView>(PromptEditorView.FIELDS);
+	/** The prompt as its markdown file, while that view is open. */
+	let source = $state('');
 	let nameInput = $state<HTMLInputElement | null>(null);
 
 	// fresh fields every time the dialog opens, the prompt's own when editing
@@ -46,10 +60,31 @@
 			name = prompt?.name ?? '';
 			description = prompt?.description ?? '';
 			content = prompt?.content ?? initialContent;
+			frontmatter = prompt?.frontmatter;
+			view = PromptEditorView.FIELDS;
 		});
 	});
 
-	const canSave = $derived(name.trim().length > 0 && content.trim().length > 0);
+	/** What the dialog holds, whichever view it was written in. */
+	const draft = $derived<PromptDraft>(
+		view === PromptEditorView.MARKDOWN
+			? parsePromptFile(source)
+			: { content, description, frontmatter, name }
+	);
+	const canSave = $derived(draft.name.trim().length > 0 && draft.content.trim().length > 0);
+
+	function show(next: PromptEditorView) {
+		if (next === view) return;
+
+		if (next === PromptEditorView.MARKDOWN) {
+			source = serializePromptFile({ content, description, frontmatter, name });
+		} else {
+			({ content, frontmatter, name } = draft);
+			description = draft.description ?? '';
+		}
+
+		view = next;
+	}
 
 	async function handleSubmit(event: SubmitEvent) {
 		event.preventDefault();
@@ -58,7 +93,7 @@
 
 		open = false;
 
-		await onSave({ content, description, name });
+		await onSave(draft);
 	}
 </script>
 
@@ -76,6 +111,20 @@
 			<Dialog.Title>
 				{prompt ? 'Edit prompt' : contentEditable ? 'New prompt' : 'Add to library'}
 			</Dialog.Title>
+
+			{#if contentEditable}
+				<ToggleGroup.Root
+					class="ml-auto"
+					onValueChange={(value) => value && show(value as PromptEditorView)}
+					size="sm"
+					type="single"
+					value={view}
+				>
+					{#each PROMPT_EDITOR_VIEWS as option (option.value)}
+						<ToggleGroup.Item value={option.value}>{option.label}</ToggleGroup.Item>
+					{/each}
+				</ToggleGroup.Root>
+			{/if}
 		</Dialog.Header>
 
 		<form class="contents" onsubmit={handleSubmit}>
@@ -86,54 +135,70 @@
 					</Dialog.Description>
 				{/if}
 
-				<div class="grid gap-5 sm:grid-cols-2 sm:gap-4">
-					<div class="flex flex-col gap-2">
-						<Label class="text-label-sm" for="prompt-name">Name</Label>
-
-						<Input
-							bind:ref={nameInput}
-							bind:value={name}
-							autocomplete="off"
-							id="prompt-name"
-							maxlength={PROMPT_NAME_MAX_LENGTH}
-							placeholder="e.g. Code reviewer"
+				{#if view === PromptEditorView.MARKDOWN}
+					<!-- the file the prompt is kept in: its frontmatter, then its text -->
+					<div class="{EDITOR_FIELD_CLASS} min-h-80 font-mono">
+						<MarkdownEditor
+							ariaLabel="Prompt file"
+							livePreview={false}
+							onChange={(value) => (source = value)}
+							sourceHighlight
+							value={source}
 						/>
 					</div>
+				{:else}
+					<div class="grid gap-5 sm:grid-cols-2 sm:gap-4">
+						<div class="flex flex-col gap-2">
+							<Label class="text-label-sm" for="prompt-name">Name</Label>
 
-					<div class="flex flex-col gap-2">
-						<Label class="text-label-sm" for="prompt-description">
-							Description <span class="font-normal text-muted-foreground">(optional)</span>
-						</Label>
-
-						<Input
-							bind:value={description}
-							autocomplete="off"
-							id="prompt-description"
-							maxlength={PROMPT_DESCRIPTION_MAX_LENGTH}
-							placeholder="What it is for"
-						/>
-					</div>
-				</div>
-
-				<div class="flex flex-col gap-2">
-					<Label class="text-label-sm" for="prompt-content">Prompt</Label>
-
-					{#if contentEditable}
-						<Textarea
-							bind:value={content}
-							class="max-h-[50vh] min-h-56 resize-none"
-							id="prompt-content"
-							placeholder="Review this change for..."
-						/>
-					{:else}
-						<div
-							class="max-h-[50vh] overflow-y-auto rounded-md border border-border/30 bg-muted/50 matte-well p-3 text-body-sm whitespace-pre-wrap dark:border-border/20 dark:bg-muted/80"
-							id="prompt-content"
-						>
-							{content}
+							<Input
+								bind:ref={nameInput}
+								bind:value={name}
+								autocomplete="off"
+								id="prompt-name"
+								maxlength={PROMPT_NAME_MAX_LENGTH}
+								placeholder="e.g. Code reviewer"
+							/>
 						</div>
-					{/if}
-				</div>
+
+						<div class="flex flex-col gap-2">
+							<Label class="text-label-sm" for="prompt-description">
+								Description <span class="font-normal text-muted-foreground">(optional)</span>
+							</Label>
+
+							<Input
+								bind:value={description}
+								autocomplete="off"
+								id="prompt-description"
+								maxlength={PROMPT_DESCRIPTION_MAX_LENGTH}
+								placeholder="What it is for"
+							/>
+						</div>
+					</div>
+
+					<div class="flex flex-col gap-2">
+						<Label class="text-label-sm" for="prompt-content">Prompt</Label>
+
+						{#if contentEditable}
+							<!-- the text as it will read: markdown rendered as it is written -->
+							<div class={EDITOR_FIELD_CLASS} id="prompt-content">
+								<MarkdownEditor
+									ariaLabel="Prompt"
+									onChange={(value) => (content = value)}
+									placeholder={PROMPT_CONTENT_PLACEHOLDER}
+									value={content}
+								/>
+							</div>
+						{:else}
+							<div
+								class="max-h-[50vh] overflow-y-auto rounded-md border border-border/30 bg-muted/50 matte-well p-3 text-body-sm whitespace-pre-wrap dark:border-border/20 dark:bg-muted/80"
+								id="prompt-content"
+							>
+								{content}
+							</div>
+						{/if}
+					</div>
+				{/if}
 			</Dialog.Body>
 
 			<Dialog.Footer class="items-center border-t {DIVIDER_CLASS} px-4 py-3">
