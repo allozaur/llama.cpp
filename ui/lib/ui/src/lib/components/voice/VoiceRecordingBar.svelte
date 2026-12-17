@@ -1,8 +1,9 @@
 <!--
-	The row shown while a recording is under way: cancel, the live waveform and the time, the app's stop button, and
+	The row shown while a recording is under way: cancel, the live waveform, the app's stop button, and
 	an optional send, which stops and sends in one go. While the recording is `waiting` (its text is still on the way)
-	a spinner takes the waveform's place. A `warning` (e.g. the speech is too quiet) stays inside the row, so nothing
-	around it moves: the waveform turns the warning colour, an icon sits by the time, and the text opens above the row
+	a spinner takes the waveform's place. While it is `muted` the waveform rests, flat and muted, and nothing can be
+	cancelled or sent. A `warning` (e.g. the speech is too quiet) stays inside the row, so nothing
+	around it moves: the waveform turns the warning colour, an icon sits after it, and the text opens above the row
 	in a tooltip for a few seconds, then again on hover or focus. Under the row: the `caption`, text that streams in
 	while someone speaks.
 	It takes everything in and reports cancel and send; recording, and what stopping does, stay in the app, which
@@ -14,7 +15,7 @@
 		cancel: string;
 		/** The send button, for screen readers */
 		send: string;
-		/** In place of the time until the first audio arrives */
+		/** After the waveform, until the first audio arrives */
 		starting: string;
 		/** In place of the waveform while the text is on its way */
 		waiting: string;
@@ -30,7 +31,6 @@
 		VOICE_WARNING_SHOWN_MS
 	} from '../../constants/voice.constants';
 	import { VoiceRecordingBarStatus } from '../../enums/voice.enums';
-	import { formatClipTime } from '../../voice/waveform';
 	import { Button } from '../ui/button';
 	import * as Tooltip from '../ui/tooltip';
 	import { cn } from '../ui/utils';
@@ -40,8 +40,6 @@
 	interface Props {
 		/** Input levels, 0..1, newest last. */
 		levels: number[];
-		/** Time recorded so far. */
-		elapsedMs: number;
 		status: VoiceRecordingBarStatus;
 		/** The stop button; `disabled` while nothing is being recorded yet. */
 		stop: Snippet<[{ disabled: boolean }]>;
@@ -61,7 +59,6 @@
 	let {
 		caption = '',
 		class: className,
-		elapsedMs,
 		label,
 		labels = {},
 		levels,
@@ -74,6 +71,7 @@
 
 	let text = $derived({ ...VOICE_RECORDING_BAR_LABELS, ...labels });
 	let recording = $derived(status === VoiceRecordingBarStatus.RECORDING);
+	let muted = $derived(status === VoiceRecordingBarStatus.MUTED);
 	let warningOpen = $state(false);
 
 	// a warning that appears opens by itself, as nobody hovers an icon they have not seen yet
@@ -96,6 +94,7 @@
 	<div class="flex w-full min-w-0 items-center gap-2">
 		<Button
 			class="size-8 shrink-0 rounded-full p-0 text-muted-foreground max-md:size-9"
+			disabled={muted}
 			onclick={onCancel}
 			type="button"
 			variant="ghost"
@@ -118,7 +117,7 @@
 				active={recording}
 				class={cn('flex-1 px-1', warning && 'text-fg-warning')}
 				{label}
-				{levels}
+				levels={muted ? [] : levels}
 			/>
 
 			{#if warning}
@@ -146,13 +145,9 @@
 				<span class="sr-only" role="status">{warning}</span>
 			{/if}
 
-			<!-- the timer starts with the first audio: until then, what is said is not recorded yet -->
+			<!-- until the first audio arrives, what is said is not recorded yet -->
 			{#if status === VoiceRecordingBarStatus.STARTING}
 				<span class="shrink-0 text-caption text-muted-foreground" role="status">{text.starting}</span>
-			{:else}
-				<span class="w-10 shrink-0 text-right text-caption text-muted-foreground tabular-nums">
-					{formatClipTime(elapsedMs)}
-				</span>
 			{/if}
 		{/if}
 

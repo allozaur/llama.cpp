@@ -13,8 +13,14 @@
 	import { getChatMessageEditContext } from '#lib/contexts/index.ts';
 	import { MessageRole } from '#lib/enums/index.ts';
 	import { useProcessingState } from '#lib/hooks/use-processing-state.svelte.ts';
-	import { chatStore, modelsStore, serverStore, settingsStore } from '#lib/stores/index.ts';
-	import { hasAgenticContent, modelLoadProgressText } from '#lib/utils/index.ts';
+	import {
+		chatStore,
+		modelsStore,
+		serverStore,
+		settingsStore,
+		speechStore
+	} from '#lib/stores/index.ts';
+	import { hasAgenticContent, modelLoadProgressText, spokenReply } from '#lib/utils/index.ts';
 
 	interface Props {
 		class?: string;
@@ -50,6 +56,17 @@
 	// a basic chat reply is just its reasoning and its answer. A live reply
 	// becomes a trace the moment its first tool call streams in.
 	const isAgentTrace = $derived(hasAgenticContent(message, toolMessages));
+
+	// what is said aloud: the answer after the last tool call, never reasoning
+	let spoken = $derived(spokenReply([message, ...toolMessages]));
+	let readAloud = $derived(
+		speechStore.available && spoken
+			? {
+					isReading: speechStore.readingId === message.id,
+					onToggle: () => void speechStore.toggleReading(message.id, spoken ?? '')
+				}
+			: undefined
+	);
 
 	let isCurrentlyLoading = $derived(chatStore.isLoading);
 	let isStreaming = $derived(chatStore.isStreaming());
@@ -236,6 +253,7 @@
 				onRawOutputToggle={(enabled) => (showRawOutput = enabled)}
 				{onRegenerate}
 				rawOutputEnabled={showRawOutput}
+				{readAloud}
 				showRawOutputSwitch={currentConfig.showRawOutputSwitch}
 			/>
 		</div>

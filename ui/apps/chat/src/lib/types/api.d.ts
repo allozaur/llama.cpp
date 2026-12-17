@@ -123,6 +123,8 @@ export interface ApiModelDataEntry {
 export interface ApiModelArchitecture {
 	/** Accepted input modalities, always contains "text" */
 	input_modalities: string[];
+	/** What the model can produce, e.g. "audio" for a model that speaks (see /v1/audio/speech) */
+	output_modalities?: string[];
 }
 
 /**

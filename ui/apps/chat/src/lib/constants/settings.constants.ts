@@ -9,7 +9,6 @@ import { VOICE_TRANSCRIPTION_MODEL_AUTO } from './voice.constants';
 import { FILE_GLOB_SEARCH_PICKERS } from './working-directory.constants';
 import { TOOL_CALL_SHOWN_ARG_DEFAULT } from '@ggml-org/llama-harness';
 import { VOICE_MICROPHONE_AUTO } from '@ggml-org/llama-voice';
-import AudioLines from '@lucide/svelte/icons/audio-lines';
 import Code from '@lucide/svelte/icons/code';
 import Funnel from '@lucide/svelte/icons/funnel';
 import ListRestart from '@lucide/svelte/icons/list-restart';
@@ -20,15 +19,9 @@ import PencilRuler from '@lucide/svelte/icons/pencil-ruler';
 import SlidersVertical from '@lucide/svelte/icons/sliders-vertical';
 import Sun from '@lucide/svelte/icons/sun';
 import Tags from '@lucide/svelte/icons/tags';
-import TextCursorInput from '@lucide/svelte/icons/text-cursor-input';
 import Type from '@lucide/svelte/icons/type';
 import McpLogo from '#lib/components/app/misc/McpLogo.svelte';
-import {
-	ModelNameStyle,
-	SettingsPlatform,
-	SyncableParameterType,
-	VoiceInputMode
-} from '#lib/enums/index.ts';
+import { ModelNameStyle, SettingsPlatform, SyncableParameterType } from '#lib/enums/index.ts';
 import { SettingsFieldType } from '#lib/enums/settings.enums.ts';
 import { ColorMode } from '#lib/enums/ui.enums.ts';
 import type {
@@ -354,19 +347,6 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 		icon: Mic,
 		settings: [
 			{
-				defaultValue: VoiceInputMode.AUTO,
-				details:
-					'Automatic sends your voice to a model that understands audio, as a voice message with its transcript, and turns it into text in the message input for any other model. Always dictate turns it into text for every model, so only the text reaches the chat.',
-				help: 'How your voice reaches the chat.',
-				key: SETTINGS_KEYS.VOICE_INPUT_MODE,
-				label: 'Voice input',
-				options: [
-					{ icon: AudioLines, label: 'Automatic', value: VoiceInputMode.AUTO },
-					{ icon: TextCursorInput, label: 'Always dictate', value: VoiceInputMode.DICTATION }
-				],
-				type: SettingsFieldType.SELECT
-			},
-			{
 				defaultValue: VOICE_TRANSCRIPTION_MODEL_AUTO,
 				details:
 					'Automatic uses a model with audio input that is already loaded, so dictating loads nothing. Only models with audio input are listed. A model you pick is loaded when you dictate, alongside the chat model; a server that keeps one model at a time (--models-max 1) unloads the chat model to do it.',
@@ -395,30 +375,16 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 			},
 			{
 				defaultValue: true,
-				help: 'Raise quiet speech to a level the model hears well, up to eight times louder, so a quiet microphone or a voice from afar is still understood. Only speech is measured, never the silence around it, and loud speech is left as it is.',
+				help: 'In voice mode, read each reply aloud, with the chat model or, when it cannot speak, the model that transcribes. Needs a model that can speak. The play button under a reply reads it either way.',
+				key: SETTINGS_KEYS.VOICE_READ_REPLIES,
+				label: 'Read replies aloud in voice mode',
+				type: SettingsFieldType.CHECKBOX
+			},
+			{
+				defaultValue: true,
+				help: 'In voice mode, raise quiet speech to a level the model hears well, up to eight times louder, so a quiet microphone or a voice from afar is still understood. Only speech is measured, never the silence around it, and loud speech is left as it is.',
 				key: SETTINGS_KEYS.VOICE_BOOST,
-				label: 'Boost quiet speech',
-				type: SettingsFieldType.CHECKBOX
-			},
-			{
-				defaultValue: false,
-				help: 'Let the browser filter background noise out of what the microphone records. Off, the model gets the raw signal, which speech models take well.',
-				key: SETTINGS_KEYS.VOICE_NOISE_SUPPRESSION,
-				label: 'Noise suppression',
-				type: SettingsFieldType.CHECKBOX
-			},
-			{
-				defaultValue: false,
-				help: 'Let the browser remove what your speakers play from the recording. It makes the system treat a recording as a call, which can lower or pause music and other sound while you record.',
-				key: SETTINGS_KEYS.VOICE_ECHO_CANCELLATION,
-				label: 'Echo cancellation',
-				type: SettingsFieldType.CHECKBOX
-			},
-			{
-				defaultValue: false,
-				help: 'Let the browser even out how loud you sound. It fades the microphone in, so the first words of a recording can come out quiet.',
-				key: SETTINGS_KEYS.VOICE_AUTO_GAIN,
-				label: 'Automatic gain',
+				label: 'Boost quiet speech in voice mode',
 				type: SettingsFieldType.CHECKBOX
 			},
 			{

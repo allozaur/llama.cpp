@@ -1,12 +1,7 @@
 <script lang="ts">
 	import ContextGaugeDrawer from './ChatFormContextGauge/ContextGaugeDrawer.svelte';
-	import { VoiceSpokenText } from '@ggml-org/llama-ui/voice';
-	import {
-		microphoneUnavailableReason,
-		PauseDetector,
-		VOICE_LEVELS_INTERVAL_MS,
-		warmUpVoiceCapture
-	} from '@ggml-org/llama-voice';
+	import { VoiceBeam, VoiceSpokenText } from '@ggml-org/llama-ui/voice';
+	import { microphoneUnavailableReason, warmUpVoiceCapture } from '@ggml-org/llama-voice';
 	import { VoiceRecorder } from '@ggml-org/llama-voice/svelte';
 	import { Maximize, Minimize } from '@lucide/svelte';
 	import {
@@ -44,11 +39,9 @@
 		SETTINGS_KEYS,
 		SYSTEM_MESSAGE_PLACEHOLDER,
 		UI_DATA_ATTRS,
-		VOICE_AUTO_SEND_PAUSE_MS,
 		VOICE_EDITOR_SELECTOR
 	} from '#lib/constants/index.ts';
 	import {
-		ChatFormVoiceState,
 		FileExtensionText,
 		FileMentionEntryType,
 		KeyboardKey,
@@ -64,6 +57,7 @@
 		useChatFormVoice,
 		type VoiceRecorderLike
 	} from '#lib/hooks/use-chat-form-voice.svelte.ts';
+	import { useChatFormVoiceMode } from '#lib/hooks/use-chat-form-voice-mode.svelte.ts';
 	import { useSmoothHeight } from '#lib/hooks/use-smooth-height.svelte.ts';
 	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import {
@@ -90,6 +84,7 @@
 	} from '#lib/utils/index.ts';
 	import { onMount, tick, untrack } from 'svelte';
 	import type { ClassValue } from 'svelte/elements';
+	import { fade } from 'svelte/transition';
 	import { toast } from 'svelte-sonner';
 
 	interface Props {
@@ -128,6 +123,8 @@
 
 		/** Records voice input; tests and stories pass a fake, the app a VoiceRecorder. */
 		voiceRecorder?: VoiceRecorderLike;
+		/** Offers voice mode, the send button's spoken talk; one form on the page does. */
+		voiceMode?: boolean;
 	}
 
 	let {
@@ -153,6 +150,7 @@
 		systemMode = false,
 		uploadedFiles = $bindable([]),
 		value = $bindable(''),
+		voiceMode: hasVoiceMode = false,
 		voiceRecorder
 	}: Props = $props();
 
@@ -352,6 +350,14 @@
 		}
 	});
 
+	// the send button's voice mode: voice messages that send at each pause, until it is ended
+	const voiceMode = useChatFormVoiceMode({
+		enabled: untrack(() => hasVoiceMode),
+		isLoading: () => isLoading,
+		send: handleStopAndSend,
+		voice
+	});
+
 	async function handleWorkingDirectoryChange(newDir: string | null) {
 		// Committing a directory consumes the `/cwd` line and keeps the message below it; the
 		// chip's clear-X path has no line to consume.
@@ -432,7 +438,7 @@
 	let canBeSingleRow = $derived(
 		!deviceStore.isMobile &&
 			!isExpanded &&
-			!voice.isActive &&
+			!voiceMode.row.shown &&
 			!hasAttachments &&
 			!systemMessageAttachment &&
 			!contributedAttachments.some((source) => source.hasPending()) &&
@@ -858,6 +864,8 @@
 
 	/** Enter and the send button: a running recording stops and goes with the message. */
 	function send() {
+		if (voiceMode.isListening) return voiceMode.sendNow();
+
 		return voice.isActive ? handleStopAndSend() : submit();
 	}
 
@@ -872,8 +880,8 @@
 	});
 	let cardHeightKey = $derived(
 		[
-			voice.isActive,
-			voice.state,
+			voiceMode.row.shown,
+			voiceMode.row.state,
 			isLoading,
 			isSingleRow,
 			!!voiceCaption,
@@ -897,41 +905,19 @@
 		});
 	});
 
-	// a voice message goes out by itself once the speaker pauses, as in a conversation; dictation
-	// stays in the input to be read over
-	let endOfTurn: PauseDetector | null = null;
-
-	$effect(() => {
-		const level = voice.levels.at(-1) ?? 0;
-
-		if (
-			voice.state !== ChatFormVoiceState.RECORDING ||
-			voice.mode !== VoiceMode.VOICE_MESSAGE ||
-			isLoading
-		) {
-			endOfTurn = null;
-
-			return;
-		}
-
-		endOfTurn ??= new PauseDetector({
-			intervalMs: VOICE_LEVELS_INTERVAL_MS,
-			maxSegmentMs: Infinity,
-			pauseMs: VOICE_AUTO_SEND_PAUSE_MS
-		});
-
-		if (!endOfTurn.push(level)) return;
-
-		endOfTurn = null;
-		untrack(() => void handleStopAndSend());
-	});
-
 	// Escape drops a recording, or else stops the reply, wherever the focus is. On the body, so it
 	// runs before the overlays' document listeners: a tooltip closing on Escape does not take the key
 	function handleBodyKeydown(event: KeyboardEvent) {
 		if (event.key !== KeyboardKey.ESCAPE || event.defaultPrevented) return;
 
 		if (document.querySelector(OPEN_OVERLAY_SELECTOR)) return;
+
+		if (voiceMode.isOn) {
+			event.preventDefault();
+			voiceMode.end();
+
+			return;
+		}
 
 		if (voice.isActive) {
 			event.preventDefault();
@@ -952,12 +938,12 @@
 
 {#snippet recordingRow()}
 	<ChatFormActionsRecording
-		elapsedMs={voice.elapsedMs}
 		levels={voice.levels}
-		mode={voice.mode}
+		mode={voiceMode.row.mode}
+		muted={voiceMode.row.muted}
 		onCancel={voice.cancel}
 		quiet={voice.quiet}
-		state={voice.state}
+		state={voiceMode.row.state}
 	/>
 {/snippet}
 
@@ -1035,7 +1021,7 @@
 		<div
 			bind:this={cardEl}
 			class={[
-				'chat-form-surface group/chat-form relative flex shrink flex-col overflow-hidden outline-none transition-[min-height,padding,border-radius,border-color,background-color] duration-400 ease-[var(--chat-form-resize-ease,cubic-bezier(0.3,1.12,0.5,1))] motion-reduce:transition-none',
+				'chat-form-surface group/chat-form relative isolate flex shrink flex-col overflow-hidden outline-none transition-[min-height,padding,border-radius,border-color,background-color] duration-400 ease-[var(--chat-form-resize-ease,cubic-bezier(0.3,1.12,0.5,1))] motion-reduce:transition-none',
 				isSingleRow ? 'rounded-(--chat-form-single-row-radius)' : 'rounded-4xl md:rounded-3xl',
 				// on a phone the sheet's animation moves it (see useChatFormExpansion): only its
 				// border, hidden on the sheet, fades back in after
@@ -1071,6 +1057,13 @@
 			data-single-row={isSingleRow || undefined}
 			data-slot="input-area"
 		>
+			<!-- a beam runs around the card once voice mode is on and listens -->
+			{#if voiceMode.isReady}
+				<div transition:fade class="absolute inset-0 -z-10 rounded-[inherit]">
+					<VoiceBeam class="size-full" />
+				</div>
+			{/if}
+
 			<!-- a single row has no room for it: a message that fits one row stays in it -->
 			{#if expandable && !isSingleRow}
 				<ActionIcon
@@ -1112,7 +1105,7 @@
 					}}
 					onKeydown={handleKeydown}
 					onPaste={handlePaste}
-					placeholder={voicePlaceholder ?? placeholder}
+					placeholder={voicePlaceholder ?? voiceMode.placeholder ?? placeholder}
 				/>
 
 				{#each contributedAttachments as source (source)}
@@ -1169,7 +1162,7 @@
 						onWorkingDirectoryClick={isWorkingDirectoryInAddMenu
 							? pickers.handleWorkingDirectoryOpen
 							: undefined}
-						recording={voice.isActive ? recordingRow : undefined}
+						recording={voiceMode.row.shown ? recordingRow : undefined}
 						{showAddButton}
 						showModelControls={modelControlsInForm}
 						showModelSelector={isModelSelectorShown}
@@ -1177,10 +1170,18 @@
 							action: voice.label,
 							hint: voice.hint,
 							prepare: voice.prepare,
-							recording: voice.isActive,
+							recording: voiceMode.row.shown,
 							show: voice.showButton,
 							unavailableReason: voice.unavailableReason,
 							unprepare: voice.unprepare
+						}}
+						voiceMode={{
+							available: voiceMode.available,
+							isMuted: voiceMode.isMuted,
+							isOn: voiceMode.isOn,
+							onEnd: voiceMode.end,
+							onEnter: voiceMode.enter,
+							onToggleMute: voiceMode.toggleMute
 						}}
 						workingDirectory={cwd}
 					/>

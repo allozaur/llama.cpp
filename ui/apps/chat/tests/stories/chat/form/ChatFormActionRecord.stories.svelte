@@ -17,10 +17,6 @@
 
 <Story asChild name="States">
 	<StateGallery columns={6}>
-		<StateGalleryItem label="Voice message">
-			<ChatFormActionRecord action={VOICE_MODE_MESSAGE.voiceMessage} />
-		</StateGalleryItem>
-
 		<StateGalleryItem label="Dictate">
 			<ChatFormActionRecord action={VOICE_MODE_MESSAGE.dictate} />
 		</StateGalleryItem>
@@ -48,7 +44,7 @@
 	args={{ unavailableReason: VOICE_MODE_MESSAGE.unavailable }}
 	name="UnavailableTooltip"
 	play={async ({ canvas, userEvent }) => {
-		const button = canvas.getAllByRole('button', { name: VOICE_MODE_MESSAGE.voiceMessage });
+		const button = canvas.getAllByRole('button', { name: VOICE_MODE_MESSAGE.dictate });
 
 		await expect(button.at(-1)).toBeDisabled();
 		// the tooltip trigger wraps the disabled button, hover the trigger

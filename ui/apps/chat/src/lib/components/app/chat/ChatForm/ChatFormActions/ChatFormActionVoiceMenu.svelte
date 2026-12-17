@@ -1,11 +1,6 @@
-<!--
-	The voice choices in the chat form's microphone context menu: which microphone records, the
-	language it transcribes, and whether the voice always turns into text. The rest of the voice
-	settings stay in Settings > Voice.
--->
+<!-- Choose the microphone and transcription language from the microphone context menu. -->
 <script lang="ts">
 	import * as ContextMenu from '@ggml-org/llama-ui/ui/context-menu';
-	import { Switch } from '@ggml-org/llama-ui/ui/switch';
 	import {
 		listMicrophones,
 		type Microphone,
@@ -20,7 +15,6 @@
 		VOICE_MENU_TEXT,
 		VOICE_SETTINGS_LABEL
 	} from '#lib/constants/index.ts';
-	import { VoiceInputMode } from '#lib/enums/index.ts';
 	import { settingsStore } from '#lib/stores/index.ts';
 	import type { Snippet } from 'svelte';
 
@@ -33,7 +27,6 @@
 
 	const MIC_KEY = SETTINGS_KEYS.VOICE_MICROPHONE;
 	const LANGUAGE_KEY = SETTINGS_KEYS.VOICE_TRANSCRIPTION_LANGUAGE;
-	const MODE_KEY = SETTINGS_KEYS.VOICE_INPUT_MODE;
 
 	let microphones = $state<Microphone[]>([]);
 
@@ -42,7 +35,6 @@
 	let config = $derived(settingsStore.config);
 	let micCurrent = $derived(String(config[MIC_KEY] ?? VOICE_MICROPHONE_AUTO));
 	let languageCurrent = $derived(String(config[LANGUAGE_KEY] ?? '').trim());
-	let alwaysDictate = $derived(config[MODE_KEY] === VoiceInputMode.DICTATION);
 
 	let micOptions = $derived.by(() => {
 		const list = microphones
@@ -155,21 +147,5 @@
 				{/each}
 			</ContextMenu.SubContent>
 		</ContextMenu.Sub>
-
-		<ContextMenu.Item
-			class="gap-3"
-			closeOnSelect={false}
-			onSelect={() => set(MODE_KEY, alwaysDictate ? VoiceInputMode.AUTO : VoiceInputMode.DICTATION)}
-		>
-			<span class="flex-1">{VOICE_MENU_TEXT.ALWAYS_DICTATE}</span>
-
-			<Switch
-				aria-hidden="true"
-				checked={alwaysDictate}
-				class="pointer-events-none"
-				size="md"
-				tabindex={-1}
-			/>
-		</ContextMenu.Item>
 	</ContextMenu.Content>
 </ContextMenu.Root>

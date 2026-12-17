@@ -281,5 +281,6 @@
 		placeholder={isSystemMode ? 'System message...' : undefined}
 		showBackgroundTasks
 		systemMode={isSystemMode}
+		voiceMode
 	/>
 </div>

@@ -3,13 +3,22 @@
 	import { Input } from '@ggml-org/llama-ui/ui/input';
 	import { Label } from '@ggml-org/llama-ui/ui/label';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
-	import { ArrowRight, Copy, Edit, GitBranch, RefreshCw, Trash2 } from '@lucide/svelte';
+	import {
+		ArrowRight,
+		Copy,
+		Edit,
+		GitBranch,
+		Play,
+		RefreshCw,
+		Square,
+		Trash2
+	} from '@lucide/svelte';
 	import {
 		ActionIcon,
 		ChatMessageActionIconsBranchingControls,
 		DialogConfirmation
 	} from '#lib/components/app/index.ts';
-	import { SHARE_ACTION } from '#lib/constants/index.ts';
+	import { READ_ALOUD_TEXT, SHARE_ACTION } from '#lib/constants/index.ts';
 	import { getChatMessageActionsContext, getChatMessageEditContext } from '#lib/contexts/index.ts';
 	import { conversationsStore } from '#lib/stores/index.ts';
 	import { untrack } from 'svelte';
@@ -22,6 +31,8 @@
 		showRawOutputSwitch?: boolean;
 		rawOutputEnabled?: boolean;
 		onRawOutputToggle?: (enabled: boolean) => void;
+		/** Says the reply aloud, for a model that can speak; `isReading` while it does. */
+		readAloud?: { isReading: boolean; onToggle: () => void };
 	}
 
 	// Under a message the actions are furniture: a size down from a button, quiet until the pointer
@@ -35,6 +46,7 @@
 		onRawOutputToggle,
 		onRegenerate,
 		rawOutputEnabled = false,
+		readAloud,
 		showRawOutputSwitch = false
 	}: Props = $props();
 
@@ -83,6 +95,15 @@
 			class="pointer-events-auto inset-0 flex items-center gap-1.5 opacity-100 transition-all duration-150"
 		>
 			<ActionIcon {...ACTION_ICON_PROPS} icon={Copy} onclick={messageActions.copy} tooltip="Copy" />
+
+			{#if readAloud}
+				<ActionIcon
+					{...ACTION_ICON_PROPS}
+					icon={readAloud.isReading ? Square : Play}
+					onclick={readAloud.onToggle}
+					tooltip={readAloud.isReading ? READ_ALOUD_TEXT.STOP : READ_ALOUD_TEXT.PLAY}
+				/>
+			{/if}
 
 			<ActionIcon {...ACTION_ICON_PROPS} icon={Edit} onclick={editCtx.startEdit} tooltip="Edit" />
 

@@ -167,18 +167,22 @@ export { default as ChatForm } from './ChatForm/ChatForm.svelte';
 export { default as ChatFormActionsAdd } from './ChatForm/ChatFormActions/ChatFormActionAdd/ChatFormActionsAdd.svelte';
 
 /**
- * Microphone button: starts a voice message or a dictation (its label says which),
- * or, disabled, says why no model can take a recording; while recording it is the
- * stop button. Shown on an empty message when voice input is available and the
- * setting for the microphone on empty input is on.
+ * Microphone button: starts a dictation, or, disabled, says why no model can take a recording; while recording it is
+ * the stop button. Shown on an empty message when voice input is available and the setting for the microphone on empty
+ * input is on.
  */
 export { default as ChatFormActionRecord } from './ChatForm/ChatFormActions/ChatFormActionRecord.svelte';
 export { default as ChatFormActionVoiceMenu } from './ChatForm/ChatFormActions/ChatFormActionVoiceMenu.svelte';
 
 /**
- * The actions row while the chat form records: cancel, the live waveform and the
- * elapsed time, and stop, with a voice message's streaming text under the waveform
- * and a waiting state while dictated text is transcribed after recording.
+ * Voice mode button: in the send button's place on an empty message when a model can talk in voice mode, it starts
+ * voice mode; while on, a mute button and a pill that ends it.
+ */
+export { default as ChatFormActionVoiceMode } from './ChatForm/ChatFormActions/ChatFormActionVoiceMode.svelte';
+
+/**
+ * The actions row while the chat form records: cancel, the live waveform and stop, with a voice message's streaming
+ * text under the waveform and a waiting state while dictated text is transcribed after recording.
  */
 export { default as ChatFormActionsRecording } from './ChatForm/ChatFormActions/ChatFormActionsRecording.svelte';
 
