@@ -1,5 +1,7 @@
 export const INITIAL_FILE_SIZE = 0;
 export const PROMPT_CONTENT_SEPARATOR = '\n\n';
+/** Between messages joined into one: queued together, or returned to a box that holds text. */
+export const JOINED_MESSAGES_SEPARATOR = '\n\n';
 export const CLIPBOARD_CONTENT_QUOTE_PREFIX = '"';
 export const PROMPT_TRIGGER_PREFIX = '/';
 /** The slash command that sets the working directory, typed as `/cwd <path>`. */
