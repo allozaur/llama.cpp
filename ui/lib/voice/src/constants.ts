@@ -40,7 +40,8 @@ export const VOICE_PEAKS_COUNT = 64;
  * recording as a call, which lowers or interrupts what else is playing (Apple's voice
  * processing, Windows' communications ducking); nothing plays while we record, so it
  * has nothing to cancel. Auto gain fades the input in, losing the first words, and
- * speech models take unprocessed audio well.
+ * speech models take unprocessed audio well. A spoken conversation, which plays replies
+ * while it records, asks for its own (VoiceCaptureOptions.constraints).
  */
 export const VOICE_MICROPHONE_CONSTRAINTS: MediaTrackConstraints = {
 	autoGainControl: false,
@@ -84,6 +85,7 @@ export const VOICE_BASE64_SLICE = 0x8000;
 /** Server routes, relative so a server under a subpath still works. */
 export const VOICE_API_PATHS = {
 	REALTIME: './v1/realtime',
+	SPEECH: './v1/audio/speech',
 	TRANSCRIPTIONS: './v1/audio/transcriptions'
 } as const;
 
@@ -213,6 +215,7 @@ export const VOICE_ERROR_MESSAGE = {
 	realtimeRefused: (code: number) =>
 		`The realtime socket closed before the session started (code ${code}).`,
 	realtimeSocketFailed: 'The realtime socket could not be opened.',
+	speechFailed: 'The server could not speak the reply',
 	recorderBusy: 'Voice recorder already running',
 	recorderIdle: 'No voice recording to stop',
 	transcriptionFailed: 'Transcription failed',
@@ -282,6 +285,97 @@ export const VOICE_DATA_URL_HEADER_PATTERN = /^data:[^,]*,/;
 
 /** Quieter than anything a microphone gives, for a block of digital silence (dBFS). */
 export const VOICE_SILENCE_DB = -120;
+
+/**
+ * A session that starts on speech (startOnSpeech): the speech that opens it, and the lead-in kept
+ * before it, so its first word is not cut. Until then, nothing else is kept or streamed.
+ */
+export const VOICE_SPEECH_START = {
+	/** The lead-in kept while the start is held: speech over what plays, little of its echo */
+	HELD_PRE_ROLL_MS: 500,
+	MIN_SPEECH_MS: 150,
+	PRE_ROLL_MS: 1000
+} as const;
+
+/**
+ * Silence trimmed off a clip (trim.ts): its level is taken in frames of FRAME_MS, the room's noise
+ * is the level FLOOR_PERCENTILE of them are under, and the speech's the level PEAK_PERCENTILE are
+ * under. Speech is above the noise and at most BELOW_PEAK_DB under the speech's level, so a noisy
+ * room after a moment of digital silence is not taken for speech. MARGIN_MS of quiet is kept
+ * around it.
+ */
+export const VOICE_TRIM = {
+	BELOW_PEAK_DB: 25,
+	FLOOR_PERCENTILE: 0.1,
+	FRAME_MS: 20,
+	MARGIN_MS: 250,
+	PEAK_PERCENTILE: 0.95
+} as const;
+
+/**
+ * Echo of a reply said aloud, in the microphone (echo.ts). Levels in dBFS of what plays: above
+ * LOUD_OUTPUT_DB the echo is measured, LEARN_MS of it sets the coupling, and FOLLOW of a louder
+ * echo moves it up; at most SILENT_OUTPUT_DB nothing plays. The echo comes within DELAY_MS of the
+ * sound. Speech is MARGIN_DB louder than the echo and SPEECH_ABOVE_FLOOR_DB above the room's noise.
+ */
+export const VOICE_ECHO = {
+	DELAY_MS: 250,
+	FOLLOW: 0.2,
+	LEARN_MS: 600,
+	LOUD_OUTPUT_DB: -45,
+	MARGIN_DB: 10,
+	SILENT_OUTPUT_DB: -70,
+	SPEECH_ABOVE_FLOOR_DB: 15
+} as const;
+
+/**
+ * Turn-taking (VoiceTurns): speech this long over what plays interrupts it, and for ECHO_TAIL_MS after
+ * it stops what is heard is still taken for its echo, as the room rings on.
+ */
+export const VOICE_TURNS = {
+	ECHO_TAIL_MS: 400,
+	INTERRUPT_MS: 300
+} as const;
+
+/** Samples of what plays that a SpeechPlayer measures its level over. */
+export const VOICE_SPEECH_ANALYSER_SIZE = 2048;
+
+/** Audio format asked of `/v1/audio/speech`: WAV, which the browser decodes as it is. */
+export const VOICE_SPEECH_FORMAT = 'wav';
+
+/** How much faster than the model speaks a reply is played; the voice keeps its pitch. */
+export const VOICE_SPEECH_RATE = 1.25;
+
+/**
+ * How fast a reply must be written to be said while it is written: about twice the pace of the
+ * voice, so the voice does not catch up with it.
+ */
+export const VOICE_SPEECH_STREAM_MIN_CHARS_PER_S = 40;
+
+/** Length of the silence a SpeechPlayer plays in a press to unlock its audio element, at VOICE_SAMPLE_RATE (about 60 ms). */
+export const VOICE_SPEECH_UNLOCK_SAMPLES = 1000;
+
+/** Longest piece of a reply spoken in one request, so the voice starts soon and stays within the model's limit. */
+export const VOICE_SPEECH_PIECE_MAX_CHARS = 300;
+
+/** The space after a sentence's end, where a reply is cut into pieces to speak. */
+export const VOICE_SPEECH_SENTENCE_END_PATTERN = /(?<=[.!?])\s+/;
+
+/** A run of whitespace, said as one space. */
+export const VOICE_WHITESPACE_RUN_PATTERN = /\s+/g;
+
+/**
+ * What a Markdown reply loses before it is spoken, in order: code blocks and images, then the
+ * targets of links and the markup around words, so only the words are said.
+ */
+export const VOICE_SPEECH_MARKDOWN: readonly (readonly [RegExp, string])[] = [
+	[/```[\s\S]*?(```|$)/g, ' '],
+	[/!\[[^\]]*\]\([^)]*\)/g, ' '],
+	[/\[([^\]]*)\]\([^)]*\)/g, '$1'],
+	[/`([^`]*)`/g, '$1'],
+	[/^\s{0,3}(#{1,6}|>|[-*+]|\d+\.)\s+/gm, ''],
+	[/[*_~|]+/g, ' ']
+];
 
 /** Defaults of a PauseDetector, see PauseDetectorOptions. */
 export const VOICE_PAUSE_DEFAULTS = {

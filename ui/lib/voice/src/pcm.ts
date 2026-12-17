@@ -1,5 +1,10 @@
 import { VOICE_BASE64_SLICE } from './constants.js';
 
+/** How many samples `ms` of audio holds at `sampleRate`. */
+export function msToSamples(sampleRate: number, ms: number): number {
+	return Math.round((sampleRate * ms) / 1000);
+}
+
 /** Float samples (-1..1) to PCM16, clipped. */
 export function floatToPcm16(samples: Float32Array): Int16Array {
 	const out = new Int16Array(samples.length);

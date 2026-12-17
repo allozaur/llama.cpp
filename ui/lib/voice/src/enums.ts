@@ -8,6 +8,12 @@ export enum VoiceCaptureState {
 	STOPPED = 'stopped'
 }
 
+/** What VoiceTurns hears: the speaker's turn ended at a pause, or speech over what plays interrupted it. */
+export enum VoiceTurnEvent {
+	END = 'end',
+	INTERRUPT = 'interrupt'
+}
+
 /** Where a VoiceRecorder (voice/svelte) is. */
 export enum VoiceRecorderStatus {
 	IDLE = 'idle',

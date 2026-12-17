@@ -33,6 +33,19 @@ describe('PauseDetector', () => {
 		expect(hold(detector, 0.1, 1000)).toBe(false);
 	});
 
+	it('lets short sounds go at a pause, so they do not add up to speech', () => {
+		const detector = new PauseDetector({ intervalMs: INTERVAL });
+
+		hold(detector, 0.1, 500);
+
+		for (let index = 0; index < 4; index++) {
+			expect(hold(detector, 0.6, 150)).toBe(false);
+			expect(hold(detector, 0.1, 800)).toBe(false);
+		}
+
+		expect(detector.heardSpeech).toBe(false);
+	});
+
 	it('follows the noise floor of the room', () => {
 		const detector = new PauseDetector({ intervalMs: INTERVAL });
 

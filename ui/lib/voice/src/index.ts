@@ -26,7 +26,12 @@ export {
 	type DictationTarget
 } from './dictation.js';
 export { DictationSpan } from './dictation-span.js';
-export { RealtimeUnsupportedReason, VoiceCaptureState, VoiceRecorderStatus } from './enums.js';
+export {
+	RealtimeUnsupportedReason,
+	VoiceCaptureState,
+	VoiceRecorderStatus,
+	VoiceTurnEvent
+} from './enums.js';
 export {
 	RealtimeError,
 	RealtimeUnsupportedError,
@@ -49,7 +54,9 @@ export { base64ToBytes } from './pcm.js';
 export { computePeaks, computePeaksFromAudio } from './peaks.js';
 export { RealtimeTranscriber } from './realtime.js';
 export { startVoiceSession } from './session.js';
+export { type SpeechFeed, SpeechPlayer, StreamedSpeech, synthesizeSpeech } from './speech.js';
 export { SpeechDetector, type SpeechDetectorOptions } from './speech-detector.js';
+export { type VoiceTurnsOptions, type VoiceTurnsOutput, VoiceTurns } from './turns.js';
 export {
 	describeMicrophoneError,
 	isVoiceCaptureSupported,
