@@ -46,8 +46,9 @@ beside the apps built on it in `ui/apps`.
   fetching and downloading stay in the app.
 - **Voice UI** (also `@ggml-org/llama-ui/voice`): `VoiceWaveformLive` (the waveform while recording), `VoiceWaveform` (a
   recorded clip: play, seek, time) and `VoiceTranscriptReveal` (a clip with its transcript, opened on hover, keyboard
-  focus or a tap), plus `formatClipTime` and the waveform math. They take levels, peaks, an audio URL and a transcript
-  in; recording and transcribing stay in the app.
+  focus or a tap, or shown as text with the clip under it), `VoiceRecordingBar` (the row while recording) and
+  `VoiceBeam` (a light that runs around the edge of something that listens), plus `formatClipTime` and the waveform
+  math. They take levels, peaks, an audio URL and a transcript in; recording and transcribing stay in the app.
 
 Next: llama.app's model page.
 
