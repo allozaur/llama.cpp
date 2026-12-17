@@ -80,12 +80,9 @@ export const SETTINGS_KEYS = {
 	TOP_P: 'top_p',
 	TYP_P: 'typ_p',
 	// Voice
-	VOICE_AUTO_GAIN: 'voiceAutoGain',
 	VOICE_BOOST: 'voiceBoost',
-	VOICE_ECHO_CANCELLATION: 'voiceEchoCancellation',
-	VOICE_INPUT_MODE: 'voiceInputMode',
 	VOICE_MICROPHONE: 'voiceMicrophone',
-	VOICE_NOISE_SUPPRESSION: 'voiceNoiseSuppression',
+	VOICE_READ_REPLIES: 'voiceReadReplies',
 	VOICE_TRANSCRIBE_MESSAGES: 'voiceTranscribeMessages',
 	VOICE_TRANSCRIPTION_LANGUAGE: 'voiceTranscriptionLanguage',
 	VOICE_TRANSCRIPTION_MODEL: 'voiceTranscriptionModel',

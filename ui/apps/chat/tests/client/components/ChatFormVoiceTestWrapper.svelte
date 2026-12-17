@@ -21,6 +21,7 @@
 		{isLoading}
 		onStop={() => (state.stopped = (state.stopped ?? 0) + 1)}
 		onSubmit={() => (state.sent = (state.sent ?? 0) + 1)}
+		voiceMode
 		{voiceRecorder}
 	/>
 </Tooltip.Provider>

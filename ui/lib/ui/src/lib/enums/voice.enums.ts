@@ -1,5 +1,9 @@
-/** Where a recording is, as the recording bar shows it: waiting for the microphone, recording, or waiting for its text. */
+/**
+ * Where a recording is, as the recording bar shows it: waiting for the microphone, recording, waiting for its text, or
+ * held while the microphone is muted.
+ */
 export enum VoiceRecordingBarStatus {
+	MUTED = 'muted',
 	RECORDING = 'recording',
 	STARTING = 'starting',
 	WAITING = 'waiting'

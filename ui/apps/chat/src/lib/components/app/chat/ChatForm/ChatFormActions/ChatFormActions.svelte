@@ -6,6 +6,7 @@
 		ChatFormActionsAdd,
 		ChatFormActionSubmit,
 		ChatFormActionVoiceMenu,
+		ChatFormActionVoiceMode,
 		ChatFormContextGauge,
 		ModelsSelector
 	} from '#lib/components/app/index.ts';
@@ -61,6 +62,15 @@
 			/** It left without a press */
 			unprepare?: () => void;
 		};
+		/** Voice mode: whether the model can talk in it, whether it is on, and whether it is muted. */
+		voiceMode?: {
+			available: boolean;
+			isMuted: boolean;
+			isOn: boolean;
+			onEnd: () => void;
+			onEnter: () => void;
+			onToggleMute: () => void;
+		};
 		showAddButton?: boolean;
 		showModelSelector?: boolean;
 		/** Draws the context gauge and model selector here; off when the form shows them below. */
@@ -106,6 +116,7 @@
 		showModelControls = true,
 		showModelSelector = true,
 		voice,
+		voiceMode,
 		workingDirectory = null
 	}: Props = $props();
 
@@ -116,6 +127,8 @@
 	let hasVisionModality = $derived(formModel.hasVisionModality);
 	let hasModelSelected = $derived(formModel.hasModelSelected);
 	let isSelectedModelInCache = $derived(formModel.isSelectedModelInCache);
+	// a message can go to the model: one is selected and the server has it
+	let isModelReady = $derived(!showModelSelector || (hasModelSelected && isSelectedModelInCache));
 	let submitTooltip = $derived.by(() => {
 		if (!hasModelSelected) return 'Please select a model first';
 
@@ -130,7 +143,8 @@
 	// said without clearing it
 	let showStop = $derived(isLoading && !canSend);
 	let showRecord = $derived.by(() => {
-		if (!voice?.show) return false;
+		// voice mode has the microphone already
+		if (!voice?.show || voiceMode?.isOn) return false;
 
 		if (voice.recording) return true;
 
@@ -321,6 +335,18 @@
 		</div>
 	{/if}
 
+	{#if voiceMode?.isOn}
+		<ChatFormActionVoiceMode
+			isMuted={voiceMode.isMuted}
+			isOn
+			onEnd={voiceMode.onEnd}
+			onToggleMute={voiceMode.onToggleMute}
+		/>
+	{:else if showStop && voiceMode?.available}
+		<!-- a reply streams: voice mode starts beside the stop button, and what is said goes in as it does when typed -->
+		<ChatFormActionVoiceMode {disabled} onEnter={voiceMode.onEnter} />
+	{/if}
+
 	{#if showStop}
 		<Button
 			class="group size-8 rounded-full p-0 max-md:size-9 hover:bg-destructive/10!"
@@ -334,9 +360,16 @@
 				class="size-icon-md fill-muted-foreground stroke-muted-foreground group-hover:fill-destructive group-hover:stroke-destructive hover:fill-destructive hover:stroke-destructive"
 			/>
 		</Button>
+	{:else if voiceMode?.isOn}
+		{#if canSend}
+			<ChatFormActionSubmit canSend={isModelReady} {disabled} />
+		{/if}
+	{:else if voiceMode?.available && !canSend && !isSendWaiting}
+		<!-- an empty message: voice mode takes the send button's place -->
+		<ChatFormActionVoiceMode disabled={disabled || !isModelReady} onEnter={voiceMode.onEnter} />
 	{:else}
 		<ChatFormActionSubmit
-			canSend={canSend && (showModelSelector ? hasModelSelected && isSelectedModelInCache : true)}
+			canSend={canSend && isModelReady}
 			{disabled}
 			loading={isSendWaiting}
 			showErrorState={showModelSelector && hasModelSelected && !isSelectedModelInCache}

@@ -48,31 +48,17 @@ describe('VoiceService.sessionOptions', () => {
 		expect(options.transcribe?.model).toBeUndefined();
 	});
 
-	it('follows the processing, boost and language settings', async () => {
+	it('follows the boost and language settings, on the raw microphone', async () => {
 		const options = await VoiceService.sessionOptions(
 			settings({
-				[SETTINGS_KEYS.VOICE_AUTO_GAIN]: true,
 				[SETTINGS_KEYS.VOICE_BOOST]: false,
-				[SETTINGS_KEYS.VOICE_NOISE_SUPPRESSION]: true,
 				[SETTINGS_KEYS.VOICE_TRANSCRIPTION_LANGUAGE]: ' de '
 			}),
 			{ isRouter: false, model: null }
 		);
 
-		expect(options.capture).toEqual({
-			boost: false,
-			constraints: { autoGainControl: true, noiseSuppression: true }
-		});
+		expect(options.capture).toEqual({ boost: false });
 		expect(options.transcribe?.language).toBe('de');
-	});
-
-	it("takes a caller's own constraints over the processing settings", async () => {
-		const options = await VoiceService.sessionOptions(
-			settings({ [SETTINGS_KEYS.VOICE_NOISE_SUPPRESSION]: true }),
-			{ constraints: { echoCancellation: true }, isRouter: false, model: null }
-		);
-
-		expect(options.capture).toMatchObject({ constraints: { echoCancellation: true } });
 	});
 
 	it('records without transcribing when asked to', async () => {

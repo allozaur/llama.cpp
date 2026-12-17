@@ -9,8 +9,8 @@
 		ServerRole
 	} from './fixtures';
 	import { defineMeta } from '@storybook/addon-svelte-csf';
-	import { SETTINGS_KEYS, VOICE_MODE_MESSAGE } from '#lib/constants/index.ts';
-	import { VoiceInputMode } from '#lib/enums/index.ts';
+	import { SETTINGS_KEYS, VOICE_MODE_MESSAGE, VOICE_MODE_TEXT } from '#lib/constants/index.ts';
+	import { voiceStore } from '#lib/stores/index.ts';
 	import { expect, waitFor } from 'storybook/test';
 
 	const { Story } = defineMeta({
@@ -24,15 +24,18 @@
 
 	const SCRIPT = 'What is the difference between a KV cache and a prompt cache';
 
-	function audioServer(inputMode: VoiceInputMode) {
-		return seedStores({
-			config: {
-				[SETTINGS_KEYS.VOICE_INPUT_MODE]: inputMode,
-				[SETTINGS_KEYS.VOICE_TRANSCRIBE_MESSAGES]: true
-			},
+	function audioServer() {
+		const restore = seedStores({
+			config: { [SETTINGS_KEYS.VOICE_TRANSCRIBE_MESSAGES]: true },
 			serverProps: modelServerProps({ modalities: { audio: true, video: false, vision: true } }),
 			serverRole: ServerRole.MODEL
 		});
+
+		// voice mode is one switch for the app: a story that turns it on must not start the next one in it
+		return () => {
+			restore();
+			voiceStore.endVoiceMode();
+		};
 	}
 
 	function voiceChip(): ChatUploadedFile {
@@ -50,31 +53,32 @@
 	}
 </script>
 
-<!-- a model with audio input: the recording becomes a voice message, its live text under the waveform -->
+<!-- a model with audio input, an empty message: the microphone dictates, voice mode takes the send button's place -->
+<Story args={{ class: FORM_CLASS }} beforeEach={audioServer} name="Idle" />
+
+<!-- voice mode: a voice message records, its live text in the empty message box, and the End pill shows -->
 <Story
 	args={{ class: FORM_CLASS, script: SCRIPT }}
-	beforeEach={() => audioServer(VoiceInputMode.AUTO)}
-	name="RecordingVoiceMessage"
+	beforeEach={audioServer}
+	name="VoiceMode"
 	play={async ({ canvas, canvasElement, userEvent }) => {
-		const mic = canvas.getAllByRole('button', { name: VOICE_MODE_MESSAGE.voiceMessage });
+		await userEvent.click(canvas.getByRole('button', { name: VOICE_MODE_TEXT.ENTER }));
 
-		await userEvent.click(mic[mic.length - 1]);
-
-		await expect(await canvas.findByText(VOICE_MODE_MESSAGE.recording)).toBeInTheDocument();
-		await expect(canvas.getByRole('button', { name: 'Cancel recording' })).toBeInTheDocument();
+		await expect(
+			await canvas.findByRole('button', { name: VOICE_MODE_TEXT.END_LABEL })
+		).toBeInTheDocument();
 		// the live text shows as the empty message box's placeholder, the message stays empty
 		await waitFor(
 			() => expect(canvasElement.querySelector('.cm-placeholder')).toHaveTextContent(/What is the/),
 			{ timeout: 3000 }
 		);
-		// a placeholder shows only while the message itself is empty
 	}}
 />
 
 <!-- dictation: the text appears in the message as it is spoken -->
 <Story
 	args={{ class: FORM_CLASS, script: SCRIPT }}
-	beforeEach={() => audioServer(VoiceInputMode.DICTATION)}
+	beforeEach={audioServer}
 	name="RecordingDictation"
 	play={async ({ canvas, userEvent }) => {
 		const mic = canvas.getAllByRole('button', { name: VOICE_MODE_MESSAGE.dictate });
@@ -88,30 +92,8 @@
 	}}
 />
 
-<!-- stop records the voice message as a chip in the form, its transcript on the way -->
-<Story
-	args={{ class: FORM_CLASS, script: SCRIPT }}
-	beforeEach={() => audioServer(VoiceInputMode.AUTO)}
-	name="VoiceMessageRecorded"
-	play={async ({ canvas, userEvent }) => {
-		const mic = canvas.getAllByRole('button', { name: VOICE_MODE_MESSAGE.voiceMessage });
-
-		await userEvent.click(mic[mic.length - 1]);
-		await canvas.findByText(VOICE_MODE_MESSAGE.recording);
-		await new Promise((resolve) => setTimeout(resolve, 1200));
-
-		const stop = canvas.getAllByRole('button', { name: 'Stop recording' });
-
-		await userEvent.click(stop[stop.length - 1]);
-
-		await waitFor(() =>
-			expect(canvas.getAllByRole('slider', { name: /Voice message/ }).length).toBeGreaterThan(0)
-		);
-	}}
-/>
-
 <Story
 	args={{ class: FORM_CLASS, uploadedFiles: [voiceChip()] }}
-	beforeEach={() => audioServer(VoiceInputMode.AUTO)}
+	beforeEach={audioServer}
 	name="WithVoiceMessage"
 />

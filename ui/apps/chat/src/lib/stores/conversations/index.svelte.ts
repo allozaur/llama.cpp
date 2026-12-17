@@ -366,10 +366,10 @@ class ConversationsStore implements ConversationsPreferencesHost {
 
 			await DatabaseService.bulkDeleteConversations(allIds);
 
+			this.notifyConversationsDeleted(allIds);
 			this.clearActiveConversation();
 			this.conversations = [];
 			tabsStore.clear();
-			this.notifyConversationsDeleted(allIds);
 
 			toast.success('All conversations deleted');
 
@@ -404,6 +404,7 @@ class ConversationsStore implements ConversationsPreferencesHost {
 					}
 				}
 				this.conversations = this.conversations.filter((c) => !idsToRemove.has(c.id));
+				this.notifyConversationsDeleted([...idsToRemove]);
 
 				if (this.activeConversation && idsToRemove.has(this.activeConversation.id)) {
 					const activeId = this.activeConversation.id;
@@ -414,8 +415,6 @@ class ConversationsStore implements ConversationsPreferencesHost {
 				} else {
 					tabsStore.removeTabs([...idsToRemove]);
 				}
-
-				this.notifyConversationsDeleted([...idsToRemove]);
 			} else {
 				// Reparent direct children to deleted conv's parent (or promote to top-level)
 				const deletedConv = this.conversations.find((c) => c.id === convId);
@@ -428,6 +427,7 @@ class ConversationsStore implements ConversationsPreferencesHost {
 							? { ...c, forkedFromConversationId: newParent }
 							: c
 					);
+				this.notifyConversationsDeleted([convId]);
 
 				if (this.activeConversation?.id === convId) {
 					this.clearActiveConversation();
@@ -435,8 +435,6 @@ class ConversationsStore implements ConversationsPreferencesHost {
 				} else {
 					tabsStore.removeTabs([convId]);
 				}
-
-				this.notifyConversationsDeleted([convId]);
 			}
 		} catch (error) {
 			console.error('Failed to delete conversation:', error);
@@ -672,8 +670,8 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	}
 
 	/**
-	 * Registers a listener invoked with the ids of deleted conversations.
-	 * Returns an unsubscribe function.
+	 * Registers a listener invoked with the ids of deleted conversations, before the open one
+	 * among them is closed. Returns an unsubscribe function.
 	 */
 	onConversationsDeleted(listener: (convIds: string[]) => void): () => void {
 		this.conversationDeletionListeners.add(listener);
