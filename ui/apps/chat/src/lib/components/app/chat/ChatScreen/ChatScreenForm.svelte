@@ -108,6 +108,7 @@
 	let stashedDraft = $state<{ files: ChatUploadedFile[]; message: string } | null>(null);
 
 	const { clearDraft } = useDraftMessages({
+		focus: () => void tick().then(() => chatFormRef?.focus()),
 		getAttachments: () => attachments,
 		getChatId: () => chatId,
 		getFiles: () => (isSystemMode ? (stashedDraft?.files ?? []) : uploadedFiles),
