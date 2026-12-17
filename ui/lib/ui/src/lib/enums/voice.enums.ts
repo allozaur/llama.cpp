@@ -13,8 +13,15 @@ export enum VoiceTranscriptStatus {
 	TRANSCRIBING = 'transcribing'
 }
 
-/** `SM` for a chip in the chat form, `MD` for a message bubble. */
+/** `XS` under the text of a voice message, `SM` for a chip in the chat form, `MD` for a message bubble. */
 export enum VoiceWaveformSize {
 	MD = 'md',
-	SM = 'sm'
+	SM = 'sm',
+	XS = 'xs'
+}
+
+/** Where a transcript stands by its clip: folded under it, or as the message's text with the clip under it. */
+export enum VoiceTranscriptLayout {
+	REVEAL = 'reveal',
+	TEXT_FIRST = 'text-first'
 }
