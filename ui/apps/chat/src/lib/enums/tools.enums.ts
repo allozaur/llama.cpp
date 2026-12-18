@@ -44,6 +44,16 @@ export enum ToolPermissionMode {
 	BYPASS = 'bypass'
 }
 
+/** What became of a session's worktree when the session left it. */
+export enum WorktreeRemoval {
+	/** It is not one git knows, or git failed: left as it was. */
+	FAILED = 'failed',
+	/** It holds changes or new files, so it stays rather than lose them. */
+	KEPT = 'kept',
+	/** It was clean, and is gone; its branch stays, with whatever was committed on it. */
+	REMOVED = 'removed'
+}
+
 export enum ToolResponseField {
 	ERROR = 'error',
 	PLAIN_TEXT = 'plain_text_response'
@@ -78,6 +88,7 @@ export enum BuiltInTool {
 	BROWSER_READ_MEDIA = 'read_media',
 	BROWSER_RUN_JAVASCRIPT = 'run_javascript',
 	BROWSER_SEARCH_CHATS = 'search_chat',
+	BROWSER_UPDATE_SESSION = 'update_session',
 	SERVER_BACKGROUND_TASK = 'background_task',
 	SERVER_EDIT_FILE = 'edit_file',
 	SERVER_EXEC_SHELL_COMMAND = 'exec_shell_command',

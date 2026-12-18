@@ -283,13 +283,14 @@ export function useDropImport() {
 		const data = $state.snapshot(ui.previewData) as ExportedConversation;
 
 		try {
-			const { skipped } = await conversationsStore.importConversationsData([data]);
+			const { imported, skipped } = await conversationsStore.importConversationsData([data]);
 
 			// an import can add the groups its chats were in
 			await groupsStore.reload();
 
 			ui.showPreview = false;
-			ui.openImported = { alreadyInLibrary: skipped.length > 0, conv: data.conv };
+			// a session gets a new id from its server
+			ui.openImported = { alreadyInLibrary: skipped.length > 0, conv: imported[0] ?? data.conv };
 			ui.showOpenImported = true;
 		} catch (err) {
 			console.error('Failed to import conversation:', err);

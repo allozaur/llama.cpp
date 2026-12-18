@@ -1,5 +1,25 @@
+import { agentServers } from './agent-servers.svelte.ts';
 import { chatActivityStore } from './chat/activity.svelte.ts';
-import { AttachmentType, MessageRole, MessageType } from '#lib/enums/index.ts';
+import {
+	API_CHAT,
+	LOCAL_ENVIRONMENT,
+	SERVER_SESSION_TOOLS_LOCALSTORAGE_KEY,
+	SESSION_RELAY_MODEL_PREFIX,
+	SESSION_RELAY_TEXT,
+	SSE_DATA_PREFIX,
+	SSE_DONE_MARKER
+} from '#lib/constants/index.ts';
+import {
+	AttachmentLabel,
+	AttachmentType,
+	MessageRole,
+	MessageType,
+	SessionMethod,
+	SessionStatus,
+	type ToolPermissionMode,
+	type ToolSource
+} from '#lib/enums/index.ts';
+import { ChatService } from '#lib/services/chat.service.ts';
 import {
 	ServerAgent,
 	type SessionEvent,
@@ -8,35 +28,100 @@ import {
 	type SessionPermission,
 	type SessionRecord
 } from '#lib/services/server-agent.ts';
+import { SessionTranscriptsService } from '#lib/services/session-transcripts.service.ts';
+import { chatSidePanelStore } from '#lib/stores/chat-side-panel.svelte.ts';
+import type { BackgroundTask, ExportedConversation, ServerToolInfo } from '#lib/types/index.ts';
+import { getJsonHeaders } from '#lib/utils/api-headers.ts';
 import { filterByLeafNodeId } from '#lib/utils/branching.ts';
+import {
+	bareModel,
+	modelServerBase,
+	modelServerId,
+	modelUrl,
+	qualifyModel
+} from '#lib/utils/model-server.ts';
 import { SvelteMap } from 'svelte/reactivity';
 import { toast } from 'svelte-sonner';
 
-function conversation(meta: SessionMetadata): DatabaseConversation {
+export interface SessionToolPolicy {
+	disabledTools?: string[];
+	disabledToolCategories?: ToolSource[];
+}
+
+type SessionContent = SessionRecord['message']['content'];
+
+function loadToolPolicies(): Record<string, SessionToolPolicy> {
+	try {
+		return JSON.parse(localStorage.getItem(SERVER_SESSION_TOOLS_LOCALSTORAGE_KEY) ?? '{}');
+	} catch {
+		return {};
+	}
+}
+
+// storage may be off or full: a lost policy must not stop a session's removal or update
+function saveToolPolicies(policies: Record<string, SessionToolPolicy>) {
+	try {
+		localStorage.setItem(SERVER_SESSION_TOOLS_LOCALSTORAGE_KEY, JSON.stringify(policies));
+	} catch {
+		// the policies stay in memory for this tab
+	}
+}
+
+/** A session as the sidebar lists it, with the environment it lives in. */
+export function sessionConversation(
+	meta: SessionMetadata,
+	environment: string,
+	policy?: SessionToolPolicy
+): DatabaseConversation {
 	return {
+		...policy,
 		archived: meta.archived,
 		autoCompact: meta.auto_compact ?? true,
 		currNode: meta.head || null,
+		cwd: meta.cwd || undefined,
+		environment,
+		groupId: meta.group || undefined,
 		id: meta.id,
 		lastModified: meta.updated,
-		name: meta.title
+		name: meta.title,
+		order: meta.order,
+		permissionMode: meta.permission_mode as ToolPermissionMode | undefined,
+		pinned: meta.pinned,
+		server: true,
+		summary: meta.summary || undefined,
+		worktree: meta.worktree || undefined
 	};
 }
+
+/** A text file as a message carries it: a part of its own, with the header of `formatAttachmentText`. */
+const FILE_PART = new RegExp(`^\\n\\n--- ${AttachmentLabel.FILE}: (.+?) ---\\n([\\s\\S]*)$`);
 
 function message(session: string, record: SessionRecord, model: string): DatabaseMessage {
 	const { message: item } = record;
 	const content = item.content ?? '';
 	const parts = Array.isArray(content) ? content : [];
+	const files = parts.map((part) => part.text?.match(FILE_PART) ?? null);
 
 	return {
 		children: [],
-		content: typeof content === 'string' ? content : parts.map((p) => p.text ?? '').join(''),
+		content:
+			typeof content === 'string'
+				? content
+				: parts
+						.filter((_, i) => !files[i])
+						.map((p) => p.text ?? '')
+						.join(''),
 		convId: session,
-		extra: parts.flatMap((part, i) =>
-			part.image_url
+		// the files show as chips again, as in the message that was sent
+		extra: parts.flatMap((part, i): DatabaseMessageExtra[] => {
+			const file = files[i];
+
+			if (file) return [{ content: file[2], name: file[1], type: AttachmentType.TEXT }];
+
+			return part.image_url
 				? [{ base64Url: part.image_url.url, name: `image-${i}`, type: AttachmentType.IMAGE }]
-				: []
-		),
+				: [];
+		}),
 		id: record.id,
 		isSynthetic: record.synthetic,
 		kept: item.compaction_kept,
@@ -45,6 +130,7 @@ function message(session: string, record: SessionRecord, model: string): Databas
 		reasoningContent: item.reasoning_content,
 		role: item.role,
 		timestamp: record.timestamp,
+		timings: record.timings,
 		toolCallId: item.tool_call_id,
 		toolCalls: item.tool_calls ? JSON.stringify(item.tool_calls) : undefined,
 		type:
@@ -56,20 +142,89 @@ function message(session: string, record: SessionRecord, model: string): Databas
 	};
 }
 
+/** A chat's messages as records of a new session, parents first; the root message is left out, so the first messages have no parent. */
+async function importRecords(messages: DatabaseMessage[]) {
+	const kept = messages.filter((m) => m.type !== MessageType.ROOT);
+	const ids = new Set(kept.map((m) => m.id));
+	const parentOf = (m: DatabaseMessage) => (m.parent && ids.has(m.parent) ? m.parent : '');
+	const children: Record<string, DatabaseMessage[]> = {};
+
+	for (const m of kept.toSorted((a, b) => a.timestamp - b.timestamp)) {
+		(children[parentOf(m)] ??= []).push(m);
+	}
+
+	const ordered: DatabaseMessage[] = [];
+	const pending = (children[''] ?? []).toReversed();
+
+	while (pending.length > 0) {
+		const m = pending.pop()!;
+
+		ordered.push(m);
+		pending.push(...(children[m.id] ?? []).toReversed());
+	}
+
+	return Promise.all(
+		ordered.map(async (m) => {
+			// a session keeps every attachment, whatever the model reads
+			const data = await ChatService.convertDbMessageToApiChatMessageData(m, {
+				audioInput: true,
+				visionInput: true
+			});
+
+			return {
+				id: m.id,
+				message: m.kept === undefined ? data : { ...data, compaction_kept: m.kept },
+				parent: parentOf(m),
+				synthetic: m.isSynthetic ?? false,
+				timestamp: m.timestamp,
+				timings: m.timings
+			};
+		})
+	);
+}
+
 export class ServerSessions {
 	active = $state<DatabaseConversation | null>(null);
+
 	client = new ServerAgent(this);
 	connected = $state(false);
 	conversations = $state<DatabaseConversation[]>([]);
+	/** Why the server's agent cannot start, as the server said it; empty once it connects. */
+	failure = $state('');
 	inbox = $state<SessionInboxItem[]>([]);
 	messages = $state<DatabaseMessage[]>([]);
 	model = $state('');
+	/** The server did not answer the last time it was tried; false before the first try. */
+	offline = $state(false);
 	permission = $state<SessionPermission | null>(null);
+	/** Told the open session's background tasks, each time the server sends them; none for no session. */
+	tasksListener: ((session: string, tasks: BackgroundTask[]) => void) | null = null;
 	toolId = $state<string | null>(null);
+	/** The tools the server's agent runs, as it lists them */
+	tools = $state<ServerToolInfo[]>([]);
+	// what each record of the active session was sent as, to send it again on another branch
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	private contents = new Map<string, SessionContent>();
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	private ids = $derived(new Set(this.conversations.map((c) => c.id)));
 	private models = new SvelteMap<string, string>();
 	private partial = false;
+	private policies = loadToolPolicies();
 	private records = new SvelteMap<string, DatabaseMessage>();
+	/** The model requests this tab sends for sessions, by the id of the request. */
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	private relays = new Map<string, AbortController>();
 	private replaying = false;
+
+	/** The environment the sessions live in: the address of the chats' server, empty for the app's own. */
+	get environment(): string {
+		return agentServers.active?.base ?? LOCAL_ENVIRONMENT;
+	}
+
+	/** The open session shows as this browser last saw it: its server does not answer. */
+	get readOnly(): boolean {
+		return this.active !== null && this.offline;
+	}
 
 	async answer(option: string) {
 		const pending = this.permission;
@@ -77,7 +232,11 @@ export class ServerSessions {
 		if (!pending || !this.active) return;
 
 		try {
-			await this.client.request('permission', { id: pending.id, option, session: this.active.id });
+			await this.client.request(SessionMethod.PERMISSION, {
+				id: pending.id,
+				option,
+				session: this.active.id
+			});
 
 			if (this.permission === pending) this.permission = null;
 		} catch (error) {
@@ -89,11 +248,14 @@ export class ServerSessions {
 		if (!this.active) return;
 
 		try {
-			await this.client.request(delivery ? 'inbox.update' : 'inbox.cancel', {
-				delivery,
-				item,
-				session: this.active.id
-			});
+			await this.client.request(
+				delivery ? SessionMethod.INBOX_UPDATE : SessionMethod.INBOX_CANCEL,
+				{
+					delivery,
+					item,
+					session: this.active.id
+				}
+			);
 		} catch (error) {
 			toast.error(String(error));
 		}
@@ -101,10 +263,12 @@ export class ServerSessions {
 
 	clear() {
 		void this.client.select('');
+		this.tasksListener?.('', []);
 		this.model = '';
 		this.active = null;
 		this.messages = [];
 		this.records.clear();
+		this.contents.clear();
 		this.permission = null;
 		this.inbox = [];
 		this.toolId = null;
@@ -112,8 +276,32 @@ export class ServerSessions {
 		this.replaying = false;
 	}
 
-	async create(title: string, model: string, system: string) {
-		const meta = await this.client.request<SessionMetadata>('create', { model, system, title });
+	/** What a record of the active session was sent as: its text, or its parts with the images. */
+	contentOf(id: string): SessionContent {
+		return this.contents.get(id);
+	}
+
+	async create(
+		title: string,
+		model: string,
+		system: string,
+		options: {
+			cwd?: string;
+			group?: string;
+			permissionMode?: ToolPermissionMode;
+			/** Asks for a git worktree of `cwd`; the server makes none outside a repository. */
+			worktree?: boolean;
+		} = {}
+	) {
+		const meta = await this.client.request<SessionMetadata>(SessionMethod.CREATE, {
+			cwd: options.cwd,
+			group: options.group,
+			model: this.sessionModel(model),
+			permission_mode: options.permissionMode,
+			system,
+			title,
+			worktree: options.worktree
+		});
 
 		this.update(meta);
 		await this.select(meta.id);
@@ -121,8 +309,10 @@ export class ServerSessions {
 		return meta.id;
 	}
 
+	/** The socket dropped: what the server listed stays up until it answers again. */
 	disconnected() {
 		this.connected = false;
+		this.offline = true;
 		this.replaying = true;
 	}
 
@@ -138,6 +328,7 @@ export class ServerSessions {
 				this.update(metadata);
 				this.replaying = false;
 				this.renderBranch();
+				this.keepTranscript();
 				this.permission = permission;
 				this.inbox = inbox;
 				this.toolId = partial.tool?.tool_call.id ?? null;
@@ -152,8 +343,14 @@ export class ServerSessions {
 				if (partial.tool?.content)
 					this.stream(MessageRole.TOOL, this.toolId ?? undefined).content = partial.tool.content;
 
+				this.tasksListener?.(active.id, event.data.tasks ?? []);
+
 				break;
 			}
+			case 'tasks':
+				this.tasksListener?.(active.id, event.data);
+
+				break;
 			case 'message': {
 				const record = event.data;
 				const row = message(active.id, record, this.model);
@@ -161,6 +358,8 @@ export class ServerSessions {
 				if (row.parent) this.records.get(row.parent)?.children.push(row.id);
 
 				this.records.set(row.id, row);
+				this.contents.set(row.id, record.message.content);
+				this.countStep(row);
 
 				if (this.replaying) break;
 
@@ -239,24 +438,119 @@ export class ServerSessions {
 		}
 	}
 
+	/** A session as an exported chat with all its messages; it keeps its group by name and no mark of the server. */
+	async exported(
+		session: DatabaseConversation,
+		client = this.client
+	): Promise<ExportedConversation | undefined> {
+		const { id } = session;
+		const records = await client.request<SessionRecord[]>(SessionMethod.HISTORY, { session: id });
+		const model = this.models.get(id) ?? '';
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity
+		const rows = new Map<string, DatabaseMessage>();
+
+		for (const record of records) {
+			const row = message(id, record, model);
+
+			if (row.parent) rows.get(row.parent)?.children.push(row.id);
+
+			rows.set(row.id, row);
+		}
+
+		const { groupId, ...conv } = $state.snapshot(session);
+
+		// where the session lived, and its place among that server's rows, mean nothing elsewhere
+		return {
+			conv: {
+				...conv,
+				environment: undefined,
+				order: undefined,
+				server: undefined,
+				worktree: undefined
+			},
+			group: groupId ? { id: groupId, name: groupId } : undefined,
+			messages: [...rows.values()]
+		};
+	}
+
+	failed(message: string) {
+		this.failure = message;
+	}
+
+	/** Whether a chat is a session of this server's agent, not one of the browser's own. */
+	has(id: string): boolean {
+		return this.ids.has(id) || this.active?.id === id;
+	}
+
 	history(id: string) {
 		return this.active?.id === id ? [...this.records.values()] : [];
 	}
 
+	/** Makes a chat, e.g. an exported one, a new session of this server's agent, with its branches. */
+	async imported(item: ExportedConversation, model: string): Promise<DatabaseConversation> {
+		const { conv } = item;
+		const messages = await importRecords(item.messages);
+		const meta = await this.client.request<SessionMetadata>(SessionMethod.CREATE, {
+			archived: conv.archived,
+			auto_compact: conv.autoCompact,
+			cwd: conv.cwd,
+			group: item.group?.name,
+			head: conv.currNode && messages.some((m) => m.id === conv.currNode) ? conv.currNode : '',
+			messages,
+			model: this.sessionModel(model),
+			permission_mode: conv.permissionMode,
+			pinned: conv.pinned,
+			title: conv.name,
+			updated: conv.lastModified
+		});
+
+		this.update(meta);
+
+		return sessionConversation(meta, this.environment, this.policies[meta.id]);
+	}
+
+	inference(session: string, id: string, offered: boolean) {
+		if (offered) void this.relay(session, id);
+		else this.relays.get(id)?.abort();
+	}
+
 	list(sessions: SessionMetadata[]) {
 		this.connected = true;
-		this.models = new SvelteMap(sessions.map((s) => [s.id, s.model]));
+		this.failure = '';
+		this.offline = false;
+		this.models = new SvelteMap(sessions.map((s) => [s.id, this.localModel(s.model)]));
 		for (const previous of this.conversations) chatActivityStore.localEnded(previous.id);
-		for (const s of sessions) if (s.status === 'running') chatActivityStore.markLocal(s.id);
-		this.conversations = sessions.map(conversation);
+		for (const s of sessions)
+			if (s.status === SessionStatus.RUNNING) chatActivityStore.markLocal(s.id);
+		this.conversations = sessions.map((s) =>
+			sessionConversation(s, this.environment, this.policies[s.id])
+		);
+		void this.loadTools();
 	}
 
 	remove(id: string) {
+		void SessionTranscriptsService.forget(id);
+		chatSidePanelStore.forget([id]);
+		this.setToolPolicy(id, null);
 		this.models.delete(id);
 		this.conversations = this.conversations.filter((c) => c.id !== id);
 		chatActivityStore.localEnded(id);
 
 		if (this.active?.id === id) this.clear();
+	}
+
+	/** Drops a server's state before the socket opens on another; its tools stay until the next server's replace them, so lists do not flash empty. */
+	reset() {
+		for (const relay of this.relays.values()) relay.abort();
+
+		this.client.close();
+		this.clear();
+		for (const previous of this.conversations) chatActivityStore.localEnded(previous.id);
+		this.conversations = [];
+		this.models.clear();
+		this.connected = false;
+		this.failure = '';
+		this.offline = false;
 	}
 
 	async select(id: string) {
@@ -274,25 +568,129 @@ export class ServerSessions {
 		return true;
 	}
 
+	/** Opens a session whose server does not answer as last shown; the client keeps asking, so it is live again once the server is back. */
+	async selectKept(session: DatabaseConversation) {
+		this.clear();
+		this.active = session;
+		this.replaying = true;
+		void this.client.select(session.id).catch(() => {});
+
+		const messages = await SessionTranscriptsService.get(session.id);
+
+		if (this.active?.id === session.id && !this.connected) this.messages = messages;
+
+		return true;
+	}
+
+	/** A model as the server names it for its sessions: its own plainly, another server's to relay. */
+	sessionModel(model: string): string {
+		const environment = agentServers.active;
+		const isOwn = modelServerId(model) === (environment ? agentServers.id(environment) : '');
+
+		return isOwn || !model ? bareModel(model) : `${SESSION_RELAY_MODEL_PREFIX}${model}`;
+	}
+
+	/** Keeps the tools switched off in a session, or forgets them with `null`. */
+	setToolPolicy(id: string, policy: SessionToolPolicy | null) {
+		if (policy) this.policies[id] = { ...this.policies[id], ...policy };
+		else delete this.policies[id];
+
+		saveToolPolicies(this.policies);
+
+		if (!policy) return;
+
+		this.conversations = this.conversations.map((c) => (c.id === id ? { ...c, ...policy } : c));
+
+		if (this.active?.id === id) this.active = { ...this.active, ...policy };
+	}
+
 	update(meta: SessionMetadata) {
-		this.models.set(meta.id, meta.model);
-		const item = conversation(meta);
+		const model = this.localModel(meta.model);
+
+		this.models.set(meta.id, model);
+		const item = sessionConversation(meta, this.environment, this.policies[meta.id]);
 
 		this.conversations = [item, ...this.conversations.filter((c) => c.id !== meta.id)].sort(
 			(a, b) => b.lastModified - a.lastModified
 		);
 
-		if (meta.status === 'running') chatActivityStore.markLocal(meta.id);
+		if (meta.status === SessionStatus.RUNNING) chatActivityStore.markLocal(meta.id);
 		else chatActivityStore.localEnded(meta.id);
 
 		if (this.active?.id === meta.id) {
 			const changed = this.active.currNode !== item.currNode;
 
 			this.active = item;
-			this.model = meta.model;
+			this.model = model;
 
 			if (changed && !this.replaying) this.renderBranch();
+
+			// a turn ended: what it left is what the session shows next time
+			if (meta.status !== SessionStatus.RUNNING && !this.replaying) this.keepTranscript();
 		}
+	}
+
+	/** Adds a turn step to the totals of the turn's first assistant message, which shows the statistics of the whole turn. */
+	private countStep(row: DatabaseMessage) {
+		const isStep = (node?: DatabaseMessage): node is DatabaseMessage =>
+			node?.role === MessageRole.ASSISTANT || node?.role === MessageRole.TOOL;
+		const parentOf = (node: DatabaseMessage) =>
+			node.parent ? this.records.get(node.parent) : undefined;
+		const previous = parentOf(row);
+
+		if (!isStep(row) || !isStep(previous)) return;
+
+		let root: DatabaseMessage | undefined;
+		let before = previous;
+
+		for (let node: DatabaseMessage | undefined = previous; isStep(node); node = parentOf(node)) {
+			if (node.role === MessageRole.ASSISTANT) root = node;
+
+			before = node;
+		}
+
+		const own = root?.timings;
+
+		if (!root || !own) return;
+
+		const totals = own.agentic ?? {
+			llm: {
+				predicted_ms: own.predicted_ms ?? 0,
+				predicted_n: own.predicted_n ?? 0,
+				prompt_ms: own.prompt_ms ?? 0,
+				prompt_n: own.prompt_n ?? 0
+			},
+			toolCallsCount: 0,
+			toolsMs: 0,
+			turns: 1
+		};
+		const isTool = row.role === MessageRole.TOOL;
+		const step = row.timings;
+		const timings = {
+			...own,
+			agentic: {
+				...totals,
+				llm: step
+					? {
+							predicted_ms: totals.llm.predicted_ms + (step.predicted_ms ?? 0),
+							predicted_n: totals.llm.predicted_n + (step.predicted_n ?? 0),
+							prompt_ms: totals.llm.prompt_ms + (step.prompt_ms ?? 0),
+							prompt_n: totals.llm.prompt_n + (step.prompt_n ?? 0)
+						}
+					: totals.llm,
+				toolCallsCount: totals.toolCallsCount + (isTool ? 1 : 0),
+				// a record is written when its step ends: a tool ran since the record before it
+				toolsMs: totals.toolsMs + (isTool ? Math.max(0, row.timestamp - previous.timestamp) : 0),
+				totalMs: row.timestamp - (parentOf(before)?.timestamp ?? root.timestamp),
+				turns: totals.turns + (isTool ? 0 : 1)
+			}
+		};
+		const rootId = root.id;
+		const shown = this.messages.find((m) => m.id === rootId);
+
+		root.timings = timings;
+
+		if (shown) shown.timings = timings;
 	}
 
 	private discardPartial() {
@@ -301,11 +699,147 @@ export class ServerSessions {
 		this.partial = false;
 	}
 
+	/** Keeps what the open session shows, to read it while its server does not answer. */
+	private keepTranscript() {
+		if (!this.active) return;
+
+		void SessionTranscriptsService.keep(this.active.id, $state.snapshot(this.messages));
+	}
+
+	private async loadTools() {
+		try {
+			this.tools = await this.client.request<ServerToolInfo[]>(SessionMethod.TOOLS);
+		} catch {
+			// asked again with the next connection
+			this.tools = [];
+		}
+	}
+
+	/** A session's model as the app names it: with the id of the server that has it. */
+	private localModel(model: string): string {
+		if (model.startsWith(SESSION_RELAY_MODEL_PREFIX)) {
+			return model.slice(SESSION_RELAY_MODEL_PREFIX.length);
+		}
+
+		const environment = agentServers.active;
+
+		return environment && model ? qualifyModel(agentServers.id(environment), model) : model;
+	}
+
+	/** Relays a session's model request to the model's server chunk by chunk: the session's server may not reach it, this tab can. */
+	private async relay(session: string, id: string) {
+		if (this.relays.has(id)) return;
+
+		const known = this.models.get(session);
+
+		// a model of a server this browser does not have: another browser may send the request
+		if (known && modelServerId(known) && !modelServerBase(known)) {
+			toast.error(SESSION_RELAY_TEXT.UNKNOWN_SERVER);
+
+			return;
+		}
+
+		const controller = new AbortController();
+
+		let claimed = false;
+		let error = '';
+
+		this.relays.set(id, controller);
+		try {
+			const { request } = await this.client.request<{
+				request: Record<string, unknown> | null;
+			}>(SessionMethod.INFERENCE_CLAIM, { id, session });
+
+			// another client sends it
+			if (!request) return;
+
+			claimed = true;
+			const model = this.localModel(String(request.model ?? ''));
+
+			// the tab sends a session's own model only: another server must not reach the others with its keys
+			if (!known || model !== known) throw new Error(SESSION_RELAY_TEXT.NOT_SESSION_MODEL);
+
+			if (modelServerId(model) && !modelServerBase(model)) {
+				throw new Error(SESSION_RELAY_TEXT.UNKNOWN_SERVER);
+			}
+
+			const response = await fetch(modelUrl(API_CHAT.COMPLETIONS, model), {
+				body: JSON.stringify({ ...request, model: bareModel(model) }),
+				headers: getJsonHeaders(model),
+				method: 'POST',
+				signal: controller.signal
+			});
+
+			if (!response.ok || !response.body) {
+				const body = await response.text();
+
+				let message = body;
+
+				try {
+					message = JSON.parse(body).error?.message ?? body;
+				} catch {
+					// not JSON: the body is the message
+				}
+
+				throw new Error(message || SESSION_RELAY_TEXT.NO_ANSWER);
+			}
+
+			const reader = response.body.getReader();
+			const decoder = new TextDecoder();
+
+			let buffer = '';
+
+			for (;;) {
+				const { done, value } = await reader.read();
+
+				if (done) break;
+
+				buffer += decoder.decode(value, { stream: true });
+				const lines = buffer.split('\n');
+
+				buffer = lines.pop() ?? '';
+				const chunks: unknown[] = [];
+
+				for (const line of lines) {
+					if (!line.startsWith(SSE_DATA_PREFIX)) continue;
+
+					const payload = line.slice(SSE_DATA_PREFIX.length).trim();
+
+					if (!payload || payload === SSE_DONE_MARKER) continue;
+
+					try {
+						chunks.push(JSON.parse(payload));
+					} catch {
+						// half a line never ends a read: the stream is cut on line ends
+					}
+				}
+
+				// one request at a time keeps the chunks in order
+				if (chunks.length > 0)
+					await this.client.request(SessionMethod.INFERENCE_CHUNK, { chunks, id, session });
+			}
+		} catch (cause) {
+			error = cause instanceof Error ? cause.message : String(cause);
+			controller.abort();
+		} finally {
+			this.relays.delete(id);
+		}
+
+		// a request the session closed needs no answer
+		if (claimed) {
+			await this.client
+				.request(SessionMethod.INFERENCE_END, { error: error || undefined, id, session })
+				.catch(() => {});
+		}
+	}
+
 	private renderBranch() {
-		this.messages = filterByLeafNodeId(
-			[...this.records.values()],
-			this.active?.currNode ?? ''
-		) as DatabaseMessage[];
+		const head = this.active?.currNode;
+
+		// no head is a branch moved back to before the first message, not the latest branch
+		this.messages = head
+			? (filterByLeafNodeId([...this.records.values()], head) as DatabaseMessage[])
+			: [];
 		this.partial = false;
 	}
 

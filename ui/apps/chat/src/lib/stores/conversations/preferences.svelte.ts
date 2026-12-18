@@ -12,11 +12,18 @@
  */
 
 import { REASONING_EFFORT_DEFAULT_LOCALSTORAGE_KEY } from '#lib/constants/index.ts';
-import { MessageRole, ReasoningEffort, ToolPermissionMode, ToolSource } from '#lib/enums/index.ts';
+import {
+	MessageRole,
+	ReasoningEffort,
+	SessionMethod,
+	ToolPermissionMode,
+	ToolSource
+} from '#lib/enums/index.ts';
 import { DatabaseService } from '#lib/services/database.service.ts';
 import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { permissionsStore } from '#lib/stores/permissions.svelte.ts';
+import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 import { toolsStore } from '#lib/stores/tools.svelte.ts';
 import type {
 	DatabaseConversation,
@@ -24,6 +31,7 @@ import type {
 	ToolEntry,
 	ToolGroup
 } from '#lib/types/index.ts';
+import { toast } from 'svelte-sonner';
 
 /** Load reasoning effort default from localStorage, DEFAULT defers to the server */
 function loadReasoningEffortDefault(): ReasoningEffort {
@@ -146,6 +154,11 @@ export class ConversationPreferences {
 
 	constructor(private host: ConversationsPreferencesHost) {}
 
+	/** The tools a turn of the server-side agent may call, undefined while every one is on. */
+	enabledServerAgentTools(): string[] | undefined {
+		return toolsStore.enabledServerAgentTools(this._disabledTools, this._disabledToolCategories);
+	}
+
 	/** Effective disabled tool categories for the current context, captured at flow start. */
 	getDisabledToolCategories(): ToolSource[] {
 		return [...this._disabledToolCategories];
@@ -231,9 +244,11 @@ export class ConversationPreferences {
 	/**
 	 * The permission mode in force in a conversation, the active one by default: the one picked
 	 * while llama-server's own tools are on, Auto otherwise, so the MCP servers alone always ask as
-	 * before.
+	 * before. A server session keeps its own, since its agent runs with no tab open.
 	 */
 	permissionMode(conversation = this.host.activeConversation): ToolPermissionMode {
+		if (agentMode.server) return conversation?.permissionMode ?? permissionsStore.mode;
+
 		return this.areServerToolsOn(conversation) ? permissionsStore.mode : ToolPermissionMode.AUTO;
 	}
 
@@ -254,8 +269,6 @@ export class ConversationPreferences {
 	 * @param value - Absolute server-side path to the working directory, or null to clear
 	 */
 	async setCwd(value: string | null): Promise<void> {
-		if (agentMode.server) return;
-
 		const trimmed = value?.trim() || undefined;
 
 		// No chat yet - buffer for the first chat the user creates.
@@ -267,6 +280,22 @@ export class ConversationPreferences {
 
 		const id = this.host.activeConversation.id;
 
+		// the server keeps the folder with the session, and refuses while the session runs
+		if (agentMode.server) {
+			try {
+				await serverSessions.client.request(SessionMethod.UPDATE, {
+					cwd: trimmed ?? '',
+					session: id
+				});
+			} catch (error) {
+				toast.error('Could not change the working directory', {
+					description: error instanceof Error ? error.message : String(error)
+				});
+			}
+
+			return;
+		}
+
 		this.host.applyConversationUpdate(id, {
 			cwd: trimmed
 		});
@@ -276,6 +305,24 @@ export class ConversationPreferences {
 		});
 
 		this.pendingCwd = null;
+	}
+
+	/** Picks the permission mode: for the chats to come, and for the open server session. */
+	async setPermissionMode(mode: ToolPermissionMode): Promise<void> {
+		const conversation = this.host.activeConversation;
+
+		permissionsStore.setMode(mode);
+
+		if (!agentMode.server || !conversation) return;
+
+		try {
+			await serverSessions.client.request(SessionMethod.UPDATE, {
+				permission_mode: mode,
+				session: conversation.id
+			});
+		} catch (error) {
+			toast.error(String(error));
+		}
 	}
 
 	// Working Directory
@@ -366,8 +413,6 @@ export class ConversationPreferences {
 	 * next message process the whole conversation again, so the change waits for the user's yes.
 	 */
 	private async guardToolChange(apply: () => Promise<void>): Promise<void> {
-		if (agentMode.server) return;
-
 		const conv = this.host.activeConversation;
 		const messages = this.host.activeMessages;
 		const accepted =
@@ -387,6 +432,8 @@ export class ConversationPreferences {
 
 		const disabledToolCategories = disabled.size ? [...disabled] : undefined;
 
+		if (agentMode.server) return serverSessions.setToolPolicy(conv.id, { disabledToolCategories });
+
 		this.host.applyConversationUpdate(conv.id, { disabledToolCategories });
 
 		await DatabaseService.updateConversation(conv.id, { disabledToolCategories });
@@ -398,6 +445,8 @@ export class ConversationPreferences {
 		if (!conv) return;
 
 		const disabledTools = disabled.size ? [...disabled] : undefined;
+
+		if (agentMode.server) return serverSessions.setToolPolicy(conv.id, { disabledTools });
 
 		this.host.applyConversationUpdate(conv.id, { disabledTools });
 

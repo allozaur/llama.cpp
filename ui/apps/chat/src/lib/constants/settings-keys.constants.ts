@@ -8,6 +8,8 @@ export const SETTINGS_KEYS = {
 	AGENTIC_AUTO_COMPACT: 'agenticAutoCompact',
 	AGENTIC_AUTO_COMPACT_BUDGET_PERCENT: 'agenticAutoCompactBudgetPercent',
 	AGENTIC_MAX_TURNS: 'agenticMaxTurns',
+	/** A new agent chat works in a git worktree of its folder, on a branch of its own. */
+	AGENTIC_USE_WORKTREE_FOR_CWD: 'agenticUseWorktreeForCwd',
 	API_KEY: 'apiKey',
 	BACKEND_SAMPLING: 'backend_sampling',
 	COMPACTION_PRESERVED_STEPS: 'compactionPreservedSteps',

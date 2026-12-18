@@ -115,7 +115,9 @@
 	let shouldBranchAfterEdit = $state(false);
 	let textareaElement: HTMLTextAreaElement | undefined = $state();
 
-	let showSaveOnlyOption = $derived(message.role === MessageRole.USER);
+	// a server-side agent session only appends: no edit in place, and only user messages are sent again
+	let isServerSession = $derived(agentMode.server);
+	let showSaveOnlyOption = $derived(message.role === MessageRole.USER && !isServerSession);
 	let showBranchAfterEditOption = $derived(message.role === MessageRole.ASSISTANT);
 
 	setChatMessageEditContext({
@@ -169,7 +171,9 @@
 		get showSaveOnlyOption() {
 			return showSaveOnlyOption;
 		},
-		startEdit: handleEdit
+		get startEdit() {
+			return !isServerSession || message.role === MessageRole.USER ? handleEdit : undefined;
+		}
 	});
 
 	setChatMessageActionsContext({
@@ -182,17 +186,21 @@
 			const isForkableRole =
 				message.role === MessageRole.USER || message.role === MessageRole.ASSISTANT;
 
-			return isForkableRole && messageRenderer?.forkable !== false
+			return isForkableRole && messageRenderer?.forkable !== false && !isServerSession
 				? handleForkConversation
 				: undefined;
 		},
 		navigateToSibling: handleNavigateToSibling,
-		requestDelete: handleDelete,
+		get requestDelete() {
+			return !isServerSession || message.role !== MessageRole.SYSTEM ? handleDelete : undefined;
+		},
 		setShowDeleteDialog: handleShowDeleteDialogChange,
 		setShowForkDialog: (show: boolean) => {
 			showForkDialog = show;
 		},
-		share: HUGGING_FACE_ENABLED ? handleShare : undefined,
+		get share() {
+			return HUGGING_FACE_ENABLED && !isServerSession ? handleShare : undefined;
+		},
 		get showDeleteDialog() {
 			return showDeleteDialog;
 		},
@@ -282,8 +290,6 @@
 	}
 
 	function handleEdit() {
-		if (agentMode.server) return;
-
 		isEditing = true;
 
 		// Clear temporary placeholder content for system messages
