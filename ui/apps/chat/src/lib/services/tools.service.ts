@@ -13,6 +13,15 @@ import { apiFetch, buildCaseInsensitiveGlob, joinPath, lastPathSegment } from '#
 import { serverUrl } from '#lib/utils/server-config.ts';
 import { parseSseJsonStream, type SseJsonEvent } from '#lib/utils/sse.ts';
 
+/** Runs a tool over the socket of the server-side agent the chats are on. */
+export type SocketToolCall = (
+	tool: string,
+	params: Record<string, unknown>,
+	cwd?: string
+) => Promise<Record<string, unknown>>;
+
+let socketToolCall: () => SocketToolCall | null = () => null;
+
 export class ToolsService {
 	/**
 	 * Execute a server tool on the server.
@@ -64,6 +73,11 @@ export class ToolsService {
 		cwd?: string,
 		respType?: string
 	): Promise<Record<string, unknown>> {
+		// the server-side agent has no `/tools` endpoint: its read-only tools run over its socket
+		const viaSocket = socketToolCall();
+
+		if (viaSocket) return viaSocket(toolName, params, cwd);
+
 		const headers: Record<string, string> = {};
 
 		if (cwd) headers[HEADERS.X_TOOL_CWD_HEADER] = cwd;
@@ -114,6 +128,11 @@ export class ToolsService {
 		} catch {
 			return null;
 		}
+	}
+
+	/** Registered once by the tools store, so this module imports no store: null for no such agent. */
+	static setSocketToolCall(resolver: () => SocketToolCall | null): void {
+		socketToolCall = resolver;
 	}
 
 	/**

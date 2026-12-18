@@ -1,15 +1,31 @@
+import { AGENT_SOCKET_PATH } from '#lib/constants/agent-mode.constants.ts';
 import { AGENT_ENABLED } from '#lib/constants/app.constants.ts';
+import { AGENT_INTRO_SEEN_LOCALSTORAGE_KEY } from '#lib/constants/storage.constants.ts';
 import { createAgentCore } from '#lib/services/agent-core.ts';
+import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
 import { serverStore } from '#lib/stores/llama-server.svelte.ts';
-import { serverUrl } from '#lib/utils/server-config.ts';
+import { isAgentPath } from '#lib/utils/app-path.ts';
 import { toast } from 'svelte-sonner';
 
 class AgentMode {
-	server = $state(false);
+	/** The page is the agent UI, at `/agent`: always in Agent mode. The chat UI never is. */
+	readonly agentUi = typeof location !== 'undefined' && isAgentPath();
+	/** The agent UI opens for the first time: the intro shows before anything else. */
+	introPending = $state(
+		AGENT_ENABLED &&
+			this.agentUi &&
+			localStorage.getItem(AGENT_INTRO_SEEN_LOCALSTORAGE_KEY) === null
+	);
 	private browserFailed = $state(false);
 
+	/** The chosen environment offers an agent: the app's own llama-server, or an added one. */
 	get available() {
-		return AGENT_ENABLED && serverStore.props?.agent_enabled === true;
+		if (!AGENT_ENABLED || !this.agentUi) return false;
+
+		const added = agentServers.active;
+
+		// an added one was paired with its agent: it has one until it says otherwise
+		return added ? agentServers.states[added.base]?.agent !== false : this.home;
 	}
 
 	/** The agentic loop runs. The model gets tools only with `fromServer` or Enable MCP. */
@@ -19,11 +35,26 @@ class AgentMode {
 
 	/** llama-server offers its tools or its proxy: the interface shows tools, MCP and their settings. */
 	get fromServer(): boolean {
-		return this.enabled && (this.available || !!serverStore.props?.cors_proxy_enabled);
+		return this.enabled && (this.home || !!serverStore.props?.cors_proxy_enabled);
+	}
+
+	/** The app's own llama-server offers an agent, and with it the tools the tab's agent calls. */
+	get home() {
+		return AGENT_ENABLED && serverStore.props?.agent_enabled === true;
 	}
 
 	get key() {
-		return `agent-mode:${new URL(serverUrl('/agent/ws'), window.location.href).href}`;
+		return `agent-mode:${new URL(agentServers.agentUrl(AGENT_SOCKET_PATH), window.location.href).href}`;
+	}
+
+	/** The tab connects to MCP servers: beside the browser's agent, and beside a server's as well. */
+	get mcp(): boolean {
+		return this.enabled || (AGENT_ENABLED && this.server);
+	}
+
+	/** The chat runs on an environment's computer: in the agent UI always, in the chat UI never. */
+	get server(): boolean {
+		return AGENT_ENABLED && this.agentUi;
 	}
 
 	/** True once the server has said what it offers, so a page can act on `fromServer` being false. */
@@ -49,13 +80,9 @@ class AgentMode {
 		}
 	}
 
-	initialize() {
-		this.server = this.available && localStorage.getItem(this.key) !== 'browser';
-	}
-
-	select(server: boolean) {
-		this.server = server && this.available;
-		localStorage.setItem(this.key, this.server ? 'server' : 'browser');
+	dismissIntro() {
+		this.introPending = false;
+		localStorage.setItem(AGENT_INTRO_SEEN_LOCALSTORAGE_KEY, 'true');
 	}
 }
 

@@ -1,4 +1,4 @@
-import { activateBuiltInTools } from '../helpers/built-in-tools';
+import { activateBrowserTools } from '../helpers/built-in-tools';
 import * as agentCore from '#lib/services/agent-core.ts';
 import { ChatService } from '#lib/services/chat.service.ts';
 import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
@@ -35,7 +35,7 @@ it('reports missing exception support before instantiation and allows a retry', 
 });
 
 it('sends the original message without tools and disables the browser agent after a load failure', async () => {
-	await activateBuiltInTools();
+	await activateBrowserTools();
 	const load = vi
 		.spyOn(agentCore, 'createAgentCore')
 		.mockRejectedValue(new Error('WASM unavailable'));

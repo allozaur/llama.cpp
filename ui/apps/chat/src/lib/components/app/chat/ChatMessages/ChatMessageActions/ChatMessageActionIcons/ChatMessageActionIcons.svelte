@@ -11,7 +11,6 @@
 	} from '#lib/components/app/index.ts';
 	import { SHARE_ACTION } from '#lib/constants/index.ts';
 	import { getChatMessageActionsContext, getChatMessageEditContext } from '#lib/contexts/index.ts';
-	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import { conversationsStore } from '#lib/stores/index.ts';
 	import { untrack } from 'svelte';
 
@@ -85,45 +84,47 @@
 		>
 			<ActionIcon {...ACTION_ICON_PROPS} icon={Copy} onclick={messageActions.copy} tooltip="Copy" />
 
-			{#if !agentMode.server}
+			{#if editCtx.startEdit}
 				<ActionIcon {...ACTION_ICON_PROPS} icon={Edit} onclick={editCtx.startEdit} tooltip="Edit" />
+			{/if}
 
-				{#if onRegenerate}
-					<ActionIcon
-						{...ACTION_ICON_PROPS}
-						icon={RefreshCw}
-						onclick={() => onRegenerate()}
-						tooltip="Regenerate"
-					/>
-				{/if}
+			{#if onRegenerate}
+				<ActionIcon
+					{...ACTION_ICON_PROPS}
+					icon={RefreshCw}
+					onclick={() => onRegenerate()}
+					tooltip="Regenerate"
+				/>
+			{/if}
 
-				{#if onContinue}
-					<ActionIcon
-						{...ACTION_ICON_PROPS}
-						icon={ArrowRight}
-						onclick={onContinue}
-						tooltip="Continue"
-					/>
-				{/if}
+			{#if onContinue}
+				<ActionIcon
+					{...ACTION_ICON_PROPS}
+					icon={ArrowRight}
+					onclick={onContinue}
+					tooltip="Continue"
+				/>
+			{/if}
 
-				{#if messageActions.forkConversation}
-					<ActionIcon
-						{...ACTION_ICON_PROPS}
-						icon={GitBranch}
-						onclick={() => messageActions.setShowForkDialog(true)}
-						tooltip="Fork conversation"
-					/>
-				{/if}
+			{#if messageActions.forkConversation}
+				<ActionIcon
+					{...ACTION_ICON_PROPS}
+					icon={GitBranch}
+					onclick={() => messageActions.setShowForkDialog(true)}
+					tooltip="Fork conversation"
+				/>
+			{/if}
 
-				{#if messageActions.share}
-					<ActionIcon
-						{...ACTION_ICON_PROPS}
-						icon={SHARE_ACTION.icon}
-						onclick={messageActions.share}
-						tooltip={SHARE_ACTION.label}
-					/>
-				{/if}
+			{#if messageActions.share}
+				<ActionIcon
+					{...ACTION_ICON_PROPS}
+					icon={SHARE_ACTION.icon}
+					onclick={messageActions.share}
+					tooltip={SHARE_ACTION.label}
+				/>
+			{/if}
 
+			{#if messageActions.requestDelete}
 				<ActionIcon
 					{...ACTION_ICON_PROPS}
 					icon={Trash2}

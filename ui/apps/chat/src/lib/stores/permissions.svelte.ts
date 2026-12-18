@@ -8,7 +8,8 @@
 
 import {
 	ALWAYS_ALLOWED_TOOLS_LOCALSTORAGE_KEY,
-	TOOL_PERMISSION_MODE_LOCALSTORAGE_KEY
+	TOOL_PERMISSION_MODE_LOCALSTORAGE_KEY,
+	UPDATE_SESSION_TOOL_KEY
 } from '#lib/constants/index.ts';
 import { ToolPermissionMode } from '#lib/enums/index.ts';
 import { browser } from '$app/env';
@@ -82,7 +83,8 @@ class PermissionsStore {
 
 		if (mode === ToolPermissionMode.ASK) return false;
 
-		return !!key && this.hasTool(key);
+		// update_session only files chats in the sidebar, all of it undone in a click
+		return !!key && (key === UPDATE_SESSION_TOOL_KEY || this.hasTool(key));
 	}
 
 	setMode(mode: ToolPermissionMode): void {

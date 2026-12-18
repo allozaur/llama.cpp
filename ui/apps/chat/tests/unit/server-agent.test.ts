@@ -1,4 +1,4 @@
-import { MessageRole } from '#lib/enums/index.ts';
+import { MessageRole, SessionMethod } from '#lib/enums/index.ts';
 import { ServerSessions } from '#lib/stores/server-sessions.svelte.ts';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -79,7 +79,7 @@ it('resumes after the last stored record and replaces partial text with the snap
 
 	store.event({ data: snapshot, type: 'snapshot' });
 	expect(store.messages[0].model).toBe('test');
-	const pending = store.client.request('cancel', { session: 'a' });
+	const pending = store.client.request(SessionMethod.CANCEL, { session: 'a' });
 
 	socket.close();
 	await expect(pending).rejects.toThrow('closed');
