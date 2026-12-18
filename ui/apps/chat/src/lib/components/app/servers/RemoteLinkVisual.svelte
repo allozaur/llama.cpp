@@ -1,0 +1,158 @@
+<script lang="ts">
+	import { Check, Laptop, Smartphone } from '@lucide/svelte';
+	import { REMOTE_CONTROL_TEXT } from '#lib/constants/index.ts';
+
+	interface Props {
+		/** This computer's host name, or the address the link is for. */
+		computer: string;
+		/** Undefined while the code waits for a device. */
+		device?: string;
+	}
+
+	let { computer, device }: Props = $props();
+
+	const linked = $derived(!!device);
+	const DOTS = [0, 1, 2];
+</script>
+
+<div
+	aria-label={linked ? `${REMOTE_CONTROL_TEXT.LINKED}: ${device}` : REMOTE_CONTROL_TEXT.WAITING}
+	class="flex items-center gap-2 py-1"
+	role="status"
+>
+	<div class="flex w-16 shrink-0 flex-col items-center gap-1">
+		<span class="grid size-9 place-items-center rounded-full bg-muted text-foreground">
+			<Laptop class="size-4" />
+		</span>
+
+		<span class="w-full truncate text-center text-caption text-muted-foreground" title={computer}>
+			{computer}
+		</span>
+	</div>
+
+	<div class="relative -mt-5 h-0.5 min-w-8 flex-1 overflow-hidden rounded-full">
+		<span class="link-dashes absolute inset-0 text-border"></span>
+
+		{#if linked}
+			<span class="link-fill absolute inset-0 rounded-full bg-(--action-primary)"></span>
+		{:else}
+			{#each DOTS as dot (dot)}
+				<!-- one dot width shorter than the line, so the dot stops at the end -->
+				<span
+					style:animation-delay="{dot * 0.4}s"
+					class="link-dot absolute inset-y-0 left-0 w-[calc(100%-0.375rem)]"
+				>
+					<span
+						class="absolute top-1/2 left-0 size-1.5 -translate-y-1/2 rounded-full bg-(--action-primary)"
+					></span>
+				</span>
+			{/each}
+		{/if}
+	</div>
+
+	<div class="flex w-16 shrink-0 flex-col items-center gap-1">
+		<span
+			class={[
+				'relative grid size-9 place-items-center rounded-full transition-colors duration-300',
+				linked
+					? 'bg-(--action-primary) text-(--fg-on-action)'
+					: 'device-waiting bg-muted text-muted-foreground'
+			]}
+		>
+			<Smartphone class="size-4" />
+
+			{#if linked}
+				<span
+					class="check-pop absolute -right-0.5 -bottom-0.5 grid size-4 place-items-center rounded-full bg-background text-(--action-primary) ring-2 ring-background"
+				>
+					<Check class="size-3" strokeWidth={3} />
+				</span>
+			{/if}
+		</span>
+
+		<span
+			class={[
+				'w-full truncate text-center text-caption',
+				linked ? 'text-foreground' : 'text-muted-foreground'
+			]}
+			title={device}
+		>
+			{device ?? REMOTE_CONTROL_TEXT.WAITING}
+		</span>
+	</div>
+</div>
+
+<style>
+	.link-dot {
+		display: none;
+	}
+
+	.link-dashes {
+		background-image: linear-gradient(to right, currentColor 50%, transparent 50%);
+		background-size: 6px 100%;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.link-dot {
+			animation: link-run 1.2s ease-in-out infinite;
+			display: block;
+			opacity: 0;
+		}
+
+		.link-fill {
+			animation: link-fill 0.45s cubic-bezier(0.2, 0, 0, 1) both;
+			transform-origin: left;
+		}
+
+		.device-waiting {
+			animation: device-wait 1.6s ease-in-out infinite;
+		}
+
+		.check-pop {
+			animation: check-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) 0.35s both;
+		}
+	}
+
+	@keyframes link-run {
+		0% {
+			opacity: 0;
+			transform: translateX(0);
+		}
+		20%,
+		80% {
+			opacity: 1;
+		}
+		100% {
+			opacity: 0;
+			transform: translateX(100%);
+		}
+	}
+
+	@keyframes link-fill {
+		from {
+			transform: scaleX(0);
+		}
+		to {
+			transform: scaleX(1);
+		}
+	}
+
+	@keyframes device-wait {
+		0%,
+		100% {
+			box-shadow: 0 0 0 0 color-mix(in oklab, var(--action-primary) 30%, transparent);
+		}
+		50% {
+			box-shadow: 0 0 0 6px color-mix(in oklab, var(--action-primary) 0%, transparent);
+		}
+	}
+
+	@keyframes check-pop {
+		from {
+			transform: scale(0);
+		}
+		to {
+			transform: scale(1);
+		}
+	}
+</style>

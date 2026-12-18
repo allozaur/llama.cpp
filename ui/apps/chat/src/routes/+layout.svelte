@@ -1,8 +1,11 @@
 <script lang="ts">
 	import '../app.css';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
-	import DialogAgentPairing from '#lib/components/app/dialogs/DialogAgentPairing.svelte';
 	import {
+		DialogAgentIntro,
+		DialogAgentPairing,
+		DialogAgentServerAdd,
+		DialogAgentServerRemove,
 		DialogConfirmation,
 		DialogConfirmToolChange,
 		DialogConversationSelection,
@@ -36,6 +39,7 @@
 	import { usePwa } from '#lib/hooks/use-pwa.svelte.ts';
 	import { useSidebarReveal } from '#lib/hooks/use-sidebar-reveal.svelte.ts';
 	import { RouterService } from '#lib/services/router.service.ts';
+	import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
 	import { startHuggingFace } from '#lib/stores/huggingface.svelte.ts';
 	import {
 		chatStore,
@@ -59,7 +63,7 @@
 	import { untrack } from 'svelte';
 	import { onMount } from 'svelte';
 	import { fade } from 'svelte/transition';
-	import { Toaster } from 'svelte-sonner';
+	import { toast, Toaster } from 'svelte-sonner';
 
 	let { children } = $props();
 
@@ -240,6 +244,14 @@
 
 		void chatStore.syncRemoteRunningStreams();
 	}
+
+	// report what happened to the chosen environment at startup, once a toast can show
+	$effect(() => {
+		if (!agentServers.notice) return;
+
+		toast.error(agentServers.notice);
+		agentServers.notice = '';
+	});
 
 	$effect(() => {
 		void deviceStore.systemTheme.isDark;
@@ -531,7 +543,13 @@
 
 	<DialogConfirmToolChange />
 
+	<DialogAgentIntro />
+
 	<DialogAgentPairing />
+
+	<DialogAgentServerAdd />
+
+	<DialogAgentServerRemove />
 
 	<!-- a debug tool, kept with the tests and loaded on demand, so it stays out of the production bundle -->
 	{#if import.meta.env.DEV && import.meta.env.VITE_DEBUG}

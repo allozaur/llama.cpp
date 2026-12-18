@@ -19,6 +19,7 @@ import Code from '@lucide/svelte/icons/code';
 import Database from '@lucide/svelte/icons/database';
 import MessageSquare from '@lucide/svelte/icons/message-square';
 import Mic from '@lucide/svelte/icons/mic';
+import Monitor from '@lucide/svelte/icons/monitor';
 import McpLogo from '#lib/components/app/misc/McpLogo.svelte';
 import { SettingsFieldType } from '#lib/enums/settings.enums.ts';
 import type {
@@ -69,6 +70,13 @@ export interface SettingsAdvancedSection extends SettingsSection {
 }
 
 /** Registry sections whose settings the advanced settings do not show, not even under Other. */
+/** Remote Control of this computer, a page of its own beside General while the server runs agents. */
+export const SETTINGS_REMOTE_CONTROL_SECTION: SettingsSection = {
+	icon: Monitor,
+	slug: SETTINGS_SECTION_SLUGS.REMOTE_CONTROL,
+	title: SETTINGS_SECTION_TITLES.REMOTE_CONTROL
+};
+
 const HIDDEN_REGISTRY_SLUGS: readonly string[] = [SETTINGS_SECTION_SLUGS.SAMPLING_PENALTIES];
 /**
  * Settings the advanced settings do not show, not even under Other. The voice ones are in the
