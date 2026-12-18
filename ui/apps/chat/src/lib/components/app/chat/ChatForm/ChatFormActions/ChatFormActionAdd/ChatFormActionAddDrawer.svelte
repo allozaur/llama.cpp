@@ -27,7 +27,7 @@
 	import { AddSheetPage, AttachmentAction, SettingsSheetPage } from '#lib/enums/index.ts';
 	import { useAttachmentMenu } from '#lib/hooks/use-attachment-menu.svelte.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
-	import { toolsStore } from '#lib/stores/index.ts';
+	import { conversationsStore, toolsStore } from '#lib/stores/index.ts';
 	import type { ToolGroup } from '#lib/types/index.ts';
 	import { getToolDisplay } from '#lib/utils/index.ts';
 	import type { Snippet } from 'svelte';
@@ -212,6 +212,7 @@
 						onChange={(directory) => chatFormActions.onWorkingDirectoryChange?.(directory)}
 						onClose={pages.pop}
 						showChip={false}
+						showWorktreeToggle={!conversationsStore.activeConversation}
 					/>
 				{:else if currentGroup}
 					{@render groupPage(currentGroup)}

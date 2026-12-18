@@ -205,6 +205,11 @@ export class ConversationPreferences {
 		return toolsStore.hasEnabledCwdTools(this._disabledTools, this._disabledToolCategories);
 	}
 
+	/** The permission mode applies: in Agent mode, or while llama-server's own tools are on. */
+	hasPermissionMode(conversation = this.host.activeConversation): boolean {
+		return agentMode.server || this.areServerToolsOn(conversation);
+	}
+
 	isCategoryEnabled(source: ToolSource): boolean {
 		return !this._disabledToolCategories.has(source);
 	}

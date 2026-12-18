@@ -203,6 +203,12 @@ export { default as ChatFormActionSubmit } from './ChatForm/ChatFormActions/Chat
  */
 export { default as ChatFormActionReasoning } from './ChatForm/ChatFormActions/ChatFormActionReasoning.svelte';
 
+/** Environment picker under the chat form. */
+export { default as ChatFormAgentMode } from './ChatForm/ChatFormAgentMode/ChatFormAgentMode.svelte';
+
+/** Environment menu rows: this computer, added ones, and Add environment. */
+export { default as ChatFormAgentModeOptions } from './ChatForm/ChatFormAgentMode/ChatFormAgentModeOptions.svelte';
+
 /** The tool permission mode under the composer: its name, opening a menu of the modes. */
 export { default as ChatFormPermissionMode } from './ChatForm/ChatFormPermissionMode/ChatFormPermissionMode.svelte';
 
@@ -237,6 +243,7 @@ export { default as ChatFormInput } from './ChatForm/ChatFormInput/ChatFormInput
  */
 export { default as ChatFormBackgroundTasks } from './ChatForm/ChatFormBackgroundTasks/ChatFormBackgroundTasks.svelte';
 export { default as ChatFormCurrentWorkingDirectory } from './ChatForm/ChatFormCurrentWorkingDirectory/ChatFormCurrentWorkingDirectory.svelte';
+export { default as ChatFormWorktreeToggle } from './ChatForm/ChatFormCurrentWorkingDirectory/ChatFormWorktreeToggle.svelte';
 
 /** The tools panel the + menu's Tools row opens under the chat form, as wide as it. */
 export { default as ChatFormToolsPopover } from './ChatForm/ChatFormTools/ChatFormToolsPopover.svelte';
@@ -612,6 +619,9 @@ export { default as ChatScreenServerError } from './ChatScreen/ChatScreenServerE
  */
 export { default as ChatScreenStreamResumeStatus } from './ChatScreen/ChatScreenStreamResumeStatus.svelte';
 
+/** Read-only notice for a session whose environment does not answer. */
+export { default as ChatScreenReadOnlyStatus } from './ChatScreen/ChatScreenReadOnlyStatus.svelte';
+
 /**
  * A new chat's custom system message as an attachment in the chat form, with the system
  * message's dashed look, until the first message. Clicking it opens the message in a dialog
@@ -624,3 +634,6 @@ export { default as ChatFormSystemMessageAttachment } from './ChatForm/ChatFormS
  * Shown whenever the conversation has one.
  */
 export { default as ChatFormSystemMessageChip } from './ChatForm/ChatFormSystemMessageChip.svelte';
+
+/** Side panel of cards beside the chat: environment, system message, context. */
+export { default as ChatScreenSidePanel } from './ChatScreen/ChatScreenSidePanel.svelte';

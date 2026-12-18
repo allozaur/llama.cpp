@@ -2,6 +2,8 @@
 	import { DialogModelNotAvailable } from '#lib/components/app/index.ts';
 	import { APP_NAME } from '#lib/constants/index.ts';
 	import { useDeepLinkParams } from '#lib/hooks/use-deep-link-params.svelte.ts';
+	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
+	import { agentPairing } from '#lib/stores/agent-pairing.svelte.ts';
 	import { conversationsStore, modelsStore } from '#lib/stores/index.ts';
 	import { onMount } from 'svelte';
 
@@ -16,6 +18,10 @@
 		}
 
 		conversationsStore.clearActiveConversation();
+
+		const cwd = agentPairing.takeCwd();
+
+		if (cwd && agentMode.server) await conversationsStore.preferences.setCwd(cwd);
 
 		// handle() fetches the models first and drops the `?q=` prompt when that fails
 		if (deepLink.hasParams) {
