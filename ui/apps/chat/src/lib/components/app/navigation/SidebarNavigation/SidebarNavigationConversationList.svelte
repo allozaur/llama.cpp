@@ -18,7 +18,6 @@
 		SIDEBAR_SHOW_MORE_ROW_CLASS
 	} from '#lib/constants/index.ts';
 	import { SidebarSectionKind } from '#lib/enums/index.ts';
-	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import {
 		conversationsStore,
 		deviceStore,
@@ -27,7 +26,7 @@
 		uiStore
 	} from '#lib/stores/index.ts';
 	import type { MenuAction } from '#lib/types/index.ts';
-	import { buildConversationTree } from '#lib/utils/index.ts';
+	import { buildConversationTree, lastPathSegment } from '#lib/utils/index.ts';
 	import { untrack } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import { fade } from 'svelte/transition';
@@ -95,7 +94,7 @@
 	let conversationTree = $derived(buildConversationTree(conversations));
 
 	// beside group sections it holds the chats in none of them
-	let groups = $derived(agentMode.server ? [] : groupsStore.groups);
+	let groups = $derived(groupsStore.groups);
 	let recentLabel = $derived(groups.length > 0 ? 'Ungrouped' : 'Recent conversations');
 
 	// Every group is a section of its own, between Pinned and Recent. A pinned
@@ -107,7 +106,9 @@
 			group,
 			items: conversationTree.filter(
 				({ conversation }) =>
-					conversation.groupId === group.id && !conversation.pinned && !conversation.archived
+					groupsStore.groupIdOf(conversation) === group.id &&
+					!conversation.pinned &&
+					!conversation.archived
 			)
 		}))
 	);
@@ -276,11 +277,7 @@
 
 <!-- rows and headings open their own menus; anywhere else, down to the empty
      space under the last section, offers the same actions as the Recent heading -->
-<ContextMenuActions
-	bind:open={listMenuOpen}
-	actions={recentActions}
-	disabled={isSelectionMode || agentMode.server}
->
+<ContextMenuActions bind:open={listMenuOpen} actions={recentActions} disabled={isSelectionMode}>
 	<!-- a phone spaces its sections a little wider than the rows inside them; on a wider screen one slight gap keeps their surfaces apart, and the first one off the sidebar's actions -->
 	<div
 		bind:this={listRoot}
@@ -360,14 +357,17 @@
 		conversation={{
 			archived: conversation.archived,
 			currNode: conversation.currNode,
+			environment: conversation.environment,
 			forkedFromConversationId: conversation.forkedFromConversationId,
 			groupId: conversation.groupId,
 			id: conversation.id,
 			lastModified: conversation.lastModified,
 			name: conversation.name,
-			pinned: conversation.pinned
+			pinned: conversation.pinned,
+			server: conversation.server
 		}}
 		{depth}
+		folder={conversation.cwd ? lastPathSegment(conversation.cwd) : undefined}
 		isActive={currentChatId === conversation.id}
 		isSelected={selectedIds.has(conversation.id)}
 		{isSelectionMode}
@@ -377,6 +377,7 @@
 		{onSelectionClick}
 		{onStop}
 		{onToggleSelect}
+		summary={conversation.summary}
 	/>
 {/snippet}
 
@@ -385,6 +386,8 @@
 		class="flex flex-col"
 		holds={(convId) => isPinned(convId)}
 		onDrop={handleDropPinned}
+		onPlace={(convId, aboveId) =>
+			conversationsStore.placeConversation(convId, pinnedConversations, aboveId)}
 		sectionId={SIDEBAR_SECTION_IDS.PINNED}
 		tinted
 	>
@@ -426,15 +429,13 @@
 		highlighted={recentMenuOpen || recentDropdownOpen}
 		holds={(convId) => isUngrouped(convId)}
 		onDrop={handleDropRecent}
+		onPlace={(convId, aboveId) =>
+			conversationsStore.placeConversation(convId, unpinnedConversations, aboveId)}
 		sectionId={SIDEBAR_SECTION_IDS.RECENT}
 	>
 		{#snippet heading()}
 			<!-- shown even with no chats yet: its menu is where a group is created -->
-			<ContextMenuActions
-				bind:open={recentMenuOpen}
-				actions={recentActions}
-				disabled={agentMode.server}
-			>
+			<ContextMenuActions bind:open={recentMenuOpen} actions={recentActions}>
 				<SidebarNavigationSectionHeading
 					dragId={SIDEBAR_SECTION_IDS.RECENT}
 					highlighted={recentMenuOpen || recentDropdownOpen}
@@ -443,22 +444,20 @@
 					open={uiStore.isSidebarSectionOpen(SIDEBAR_SECTION_IDS.RECENT)}
 				>
 					{#snippet trailing()}
-						{#if !agentMode.server}
-							<!-- shown on hover, and always on a phone, which has none -->
-							<div
-								class="opacity-0 transition-opacity group-focus-within/heading:opacity-100 group-hover/heading:opacity-100 {recentDropdownOpen ||
-								deviceStore.isMobile
-									? 'opacity-100'
-									: ''}"
-							>
-								<DropdownMenuActions
-									bind:open={recentDropdownOpen}
-									actions={recentActions}
-									triggerIcon={MoreHorizontal}
-									triggerTooltip="{recentLabel} actions"
-								/>
-							</div>
-						{/if}
+						<!-- shown on hover, and always on a phone, which has none -->
+						<div
+							class="opacity-0 transition-opacity group-focus-within/heading:opacity-100 group-hover/heading:opacity-100 {recentDropdownOpen ||
+							deviceStore.isMobile
+								? 'opacity-100'
+								: ''}"
+						>
+							<DropdownMenuActions
+								bind:open={recentDropdownOpen}
+								actions={recentActions}
+								triggerIcon={MoreHorizontal}
+								triggerTooltip="{recentLabel} actions"
+							/>
+						</div>
 					{/snippet}
 				</SidebarNavigationSectionHeading>
 			</ContextMenuActions>
