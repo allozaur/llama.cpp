@@ -12,7 +12,6 @@ import {
 	ServerRole
 } from '../stories/chat/form/fixtures';
 import ChatFormContextGauge from '#lib/components/app/chat/ChatForm/ChatFormContextGauge/ChatFormContextGauge.svelte';
-import ContextGaugeDrawer from '#lib/components/app/chat/ChatForm/ChatFormContextGauge/ContextGaugeDrawer.svelte';
 import ContextGaugePanel from '#lib/components/app/chat/ChatForm/ChatFormContextGauge/ContextGaugePanel.svelte';
 import { gaugePopup } from '#lib/components/app/chat/ChatForm/ChatFormContextGauge/gauge-popup.svelte.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -32,14 +31,14 @@ describe('context panel', () => {
 		await page.viewport(DESKTOP.width, DESKTOP.height);
 	});
 
-	it('shows the panel in a drawer on a phone', async () => {
+	it('draws no dial on a phone, whose model sheet shows the context', async () => {
 		await page.viewport(PHONE.width, PHONE.height);
 
-		const screen = render(ContextGaugeDrawer);
+		render(ChatFormContextGauge);
 
-		gaugePopup.open = true;
-
-		await expect.element(screen.getByRole('heading', { name: 'Context' })).toBeVisible();
+		await expect
+			.element(page.getByRole('button', { name: 'Context usage' }))
+			.not.toBeInTheDocument();
 	});
 
 	it('opens the popover on click, not on hover, on a wider screen', async () => {

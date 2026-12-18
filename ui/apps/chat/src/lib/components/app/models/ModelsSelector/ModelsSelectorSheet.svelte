@@ -23,6 +23,7 @@
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import { Check, Info, Loader2, Mic, MicOff, MoreHorizontal, PowerOff } from '@lucide/svelte';
 	import ContextGaugePanel from '#lib/components/app/chat/ChatForm/ChatFormContextGauge/ContextGaugePanel.svelte';
+	import ChatFormPermissionMode from '#lib/components/app/chat/ChatForm/ChatFormPermissionMode/ChatFormPermissionMode.svelte';
 	import { DialogConfirmDictationUnlink } from '#lib/components/app/dialogs/index.ts';
 	import DropdownMenuActions from '#lib/components/app/navigation/DropdownMenuActions.svelte';
 	import {
@@ -78,6 +79,8 @@
 		searchTerm?: string;
 		/** Shows the context usage under the models: a phone has no dial in the chat form. */
 		showContext?: boolean;
+		/** The tool permission mode, as a row that opens its modes. */
+		showPermissionMode?: boolean;
 		/** The chat's reasoning effort, as a row that opens its levels. */
 		showReasoning?: boolean;
 		/** The chat's model when the server no longer lists it, shown as not available. */
@@ -101,6 +104,7 @@
 		quickItems = [],
 		searchTerm = '',
 		showContext = false,
+		showPermissionMode = false,
 		showReasoning = false,
 		unavailableModel = null
 	}: Props = $props();
@@ -385,7 +389,7 @@
 
 		<Drawer.Description class="sr-only">{MODELS_SHEET_TEXT.DESCRIPTION}</Drawer.Description>
 
-		<!-- the first page's boxes, the reasoning row and the search keep one gap (the foot's top
+		<!-- the first page's boxes and the search keep one gap (the foot's top
 		     padding), which is also the search's gap from the sheet's foot; the full list's titled
 		     groups sit further apart -->
 		<SheetPages
@@ -422,6 +426,15 @@
 					<p class="px-4 text-body-sm text-muted-foreground">{emptyMessage}</p>
 				{/if}
 
+				<!-- how the chat's model answers: its reasoning effort, and which tool calls ask first -->
+				{#if hasEffort}
+					<ModelsSelectorReasoning variant="list" />
+				{/if}
+
+				{#if showPermissionMode}
+					<ChatFormPermissionMode variant="list" />
+				{/if}
+
 				<InsetList>
 					<InsetListRow chevron onclick={openAllModels}>
 						<span class="flex-1">{MODELS_SHEET_TEXT.ALL_MODELS}</span>
@@ -436,22 +449,13 @@
 			{/if}
 		</SheetPages>
 
-		<!-- the reasoning effort, then the search at the sheet's foot: a plain text field in the chat
-		     form's shape; both keep the lists' gutter -->
-		<!-- the foot floats over the list with no fill of its own, so the rows scroll under the
-		     search and show through around it; the list keeps the foot's height clear at its end -->
+		<!-- the search at the sheet's foot: a plain text field in the chat form's shape, in the lists'
+		     gutter. It floats over the list with no fill of its own, so the rows scroll under it and
+		     show through around it; the list keeps the foot's height clear at its end -->
 		<div
 			bind:clientHeight={footHeight}
-			class="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-4 px-4 pt-4 pb-[max(1rem,var(--safe-area-bottom))] *:pointer-events-auto"
+			class="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col px-4 pt-4 pb-[max(1rem,var(--safe-area-bottom))] *:pointer-events-auto"
 		>
-			<!-- the full list, on the All models page or under a search, has the sheet to itself: the
-			     reasoning row steps aside, and stays mounted so its levels are as they were left -->
-			{#if hasEffort}
-				<div class={showFull ? 'hidden' : 'contents'}>
-					<ModelsSelectorReasoning variant="list" />
-				</div>
-			{/if}
-
 			<SearchInput
 				inputClass="h-12 max-md:h-12 rounded-(--chat-form-single-row-radius) bg-(--surface-glass) backdrop-blur-2xl dark:bg-(--surface-glass)"
 				onInput={(value) => onSearchChange?.(value)}
