@@ -25,11 +25,6 @@ export interface VoiceSessionRequest {
 	isRouter: boolean;
 	/** False records without transcribing, e.g. a voice message when transcripts are off */
 	transcribe?: boolean;
-	/**
-	 * The microphone processing to ask for, in place of what the Voice settings switch on,
-	 * e.g. echo cancellation for a spoken conversation that plays replies aloud
-	 */
-	constraints?: MediaTrackConstraints;
 }
 
 /**
@@ -71,20 +66,6 @@ export class VoiceService {
 	}
 
 	/**
-	 * The microphone processing the Voice settings switch on, laid over the engine's raw
-	 * signal; undefined when none is.
-	 */
-	static processing(config: SettingsConfigType): MediaTrackConstraints | undefined {
-		const processing: MediaTrackConstraints = {
-			...(config[SETTINGS_KEYS.VOICE_NOISE_SUPPRESSION] === true ? { noiseSuppression: true } : {}),
-			...(config[SETTINGS_KEYS.VOICE_ECHO_CANCELLATION] === true ? { echoCancellation: true } : {}),
-			...(config[SETTINGS_KEYS.VOICE_AUTO_GAIN] === true ? { autoGainControl: true } : {})
-		};
-
-		return Object.keys(processing).length > 0 ? processing : undefined;
-	}
-
-	/**
 	 * The server's routes and auth for the engine, and whether its realtime socket can be
 	 * used: a browser websocket can not send the API key, so a server that needs one gets
 	 * HTTP only.
@@ -105,7 +86,7 @@ export class VoiceService {
 
 	/**
 	 * The capture, realtime and transcribe options of a voice session, from the Voice
-	 * settings (microphone, processing, boost, language) and the active server. Async:
+	 * settings (microphone, boost, language) and the active server. Async:
 	 * picking the microphone may list the devices.
 	 */
 	static async sessionOptions(
@@ -116,13 +97,11 @@ export class VoiceService {
 		const deviceId = await resolveMicrophone(
 			String(config[SETTINGS_KEYS.VOICE_MICROPHONE] ?? VOICE_MICROPHONE_AUTO)
 		);
-		const constraints = request.constraints ?? VoiceService.processing(config);
 
 		return {
 			capture: {
 				boost: config[SETTINGS_KEYS.VOICE_BOOST] !== false,
-				...(deviceId ? { deviceId } : {}),
-				...(constraints ? { constraints } : {})
+				...(deviceId ? { deviceId } : {})
 			},
 			realtime,
 			transcribe:

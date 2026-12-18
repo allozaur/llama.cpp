@@ -16,7 +16,12 @@ import {
 	RECENT_MODEL_LIMIT,
 	RECENT_MODELS_LOCALSTORAGE_KEY
 } from '#lib/constants/index.ts';
-import { ReasoningEffort, ServerModelSource, ServerModelStatus } from '#lib/enums/index.ts';
+import {
+	FileTypeCategory,
+	ReasoningEffort,
+	ServerModelSource,
+	ServerModelStatus
+} from '#lib/enums/index.ts';
 import { HuggingFaceService } from '#lib/services/huggingface.service.ts';
 import { ModelsService } from '#lib/services/models.service.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
@@ -435,6 +440,11 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 		return this.isModelLoaded(modelId) && !this._status.isOperationInProgress(modelId);
 	}
 
+	/** Whether the server can generate speech with a model, as its listing says. */
+	modelSpeaks(modelId: string): boolean {
+		return this.models.find((option) => option.model === modelId)?.speaks ?? false;
+	}
+
 	/**
 	 * Why the router would refuse to delete a model from disk, or null when it can.
 	 * Only a model from the HF cache is removable; a server that does not report
@@ -700,6 +710,7 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 						model: modelId,
 						name: this.toDisplayName(displayNameSource),
 						parsedId: ModelsService.parseModelId(modelId),
+						speaks: item.architecture?.output_modalities?.includes(FileTypeCategory.AUDIO) ?? false,
 						tags: item.tags ?? []
 					};
 				})

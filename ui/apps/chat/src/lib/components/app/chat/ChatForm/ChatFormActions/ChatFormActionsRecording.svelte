@@ -1,19 +1,20 @@
 <!--
-	The recording's part of the chat form's actions row: Llama UI's VoiceRecordingBar with the form's labels, so
-	cancel, the waveform and the time. The row keeps its own microphone, which stops the recording, and its send or
-	stop button. After a dictation that streamed nothing, it waits for the text in place of the waveform. Speech that
-	stays too quiet even boosted is said inside the row, with the advice in a tooltip above it, so the form does not jump.
+	The recording's part of the chat form's actions row: Llama UI's VoiceRecordingBar with the form's labels, so cancel
+	and the waveform. The row keeps its own microphone, which stops the recording, and its send or stop button. After a
+	dictation that streamed nothing, it waits for the text in place of the waveform. Muted, the waveform rests. Speech that stays too quiet is said
+	inside the row, with the advice in a tooltip above it, so the form does not jump.
 -->
 <script lang="ts">
-	import { VoiceRecordingBar } from '@ggml-org/llama-ui/voice';
+	import { VoiceRecordingBar, VoiceRecordingBarStatus } from '@ggml-org/llama-ui/voice';
 	import { VOICE_MODE_MESSAGE, VOICE_RECORDING_BAR_STATUS } from '#lib/constants/index.ts';
 	import { type ChatFormVoiceState, VoiceMode } from '#lib/enums/index.ts';
 
 	interface Props {
 		class?: string;
-		elapsedMs: number;
 		levels: number[];
 		mode: VoiceMode;
+		/** The microphone is muted: the row stays, with the waveform at rest. */
+		muted?: boolean;
 		/** The speech is too quiet even at the highest gain: the row says so, without changing its height. */
 		quiet?: boolean;
 		state: ChatFormVoiceState;
@@ -22,9 +23,9 @@
 
 	let {
 		class: className = '',
-		elapsedMs,
 		levels,
 		mode,
+		muted = false,
 		onCancel,
 		quiet = false,
 		state
@@ -38,12 +39,11 @@
 
 <VoiceRecordingBar
 	class={className}
-	{elapsedMs}
 	label={mode === VoiceMode.DICTATION ? VOICE_MODE_MESSAGE.dictating : VOICE_MODE_MESSAGE.recording}
 	labels={LABELS}
 	{levels}
 	{onCancel}
-	status={VOICE_RECORDING_BAR_STATUS[state]}
+	status={muted ? VoiceRecordingBarStatus.MUTED : VOICE_RECORDING_BAR_STATUS[state]}
 	warning={quiet ? VOICE_MODE_MESSAGE.tooQuiet : null}
 >
 	{#snippet stop()}{/snippet}

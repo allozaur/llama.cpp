@@ -1,10 +1,10 @@
 /**
  * Voice input for the chat form.
  *
- * Resolves what the microphone does for the conversation's model (a voice message,
- * dictation, or nothing, see resolveVoiceMode) and runs a recording: live levels and
- * elapsed time, and on stop either a voice message attachment, whose transcript follows,
- * or the dictated text. Writing the text into the message is createDictation()'s; this
+ * Resolves what the microphone does for the conversation's model (dictation, or nothing,
+ * see resolveVoiceMode) and runs a recording: live levels, and on stop
+ * either the dictated text or, for voice mode, a voice message attachment, whose
+ * transcript follows. Writing the text into the message is createDictation()'s; this
  * adds what is the chat form's own around it.
  * A voice message's live text shows as the empty message box's placeholder; focusing
  * the box makes it editable text there until the recording stops, when it goes with
@@ -25,8 +25,9 @@ import {
 	VOICE_CLIP_EXTENSION,
 	VOICE_CLIP_ID_LENGTH,
 	VOICE_CLIP_NAME_PREFIX,
-	VOICE_ELAPSED_TICK_MS,
+	VOICE_MODE_CONSTRAINTS,
 	VOICE_MODE_MESSAGE,
+	VOICE_MODE_WARMUP_MS,
 	VOICE_SEPARATE_MODEL_HINT_LOCALSTORAGE_KEY,
 	VOICE_WARMUP_REST_MS
 } from '#lib/constants/index.ts';
@@ -39,7 +40,7 @@ import {
 	voiceTranscriptsStore
 } from '#lib/stores/index.ts';
 import type { ChatUploadedFile } from '#lib/types/index.ts';
-import { uuid } from '#lib/utils/index.ts';
+import { sleep, uuid } from '#lib/utils/index.ts';
 import { voiceModeLabel } from '#lib/utils/voice-mode.ts';
 import { onDestroy } from 'svelte';
 import { toast } from 'svelte-sonner';
@@ -106,10 +107,10 @@ export function useChatFormVoice(options: UseChatFormVoiceOptions) {
 
 	let hintSeen = $state(readHintSeen());
 	let state = $state<ChatFormVoiceState>(ChatFormVoiceState.IDLE);
-	let elapsedMs = $state(0);
 	// the mode of the recording under way, fixed when it starts
 	let recordingMode = $state<VoiceMode>(VoiceMode.UNAVAILABLE);
-	let ticker: ReturnType<typeof setInterval> | undefined;
+	// the recording is a voice mode turn, started by the send button
+	let isVoiceModeTurn = $state(false);
 	// bumped when the dictation changes, so the getters that read it follow
 	let dictationVersion = $state(0);
 	// bumped by cancel, so a recording still starting or stopping is dropped
@@ -142,18 +143,6 @@ export function useChatFormVoice(options: UseChatFormVoiceOptions) {
 			: null
 	);
 
-	function startTicker() {
-		const startedAt = Date.now();
-
-		elapsedMs = 0;
-		ticker = setInterval(() => (elapsedMs = Date.now() - startedAt), VOICE_ELAPSED_TICK_MS);
-	}
-
-	function stopTicker() {
-		clearInterval(ticker);
-		ticker = undefined;
-	}
-
 	/**
 	 * A voice message's live text moves from the placeholder into the message, as text the
 	 * user can edit, and what is said next follows it there.
@@ -169,11 +158,25 @@ export function useChatFormVoice(options: UseChatFormVoiceOptions) {
 	}
 
 	/** The session options of a recording started now: the settings, the server and the mode. */
-	function wiringFor(mode: VoiceMode, model: string | null) {
-		const transcribe =
-			mode === VoiceMode.DICTATION || config[SETTINGS_KEYS.VOICE_TRANSCRIBE_MESSAGES] !== false;
+	async function wiringFor(mode: VoiceMode, model: string | null, forVoiceMode = false) {
+		const isVoiceMessage = mode === VoiceMode.VOICE_MESSAGE;
+		const transcribe = !isVoiceMessage || config[SETTINGS_KEYS.VOICE_TRANSCRIBE_MESSAGES] !== false;
+		const wiring = await VoiceService.sessionOptions(config, {
+			isRouter,
+			model,
+			transcribe
+		});
 
-		return VoiceService.sessionOptions(config, { isRouter, model, transcribe });
+		// a voice mode clip waits for speech and for the pause after it: neither silence is kept
+		if (forVoiceMode) {
+			return {
+				...wiring,
+				capture: { ...wiring.capture, constraints: VOICE_MODE_CONSTRAINTS, trimSilence: true }
+			};
+		}
+
+		// the microphone button records the raw signal, as the microphone gives it
+		return { ...wiring, capture: { ...wiring.capture, boost: false } };
 	}
 
 	/**
@@ -211,19 +214,29 @@ export function useChatFormVoice(options: UseChatFormVoiceOptions) {
 		warmup.release();
 	}
 
-	async function start() {
-		if (!recorder || state !== ChatFormVoiceState.IDLE || resolution.mode === VoiceMode.UNAVAILABLE)
-			return;
+	/**
+	 * Starts a recording: dictation, or a voice message for voice mode, whose start `holdStart` can
+	 * hold (see VoiceSessionOptions). Resolves false when it cannot record (no microphone, an error
+	 * shown to the user); a recording cancelled while it starts is no failure.
+	 */
+	async function start(voiceMode?: { holdStart: () => boolean }): Promise<boolean> {
+		const forVoiceMode = voiceMode !== undefined;
+		const target = forVoiceMode ? voiceStore.voiceModeResolution : resolution;
 
-		const mode = resolution.mode;
-		const model = resolution.transcriptionModel;
+		if (!recorder || target.mode === VoiceMode.UNAVAILABLE) return false;
 
-		if (hint) {
+		if (state !== ChatFormVoiceState.IDLE) return true;
+
+		const mode = target.mode;
+		const model = target.transcriptionModel;
+
+		if (!forVoiceMode && hint) {
 			hintSeen = true;
 			writeHintSeen();
 		}
 
 		recordingMode = mode;
+		isVoiceModeTurn = forVoiceMode;
 		state = ChatFormVoiceState.STARTING;
 
 		if (mode === VoiceMode.DICTATION) dictation.begin();
@@ -233,7 +246,7 @@ export function useChatFormVoice(options: UseChatFormVoiceOptions) {
 		clearTimeout(restTimer);
 
 		try {
-			const wiring = await wiringFor(mode, model);
+			const wiring = await wiringFor(mode, model, forVoiceMode);
 			// the microphone the hover opened, when it is open for the same options
 			const stream = await warmup.take(wiring.capture);
 
@@ -241,17 +254,20 @@ export function useChatFormVoice(options: UseChatFormVoiceOptions) {
 			if (run !== generation) {
 				for (const track of stream?.getTracks() ?? []) track.stop();
 
-				return;
+				return true;
 			}
 
 			await recorder.start({
 				...wiring,
 				capture: { ...wiring.capture, ...(stream ? { stream } : {}) },
+				holdStart: voiceMode?.holdStart,
 				// a voice message's text reaches the message only once the user made it editable
-				onText: (text) => dictation.write(text)
+				onText: (text) => dictation.write(text),
+				// voice mode may wait long for speech: the silence before it is let go
+				startOnSpeech: forVoiceMode
 			});
 		} catch (error) {
-			if (run !== generation) return;
+			if (run !== generation) return true;
 
 			state = ChatFormVoiceState.IDLE;
 			dictation.cancel();
@@ -262,15 +278,19 @@ export function useChatFormVoice(options: UseChatFormVoiceOptions) {
 			options.onMicError(message);
 			toast.error(message);
 
-			return;
+			return false;
 		}
 
+		// voice mode shows as starting until the browser's processing has settled
+		if (forVoiceMode) await sleep(VOICE_MODE_WARMUP_MS);
+
 		// cancelled meanwhile: the recorder dropped its own session
-		if (run !== generation) return;
+		if (run !== generation) return true;
 
 		options.onMicError(null);
 		state = ChatFormVoiceState.RECORDING;
-		startTicker();
+
+		return true;
 	}
 
 	async function stop() {
@@ -278,8 +298,6 @@ export function useChatFormVoice(options: UseChatFormVoiceOptions) {
 
 		const run = generation;
 		const mode = recordingMode;
-
-		stopTicker();
 
 		let result: VoiceSessionResult;
 
@@ -341,7 +359,6 @@ export function useChatFormVoice(options: UseChatFormVoiceOptions) {
 	/** Drops the recording and any text it dictated. */
 	function cancel() {
 		generation++;
-		stopTicker();
 		recorder?.cancel();
 		dictation.cancel();
 		state = ChatFormVoiceState.IDLE;
@@ -363,9 +380,6 @@ export function useChatFormVoice(options: UseChatFormVoiceOptions) {
 	return {
 		adoptLiveText,
 		cancel,
-		get elapsedMs() {
-			return elapsedMs;
-		},
 		handleUserInput,
 		get hint() {
 			return hint;
@@ -379,6 +393,10 @@ export function useChatFormVoice(options: UseChatFormVoiceOptions) {
 			void dictationVersion;
 
 			return dictation.refining;
+		},
+		/** A voice mode turn records: a voice message, or dictation for a model that does not hear. */
+		get isVoiceModeTurn() {
+			return state !== ChatFormVoiceState.IDLE && isVoiceModeTurn;
 		},
 		/** What the microphone button says it will do. */
 		get label() {
@@ -401,9 +419,14 @@ export function useChatFormVoice(options: UseChatFormVoiceOptions) {
 		},
 		/** The pointer or the focus is on the microphone button: see prepare(). */
 		prepare,
-		/** The recording's speech is too quiet even at the highest gain: the form says so. */
+		/**
+		 * Dictation's speech is too quiet even at the highest gain: the form says so. A voice mode
+		 * turn is not told, as it is silent while the speaker does not talk.
+		 */
 		get quiet() {
-			return state === ChatFormVoiceState.RECORDING && (recorder?.quiet ?? false);
+			return (
+				state === ChatFormVoiceState.RECORDING && !isVoiceModeTurn && (recorder?.quiet ?? false)
+			);
 		},
 		get resolution() {
 			return resolution;

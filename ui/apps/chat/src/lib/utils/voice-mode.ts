@@ -3,14 +3,16 @@ import {
 	VOICE_TRANSCRIPTION_MODEL_AUTO,
 	VOICE_TRANSCRIPTION_ONLY_PATTERN
 } from '#lib/constants/voice.constants.ts';
-import { VoiceInputMode, VoiceMode, VoiceModelRole } from '#lib/enums/index.ts';
+import { MessageRole, VoiceInputMode, VoiceMode, VoiceModelRole } from '#lib/enums/index.ts';
+import type { DatabaseMessage } from '#lib/types/index.ts';
+import { parseToolCalls } from '#lib/utils/agentic.ts';
 
 export interface VoiceModeInput extends Omit<
 	DictationModelInput,
 	'singleModel' | 'singleModelHasAudio'
 > {
-	/** The Voice input setting. */
-	setting: VoiceInputMode | string;
+	/** Automatic for voice mode, Dictation for the microphone. */
+	setting: VoiceInputMode;
 	/** The conversation's effective model, null when none is picked. */
 	chatModel: string | null;
 	chatModelHasAudio: boolean;
@@ -93,7 +95,7 @@ export interface DictationModelInput {
 	/** The Transcription model setting; VOICE_TRANSCRIPTION_MODEL_AUTO picks one. */
 	transcriptionModel: string;
 	transcriptionModelHasAudio: boolean;
-	/** Router mode: a loaded model with audio input, which Automatic falls back to. */
+	/** Router mode: a model with audio input Automatic falls back to; loaded, for dictation. */
 	loadedAudioModel?: string | null;
 	/** Single-model mode: the server's model, and whether it hears. */
 	singleModel?: string | null;
@@ -125,4 +127,33 @@ export function voiceModelRole(modelId: string, hasAudio: boolean): VoiceModelRo
 	if (!hasAudio) return null;
 
 	return isTranscriptionOnlyModel(modelId) ? VoiceModelRole.TRANSCRIPTION : VoiceModelRole.VOICE;
+}
+
+/**
+ * The text of a finished reply that voice mode says aloud: the last message's own content, only
+ * when it is the assistant's answer after its last tool call. Reasoning is kept apart from the
+ * content, so it is never said. Null when there is nothing to say.
+ */
+export function spokenReply(messages: readonly DatabaseMessage[]): string | null {
+	const last = messages[messages.length - 1];
+
+	if (!last || last.role !== MessageRole.ASSISTANT || parseToolCalls(last.toolCalls).length > 0) {
+		return null;
+	}
+
+	return last.content.trim() || null;
+}
+
+/**
+ * The id of the last reply in a conversation: its first assistant message after the last user
+ * message, the one its actions are under even when tool calls follow it. Null when there is none.
+ */
+export function replyRootId(messages: readonly DatabaseMessage[]): string | null {
+	let index = messages.length - 1;
+
+	while (index >= 0 && messages[index].role !== MessageRole.USER) index--;
+
+	return (
+		messages.slice(index + 1).find((message) => message.role === MessageRole.ASSISTANT)?.id ?? null
+	);
 }

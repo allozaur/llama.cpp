@@ -6,7 +6,7 @@ export enum ChatFormVoiceState {
 	TRANSCRIBING = 'transcribing'
 }
 
-/** The Voice input setting: what the microphone does with a model that understands audio. */
+/** How a recording reaches the chat: voice mode sends the voice, the microphone dictates. */
 export enum VoiceInputMode {
 	/** Send the voice to a model with audio input, dictate otherwise. */
 	AUTO = 'auto',

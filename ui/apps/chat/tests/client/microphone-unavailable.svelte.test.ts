@@ -75,7 +75,7 @@ describe('the record button', () => {
 		const screen = render(ChatFormActionRecordWrapper, {});
 
 		await expect
-			.element(screen.getByRole('button', { name: VOICE_MODE_MESSAGE.voiceMessage }).last())
+			.element(screen.getByRole('button', { name: VOICE_MODE_MESSAGE.dictate }).last())
 			.toBeEnabled();
 	});
 
@@ -86,7 +86,7 @@ describe('the record button', () => {
 		});
 
 		await expect
-			.element(screen.getByRole('button', { name: VOICE_MODE_MESSAGE.voiceMessage }).last())
+			.element(screen.getByRole('button', { name: VOICE_MODE_MESSAGE.dictate }).last())
 			.toBeDisabled();
 	});
 });

@@ -1,6 +1,6 @@
-// Guards what the microphone does for a conversation's model: a voice message for a model
-// that hears, dictation otherwise, and why it can't when no model can transcribe; and each
-// model's part in voice input, as the model lists show it.
+// Guards what a recording becomes for a conversation's model: a voice message in voice mode
+// for a model that hears, dictation otherwise, and why it can't when no model can transcribe;
+// each model's part in voice input, as the model lists show it; and the reply voice mode reads.
 
 import {
 	SETTING_CONFIG_DEFAULT,
@@ -10,15 +10,18 @@ import {
 	VOICE_MODE_MESSAGE,
 	VOICE_TRANSCRIPTION_MODEL_AUTO
 } from '#lib/constants/index.ts';
-import { SettingsFieldType, VoiceInputMode, VoiceMode, VoiceModelRole } from '#lib/enums/index.ts';
+import { MessageRole, VoiceInputMode, VoiceMode, VoiceModelRole } from '#lib/enums/index.ts';
+import type { DatabaseMessage } from '#lib/types/index.ts';
 import {
 	dictationModelFor,
 	isTranscriptionOnlyModel,
+	replyRootId,
 	resolveVoiceMode,
+	spokenReply,
 	type VoiceModeInput,
 	voiceModeLabel,
 	voiceModelRole
-} from '#lib/utils/voice-mode.ts';
+} from '#lib/utils/index.ts';
 import { describe, expect, it } from 'vitest';
 
 const base: VoiceModeInput = {
@@ -47,7 +50,7 @@ describe('resolveVoiceMode', () => {
 		});
 	});
 
-	it('dictates with the chat model when the user always dictates', () => {
+	it('dictates with the chat model for the microphone', () => {
 		expect(resolveVoiceMode({ ...base, setting: VoiceInputMode.DICTATION })).toEqual({
 			mode: VoiceMode.DICTATION,
 			separateModel: false,
@@ -149,34 +152,25 @@ describe('resolveVoiceMode', () => {
 });
 
 describe('voice settings', () => {
-	const section = SETTINGS_CHAT_SECTIONS.find((s) => s.slug === SETTINGS_SECTION_SLUGS.VOICE);
-
-	it('default to automatic voice input and transcription model', () => {
-		expect(SETTING_CONFIG_DEFAULT[SETTINGS_KEYS.VOICE_INPUT_MODE]).toBe(VoiceInputMode.AUTO);
+	it('default to an automatic transcription model, replies read aloud', () => {
 		expect(SETTING_CONFIG_DEFAULT[SETTINGS_KEYS.VOICE_TRANSCRIBE_MESSAGES]).toBe(true);
+		expect(SETTING_CONFIG_DEFAULT[SETTINGS_KEYS.VOICE_READ_REPLIES]).toBe(true);
 		expect(SETTING_CONFIG_DEFAULT[SETTINGS_KEYS.VOICE_BOOST]).toBe(true);
-		expect(SETTING_CONFIG_DEFAULT[SETTINGS_KEYS.VOICE_NOISE_SUPPRESSION]).toBe(false);
-		expect(SETTING_CONFIG_DEFAULT[SETTINGS_KEYS.VOICE_ECHO_CANCELLATION]).toBe(false);
-		expect(SETTING_CONFIG_DEFAULT[SETTINGS_KEYS.VOICE_AUTO_GAIN]).toBe(false);
 		expect(SETTING_CONFIG_DEFAULT[SETTINGS_KEYS.VOICE_TRANSCRIPTION_MODEL]).toBe(
 			VOICE_TRANSCRIPTION_MODEL_AUTO
 		);
 		expect(SETTING_CONFIG_DEFAULT[SETTINGS_KEYS.VOICE_TRANSCRIPTION_LANGUAGE]).toBe('');
 	});
 
-	it('have a section of their own, the model picker drawn by it', () => {
-		const keys = section?.fields?.map((field) => field.key);
+	it('have a section of their own, the model and microphone pickers drawn by it', () => {
+		const section = SETTINGS_CHAT_SECTIONS.find((s) => s.slug === SETTINGS_SECTION_SLUGS.VOICE);
 
-		expect(keys).toEqual([
-			SETTINGS_KEYS.VOICE_INPUT_MODE,
+		expect(section?.fields?.map((field) => field.key)).toEqual([
 			SETTINGS_KEYS.VOICE_TRANSCRIBE_MESSAGES,
+			SETTINGS_KEYS.VOICE_READ_REPLIES,
 			SETTINGS_KEYS.VOICE_BOOST,
-			SETTINGS_KEYS.VOICE_NOISE_SUPPRESSION,
-			SETTINGS_KEYS.VOICE_ECHO_CANCELLATION,
-			SETTINGS_KEYS.VOICE_AUTO_GAIN,
 			SETTINGS_KEYS.VOICE_TRANSCRIPTION_LANGUAGE
 		]);
-		expect(section?.fields?.[0].type).toBe(SettingsFieldType.SELECT);
 	});
 });
 
@@ -234,5 +228,89 @@ describe('voiceModelRole', () => {
 		expect(voiceModelRole('org/Qwen3-ASR', true)).toBe(VoiceModelRole.TRANSCRIPTION);
 		expect(voiceModelRole('omni', true)).toBe(VoiceModelRole.VOICE);
 		expect(voiceModelRole('text-only', false)).toBeNull();
+	});
+});
+
+function message(
+	id: string,
+	role: MessageRole,
+	overrides: Partial<DatabaseMessage> = {}
+): DatabaseMessage {
+	return {
+		children: [],
+		content: '',
+		convId: 'conv-1',
+		id,
+		parent: null,
+		role,
+		timestamp: 0,
+		type: 'text',
+		...overrides
+	} as DatabaseMessage;
+}
+
+const toolCalls = JSON.stringify([
+	{ function: { arguments: '{}', name: 'search' }, id: 'call-1', type: 'function' }
+]);
+
+describe('spokenReply', () => {
+	it('reads the answer after the tool calls', () => {
+		const messages = [
+			message('user-1', MessageRole.USER, { content: 'Weather?' }),
+			message('assistant-1', MessageRole.ASSISTANT, { content: 'Let me look.', toolCalls }),
+			message('tool-1', MessageRole.TOOL, { content: 'Sunny', toolCallId: 'call-1' }),
+			message('assistant-2', MessageRole.ASSISTANT, { content: ' It is sunny. ' })
+		];
+
+		expect(spokenReply(messages)).toBe('It is sunny.');
+	});
+
+	it('reads nothing of a message with tool calls', () => {
+		const messages = [
+			message('user-1', MessageRole.USER, { content: 'Weather?' }),
+			message('assistant-1', MessageRole.ASSISTANT, { content: 'Let me look.', toolCalls })
+		];
+
+		expect(spokenReply(messages)).toBeNull();
+	});
+
+	it('does not take reasoning for content', () => {
+		const messages = [
+			message('user-1', MessageRole.USER, { content: 'Hi' }),
+			message('assistant-1', MessageRole.ASSISTANT, { reasoningContent: 'The user greets me.' })
+		];
+
+		expect(spokenReply(messages)).toBeNull();
+	});
+
+	it('reads nothing when the last message is not the assistant', () => {
+		expect(spokenReply([message('user-1', MessageRole.USER, { content: 'Hi' })])).toBeNull();
+		expect(spokenReply([])).toBeNull();
+	});
+});
+
+describe('replyRootId', () => {
+	it('is the first assistant message after the last user message', () => {
+		const messages = [
+			message('user-1', MessageRole.USER),
+			message('assistant-1', MessageRole.ASSISTANT),
+			message('user-2', MessageRole.USER),
+			message('assistant-2', MessageRole.ASSISTANT, { toolCalls }),
+			message('tool-1', MessageRole.TOOL),
+			message('assistant-3', MessageRole.ASSISTANT)
+		];
+
+		expect(replyRootId(messages)).toBe('assistant-2');
+	});
+
+	it('is null when no reply follows the last user message', () => {
+		const messages = [
+			message('user-1', MessageRole.USER),
+			message('assistant-1', MessageRole.ASSISTANT),
+			message('user-2', MessageRole.USER)
+		];
+
+		expect(replyRootId(messages)).toBeNull();
+		expect(replyRootId([])).toBeNull();
 	});
 });

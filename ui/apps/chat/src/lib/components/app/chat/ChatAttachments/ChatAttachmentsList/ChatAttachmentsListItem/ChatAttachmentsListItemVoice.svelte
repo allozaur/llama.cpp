@@ -1,11 +1,13 @@
 <!--
 	An audio attachment drawn as a clip: a playable waveform, and for a voice message its transcript under it, open while
-	it comes in and after. `sm` is the chip in the chat form, `md` the clip in a sent message. A clip
-	stored without peaks (an older message, an uploaded file) gets them computed from its audio.
+	it comes in and after. `sm` is the chip in the chat form, `md` the clip in a sent message: a sent voice message reads
+	as text, its transcript, with a small waveform under it. A clip stored without peaks (an older message, an uploaded
+	file) gets them computed from its audio.
 -->
 <script lang="ts">
 	import {
 		spokenLength,
+		VoiceTranscriptLayout,
 		VoiceTranscriptReveal,
 		VoiceWaveform,
 		VoiceWaveformSize
@@ -43,6 +45,7 @@
 	let status = $derived(shown.status);
 	let errorReason = $derived(shown.errorReason);
 	let label = $derived(source.voice ? VOICE_MESSAGE_LABEL : source.name);
+	let textFirst = $derived(source.voice && size === VoiceWaveformSize.MD);
 	// the transcript lights up word by word as the clip plays, and stays lit
 	let playbackMs = $state<number | null>(null);
 	let spoken = $derived(
@@ -100,8 +103,22 @@
 	data-slot="chat-attachment-voice"
 	data-voice={source.voice || undefined}
 >
-	<VoiceTranscriptReveal defaultOpen {errorReason} {spoken} {status} {transcript}>
-		<VoiceWaveform bind:playbackMs durationMs={source.durationMs} {label} {peaks} {size} {src} />
+	<VoiceTranscriptReveal
+		defaultOpen
+		{errorReason}
+		layout={textFirst ? VoiceTranscriptLayout.TEXT_FIRST : VoiceTranscriptLayout.REVEAL}
+		{spoken}
+		{status}
+		{transcript}
+	>
+		<VoiceWaveform
+			bind:playbackMs
+			durationMs={source.durationMs}
+			{label}
+			{peaks}
+			size={textFirst ? VoiceWaveformSize.XS : size}
+			{src}
+		/>
 	</VoiceTranscriptReveal>
 
 	{#if !source.voice}

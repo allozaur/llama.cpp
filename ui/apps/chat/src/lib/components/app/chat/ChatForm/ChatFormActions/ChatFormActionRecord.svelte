@@ -40,7 +40,7 @@
 	}
 
 	let {
-		action = VOICE_MODE_MESSAGE.voiceMessage,
+		action = VOICE_MODE_MESSAGE.dictate,
 		class: className = '',
 		disabled = false,
 		hint = null,

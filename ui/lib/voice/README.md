@@ -49,6 +49,10 @@ In a Svelte app, `VoiceRecorder` from `@ggml-org/llama-voice/svelte` holds the s
 - **Transcription:** llama-server's realtime socket (`/v1/realtime`), with `/v1/audio/transcriptions` piece by piece
   when the socket is not there, and `transcribeClip` for a finished recording.
 - **Dictation:** `createDictation` and the `DictationSpan` under it.
+- **Talk:** `VoiceTurns` for turn-taking in a spoken talk (a turn ends at a pause, speech over a reply interrupts
+  it, the reply's echo is not taken for speech), a session that starts on speech and trims the silence around its
+  clip (`startOnSpeech`, `capture.trimSilence`), and the reply said aloud (`synthesizeSpeech`, `SpeechPlayer`,
+  `StreamedSpeech` while it is written).
 - **Support:** whether the browser can record, and why not, in words for the user (`VOICE_MICROPHONE_MESSAGE`, in
   English).
 

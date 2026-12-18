@@ -3,6 +3,7 @@
  * component takes its data in (levels, peaks, an audio URL, a transcript); recording, analysing and transcribing stay
  * in each app.
  */
+export { default as VoiceBeam } from "./VoiceBeam.svelte";
 export {
   default as VoiceRecordingBar,
   type VoiceRecordingBarLabels,

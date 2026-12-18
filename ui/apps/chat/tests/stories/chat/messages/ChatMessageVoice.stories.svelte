@@ -65,7 +65,7 @@
 	}
 </script>
 
-<!-- the transcript is open under the clip, and the toggle beside it folds it -->
+<!-- a sent voice message reads as its transcript, with a small clip under it -->
 <Story
 	asChild
 	beforeEach={() => seedVoice({ transcript: TRANSCRIPT })}
@@ -79,10 +79,9 @@
 			return element as HTMLElement;
 		});
 
-		await expect(reveal).toHaveAttribute('data-revealed');
 		// drawn word by word, see VoiceSpokenText
 		await expect(reveal).toHaveTextContent(TRANSCRIPT);
-		await expect(canvas.getByRole('button', { name: 'Hide transcript' })).toBeInTheDocument();
+		await expect(canvas.queryByRole('button', { name: 'Hide transcript' })).toBeNull();
 	}}
 >
 	<ChatMessage chatActions={noopChatActions} class={STORY_CLASS} {message} />
