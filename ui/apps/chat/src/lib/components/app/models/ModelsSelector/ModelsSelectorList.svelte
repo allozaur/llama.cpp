@@ -12,6 +12,7 @@
 		VOICE_DICTATION_SWITCH_TEXT
 	} from '#lib/constants/index.ts';
 	import { ModelDownloadConfirmAction } from '#lib/enums/index.ts';
+	import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
 	import { modelsStore, settingsStore, voiceStore } from '#lib/stores/index.ts';
 	import type { ModelRowDress } from '#lib/types/models.js';
 	import type { ModelOption } from '#lib/types/models.js';
@@ -22,9 +23,12 @@
 		type ModelItem,
 		type ModelItemGroup,
 		modelItemGroups,
+		modelServerSections,
+		modelsSpanServers,
 		modelsUnderSharedFamilies,
 		NO_SHARED_FAMILY_MODELS,
 		repoOf,
+		uniqueModelItemGroups,
 		windowLocalGroups
 	} from '#lib/utils/index.ts';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -99,15 +103,13 @@
 	// leave it out
 	// every model the lists hold, once each: the conversation's and the dictation's are found here
 	// wherever they would otherwise sit, loaded or not
-	const allGroups = $derived.by(() => {
-		const seen = new SvelteSet<string>();
-
-		return modelItemGroups(
-			[...loaded, ...favorites, ...groups.available.flatMap((group) => group.items)].filter(
-				(item) => !seen.has(item.option.id) && seen.add(item.option.id)
-			)
-		);
-	});
+	const allGroups = $derived(
+		uniqueModelItemGroups([
+			...loaded,
+			...favorites,
+			...groups.available.flatMap((group) => group.items)
+		])
+	);
 	const selectedGroup = $derived(
 		currentModel
 			? (allGroups.find((group) =>
@@ -193,6 +195,32 @@
 
 		return () => document.removeEventListener('scroll', onScroll, { capture: true });
 	});
+	// with models on several servers, list them by server, so the same model on two servers is told apart
+	const sectioned = $derived(modelsSpanServers(modelsStore.models));
+	const isFavorite = (group: ModelItemGroup) =>
+		group.items.some((item) => modelsStore.isFavorite(item.option.model));
+	// a section leads with its models that are up, then its favorites
+	const sectionRank = (group: ModelItemGroup) => (isUp(group) ? 0 : isFavorite(group) ? 1 : 2);
+	const serverSections = $derived(
+		sectioned
+			? modelServerSections(
+					uniqueModelItemGroups([
+						...loaded,
+						...favorites,
+						...localGroups.available.flatMap((group) => group.items)
+					]),
+					[
+						{ id: '', label: agentServers.homeLabel },
+						...agentServers.list.map((server) => ({
+							id: agentServers.id(server),
+							label: agentServers.label(server)
+						}))
+					],
+					sectionRank
+				)
+			: []
+	);
+
 	// section headers stick below the dropdown's search block: `--dropdown-sticky-height`
 	// comes from DropdownMenuSearchable and falls back to 0 in the mobile sheet
 	let headerClass = $derived(`${sectionHeaderClass} sticky z-10 bg-popover`);
@@ -456,9 +484,18 @@
 	/>
 {/snippet}
 
-<!-- one list without headings, in the order of what matters now: the conversation's model, the
-     models that are up, the favorites, then the rest. Each part leaves out what one above shows -->
-{#if selectedGroup}
+{#each serverSections as section (section.id)}
+	<p class={headerClass} style={headerStyle}>{section.label}</p>
+
+	{@render listRows(section.groups, `server-${section.id}`)}
+{/each}
+
+{#if sectioned && hasMoreLocal}
+	<div bind:this={sentinelEl} aria-hidden="true" class="h-px"></div>
+{/if}
+
+<!-- without sections, one list: the conversation's model, the models that are up, the favorites, then the rest -->
+{#if !sectioned && selectedGroup}
 	{@render modelGroup(
 		selectedGroup,
 		dressOf(selectedGroup.base),
@@ -467,13 +504,15 @@
 	)}
 {/if}
 
-{#each loadedRest as group (group.key)}
-	{@render modelGroup(group, dressOf(group.base))}
-{/each}
+{#if !sectioned}
+	{#each loadedRest as group (group.key)}
+		{@render modelGroup(group, dressOf(group.base))}
+	{/each}
 
-{#each favoriteGroups as group (`fav-${group.key}`)}
-	{@render modelGroup(group, dressOf(group.base))}
-{/each}
+	{#each favoriteGroups as group (`fav-${group.key}`)}
+		{@render modelGroup(group, dressOf(group.base))}
+	{/each}
+{/if}
 
 {#if downloadEntries.length > 0}
 	<p class={headerClass} style={headerStyle}>Downloading</p>
@@ -503,7 +542,7 @@
 
 <!-- the server's own models are listed as they are, since there is no other provider yet to tell
      them from -->
-{#if groups.available.length > 0}
+{#if groups.available.length > 0 && !sectioned}
 	{@render localRows()}
 {/if}
 
