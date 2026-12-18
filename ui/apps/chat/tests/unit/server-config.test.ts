@@ -30,8 +30,14 @@ describe('normalizeServerBase', () => {
 });
 
 describe('serverUrl', () => {
-	it("stays on the app's own origin by default", () => {
-		expect(serverUrl('/props')).toBe('./props');
+	it("stays on the app's own origin by default, from the chat UI's root", () => {
+		const at = (href: string) => vi.stubGlobal('window', { location: new URL(href) });
+
+		at('http://localhost:8080/');
+		expect(serverUrl('/props')).toBe('/props');
+
+		at('http://localhost:8080/llama/agent#/chat/abc');
+		expect(serverUrl('./props')).toBe('/llama/props');
 	});
 
 	it('goes to the configured server', () => {

@@ -1,3 +1,4 @@
+import { rootUrl } from './app-path';
 import { withBase } from './base-path';
 
 /**
@@ -59,5 +60,5 @@ export async function loadServerConfig(): Promise<void> {
 
 /** The URL of a server path (`/props`, `./props`): on the configured server, else on the app's origin. */
 export function serverUrl(path: string): string {
-	return serverBase ? `${serverBase}/${path.replace(/^\.?\//, '')}` : withBase(path);
+	return serverBase ? `${serverBase}/${path.replace(/^\.?\//, '')}` : rootUrl(path);
 }

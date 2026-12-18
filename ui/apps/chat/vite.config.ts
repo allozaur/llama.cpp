@@ -1,3 +1,4 @@
+import { agentPathPlugin } from './scripts/vite-plugin-agent-path.ts';
 import { buildInfoPlugin } from './scripts/vite-plugin-build-info.ts';
 import { llamaUiPlugin } from './scripts/vite-plugin-llama-ui.ts';
 import { nerdamerPlugin } from './scripts/vite-plugin-nerdamer.ts';
@@ -83,6 +84,7 @@ export default defineConfig(({ mode }) => {
 		},
 
 		plugins: [
+			agentPathPlugin(),
 			llamaUiPlugin(),
 			tailwindcss(),
 			sveltekit({
