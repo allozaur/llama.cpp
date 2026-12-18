@@ -198,7 +198,9 @@ See [tools/agent](../agent/README.md) for the architecture, why we share the loo
 | `DELETE /agent/devices/:id` | Revokes one browser and closes its WebSockets. Returns `{"revoked":true}` or 404 for an unknown ID. |
 | `DELETE /agent/devices` | Revokes all browsers including the caller and invalidates outstanding pairing codes. Returns `{"revoked":true}`. |
 
-Put the token in the UI URL fragment `#agent-pair=<token>`. The UI removes the fragment before it exchanges the token. Don't put the agent key in the URL.
+A page of another origin gets no cookie: `POST /agent/auth` returns the device credential as `token`, and the page sends it as `Authorization: Bearer <token>`, or as `?token=<token>` on `/agent/ws`. The server ignores cookies on cross-origin agent requests.
+
+Put the token in the UI URL fragment `/agent#agent-pair=<token>`. `llama agent` adds `&cwd=<folder>`, the folder it ran in, URL-encoded: the new chat the link opens works there. The UI removes the fragment before it exchanges the token. Don't put the agent key in the URL.
 
 #### WebSocket protocol
 
@@ -210,13 +212,15 @@ Send one JSON object per text frame. Responses contain the same `id` and either 
 {"id":3,"method":"session.send","params":{"session":"...","content":"Hello"}}
 ```
 
+A session's tools work in its `cwd`, an absolute path to a folder. Without one, they work where the server started. With `worktree: true` and a `cwd` in a git repository, `session.create` adds a git worktree for the session, and the tools work there. If git cannot add it, `session.create` fails. Deleting the session removes the worktree unless it has changes. When a session gets a `cwd` or changes it, the server adds a synthetic user message, `Set working directory to [file://<path>](<path>).`, so the model knows on its next turn.
+
 All methods except `session.list` and `session.create` take a `session` ID in `params`. The ID is optional for `session.tools`.
 
 | Method | Parameters and behavior |
 |---|---|
 | `session.list` | Returns conversation metadata, including the current `head` and latest `seq`. |
-| `session.create` | Optional `title`, `model`, `system`, `auto_compact` and `compaction_prompt`. Returns the new conversation's metadata. |
-| `session.update` | Change `title`, `archived` or `auto_compact`. Changing the `model`, branch `head` or `compaction_prompt` requires an idle session. |
+| `session.create` | Optional `title`, `model`, `system`, `auto_compact`, `compaction_prompt`, `cwd`, `worktree`, `group`, `pinned` and `archived`. To import a chat, pass `messages` in place of `system`: a list of `{id, parent, message, synthetic, timestamp, timings}`, each parent before its children, plus the `head` to open and the `updated` time. The session gets new IDs. Returns the new conversation's metadata. |
+| `session.update` | Change `title`, `archived` or `auto_compact`. Changing the `model`, branch `head`, `compaction_prompt` or `cwd` requires an idle session. |
 | `session.delete` | Delete an idle conversation and its files. |
 | `session.subscribe` | Replay messages after `since` (default `0`), then send a snapshot and live events. |
 | `session.unsubscribe` | Stop receiving events for this session on this connection. The run continues. |
@@ -284,7 +288,9 @@ The flow for downloading a new model:
 
 ### Service socket (`llama service`)
 
-The service is the router with a second `server_http_context` bound to a UNIX socket (`--service-sock`, see `server-service.{h,cpp}`). The socket gets the same routes as the TCP port, minus the API key, plus `/service/*`. Only the socket serves those, so "spawn a process with these arguments" is reachable by the local user alone: the socket file inherits the permissions of the config directory.
+The service is the router with a second `server_http_context` bound to a UNIX socket (`--service-sock`, see `server-service.{h,cpp}`). The socket serves the router routes without the API key or API prefix, plus `/service/*`. Only the socket serves `/service/*`. On Unix the server sets the socket mode to `0600` before accepting requests.
+
+With the agent enabled, `llama agent` calls `POST /service/agent` for the browser URL and a single-use token. `llama agent --reset` calls `DELETE /service/agent` to revoke all browser devices and pending tokens. Both handlers share the HTTP agent's authentication state. The CLI never needs the agent key for these requests.
 
 `POST /service/spawn` goes to `server_models::spawn()`:
 - the args are parsed with `common_preset_context::load_from_args()`, the router-reserved options are dropped (`ROUTER_RESERVED_ARGS`), and the result is merged over the router's own args, so the request wins

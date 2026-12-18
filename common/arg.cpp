@@ -3518,7 +3518,7 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
         ex == LLAMA_EXAMPLE_CLI ?
         "select built-in tools for local --agent sessions (default: all, use \"none\" to disable built-ins)" :
         "experimental: select built-in tools for the server-side agent (default: all, use \"none\" to disable built-ins)\n"
-        "available tools: read_file, file_glob_search, grep_search, exec_shell_command, background_task, write_file, edit_file, get_info, get_datetime, search_chat, subagent",
+        "available tools: read_file, file_glob_search, grep_search, exec_shell_command, background_task, write_file, edit_file, get_info, get_datetime, search_chat, subagent, update_session",
         [](common_params & params, const std::string & value) {
             params.server_tools = parse_csv_row(value);
         }
@@ -3562,6 +3562,13 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
             params.agent_key = value;
         }
     ).set_examples({LLAMA_EXAMPLE_SERVER, LLAMA_EXAMPLE_CLI}).set_env("LLAMA_ARG_AGENT_KEY"));
+    add_opt(common_arg(
+        {"--agent-url"}, "URL",
+        "public address of the server for agent pairing links and QR codes, e.g. an HTTPS proxy such as https://mac.tailnet.ts.net (default: none)",
+        [](common_params & params, const std::string & value) {
+            params.agent_url = value;
+        }
+    ).set_examples({LLAMA_EXAMPLE_SERVER}).set_env("LLAMA_ARG_AGENT_URL"));
     add_opt(common_arg(
         {"-ag", "--agent"},
         {"-no-ag", "--no-agent"},
