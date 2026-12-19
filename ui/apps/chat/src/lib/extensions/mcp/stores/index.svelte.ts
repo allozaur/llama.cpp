@@ -25,7 +25,12 @@ import { SETTINGS_KEYS } from '#lib/constants/index.ts';
 import { CACHE, DEFAULT_MCP_CONFIG, MCP_SERVER_ID_PREFIX } from '#lib/constants/index.ts';
 import { ColorMode, ServerToolType } from '#lib/enums/index.ts';
 import { bearerTokenOf } from '#lib/extensions/mcp/bearer-token.ts';
-import { MCPService, reconnectWithBackoff } from '#lib/extensions/mcp/client.ts';
+import { mcpOAuthStorage, MCPService, reconnectWithBackoff } from '#lib/extensions/mcp/client.ts';
+import { mcpConfigFile, type McpConfigFileServer } from '#lib/extensions/mcp/config-file.svelte.ts';
+import {
+	MCP_CONFIG_NAME_FALLBACK,
+	MCP_CONFIG_NAME_INVALID_CHARS
+} from '#lib/extensions/mcp/constants/index.ts';
 import { HealthCheckStatus } from '#lib/extensions/mcp/enums.ts';
 import {
 	currentHuggingFaceAccountHeaders,
@@ -61,9 +66,53 @@ import type {
 	ToolExecutionResult
 } from '#lib/types/index.ts';
 import type { SettingsConfigType } from '#lib/types/settings.js';
-import { parseMcpServerSettings, uuid } from '#lib/utils/index.ts';
+import {
+	canonicalizeServerUrl,
+	parseHeadersToArray,
+	parseMcpServerSettings,
+	serializeHeaders,
+	uuid
+} from '#lib/utils/index.ts';
 import { browser } from '$app/env';
 import { mode } from 'mode-watcher';
+
+/** The server as the agent's mcp.json keeps it, under `name`. */
+function toConfigFileServer(server: MCPServerSettingsEntry, name: string): McpConfigFileServer {
+	const headers = parseHeadersToArray(server.headers ?? '');
+
+	return {
+		headers: Object.fromEntries(headers.map(({ key, value }) => [key, value])),
+		name,
+		url: server.url
+	};
+}
+
+/** A name in mcp.json no other server there has: the server's own name, else its host. */
+function configNameFor(server: MCPServerSettingsEntry, taken: Set<string>): string {
+	let host = '';
+
+	try {
+		host = new URL(server.url).hostname;
+	} catch {
+		// an unparsable URL keeps the fallback name
+	}
+
+	const base =
+		(server.displayName?.trim() || host)
+			.replace(MCP_CONFIG_NAME_INVALID_CHARS, '-')
+			.replace(/^-+|-+$/g, '') || MCP_CONFIG_NAME_FALLBACK;
+
+	let name = base;
+
+	for (let n = 2; taken.has(name); n++) name = `${base}-${n}`;
+
+	return name;
+}
+
+/** Write a change to mcp.json; a failure leaves the server in the browser only. */
+function saveToConfigFile(change: Promise<void>): void {
+	change.catch((error) => console.warn('[MCP] Could not save to mcp.json:', error));
+}
 
 class MCPStore implements McpHealthHost {
 	private _error = $state<string | null>(null);
@@ -161,7 +210,15 @@ class MCPStore implements McpHealthHost {
 			useProxy: serverData.useProxy
 		};
 
+		// kept in the agent's mcp.json too, where it runs it
+		if (mcpConfigFile.writable) {
+			const taken = new Set(mcpConfigFile.file?.servers.map((server) => server.name));
+
+			newServer.configName = configNameFor(newServer, taken);
+		}
+
 		settingsStore.updateConfig(SETTINGS_KEYS.MCP_SERVERS, JSON.stringify([...servers, newServer]));
+		this.addToConfigFile(newServer);
 		signInHuggingFaceAccountWithToken(newServer);
 
 		return newServer;
@@ -1066,6 +1123,10 @@ class MCPStore implements McpHealthHost {
 				!servers.some((s) => s.id !== id && isHuggingFaceMcpUrl(s.url));
 
 			if (isLastHubServer) signOutHuggingFaceAccountOf(removed);
+
+			if (removed.configName && mcpConfigFile.writable) {
+				saveToConfigFile(mcpConfigFile.remove(removed.configName));
+			}
 		}
 
 		settingsStore.updateConfig(
@@ -1166,6 +1227,99 @@ class MCPStore implements McpHealthHost {
 	}
 
 	/**
+	 * Mirror the URL servers of the agent's mcp.json into the list: those new here are
+	 * added switched on (or a server with the same URL takes their name), changed URLs and
+	 * headers follow the file, and servers gone from it go. Servers kept only in the browser
+	 * move into the file, where the page may write it. Returns the servers added.
+	 */
+	syncConfigFile(): MCPServerSettingsEntry[] {
+		const file = mcpConfigFile.file;
+
+		if (!file) return [];
+
+		const servers = this.getServers();
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- a local, read once here
+		const pending = new Map(file.servers.map((server) => [server.name, server]));
+		const headersOf = (server: McpConfigFileServer, fallback?: string) =>
+			server.headers
+				? serializeHeaders(Object.entries(server.headers).map(([key, value]) => ({ key, value })))
+				: fallback;
+		const gone: string[] = [];
+		const synced = servers.flatMap((server) => {
+			// copies, so the cached list still tells what changed
+			if (!server.configName) return [{ ...server }];
+
+			const entry = pending.get(server.configName);
+
+			if (!entry) {
+				// no file is listed (servers given as JSON, say): nothing says this one left it
+				if (!file.writable && file.servers.length === 0) return [{ ...server }];
+
+				gone.push(server.id);
+
+				return [];
+			}
+
+			pending.delete(server.configName);
+
+			return [{ ...server, headers: headersOf(entry, server.headers), url: entry.url }];
+		});
+		const added: MCPServerSettingsEntry[] = [];
+
+		for (const entry of pending.values()) {
+			const sameUrl = synced.find(
+				(server) =>
+					!server.configName &&
+					canonicalizeServerUrl(server.url) === canonicalizeServerUrl(entry.url)
+			);
+
+			if (sameUrl) {
+				sameUrl.configName = entry.name;
+
+				continue;
+			}
+
+			const server: MCPServerSettingsEntry = {
+				configName: entry.name,
+				displayName: entry.name,
+				enabled: true,
+				headers: headersOf(entry),
+				id: uuid() ?? `${MCP_SERVER_ID_PREFIX}-${entry.name}`,
+				url: entry.url
+			};
+
+			synced.push(server);
+			added.push(server);
+		}
+
+		// servers kept only in the browser so far move into the file
+		const moved = file.writable
+			? synced.filter((server) => !server.configName && server.url.trim())
+			: [];
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- a local, read once here
+		const taken = new Set(file.servers.map((server) => server.name));
+
+		for (const server of moved) {
+			server.configName = configNameFor(server, taken);
+			taken.add(server.configName);
+		}
+
+		const raw = JSON.stringify(synced);
+
+		if (raw !== JSON.stringify(servers)) settingsStore.updateConfig(SETTINGS_KEYS.MCP_SERVERS, raw);
+
+		for (const server of moved) this.addToConfigFile(server);
+
+		for (const id of gone) {
+			this.clearHealthCheck(id);
+			void this.disconnectServer(id);
+			mcpOAuthStorage.remove(id);
+		}
+
+		return added;
+	}
+
+	/**
 	 * Unsubscribe from resource updates.
 	 */
 	async unsubscribeFromResource(uri: string): Promise<boolean> {
@@ -1209,6 +1363,11 @@ class MCPStore implements McpHealthHost {
 		);
 
 		const updated = this.getServers().find((server) => server.id === id);
+		const changesFile = updates.url !== undefined || updates.headers !== undefined;
+
+		if (updated?.configName && changesFile && mcpConfigFile.writable) {
+			saveToConfigFile(mcpConfigFile.save(toConfigFileServer(updated, updated.configName)));
+		}
 
 		if (!previous || !updated || !('headers' in updates)) return;
 
@@ -1216,6 +1375,19 @@ class MCPStore implements McpHealthHost {
 		// a removed one signs the account out
 		if (bearerTokenOf(updated.headers)) signInHuggingFaceAccountWithToken(updated);
 		else signOutHuggingFaceAccountOf(previous);
+	}
+
+	/**
+	 * Write a server new to mcp.json there. If that fails, it loses its name there and stays
+	 * in the browser only: else the next load, not finding it in the file, would drop it.
+	 */
+	private addToConfigFile(server: MCPServerSettingsEntry): void {
+		if (!server.configName) return;
+
+		mcpConfigFile.save(toConfigFileServer(server, server.configName)).catch((error) => {
+			console.warn('[MCP] Could not save to mcp.json:', error);
+			this.updateServer(server.id, { configName: undefined });
+		});
 	}
 
 	/**

@@ -354,7 +354,7 @@
 				class={toolsPanel.isToolParentDisabled(entry) ? 'opacity-50' : undefined}
 			>
 				<span class="min-w-0 flex-1 truncate font-mono text-body-sm">
-					{entry.definition.function.name}
+					{getToolDisplay(entry).label}
 				</span>
 
 				<Switch

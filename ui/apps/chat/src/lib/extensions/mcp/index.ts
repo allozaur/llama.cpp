@@ -12,7 +12,7 @@ import { contributeComposer } from '#lib/extensions/mcp/composer.ts';
 import { contributeRenderers } from '#lib/extensions/mcp/renderers.ts';
 import { contributeSettings } from '#lib/extensions/mcp/settings.ts';
 import { startSignIn } from '#lib/extensions/mcp/sign-in.ts';
-import { startHealthChecks } from '#lib/extensions/mcp/startup.svelte.ts';
+import { startConfigFileSync, startHealthChecks } from '#lib/extensions/mcp/startup.svelte.ts';
 import { contributeTools } from '#lib/extensions/mcp/tools.ts';
 import type { Extension } from '#lib/extensions/types.ts';
 
@@ -25,8 +25,10 @@ const mcp: Extension = {
 
 		const stopHealthChecks = startHealthChecks();
 		const stopSignIn = startSignIn();
+		const stopConfigFileSync = startConfigFileSync();
 
 		return () => {
+			stopConfigFileSync();
 			stopHealthChecks();
 			stopSignIn();
 		};

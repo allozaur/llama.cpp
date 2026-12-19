@@ -41,15 +41,39 @@ class ToolsStore {
 	private _serverToolInfos: ServerToolInfo[] = $derived(
 		agentMode.server ? serverSessions.tools : []
 	);
-	/** The tools the server-side agent runs, its MCP servers' in a group each. */
+	/**
+	 * The tools the server-side agent runs, its MCP servers' in a group each: a server a provider
+	 * has too (one added in the MCP settings) is listed as that provider's.
+	 */
 	serverAgentTools: ToolEntry[] = $derived(
-		this._serverToolInfos.map((info) => ({
-			definition: info.definition,
-			key: this.getToolKey(ToolSource.SERVER, info.tool, info.mcp_server),
-			serverId: info.mcp_server,
-			serverName: info.mcp_server,
-			source: ToolSource.SERVER
-		}))
+		this._serverToolInfos.map((info) => {
+			const name = info.mcp_server;
+			const label = name ? info.display_name : undefined;
+
+			for (const provider of name ? extensions.contributions('tools') : []) {
+				const group = provider.agentGroup?.(name as string);
+
+				if (!group) continue;
+
+				return {
+					definition: info.definition,
+					key: this.getToolKey(provider.source, info.tool, group.id),
+					label,
+					serverId: group.id,
+					serverName: group.label,
+					source: provider.source
+				};
+			}
+
+			return {
+				definition: info.definition,
+				key: this.getToolKey(ToolSource.SERVER, info.tool, info.mcp_server),
+				label,
+				serverId: info.mcp_server,
+				serverName: info.mcp_server,
+				source: ToolSource.SERVER
+			};
+		})
 	);
 	// default disabled tool categories, seeded into newly created conversations;
 	// the per-conversation policy lives on the conversation row
@@ -453,7 +477,10 @@ class ToolsStore {
 
 	/** The provider of a source, the one that lists and runs its tools */
 	providerFor(source: ToolSource): ToolProvider | undefined {
-		return this.providers.find((provider) => provider.source === source);
+		// with a server's agent the tab runs no tools, but a provider still draws its groups
+		const providers = agentMode.server ? extensions.contributions('tools') : this.providers;
+
+		return providers.find((provider) => provider.source === source);
 	}
 
 	/** The server's absolute home folder, from file_glob_search's `base` (the server expands `~`); null when it cannot be asked. */
