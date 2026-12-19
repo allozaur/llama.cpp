@@ -20,7 +20,6 @@ import {
 	SessionRecordType
 } from '#lib/enums/index.ts';
 import type { SettingsExportType } from '#lib/types/index.ts';
-import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 
 export class ConversationTransferService {
 	/**
@@ -51,16 +50,17 @@ export class ConversationTransferService {
 	 * @param data - The conversations to export
 	 * @param settings - Settings to add as {@link SETTINGS_ARCHIVE_ENTRY}
 	 */
-	static downloadConversationsArchive(
+	static async downloadConversationsArchive(
 		data: ExportedConversation[],
 		settings?: SettingsExportType
-	): void {
+	): Promise<void> {
 		if (data.length === 0 && !settings) {
 			console.error('Invalid data: no conversations to export');
 
 			return;
 		}
 
+		const { strToU8, zipSync } = await import('fflate');
 		const usedNames = new Set<string>();
 		const files: Record<string, Uint8Array> = {};
 
@@ -149,6 +149,7 @@ export class ConversationTransferService {
 
 		if (!ZIP_MAGIC.every((byte, index) => bytes[index] === byte)) return null;
 
+		const { strFromU8, unzipSync } = await import('fflate');
 		const entry = unzipSync(bytes, { filter: ({ name }) => name === SETTINGS_ARCHIVE_ENTRY })[
 			SETTINGS_ARCHIVE_ENTRY
 		];
@@ -171,6 +172,7 @@ export class ConversationTransferService {
 		const bytes = new Uint8Array(await file.arrayBuffer());
 
 		if (ZIP_MAGIC.every((byte, index) => bytes[index] === byte)) {
+			const { strFromU8, unzipSync } = await import('fflate');
 			const entries = unzipSync(bytes);
 			const sessions: ExportedConversation[] = [];
 
@@ -183,7 +185,7 @@ export class ConversationTransferService {
 			return sessions;
 		}
 
-		const text = strFromU8(bytes);
+		const text = new TextDecoder().decode(bytes);
 
 		if (ConversationTransferService.isSessionsJsonl(text)) {
 			return ConversationTransferService.parseSessionsJsonl(text);
