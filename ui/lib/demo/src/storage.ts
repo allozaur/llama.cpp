@@ -7,13 +7,24 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { copyFileSync, cpSync, existsSync, mkdirSync } from "node:fs";
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export interface DemoStorage {
   /** Copies every file under remote `dir` into local `target`; returns false when it has none. */
   downloadDir(dir: string, target: string): boolean;
+  /** Every remote key under `dir`, recursively, each relative to the storage root. */
+  list(dir: string): string[];
+  /** Removes the remote files at `keys`. */
+  remove(keys: string[]): void;
   /** Copies local `file` to remote `key`. */
   upload(file: string, key: string): void;
 }
@@ -27,7 +38,14 @@ class HfStorage implements DemoStorage {
   private readonly base: string;
 
   constructor(base: string) {
-    this.base = base;
+    this.base = base.replace(/\/+$/, "");
+  }
+
+  /** `hf` lists full paths from the bucket root; the base's own prefix is not part of a key. */
+  private key(fullPath: string): string {
+    const root = `${this.base.replace(/^hf:\/\/buckets\//, "")}/`;
+
+    return fullPath.startsWith(root) ? fullPath.slice(root.length) : fullPath;
   }
 
   downloadDir(dir: string, target: string): boolean {
@@ -42,6 +60,32 @@ class HfStorage implements DemoStorage {
     }
 
     return true;
+  }
+
+  list(dir: string): string[] {
+    try {
+      return execFileSync(
+        "hf",
+        ["buckets", "ls", joinKey(this.base, dir), "--recursive", "--quiet"],
+        { encoding: "utf8" },
+      )
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((path) => this.key(path));
+    } catch {
+      // a missing prefix lists as an error, and holds nothing to remove
+      return [];
+    }
+  }
+
+  remove(keys: string[]): void {
+    for (const key of keys)
+      execFileSync(
+        "hf",
+        ["buckets", "rm", joinKey(this.base, key), "--yes", "--quiet"],
+        { stdio: "inherit" },
+      );
   }
 
   upload(file: string, key: string): void {
@@ -66,6 +110,31 @@ class FileStorage implements DemoStorage {
     cpSync(source, target, { recursive: true });
 
     return true;
+  }
+
+  list(dir: string): string[] {
+    const source = join(this.root, dir);
+
+    if (!existsSync(source)) return [];
+
+    const found: string[] = [];
+    const walk = (current: string, prefix: string) => {
+      for (const entry of readdirSync(current, { withFileTypes: true })) {
+        const name = prefix ? `${prefix}/${entry.name}` : entry.name;
+
+        if (entry.isDirectory()) walk(join(current, entry.name), name);
+        else found.push(join(dir, name));
+      }
+    };
+
+    walk(source, "");
+
+    return found;
+  }
+
+  remove(keys: string[]): void {
+    for (const key of keys)
+      rmSync(join(this.root, key), { force: true, recursive: true });
   }
 
   upload(file: string, key: string): void {
