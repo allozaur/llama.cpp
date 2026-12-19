@@ -1,4 +1,5 @@
 #include "agent-native-sessions.h"
+#include "agent-native-mcp.h"
 
 #include "common.h"
 
@@ -533,6 +534,7 @@ struct agent_native_sessions::impl {
             auto config = params;
             config.mcp_servers_config.clear();
             config.mcp_servers_json.clear();
+            config.mcp_servers_user.clear();
             config.search_chat = nullptr;
             config.update_session = nullptr;
             tools = std::make_unique<tool_host>(std::move(config));
@@ -1007,7 +1009,7 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
     if (method == "session.tools" && !params.contains("session")) {
         auto config = p->session_params("");
         guard.unlock();
-        if (config.mcp_servers_config.empty() && config.mcp_servers_json.empty()) {
+        if (config.mcp_servers_config.empty() && config.mcp_servers_json.empty() && !std::filesystem::exists(config.mcp_servers_user)) {
             config.runtime.clear();
         }
         std::unique_ptr<agent_ctx, decltype(&agent_free)> ctx(agent_init(), agent_free);
@@ -1017,6 +1019,23 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
     if (method == "tools.call") {
         guard.unlock();
         return p->call_tool(params);
+    }
+    // the URL servers of the user's mcp.json: sessions loaded after a change run them
+    if (method == "mcp.servers.list" || method == "mcp.servers.save" || method == "mcp.servers.remove") {
+        const auto path = p->params.mcp_servers_user;
+        guard.unlock();
+        if (path.empty()) {
+            throw std::invalid_argument("this agent keeps no mcp.json");
+        }
+        common_json list;
+        if (method == "mcp.servers.save") {
+            list = agent_mcp_save_user_server(path, common_json::parse(params.dump()));
+        } else if (method == "mcp.servers.remove") {
+            list = agent_mcp_remove_user_server(path, params.at("name").get<std::string>());
+        } else {
+            list = agent_mcp_user_servers(path);
+        }
+        return json::parse(list.dump());
     }
     if (method == "session.create") {
         auto id = make_id();
