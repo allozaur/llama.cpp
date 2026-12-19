@@ -528,6 +528,16 @@ export class ServerSessions {
 		void this.loadTools();
 	}
 
+	/** Lists the agent's tools again, e.g. after its MCP servers change. */
+	async loadTools() {
+		try {
+			this.tools = await this.client.request<ServerToolInfo[]>(SessionMethod.TOOLS);
+		} catch {
+			// asked again with the next connection
+			this.tools = [];
+		}
+	}
+
 	remove(id: string) {
 		void SessionTranscriptsService.forget(id);
 		chatSidePanelStore.forget([id]);
@@ -704,15 +714,6 @@ export class ServerSessions {
 		if (!this.active) return;
 
 		void SessionTranscriptsService.keep(this.active.id, $state.snapshot(this.messages));
-	}
-
-	private async loadTools() {
-		try {
-			this.tools = await this.client.request<ServerToolInfo[]>(SessionMethod.TOOLS);
-		} catch {
-			// asked again with the next connection
-			this.tools = [];
-		}
 	}
 
 	/** A session's model as the app names it: with the id of the server that has it. */

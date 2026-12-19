@@ -23,6 +23,8 @@ export interface ToolEntry {
 	serverId?: string;
 	/** Stable selection identity: <source>:name, or <source>-<serverId>:name under a group */
 	key: string;
+	/** The name shown when it is not the tool's own, e.g. an agent's MCP tool without its server prefix */
+	label?: string;
 	definition: OpenAIToolDefinition;
 }
 
