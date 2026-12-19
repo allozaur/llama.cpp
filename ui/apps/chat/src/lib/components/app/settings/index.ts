@@ -55,6 +55,9 @@ export { default as SettingsResetButton } from './SettingsResetButton.svelte';
  */
 export { default as SettingsChatImportExportTab } from './SettingsChat/SettingsChatImportExportTab.svelte';
 
+/** Remote Control: who can connect, device pairing and paired devices. */
+export { default as SettingsRemoteControlTab } from './SettingsChat/SettingsRemoteControlTab.svelte';
+
 /**
  * **SettingsChatMcpServersTab** - MCP section of the settings
  *

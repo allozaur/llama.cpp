@@ -1,4 +1,5 @@
 import { CHAT_INPUT_FOCUS_SELECTOR } from '#lib/constants/index.ts';
+import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
 import { deviceStore, modelsStore, serverStore, uiStore } from '#lib/stores/index.ts';
 import type { ModelOption } from '#lib/types/models.js';
 import {
@@ -144,6 +145,8 @@ export function useModelsSelector(opts: UseModelsSelectorOptions): UseModelsSele
 
 		if (open && isRouter) {
 			modelsStore.props.fetchModalitiesForLoadedModels();
+			// an added server has no status feed here: its list is asked for when it is looked at
+			void agentServers.refreshAll();
 		}
 
 		opts.onOpenChange?.(open);

@@ -2,7 +2,14 @@
  * Utility functions for conversation data manipulation
  */
 import { MessageRole } from '#lib/enums/index.ts';
-import type { DatabaseMessage } from '#lib/types/index.ts';
+import type { DatabaseConversation, DatabaseMessage } from '#lib/types/index.ts';
+
+/** The folder a session's tools run in: its git worktree when it has one, else the picked folder, which the UI shows either way. */
+export function toolCwdOf(
+	session: Pick<DatabaseConversation, 'cwd' | 'worktree'> | null | undefined
+): string | undefined {
+	return session?.worktree ?? session?.cwd;
+}
 
 /**
  * Model that generated the conversation's latest assistant message, or null
@@ -40,13 +47,39 @@ export interface ConversationTreeItem {
 	depth: number;
 }
 
-// Pinned conversations first, then by lastModified descending
+/** How far past its only neighbour a conversation is placed, at either end of a section. */
+const CONVERSATION_ORDER_EDGE_STEP = 1;
+/** What a conversation sorts by, highest first: where a drag left it, else when it was last active. */
+const conversationSortKey = (conversation: DatabaseConversation) =>
+	conversation.order ?? conversation.lastModified;
+
+/**
+ * The order that places a conversation between two others of its section.
+ *
+ * @param above - The conversation it goes under, if any
+ * @param below - The conversation it goes over, if any
+ * @returns The order to store, or null with no neighbour to place it by
+ */
+export function conversationOrderBetween(
+	above: DatabaseConversation | undefined,
+	below: DatabaseConversation | undefined
+): number | null {
+	if (above && below) return (conversationSortKey(above) + conversationSortKey(below)) / 2;
+
+	if (above) return conversationSortKey(above) - CONVERSATION_ORDER_EDGE_STEP;
+
+	if (below) return conversationSortKey(below) + CONVERSATION_ORDER_EDGE_STEP;
+
+	return null;
+}
+
+// Pinned conversations first, then where a drag left them or by lastModified, descending
 const comparePinnedThenRecent = (a: DatabaseConversation, b: DatabaseConversation) => {
 	if (a.pinned && !b.pinned) return -1;
 
 	if (!a.pinned && b.pinned) return 1;
 
-	return b.lastModified - a.lastModified;
+	return conversationSortKey(b) - conversationSortKey(a);
 };
 
 /**

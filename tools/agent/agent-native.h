@@ -6,8 +6,10 @@
 #include "agent-core.h"
 #include <nlohmann/json_fwd.hpp>
 
+#include <atomic>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -20,7 +22,15 @@ struct agent_native_params {
     std::string runtime; // empty = local, docker:<image>, podman:<image>, <engine>-container:<id>, ssh:<target>
     std::string mcp_servers_config;
     std::string mcp_servers_json;
+    std::string mcp_servers_user; // the user's mcp.json, read when it exists
     std::function<std::string(const std::string &, const std::function<bool()> &)> search_chat;
+    // sets the title and the summary of the session's own chat; throws on error
+    std::function<void(const std::optional<std::string> & title, const std::optional<std::string> & summary)> update_session;
+    // a background task of the session started, printed or ended; called from a worker thread
+    std::function<void(int32_t sess)> tasks_changed;
+    // answers a request for a model named "relay::...": a client sends it to a server this machine may not reach; called from a worker thread
+    // on_chunk gets each chunk of the answer as JSON text; returns an error message, empty when the answer ended
+    std::function<std::string(int32_t sess, const std::string & request, const std::function<void(const std::string &)> & on_chunk, const std::atomic<bool> & stop)> relay_inference;
 };
 
 struct agent_native {
@@ -29,6 +39,28 @@ struct agent_native {
 
     // JSON array for config.tools
     std::string tools_json() const;
+
+    // run a read-only tool that uses the working directory outside a session, e.g. to browse folders
+    // returns the tool's JSON result; can be called from any thread after tools_json()
+    std::string call_tool(const std::string & name, const std::string & args, const std::string & cwd = "") const;
+
+    // the background tasks of a session, running and ended, as a JSON array; can be called from any thread after tools_json()
+    std::string tasks(int32_t sess) const;
+
+    // a background task with what it printed since an offset: "output", "next" for the next read and "skipped"
+    // throws when the session has no such task; can be called from any thread after tools_json()
+    std::string task_output(int32_t sess, int id, size_t from) const;
+
+    // stop a background task and everything it started, then return it; throws when the session has no such task
+    std::string stop_task(int32_t sess, int id) const;
+
+    // make a git worktree for a session in the repository that holds cwd: <repository>/.llama/worktrees/<name> on the branch llama/<name>
+    // returns its path; empty when cwd is in no repository, throws when git fails
+    std::string add_worktree(const std::string & cwd, const std::string & name) const;
+
+    // remove a worktree that has no changes; its branch stays
+    // returns "removed", "kept" (it has changes) or "failed"
+    std::string remove_worktree(const std::string & path) const;
 
     // create a session with its own runtime and MCP processes on the run() thread
     int32_t new_session(const std::string & config, const std::string & runtime, const std::string & cwd = "");

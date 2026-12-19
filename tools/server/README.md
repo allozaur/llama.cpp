@@ -215,6 +215,7 @@ For the full list of features, please refer to [server's changelog](https://gith
 | `--mcp-servers-config PATH` | experimental: path to JSON file with MCP server definitions (Cursor-compatible format) - do not enable in untrusted environments (default: none)<br/>(env: LLAMA_ARG_MCP_SERVERS_CONFIG) |
 | `--mcp-servers-json JSON` | experimental: inline JSON with MCP server definitions (Cursor-compatible format) - do not enable in untrusted environments (default: none)<br/>(env: LLAMA_ARG_MCP_SERVERS_JSON) |
 | `--agent-key KEY` | key for agent sessions, separate from --api-key (default: generated at startup)<br/>(env: LLAMA_ARG_AGENT_KEY) |
+| `--agent-url URL` | public address of the server for agent pairing links and QR codes, e.g. an HTTPS proxy such as https://mac.tailnet.ts.net (default: none)<br/>(env: LLAMA_ARG_AGENT_URL) |
 | `-ag, --agent, -no-ag, --no-agent` | enable server-side agent sessions at /agent/ws (default: enabled with all built-in tools)<br/>(env: LLAMA_ARG_AGENT) |
 | `--ui, --webui, --no-ui, --no-webui` | whether to enable Llama Chat, the built-in chat app (default: enabled)<br/>(env: LLAMA_ARG_UI) |
 | `--connect` | (experimental) open a peer-to-peer tunnel for server using llama-connect (default: disabled)<br/>(env: LLAMA_ARG_CONNECT) |
@@ -398,9 +399,26 @@ See [the agent architecture](../agent/README.md) for the differences between bro
 
 Only one server per llama.cpp config directory can run the agent. At startup it takes `agent.lock` until the process exits. If the lock is unavailable, the server warns and continues without the agent, unless you explicitly requested `--agent`, in which case startup fails. Restart the second server after the first exits to enable the agent, or use a separate config directory.
 
-Paired clients share the server's tools and conversation history under `sessions` in the llama.cpp config directory. Agent authentication is required even on localhost. `--api-key` protects inference and the optional MCP proxy separately.
+Paired clients share the server's tools and conversation history under `agent/sessions` in llama's data directory, `~/.llama` (or `$LLAMA_HOME`). An older build's `sessions` and `devices` in `~/.config/llama.cpp` are moved there the first time the agent starts. Agent authentication is required even on localhost. `--api-key` protects inference and the optional MCP proxy separately.
 
-Open the single-use pairing link in the terminal. It expires after 5 minutes. Until the first pairing, the server prints a new link every 4 minutes. To pair another browser, open Settings > General > Pair another device in a paired browser. Use the link, code or QR code. If all paired browsers are unavailable, restart `llama-server` for a new terminal link.
+The agent UI is at `/agent`. Llama Chat at `/` stays a plain chat and never pairs.
+
+Run `llama agent` to print a single-use pairing link to `/agent`. It starts the background service if needed and uses the same port as `llama serve` (default: `9931`). A new chat from the link works in the folder you ran the command in. Open the link within 5 minutes, or paste the link or its code into the pairing dialog at `/agent`. Run the command again for another browser. When the service listens on your network (`llama service restart --agent --host 0.0.0.0`), the command also prints the link on the machine's network address, and in a terminal a QR code of it to scan with your phone. The service does not print pairing links in its log.
+
+Run `llama agent --reset` to disconnect all paired browsers and invalidate pending links. This keeps your conversations and the CLI agent key. Run `llama agent` again to pair.
+
+Standalone `llama-server` prints one link at startup. With `--host 0.0.0.0` it also prints the link for each network address of the machine, for other devices on the LAN or tailnet, and in a terminal a QR code of the first one for your phone. Restart it for a fresh link if the first expires.
+
+To reach the agent over HTTPS, for example from Llama Chat installed on your phone, put the server behind an HTTPS proxy and pass its address with `--agent-url`. With [Tailscale](https://tailscale.com/kb/1312/serve), turn on HTTPS certificates for your tailnet, then run:
+
+```sh
+tailscale serve --bg 9932
+llama-server --port 9932 --agent-url https://<machine>.<tailnet>.ts.net
+```
+
+The pairing links then list that address first, and the QR code opens it. The server can keep listening on localhost only, as the proxy runs on the same machine.
+
+You don't need the terminal to pair another device. In a paired browser, open Settings > General > Pair another device for a link, code or QR code. To open the agent on your phone, use Open on your phone in a conversation's Environment card: its QR code pairs the phone and opens that conversation, with all your other conversations there too.
 
 Each paired browser gets a cookie valid for 366 days across server restarts. Use the [devices API](./README-dev.md#authentication) to list or revoke browser access. Changing the agent key only affects bearer authentication. To connect a remote CLI, set `LLAMA_ARG_AGENT_KEY` or `--agent-key` to the same secret on both sides. Use HTTPS for remote access.
 
@@ -408,7 +426,7 @@ The agent enables all built-in tools by default. Use `--tools read_file,grep_sea
 
 ### MCP servers
 
-Besides the built-in tools, the server can expose tools coming from MCP servers, added in [#26062](https://github.com/ggml-org/llama.cpp/pull/26062). Only the stdio transport is supported: such a server is a child process reading JSON-RPC messages on its stdin and writing replies on its stdout, so nothing has to be started or maintained outside `llama-server`.
+Besides the built-in tools, the server can expose tools coming from MCP servers, added in [#26062](https://github.com/ggml-org/llama.cpp/pull/26062). A server is either a child process reading JSON-RPC messages on its stdin and writing replies on its stdout (stdio), or a remote server reached by URL (Streamable HTTP).
 
 Servers are declared in a Cursor-compatible JSON file:
 
@@ -433,6 +451,10 @@ The same JSON can be passed inline with `--mcp-servers-json`. Each entry under `
 | `env` | object merged over the parent environment |
 | `cwd` | working directory of the child process |
 | `timeout_ms` | per-tool-call timeout (default: 30000) |
+| `url` | a remote server's URL, in place of `command` |
+| `headers` | object of HTTP headers sent to `url`, e.g. `Authorization` |
+
+The agent also reads the MCP servers of `${XDG_CONFIG_HOME:-~/.config}/llama/mcp.json` (`%APPDATA%\llama\mcp.json` on Windows). In Agent mode the MCP servers added in Llama Chat are saved there, so the agent runs them in each session it loads after the change. The file is readable by its owner only, as headers can hold tokens. Servers that run a command can be added to it by hand.
 
 The agent discovers MCP tools when it loads a session. `session.tools` lists them as `<server>_<tool>` alongside the built-in tools. A name colliding with an already registered tool is skipped. MCP servers can be the only tools available.
 

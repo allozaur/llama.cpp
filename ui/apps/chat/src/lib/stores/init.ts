@@ -1,7 +1,9 @@
 // direct imports, not via the barrel, to avoid circular deps
 import { agentMode } from './agent-mode.svelte';
 import { agentPairing } from './agent-pairing.svelte';
+import { agentServers } from './agent-servers.svelte';
 import { conversationsStore } from './conversations/index.svelte';
+import { environmentSessions } from './environment-sessions.svelte';
 import { groupsStore } from './groups.svelte';
 import { serverStore } from './llama-server.svelte';
 import { permissionsStore } from './permissions.svelte';
@@ -9,6 +11,7 @@ import { settingsStore } from './settings/index.svelte';
 import { tabsStore } from './tabs.svelte';
 import { toolsStore } from './tools.svelte';
 import { versionStore } from './version.svelte';
+import { AGENT_ENABLED, AGENT_SERVER_TEXT } from '#lib/constants/index.ts';
 import { BUILT_IN_EXTENSIONS } from '#lib/extensions/builtin.ts';
 import { extensions } from '#lib/extensions/index.ts';
 import { MigrationService } from '#lib/services/migration.service.ts';
@@ -38,17 +41,29 @@ export function initStores(): Promise<void> {
 
 		settingsStore.initialize();
 
-		if (agentMode.enabled) {
-			if (agentPairing.hasCode) {
-				localStorage.setItem(agentMode.key, 'server');
+		if (AGENT_ENABLED) {
+			if (agentMode.server && agentPairing.hasCode) {
+				// the code in the app's own address pairs with the app's own server
+				agentServers.activate(null);
 				await agentPairing.exchange();
 			}
 
 			await serverStore.fetch();
-			agentMode.initialize();
+
+			// an added environment that is gone or has no agent: back on the app's own, it stays in the list
+			const added = agentMode.server ? agentServers.active : undefined;
+
+			if (added && (!(await agentServers.refresh(added.base)) || !agentMode.available)) {
+				agentServers.activate(null);
+				agentServers.notice = AGENT_SERVER_TEXT.UNAVAILABLE(agentServers.label(added));
+			}
+
+			void agentServers.refreshAll();
+
+			if (agentMode.server) environmentSessions.start();
 		}
 
-		if (!agentMode.server) await MigrationService.runAllMigrations();
+		await MigrationService.runAllMigrations();
 
 		permissionsStore.initialize();
 		toolsStore.initialize();
@@ -61,7 +76,7 @@ export function initStores(): Promise<void> {
 
 		void versionStore.initialize();
 
-		if (!agentMode.server) void groupsStore.initialize();
+		void groupsStore.initialize();
 
 		// the full conversation list loads in the background; once it is back,
 		// prune persisted tabs against the conversations that still exist

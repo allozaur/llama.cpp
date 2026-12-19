@@ -1,6 +1,7 @@
 import { ModelModality } from '#lib/enums/index.ts';
 import type { ModelOption, ModelSidecarBadge } from '#lib/types/models.js';
 import { nameOf, repoOf } from '#lib/utils/model-names.ts';
+import { modelServerId } from '#lib/utils/model-server.ts';
 import { isAuxSidecar } from '#lib/utils/sidecars.ts';
 
 /** Model list helpers: search, grouping and windowing of the selector rows. */
@@ -44,6 +45,43 @@ export function modelItemGroups(items: ModelItem[]): ModelItemGroup[] {
 	}
 
 	return [...byRepo.values()];
+}
+
+/** Like `modelItemGroups`, with each file once: the first time an id comes is the one kept. */
+export function uniqueModelItemGroups(items: ModelItem[]): ModelItemGroup[] {
+	const seen = new Set<string>();
+
+	return modelItemGroups(
+		items.filter((item) => !seen.has(item.option.id) && !!seen.add(item.option.id))
+	);
+}
+
+/** The models come from more than one server. */
+export function modelsSpanServers(models: { model: string }[]): boolean {
+	return models.some((option) => modelServerId(option.model) !== modelServerId(models[0].model));
+}
+
+/** A server's part of the model list; the app's own server has an empty id. */
+export interface ModelServerSection {
+	groups: ModelItemGroup[];
+	id: string;
+	label: string;
+}
+
+/** The groups under the server each one is on, in the servers' order and by rank; a server with none is left out. */
+export function modelServerSections(
+	groups: ModelItemGroup[],
+	servers: { id: string; label: string }[],
+	rank: (group: ModelItemGroup) => number
+): ModelServerSection[] {
+	return servers
+		.map((server) => ({
+			...server,
+			groups: groups
+				.filter((group) => modelServerId(group.base.option.model) === server.id)
+				.sort((a, b) => rank(a) - rank(b))
+		}))
+		.filter((section) => section.groups.length > 0);
 }
 
 export interface OrgGroup {

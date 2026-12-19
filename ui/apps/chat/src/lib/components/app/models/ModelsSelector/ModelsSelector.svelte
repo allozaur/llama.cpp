@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModelContextFill from '../ModelContextFill.svelte';
 	import ModelLoadHighlight from '../ModelLoadHighlight.svelte';
 	import ModelsSelectorReasoningBadge from './ModelsSelectorReasoningBadge.svelte';
 	import { buttonVariants } from '@ggml-org/llama-ui/ui/button';
@@ -43,6 +44,10 @@
 		onModelChange?: (modelId: string, modelName: string) => Promise<boolean> | boolean | void;
 		/** The chat's reasoning effort at the foot of the picker (the chat form's selector). */
 		showReasoning?: boolean;
+		/** Shows the context usage under the models in a phone's sheet, and as a fill in its trigger. */
+		showContext?: boolean;
+		/** The tool permission mode in a phone's sheet, which has no key for it under the chat form. */
+		showPermissionMode?: boolean;
 		/** The trigger's look: clear under the chat form, a secondary button beside a message. */
 		triggerVariant?: 'ghost' | 'secondary';
 		useGlobalSelection?: boolean;
@@ -53,6 +58,8 @@
 		disabled = false,
 		forceForegroundText = false,
 		onModelChange,
+		showContext = false,
+		showPermissionMode = false,
 		showReasoning = false,
 		triggerVariant = 'ghost',
 		useGlobalSelection = false
@@ -280,7 +287,12 @@
 </script>
 
 {#snippet selectorTriggerInner()}
-	<span class="{MODEL_TRIGGER_CONTENT_CLASS} flex min-w-0 items-center gap-0.5">
+	<!-- a phone's chat form has no dial: the trigger fills as the context does -->
+	{#if isMobile && showContext && !triggerLoading}
+		<ModelContextFill />
+	{/if}
+
+	<span class="{MODEL_TRIGGER_CONTENT_CLASS} relative flex min-w-0 items-center gap-0.5">
 		{#if selectedOption}
 			<ModelId
 				class="min-w-0 overflow-hidden"
@@ -360,6 +372,8 @@
 			onSelect={ms.handleSelect}
 			{quickItems}
 			searchTerm={ms.searchTerm}
+			{showContext}
+			{showPermissionMode}
 			{showReasoning}
 			unavailableModel={ms.isCurrentModelInCache ? null : displayModel}
 		/>
@@ -408,6 +422,8 @@
 		onSelect={ms.handleSelect}
 		{quickItems}
 		searchTerm={ms.searchTerm}
+		{showContext}
+		{showPermissionMode}
 		{showReasoning}
 		unavailableModel={ms.isCurrentModelInCache ? null : displayModel}
 	/>

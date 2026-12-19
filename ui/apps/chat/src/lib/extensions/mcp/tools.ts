@@ -214,6 +214,11 @@ export function enableAllToolsForServer(serverId: string): void {
 /** What the MCP servers' tools are called. */
 const MCP_TOOLS_LABEL = 'MCP Tools';
 const toolProvider: ToolProvider = {
+	agentGroup: (name) => {
+		const server = mcpStore.getServers().find((entry) => entry.configName === name);
+
+		return server && { id: server.id, label: mcpStore.getServerDisplayName(server.id) };
+	},
 	// none added, or the ones added still without tools (connecting, failed, or offering none)
 	emptyHint: () => ({
 		action:

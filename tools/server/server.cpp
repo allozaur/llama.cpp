@@ -621,7 +621,13 @@ static int server_run_router(common_params & params, int argc, char ** argv, con
     std::optional<server_service> service;
     if (!params.service_sock.empty()) {
         service.emplace();
-        if (!service->init(params, *models_routes, register_router_routes, ex_wrapper, []() { llama_server_terminate(); })) {
+        auto register_service_routes = [&](server_http_context & ctx) {
+            register_router_routes(ctx);
+            if (ctx_http.register_agent_service) {
+                ctx_http.register_agent_service(ctx);
+            }
+        };
+        if (!service->init(params, *models_routes, register_service_routes, ex_wrapper, []() { llama_server_terminate(); })) {
             return 1;
         }
     }
@@ -951,7 +957,9 @@ static int server_run(common_params & params, int argc, char ** argv, server_rol
     std::unique_ptr<common_file_lock> agent_lock;
     if (params.server_agent && (role_type == SERVER_ROLE_ROUTER || role_type == SERVER_ROLE_INSTANCE)) {
         try {
-            const auto path = (fs_get_config_directory() / "agent.lock").string();
+            std::error_code ec;
+            common_create_directories(server_agent_dir(), ec);
+            const auto path = (server_agent_dir() / "agent.lock").string();
             agent_lock = std::make_unique<common_file_lock>(path);
             if (!agent_lock->acquire([] { return false; })) {
                 throw std::runtime_error("cannot acquire " + path + " (another agent may be running)");

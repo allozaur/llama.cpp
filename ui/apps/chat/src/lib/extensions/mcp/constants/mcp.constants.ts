@@ -134,3 +134,21 @@ const MCP_AUTH_REJECTED_PATTERN = /\b401\b|unauthori[sz]ed|invalid[_ ]token|need
 export function isMcpAuthRejected(errorMessage: string | undefined): boolean {
 	return !!errorMessage && MCP_AUTH_REJECTED_PATTERN.test(errorMessage);
 }
+
+/** The agent's methods for the URL MCP servers of its mcp.json. */
+export const MCP_SERVERS_METHOD = {
+	LIST: 'mcp.servers.list',
+	REMOVE: 'mcp.servers.remove',
+	SAVE: 'mcp.servers.save'
+} as const;
+
+/** Characters a name in mcp.json may not have: it prefixes the agent's tool names. */
+export const MCP_CONFIG_NAME_INVALID_CHARS = /[^a-zA-Z0-9_-]+/g;
+
+/** The name a server gets in mcp.json when it has none of its own and no host. */
+export const MCP_CONFIG_NAME_FALLBACK = 'mcp-server';
+
+/** What the MCP servers page says about the agent's mcp.json. */
+export const MCP_CONFIG_FILE_TEXT = {
+	savedIn: (path: string) => `Saved in ${path}, where the agent runs them.`
+} as const;

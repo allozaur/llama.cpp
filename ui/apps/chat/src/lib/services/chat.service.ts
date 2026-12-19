@@ -55,6 +55,13 @@ import {
 	imageContentPart,
 	toolResultMediaParts
 } from '#lib/utils/media-content-parts.ts';
+import {
+	bareModel,
+	modelServerBase,
+	modelServerId,
+	modelUrl,
+	qualifyModel
+} from '#lib/utils/model-server.ts';
 import { serverUrl } from '#lib/utils/server-config.ts';
 import { streamIdentity } from '#lib/utils/stream-identity.ts';
 
@@ -107,7 +114,7 @@ export class ChatService {
 	static async areAllSlotsIdle(model?: string | null, signal?: AbortSignal): Promise<boolean> {
 		try {
 			const url = model
-				? `${serverUrl(API_SLOTS.LIST)}?model=${encodeURIComponent(model)}`
+				? `${modelUrl(API_SLOTS.LIST, model)}?model=${encodeURIComponent(bareModel(model))}`
 				: serverUrl(API_SLOTS.LIST);
 			const res = await fetch(url, { signal });
 
@@ -125,7 +132,8 @@ export class ChatService {
 	 * Cancels the server-side replay buffer for a conversation, freeing its slot.
 	 */
 	static async cancelServerStream(conversationId: string, model?: string | null): Promise<void> {
-		if (!conversationId) return;
+		// only the app's own server keeps a replay of the stream
+		if (!conversationId || modelServerBase(model)) return;
 
 		try {
 			const id = streamIdentity(conversationId, model);
@@ -967,13 +975,13 @@ export class ChatService {
 		};
 
 		if (model) {
-			requestBody.model = model;
+			requestBody.model = bareModel(model);
 		}
 
 		try {
-			const response = await fetch(serverUrl(API_CHAT.COMPLETIONS), {
+			const response = await fetch(modelUrl(API_CHAT.COMPLETIONS, model), {
 				body: JSON.stringify(requestBody),
-				headers: getJsonHeaders(),
+				headers: getJsonHeaders(model),
 				method: 'POST',
 				signal
 			});
@@ -1195,6 +1203,11 @@ export class ChatService {
 			xtc_probability,
 			xtc_threshold
 		} = options;
+		// an added server keeps no stream replay for this app and names its model without the server's id
+		const serverId = modelServerBase(options.model) ? modelServerId(options.model) : '';
+		const resumeId = serverId ? undefined : conversationId;
+		const reportModel =
+			serverId && onModel ? (name: string) => onModel(qualifyModel(serverId, name)) : onModel;
 		const normalizedMessages: ApiChatMessageData[] = await ChatService.normalizeMessagesForApi(
 			messages,
 			options.model
@@ -1252,7 +1265,7 @@ export class ChatService {
 
 		// Include model in request if provided (required in ROUTER mode)
 		if (options.model) {
-			requestBody.model = options.model;
+			requestBody.model = bareModel(options.model);
 		}
 
 		requestBody.reasoning_format = disableReasoningParsing
@@ -1345,19 +1358,19 @@ export class ChatService {
 		}
 
 		try {
-			const headers: Record<string, string> = { ...getJsonHeaders() };
+			const headers: Record<string, string> = { ...getJsonHeaders(options.model) };
 
 			// tag streaming requests with the conversation id, this single header is the opt in for the
 			// server side replay buffer and powers discoverActiveStream on tab reopen. with an explicit
 			// model the ::model suffix keeps the per model session distinct
-			if (stream && conversationId) {
-				headers[HEADERS.X_CONVERSATION_ID_HEADER] = streamIdentity(conversationId, options.model);
+			if (stream && resumeId) {
+				headers[HEADERS.X_CONVERSATION_ID_HEADER] = streamIdentity(resumeId, options.model);
 				// persist the pending stream before the fetch: a reload during the model load or
 				// the prompt processing must still find its way back to the session once it exists
-				ChatService.saveStreamState(conversationId, 0, options.model ?? null);
+				ChatService.saveStreamState(resumeId, 0, options.model ?? null);
 			}
 
-			const response = await fetch(serverUrl(API_CHAT.COMPLETIONS), {
+			const response = await fetch(modelUrl(API_CHAT.COMPLETIONS, options.model), {
 				body: JSON.stringify(requestBody),
 				headers,
 				method: 'POST',
@@ -1367,8 +1380,8 @@ export class ChatService {
 			if (!response.ok) {
 				// a rejected request (including one cancelled by a stop during the model load)
 				// leaves nothing to resume
-				if (conversationId) {
-					ChatService.clearStreamState(conversationId);
+				if (resumeId) {
+					ChatService.clearStreamState(resumeId);
 				}
 
 				const error = await ChatService.parseErrorResponse(response);
@@ -1388,10 +1401,10 @@ export class ChatService {
 					onError,
 					onReasoningChunk,
 					onToolCallChunk,
-					onModel,
+					reportModel,
 					onCompletionId,
 					onTimings,
-					conversationId,
+					resumeId,
 					signal,
 					onConnectionState,
 					options.model
@@ -1404,7 +1417,7 @@ export class ChatService {
 					onComplete,
 					onError,
 					onToolCallChunk,
-					onModel
+					reportModel
 				);
 			}
 		} catch (error) {
@@ -1466,12 +1479,12 @@ export class ChatService {
 			id: completionId
 		};
 
-		if (model) body.model = model;
+		if (model) body.model = bareModel(model);
 
 		try {
-			const res = await fetch(serverUrl(API_CHAT.CONTROL), {
+			const res = await fetch(modelUrl(API_CHAT.CONTROL, model), {
 				body: JSON.stringify(body),
-				headers: getJsonHeaders(),
+				headers: getJsonHeaders(model),
 				method: 'POST'
 			});
 			const data = await res.json().catch(() => null);

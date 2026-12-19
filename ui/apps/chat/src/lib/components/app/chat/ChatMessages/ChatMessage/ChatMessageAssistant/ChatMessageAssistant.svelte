@@ -13,6 +13,7 @@
 	import { getChatMessageEditContext } from '#lib/contexts/index.ts';
 	import { MessageRole } from '#lib/enums/index.ts';
 	import { useProcessingState } from '#lib/hooks/use-processing-state.svelte.ts';
+	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import { chatStore, modelsStore, serverStore, settingsStore } from '#lib/stores/index.ts';
 	import { hasAgenticContent, modelLoadProgressText } from '#lib/utils/index.ts';
 
@@ -42,6 +43,8 @@
 	const processingState = useProcessingState();
 
 	let currentConfig = $derived(settingsStore.config);
+	// a server-side agent session cannot continue a reply
+	let continueAction = $derived(agentMode.server ? undefined : onContinue);
 	let isRouter = $derived(serverStore.isRouterMode);
 
 	let showRawOutput = $state(false);
@@ -178,7 +181,7 @@
 	{:else}
 		<ChatMessageContextMenu
 			disabled={!message.timestamp}
-			{onContinue}
+			onContinue={continueAction}
 			{onRegenerate}
 			role={MessageRole.ASSISTANT}
 		>
@@ -232,7 +235,7 @@
 			<ChatMessageActionIcons
 				actionsPosition="left"
 				justify="start"
-				{onContinue}
+				onContinue={continueAction}
 				onRawOutputToggle={(enabled) => (showRawOutput = enabled)}
 				{onRegenerate}
 				rawOutputEnabled={showRawOutput}

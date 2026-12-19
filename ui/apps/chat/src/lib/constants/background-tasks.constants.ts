@@ -1,8 +1,3 @@
-// how long the task event stream waits before it reads again after it went away, doubling
-// each time up to the maximum
-export const BACKGROUND_TASKS_RETRY_MS = 1000;
-export const BACKGROUND_TASKS_RETRY_MAX_MS = 15_000;
-
 // how much of a task's output the chat keeps, the same as the server does: the front is
 // dropped past it
 export const BACKGROUND_TASK_LOG_MAX_LENGTH = 256 * 1024;

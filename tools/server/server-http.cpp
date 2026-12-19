@@ -8,13 +8,19 @@
 
 #include <algorithm>
 #include <cctype>
+#include <fstream>
 #include <cstdio>
 #include <functional>
+#include <filesystem>
 #include <future>
 #include <memory>
 #include <string>
 #include <thread>
 #include <mutex>
+
+#ifndef _WIN32
+#include <sys/stat.h>
+#endif
 
 //
 // HTTP implementation using cpp-httplib
@@ -71,6 +77,9 @@ static void log_server_request(const httplib::Request & req, const httplib::Resp
 
     SRV_TRC("done request: %s %s %s %d\n", req.method.c_str(), req.path.c_str(), req.remote_addr.c_str(), res.status);
 
+    if (req.path == "/service/agent" || string_ends_with(req.path, "/agent/auth") || string_ends_with(req.path, "/agent/token")) {
+        return;
+    }
     SRV_DBG("request:  %s\n", req.body.c_str());
     SRV_DBG("response: %s\n", res.body.c_str());
 }
@@ -105,9 +114,19 @@ static std::string host_name(const std::string & host) {
     return ascii_lower(host.substr(0, host.find(':')));
 }
 
+// the host of a URL, with its port when it has one, e.g. the --agent-url a proxy reaches the server at
+static std::string url_host(const std::string & url) {
+    const size_t sep = url.find("://");
+    if (sep == std::string::npos) {
+        return "";
+    }
+    const std::string rest = url.substr(sep + 3);
+    return ascii_lower(rest.substr(0, rest.find('/')));
+}
+
 // DNS rebinding guard: a page whose own name resolves to 127.0.0.1 reaches a loopback
-// connection with that name in Host, so Host names loopback or the host of an allowed origin
-static bool request_host_is_allowed(const std::string & cors_origins, const httplib::Request & req) {
+// connection with that name in Host, so Host names loopback, the public address or the host of an allowed origin
+static bool request_host_is_allowed(const std::string & cors_origins, const httplib::Request & req, const std::string & public_host) {
     if (!addr_is_loopback(req.local_addr)) {
         return true;
     }
@@ -115,6 +134,9 @@ static bool request_host_is_allowed(const std::string & cors_origins, const http
     const std::string name = host_name(host);
     // the unspecified addresses only reach this machine, e.g. curl http://0.0.0.0:8080
     if (name == "localhost" || name == "0.0.0.0" || name == "::" || addr_is_loopback(name)) {
+        return true;
+    }
+    if (!public_host.empty() && ascii_lower(host) == public_host) {
         return true;
     }
     if (cors_origins == "localhost") {
@@ -130,14 +152,27 @@ static bool request_host_is_allowed(const std::string & cors_origins, const http
     return false;
 }
 
+bool server_http_is_cross_origin(const std::string & origin, const std::string & host) {
+    const size_t sep = origin.find("://");
+    return !origin.empty() && (sep == std::string::npos || ascii_lower(origin.substr(sep + 3)) != ascii_lower(host));
+}
+
+std::string server_http_agent_bearer(const std::string & authorization, const std::string & token) {
+    if (!authorization.empty() || token.empty()) {
+        return authorization;
+    }
+    return "Bearer " + token;
+}
+
 // CSRF guard when CORS is not "*"
 // no ACAO header only hides the response, browsers still send simple requests (text/plain POST, no-cors GET), so reject them here
-static bool request_origin_is_allowed(const std::string & cors_origins, const httplib::Request & req, bool is_frontend_path) {
+static bool request_origin_is_allowed(const std::string & cors_origins, const httplib::Request & req, bool is_frontend_path,
+                                      const std::string & public_host) {
     if (cors_origins == "*") {
         return true;
     }
 
-    if (!request_host_is_allowed(cors_origins, req)) {
+    if (!request_host_is_allowed(cors_origins, req, public_host)) {
         return false;
     }
 
@@ -328,7 +363,7 @@ bool server_http_context::init_listener(const common_params & params) {
 
     // Frontend paths - all embedded UI assets
     static const std::unordered_set<std::string> frontend_paths = []() {
-        std::unordered_set<std::string> paths { "/" };
+        std::unordered_set<std::string> paths { "/", "/agent", "/agent/" };
         for (const llama_ui_asset & a : llama_ui_get_assets()) {
             paths.insert("/" + a.name);
         }
@@ -345,14 +380,14 @@ bool server_http_context::init_listener(const common_params & params) {
         return endpoints;
     }();
 
-    auto middleware_validate_api_key = [api_keys = params.api_keys](const httplib::Request & req, httplib::Response & res) {
+    auto middleware_validate_api_key = [this, api_keys = params.api_keys](const httplib::Request & req, httplib::Response & res) {
         // If API key is not set, skip validation
         if (api_keys.empty()) {
             return true;
         }
 
         // If path is public or a UI asset, skip validation
-        if (get_public_endpoints.count(req.path)) {
+        if (string_starts_with(req.path, path_prefix) && get_public_endpoints.count(req.path.substr(path_prefix.size()))) {
             return true;
         }
 
@@ -467,7 +502,11 @@ bool server_http_context::init_listener(const common_params & params) {
         const bool agent = agent_authorized && (devices || req.path == path_prefix + "/agent/ws" || req.path == path_prefix + "/agent/token" ||
                                                req.path == path_prefix + "/agent/auth" || req.path == path_prefix + "/agent/status");
         const bool local_agent = agent && (!params.cors_origins_explicit || params.cors_origins == "*");
-        if (!request_origin_is_allowed(local_agent ? "localhost" : params.cors_origins, req, frontend_paths.count(req.path) > 0)) {
+        // a page of another origin can pair and connect with a token: the browser never sends one on its own, so the cookie is not read
+        const std::string public_host = url_host(params.agent_url);
+        const bool agent_by_token = local_agent && server_http_is_cross_origin(req.get_header_value("Origin"), req.get_header_value("Host")) &&
+                                    request_host_is_allowed("localhost", req, public_host);
+        if (!agent_by_token && !request_origin_is_allowed(local_agent ? "localhost" : params.cors_origins, req, frontend_paths.count(req.path) > 0, public_host)) {
             SRV_WRN("(CORS) rejected cross-origin request: %s %s, host = '%s', origin = '%s', sec-fetch-site = '%s'\n",
                     req.method.c_str(), req.path.c_str(), req.get_header_value("Host").c_str(),
                     req.get_header_value("Origin").c_str(), req.get_header_value("Sec-Fetch-Site").c_str());
@@ -490,7 +529,9 @@ bool server_http_context::init_listener(const common_params & params) {
         if (agent) {
             const auto route = req.path.substr(path_prefix.size());
             if (devices || route == "/agent/ws" || route == "/agent/token") {
-                if (!agent_authorized(req.get_header_value("Authorization"), req.get_header_value("Cookie"))) {
+                const std::string bearer = server_http_agent_bearer(req.get_header_value("Authorization"),
+                                                                    route == "/agent/ws" ? req.get_param_value("token") : "");
+                if (!agent_authorized(bearer, agent_by_token ? "" : req.get_header_value("Cookie"))) {
                     res.status = 401;
                     res.set_content(R"({"error":{"message":"Agent pairing required"}})", "application/json");
                     return httplib::Server::HandlerResponse::Handled;
@@ -515,12 +556,29 @@ bool server_http_context::init_listener(const common_params & params) {
         SRV_INF("%s", "The UI is disabled\n");
         SRV_INF("%s", "Use --ui/--no-ui (or deprecated --webui/--no-webui) to enable/disable\n");
     } else {
+        // the agent UI is the same page at "/agent": its asset URLs still resolve against the root
+        if (params.server_agent) {
+            srv->Get(params.api_prefix + "/agent/", [](const httplib::Request &, httplib::Response & res) {
+                res.set_redirect("../agent");
+            });
+        }
+
         // register static assets routes
         if (!params.public_path.empty()) {
             // Set the base directory for serving static files
             if (const auto is_found = srv->set_mount_point(params.api_prefix + "/", params.public_path); !is_found) {
                 SRV_ERR("static assets path not found: %s\n", params.public_path.c_str());
                 return false;
+            }
+            if (params.server_agent) {
+                srv->Get(params.api_prefix + "/agent", [public_path = params.public_path](const httplib::Request &, httplib::Response & res) {
+                    std::ifstream file(public_path + "/index.html", std::ios::binary);
+                    if (!file) {
+                        res.status = 404;
+                        return;
+                    }
+                    res.set_content(std::string(std::istreambuf_iterator<char>(file), {}), "text/html; charset=utf-8");
+                });
             }
         } else {
 #if defined(LLAMA_UI_HAS_ASSETS)
@@ -590,6 +648,9 @@ bool server_http_context::init_listener(const common_params & params) {
             // main index file -- revalidated, so a new build is picked up on the next load
             srv->Get(params.api_prefix + "/",           serve_asset_cached("index.html", true, cache_revalidate));
             srv->Get(params.api_prefix + "/index.html", serve_asset_cached("index.html", true, cache_revalidate));
+            if (params.server_agent) {
+                srv->Get(params.api_prefix + "/agent", serve_asset_cached("index.html", true, cache_revalidate));
+            }
 
             // All remaining assets registered directly from the embedded asset table.
             // PWA revalidation files (service workers, manifest, version.json) use no-cache;
@@ -638,7 +699,7 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
     return true;
 }
 
-bool server_http_context::start() {
+bool server_http_context::start(bool private_socket) {
     // Bind and listen
 
     listening_addresses.clear();
@@ -650,8 +711,25 @@ bool server_http_context::start() {
         if (is_sock) {
             SRV_TRC("%s", "setting address family to AF_UNIX\n");
             srv->set_address_family(AF_UNIX);
+#ifndef _WIN32
+            // no other user can connect between bind and chmod
+            const mode_t mask = private_socket ? umask(077) : 0;
+#endif
             // AF_UNIX ignores the port, but bind_to_port requires a nonzero value.
             was_bound = srv->bind_to_port(host, 8080);
+#ifndef _WIN32
+            if (private_socket) {
+                umask(mask);
+            }
+            if (was_bound && private_socket) {
+                std::error_code ec;
+                std::filesystem::permissions(host, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write, ec);
+                if (ec) {
+                    SRV_ERR("cannot restrict service socket permissions: %s\n", ec.message().c_str());
+                    was_bound = false;
+                }
+            }
+#endif
         } else if (port == 0) {
             const auto bound_port = srv->bind_to_any_port(host);
             was_bound = bound_port >= 0;

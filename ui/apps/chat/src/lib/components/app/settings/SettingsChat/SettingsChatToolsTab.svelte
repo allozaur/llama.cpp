@@ -12,12 +12,15 @@
 		TOOL_SHOWN_ARG_PICK
 	} from '#lib/constants/index.ts';
 	import { toolEnvironment, useToolSettings } from '#lib/hooks/use-tool-settings.svelte.ts';
+	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import { conversationsStore, permissionsStore, toolsStore } from '#lib/stores/index.ts';
 	import { getToolArgNames, getToolDisplay } from '#lib/utils/index.ts';
 	import { SvelteSet } from 'svelte/reactivity';
 
 	const toolSettings = useToolSettings();
 
+	// the server-side agent asks for each call and keeps a session's always-allow list itself
+	let showAlwaysAllow = $derived(!agentMode.server);
 	let expandedGroups = new SvelteSet<string>();
 	let groups = $derived(toolSettings.groups);
 
@@ -87,7 +90,9 @@
 
 							<span class="w-16 shrink-0 text-center">Enabled</span>
 
-							<span class="w-20 shrink-0 text-center">Always allow</span>
+							{#if showAlwaysAllow}
+								<span class="w-20 shrink-0 text-center">Always allow</span>
+							{/if}
 
 							<span
 								class="w-32 shrink-0"
@@ -145,19 +150,21 @@
 									/>
 								</div>
 
-								<div class="flex w-20 shrink-0 justify-center">
-									<Checkbox
-										checked={isAlwaysAllowed}
-										class={ICON_CLASS_DEFAULT}
-										onCheckedChange={() => {
-											if (isAlwaysAllowed) {
-												permissionsStore.revokeTool(permissionKey);
-											} else {
-												permissionsStore.allowTool(permissionKey);
-											}
-										}}
-									/>
-								</div>
+								{#if showAlwaysAllow}
+									<div class="flex w-20 shrink-0 justify-center">
+										<Checkbox
+											checked={isAlwaysAllowed}
+											class={ICON_CLASS_DEFAULT}
+											onCheckedChange={() => {
+												if (isAlwaysAllowed) {
+													permissionsStore.revokeTool(permissionKey);
+												} else {
+													permissionsStore.allowTool(permissionKey);
+												}
+											}}
+										/>
+									</div>
+								{/if}
 
 								<div class="w-32 shrink-0">
 									<Select.Root

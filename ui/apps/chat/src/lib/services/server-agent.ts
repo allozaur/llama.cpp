@@ -1,10 +1,29 @@
 import type { ToolCall } from '@ggml-org/llama-harness';
+import { AGENT_ERROR_METHOD, AGENT_SOCKET_PATH, AGENT_TOKEN_PARAM } from '#lib/constants/index.ts';
+import { SessionMethod, SessionNotification } from '#lib/enums/index.ts';
 import { agentPairing } from '#lib/stores/agent-pairing.svelte.ts';
+import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
 import type { DatabaseMessage } from '#lib/types/database.js';
+import type { BackgroundTask, ChatMessageTimings } from '#lib/types/index.ts';
 import { serverUrl } from '#lib/utils/server-config.ts';
+
+const SESSION_METHOD_PREFIX = 'session.';
 
 export interface SessionMetadata {
 	auto_compact?: boolean;
+	/** Absolute path of the folder the session's tools work in; empty for the server's own */
+	cwd?: string;
+	/** Name of the group the session is filed in; empty for none */
+	group?: string;
+	/** The session's own git worktree, where its tools work in place of `cwd` */
+	worktree?: string;
+	/** When the session asks before a tool that writes or runs commands: a ToolPermissionMode */
+	permission_mode?: string;
+	/** Where a drag left the session among the sidebar's rows; sorts it in place of `updated` */
+	order?: number;
+	pinned?: boolean;
+	/** What the session is about and where it stands, as its agent last wrote it */
+	summary?: string;
 	id: string;
 	head: string;
 	title: string;
@@ -21,6 +40,8 @@ export interface SessionRecord {
 	seq: number;
 	timestamp: number;
 	synthetic: boolean;
+	/** Assistant records: the timings of the request that wrote the message. */
+	timings?: ChatMessageTimings;
 	message: {
 		compaction_kept?: number;
 		role: DatabaseMessage['role'];
@@ -55,8 +76,14 @@ export type SessionEvent =
 				};
 				permission: SessionPermission | null;
 				inbox: SessionInboxItem[];
+				/** The session's background tasks; missing on a server that does not list them. */
+				tasks?: BackgroundTask[];
 			};
 	  }
+	/** The session's background tasks, each time one starts, prints or ends. */
+	| { type: 'tasks'; data: BackgroundTask[] }
+	/** A request for the session's model that a client is to send, and the end of the wait for it. */
+	| { type: 'inference' | 'inference_closed'; data: { id: string } }
 	| { type: 'permission'; data: SessionPermission }
 	| { type: 'permission_answered'; data: { id: string } }
 	| { type: 'inbox_added' | 'inbox_updated'; data: SessionInboxItem }
@@ -71,7 +98,17 @@ export interface SessionListener {
 	update(meta: SessionMetadata): void;
 	remove(id: string): void;
 	event(event: SessionEvent): void;
+	/** A model request of any session, open or not: offered to this client, or closed. */
+	inference(session: string, id: string, offered: boolean): void;
 	disconnected(): void;
+	/** The server's agent cannot start: its reason, sent before it closes the socket. */
+	failed?(message: string): void;
+}
+
+/** A server whose agent a client talks to: its address, empty for the app's own, and its token. */
+export interface SessionServer {
+	base: string;
+	token?: string;
 }
 
 export class ServerAgent {
@@ -86,6 +123,22 @@ export class ServerAgent {
 	private retry?: ReturnType<typeof setTimeout>;
 	private seq = 0;
 	private ws?: WebSocket;
+
+	/** Sends a method by its full name; `request` is for the `session.` ones. */
+	async call<T = void>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+		const ws = this.ws;
+
+		if (!ws || ws.readyState !== WebSocket.OPEN)
+			throw new Error('Agent disconnected. Reconnecting...');
+
+		const id = ++this.nextId;
+
+		ws.send(JSON.stringify({ id, method, params }));
+
+		return new Promise<T>((resolve, reject) =>
+			this.pending.set(id, { reject, resolve: (value) => resolve(value as T) })
+		);
+	}
 
 	close() {
 		this.generation++;
@@ -104,15 +157,28 @@ export class ServerAgent {
 		const generation = this.generation;
 
 		try {
-			if (!(await agentPairing.check()) || generation !== this.generation) return;
+			// only the chats' own server asks the user to pair: another one just stays unreachable
+			if (!this.server && (!(await agentPairing.check()) || generation !== this.generation)) return;
 		} catch {
-			if (generation === this.generation) this.reconnect();
+			if (generation === this.generation) {
+				this.listener.disconnected();
+				this.reconnect();
+			}
 
 			return;
 		}
-		const url = new URL(serverUrl('/agent/ws'), window.location.href);
+		const path = this.server
+			? this.server.base
+				? `${this.server.base}${AGENT_SOCKET_PATH}`
+				: serverUrl(AGENT_SOCKET_PATH)
+			: agentServers.agentUrl(AGENT_SOCKET_PATH);
+		const url = new URL(path, window.location.href);
 
 		url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+		const token = this.server ? this.server.token : agentServers.active?.token;
+
+		if (token) url.searchParams.set(AGENT_TOKEN_PARAM, token);
+
 		const ws = new WebSocket(url);
 
 		this.ws = ws;
@@ -134,12 +200,22 @@ export class ServerAgent {
 
 					if (msg.error) request.reject(new Error(msg.error.message));
 					else request.resolve(msg.result);
-				} else if (msg.method === 'session.updated') this.listener.update(msg.params);
-				else if (msg.method === 'session.deleted') {
+				} else if (msg.method === AGENT_ERROR_METHOD) this.listener.failed?.(msg.params.message);
+				else if (msg.method === SessionNotification.UPDATED) this.listener.update(msg.params);
+				else if (msg.method === SessionNotification.DELETED) {
 					if (this.active === msg.params.session) this.active = '';
 
 					this.listener.remove(msg.params.session);
-				} else if (msg.method === 'session.event' && msg.params.session === this.active) {
+				} else if (
+					msg.method === SessionNotification.EVENT &&
+					(msg.params.type === 'inference' || msg.params.type === 'inference_closed')
+				) {
+					this.listener.inference(
+						msg.params.session,
+						msg.params.data.id,
+						msg.params.type === 'inference'
+					);
+				} else if (msg.method === SessionNotification.EVENT && msg.params.session === this.active) {
 					const event: SessionEvent = msg.params;
 
 					if (event.type === 'message') {
@@ -167,16 +243,22 @@ export class ServerAgent {
 
 		if (this.ws !== ws) return;
 
-		const sessions = await this.request<SessionMetadata[]>('list');
+		const sessions = await this.request<SessionMetadata[]>(SessionMethod.LIST);
 
 		if (this.ws !== ws) return;
 
 		this.delay = 500;
 		this.listener.list(sessions);
+		// the model requests offered while this client was away
+		void this.request<{ id: string; session: string }[]>(SessionMethod.INFERENCES)
+			.then((waiting) => {
+				for (const { id, session } of waiting) this.listener.inference(session, id, true);
+			})
+			.catch(() => {});
 
 		if (this.active) {
 			if (sessions.some((s) => s.id === this.active))
-				await this.request('subscribe', { session: this.active, since: this.seq });
+				await this.request(SessionMethod.SUBSCRIBE, { session: this.active, since: this.seq });
 			else {
 				const id = this.active;
 
@@ -186,21 +268,14 @@ export class ServerAgent {
 		}
 	}
 
-	constructor(private listener: SessionListener) {}
+	/** `server` names the one to talk to; without it the client follows the chats' own. */
+	constructor(
+		private listener: SessionListener,
+		private server?: SessionServer
+	) {}
 
-	async request<T = void>(method: string, params: Record<string, unknown> = {}): Promise<T> {
-		const ws = this.ws;
-
-		if (!ws || ws.readyState !== WebSocket.OPEN)
-			throw new Error('Agent disconnected. Reconnecting...');
-
-		const id = ++this.nextId;
-
-		ws.send(JSON.stringify({ id, method: `session.${method}`, params }));
-
-		return new Promise<T>((resolve, reject) =>
-			this.pending.set(id, { reject, resolve: (value) => resolve(value as T) })
-		);
+	request<T = void>(method: SessionMethod, params: Record<string, unknown> = {}): Promise<T> {
+		return this.call<T>(`${SESSION_METHOD_PREFIX}${method}`, params);
 	}
 
 	async select(session: string) {
@@ -210,9 +285,9 @@ export class ServerAgent {
 		this.seq = 0;
 
 		if (previous && this.ws?.readyState === WebSocket.OPEN)
-			void this.request('unsubscribe', { session: previous }).catch(() => {});
+			void this.request(SessionMethod.UNSUBSCRIBE, { session: previous }).catch(() => {});
 
-		if (session) await this.request('subscribe', { session, since: 0 });
+		if (session) await this.request(SessionMethod.SUBSCRIBE, { session, since: 0 });
 	}
 
 	private reconnect() {
