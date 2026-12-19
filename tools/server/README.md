@@ -399,7 +399,7 @@ See [the agent architecture](../agent/README.md) for the differences between bro
 
 Only one server per llama.cpp config directory can run the agent. At startup it takes `agent.lock` until the process exits. If the lock is unavailable, the server warns and continues without the agent, unless you explicitly requested `--agent`, in which case startup fails. Restart the second server after the first exits to enable the agent, or use a separate config directory.
 
-Paired clients share the server's tools and conversation history under `sessions` in the llama.cpp config directory. Agent authentication is required even on localhost. `--api-key` protects inference and the optional MCP proxy separately.
+Paired clients share the server's tools and conversation history under `agent/sessions` in llama's data directory, `~/.llama` (or `$LLAMA_HOME`). An older build's `sessions` and `devices` in `~/.config/llama.cpp` are moved there the first time the agent starts. Agent authentication is required even on localhost. `--api-key` protects inference and the optional MCP proxy separately.
 
 The agent UI is at `/agent`. Llama Chat at `/` stays a plain chat and never pairs.
 
@@ -454,7 +454,7 @@ The same JSON can be passed inline with `--mcp-servers-json`. Each entry under `
 | `url` | a remote server's URL, in place of `command` |
 | `headers` | object of HTTP headers sent to `url`, e.g. `Authorization` |
 
-The agent also reads the MCP servers of `${XDG_CONFIG_HOME:-~/.config}/llama.cpp/mcp.json` (`%APPDATA%\llama.cpp\mcp.json` on Windows). In Agent mode the MCP servers added in Llama Chat are saved there, so the agent runs them in each session it loads after the change. The file is readable by its owner only, as headers can hold tokens. Servers that run a command can be added to it by hand.
+The agent also reads the MCP servers of `${XDG_CONFIG_HOME:-~/.config}/llama/mcp.json` (`%APPDATA%\llama\mcp.json` on Windows). In Agent mode the MCP servers added in Llama Chat are saved there, so the agent runs them in each session it loads after the change. The file is readable by its owner only, as headers can hold tokens. Servers that run a command can be added to it by hand.
 
 The agent discovers MCP tools when it loads a session. `session.tools` lists them as `<server>_<tool>` alongside the built-in tools. A name colliding with an already registered tool is skipped. MCP servers can be the only tools available.
 

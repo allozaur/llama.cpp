@@ -37,6 +37,37 @@ std::string server_agent_generate_key() {
     return hash_sha256_hex(bytes, sizeof(bytes));
 }
 
+// one-time move of the agent's files out of the old config directory, ~/.config/llama.cpp
+static void server_agent_migrate(const std::filesystem::path & dir) {
+    namespace fs = std::filesystem;
+    const fs::path legacy = fs_get_legacy_config_directory();
+    const std::pair<fs::path, fs::path> moves[] = {
+        {legacy / "sessions", dir / "sessions"},
+        {legacy / "devices", dir / "devices"},
+        {legacy / "mcp.json", fs_get_config_directory() / "mcp.json"},
+    };
+    for (const auto & [from, to] : moves) {
+        std::error_code ec;
+        if (!fs::exists(from, ec) || fs::exists(to, ec)) {
+            continue;
+        }
+        common_create_directories(to.parent_path(), ec);
+        fs::rename(from, to, ec);
+        if (ec) {
+            SRV_WRN("failed to move %s to %s: %s\n", from.string().c_str(), to.string().c_str(), ec.message().c_str());
+        } else {
+            SRV_INF("moved %s to %s\n", from.string().c_str(), to.string().c_str());
+        }
+    }
+}
+
+std::filesystem::path server_agent_dir() {
+    const std::filesystem::path dir = fs_get_data_directory() / "agent";
+    static std::once_flag migrated;
+    std::call_once(migrated, [&]() { server_agent_migrate(dir); });
+    return dir;
+}
+
 bool server_agent_prepare(common_params & params) {
     const bool default_tools = params.server_tools.empty();
     if (params.server_tools.size() == 1 && params.server_tools.front() == "none") {
@@ -149,7 +180,7 @@ struct agent_auth {
         }
     };
     using device_ptr = std::shared_ptr<device>;
-    const std::filesystem::path dir = fs_get_config_directory() / "devices";
+    const std::filesystem::path dir = server_agent_dir() / "devices";
     std::map<std::string, device_ptr> devices;
     const device_ptr cli = std::make_shared<device>();
     std::string key;
@@ -456,7 +487,7 @@ struct server_agent {
         native.mcp_servers_config = params.mcp_servers_config;
         native.mcp_servers_json = params.mcp_servers_json;
         native.mcp_servers_user = (fs_get_config_directory() / "mcp.json").string();
-        sessions = std::make_unique<agent_native_sessions>(std::move(native), (fs_get_config_directory() / "sessions").string());
+        sessions = std::make_unique<agent_native_sessions>(std::move(native), (server_agent_dir() / "sessions").string());
     }
 
     void serve(const server_http_req & req, server_http_context::ws_conn & conn, agent_auth & auth) {

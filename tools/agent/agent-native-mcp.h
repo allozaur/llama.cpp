@@ -41,7 +41,7 @@ struct agent_mcp_tool_def {
     common_json definition() const;
 };
 
-// the user's own mcp.json, e.g. ~/.config/llama.cpp/mcp.json, that clients edit
+// the user's own mcp.json, e.g. ~/.config/llama/mcp.json, that clients edit
 // each returns its URL servers as {"path", "servers": [{"name", "url", "headers"}], "writable": true}
 common_json agent_mcp_user_servers(const std::string & path);
 // adds or replaces one URL server {"name", "url", "headers"} and keeps every other entry; throws on an invalid server
