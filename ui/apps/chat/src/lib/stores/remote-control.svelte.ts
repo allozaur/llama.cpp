@@ -11,7 +11,7 @@ import {
 	REMOTE_CONTROL_TEXT,
 	TAILSCALE_HOST_REGEX
 } from '#lib/constants/index.ts';
-import type { RemoteReach } from '#lib/enums/index.ts';
+import { RemoteReach } from '#lib/enums/index.ts';
 import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
 import { deviceStore } from '#lib/stores/device.svelte.ts';
 import { urlHostname } from '#lib/utils/url.ts';
@@ -68,6 +68,30 @@ export function deviceName(userAgent: string): string {
 	return browser ? `${device}${SEPARATOR}${browser}` : device;
 }
 
+const LAST_REMOTE_REACH_KEY = 'agent-remote-reach-preference';
+
+function readPreferredReach(): RemoteReach.TAILSCALE | RemoteReach.NETWORK | null {
+	try {
+		const stored = localStorage.getItem(LAST_REMOTE_REACH_KEY);
+
+		if (stored === RemoteReach.TAILSCALE || stored === RemoteReach.NETWORK) return stored;
+	} catch {
+		// storage unavailable
+	}
+
+	return null;
+}
+
+function savePreferredReach(reach: RemoteReach) {
+	if (reach !== RemoteReach.TAILSCALE && reach !== RemoteReach.NETWORK) return;
+
+	try {
+		localStorage.setItem(LAST_REMOTE_REACH_KEY, reach);
+	} catch {
+		// storage unavailable
+	}
+}
+
 /** Who can connect to this computer (set through the Agent app, which restarts the server) and the paired devices. */
 class RemoteControl {
 	/** The reach being set while the server restarts. */
@@ -80,6 +104,24 @@ class RemoteControl {
 	/** The server's pairing record for this browser or app, once loaded. */
 	get currentDevice(): PairedDevice | undefined {
 		return this.devices.find((device) => device.current);
+	}
+
+	/** Preferred remote mode when flipping Remote Access on: last chosen mode, or Tailscale when available. */
+	get defaultEnabledReach(): RemoteReach.TAILSCALE | RemoteReach.NETWORK {
+		const preferred = readPreferredReach();
+		const hasTailscale = !!this.reach?.tailscale;
+
+		if (preferred === RemoteReach.TAILSCALE && hasTailscale) return RemoteReach.TAILSCALE;
+		if (preferred === RemoteReach.NETWORK) return RemoteReach.NETWORK;
+
+		return hasTailscale ? RemoteReach.TAILSCALE : RemoteReach.NETWORK;
+	}
+
+	/** True when the Agent app service is exposed beyond loopback. */
+	get isExposed(): boolean {
+		const active = this.changing ?? this.reach?.reach;
+
+		return active === RemoteReach.TAILSCALE || active === RemoteReach.NETWORK;
 	}
 
 	/** The Agent app bridge is present (even if another app owns the shared service). */
@@ -114,6 +156,8 @@ class RemoteControl {
 	async loadReach() {
 		try {
 			this.reach = ((await bridge()?.postMessage({ action: 'reach' })) as RemoteReachState) ?? null;
+
+			if (this.reach) savePreferredReach(this.reach.reach);
 		} catch {
 			this.reach = null;
 		}
@@ -186,6 +230,8 @@ class RemoteControl {
 		this.changing = reach;
 		try {
 			this.reach = (await app.postMessage({ action: 'setReach', reach })) as RemoteReachState;
+
+			if (this.reach) savePreferredReach(this.reach.reach);
 
 			return true;
 		} catch (error) {

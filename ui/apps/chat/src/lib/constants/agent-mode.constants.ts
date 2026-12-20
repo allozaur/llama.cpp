@@ -111,7 +111,7 @@ export const AGENT_PAIRING_TEXT = {
 	LOCAL_ONLY:
 		'The agent listens on this computer only. Start the service with --host 127.0.0.1,<Tailscale address> or --host 0.0.0.0 to pair another device.',
 	LOCAL_ONLY_PICK:
-		'The agent listens on this computer only. Pick Tailscale or All networks to pair another device.',
+		'Remote access is off. Enable Expose to network to pair another device.',
 	NEW_CODE: 'New code',
 	QR_ALT: 'Agent pairing QR code'
 } as const;
@@ -147,11 +147,20 @@ export const REMOTE_CONTROL_TEXT = {
 		'To pair a device over Tailscale, start the service with --host 127.0.0.1,<Tailscale address>, or with --host 0.0.0.0 for every network.',
 	DEVICES_EMPTY: 'No device is paired yet.',
 	DEVICES_TITLE: 'Paired devices',
+	ENABLE_DESCRIPTION_OFF: 'Only this computer can open the agent.',
+	ENABLE_DESCRIPTION_ON: 'Paired devices can connect over the selected network.',
+	ENABLE_LABEL: 'Expose to network',
 	HINT: 'Scan on your phone or another computer to open this session there. The code works once for 5 minutes.',
 	LABEL: 'Remote Control',
+	LAN_ONLY_DESCRIPTION:
+		'Devices on your local network can pair. Others on the network can reach the models.',
+	LAN_ONLY_LABEL: 'Local network',
+	LAN_SHORT: 'LAN',
+	LAN_TAILSCALE_SHORT: 'LAN & TS',
 	LAST_SEEN: 'last seen',
 	LINKED: 'Linked',
 	LOCAL_NETWORK: 'Local network',
+	OFF: 'Off',
 	PAIR: 'Pair a device',
 	PAIR_ANOTHER: 'Pair another device',
 	PAIR_HINT:
@@ -228,14 +237,8 @@ export const TAILSCALE_HOST_REGEX = /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./;
 /** How often the paired devices are read while a pairing code waits for one. */
 export const REMOTE_DEVICES_POLL_MS = 2000;
 
-/** The choices of who can connect, as the Agent app offers them. */
+/** The network exposure choices offered when Remote Access is enabled in the Agent app. */
 export const REMOTE_REACH_OPTIONS = [
-	{
-		description: 'Only this computer can open the agent.',
-		label: 'This computer only',
-		short: 'Local only',
-		value: RemoteReach.LOCAL
-	},
 	{
 		description: 'Your devices on Tailscale can pair, wherever they are.',
 		label: 'Tailscale',
@@ -245,8 +248,8 @@ export const REMOTE_REACH_OPTIONS = [
 	{
 		description:
 			'Devices on your local network and on Tailscale can pair. Others on the network can reach the models.',
-		label: 'Local network and Tailscale',
-		short: 'All networks',
+		label: 'LAN & Tailscale',
+		short: 'LAN & Tailscale',
 		value: RemoteReach.NETWORK
 	}
 ] as const;

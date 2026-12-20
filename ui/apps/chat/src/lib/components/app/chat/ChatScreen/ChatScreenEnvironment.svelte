@@ -39,7 +39,7 @@
 		SWITCH_SIZE,
 		TOOL_UI
 	} from '#lib/constants/index.ts';
-	import { BuiltInTool } from '#lib/enums/index.ts';
+	import { BuiltInTool, RemoteReach } from '#lib/enums/index.ts';
 	import { useAgentPairingLink } from '#lib/hooks/use-agent-pairing-link.svelte.ts';
 	import { homeMode, useEnvironments } from '#lib/hooks/use-environments.svelte.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
@@ -48,10 +48,11 @@
 	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
 	import { chatStore, conversationsStore, deviceStore, toolsStore } from '#lib/stores/index.ts';
+	import { remoteControl } from '#lib/stores/remote-control.svelte.ts';
 	import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 	import type { GitHead } from '#lib/utils/git-head.ts';
 	import { abbreviateHome, abbreviateWorkingDir } from '#lib/utils/index.ts';
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 
 	interface Props {
 		/** Called after a remote client disconnects from its host, e.g. to close the mobile drawer. */
@@ -133,8 +134,24 @@
 		agentMode.server && !isRemoteClient && !deviceStore.isMobile
 	);
 	const showRemoteClientStatus = $derived(agentMode.server && isRemoteClient);
+	const remoteReachStatus = $derived.by(() => {
+		if (!remoteControl.hasAppBridge || !remoteControl.reach) return '';
+
+		const active = remoteControl.changing ?? remoteControl.reach.reach;
+
+		if (active === RemoteReach.LOCAL) return REMOTE_CONTROL_TEXT.OFF;
+		if (active === RemoteReach.TAILSCALE) return REMOTE_CONTROL_TEXT.TAILSCALE;
+
+		return remoteControl.reach.tailscale
+			? REMOTE_CONTROL_TEXT.LAN_TAILSCALE_SHORT
+			: REMOTE_CONTROL_TEXT.LAN_SHORT;
+	});
 	let remoteAccessOpen = $state(false);
 	let hostConnectionOpen = $state(false);
+
+	onMount(() => {
+		if (canManageRemoteAccess && remoteControl.hasAppBridge) void remoteControl.loadReach();
+	});
 	const pairing = useAgentPairingLink(() =>
 		conversationId ? RouterService.chat(conversationId) : undefined
 	);
@@ -374,7 +391,23 @@
 
 					<span class="truncate">{PHONE_LINK_TEXT.SECTION_LABEL}</span>
 
-					{@render chevron(remoteAccessOpen)}
+					{#if remoteReachStatus}
+						<span class="ml-auto flex shrink-0 items-center gap-1.5 text-caption text-muted-foreground">
+							{#if remoteControl.isExposed}
+								<span class="size-1.5 shrink-0 rounded-full bg-fill-success"></span>
+							{/if}
+
+							<span>{remoteReachStatus}</span>
+						</span>
+					{/if}
+
+					<ChevronDown
+						class={[
+							!remoteReachStatus && 'ml-auto',
+							'size-icon-sm shrink-0 text-muted-foreground transition-[rotate] duration-200',
+							!remoteAccessOpen && '-rotate-90'
+						]}
+					/>
 				</Collapsible.Trigger>
 
 				<Collapsible.Content>
