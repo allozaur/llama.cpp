@@ -134,10 +134,11 @@ export const AGENT_PAIRING_DIALOG_TEXT = {
 	USE_CHAT_MODE: 'Use Chat mode'
 } as const;
 
-/** The Environment card's row that opens the agent on a phone: a QR code of a pairing link to this chat. */
+/** The Environment card's Remote Access section and its Open on your phone pairing option. */
 export const PHONE_LINK_TEXT = {
 	HINT: 'Scan with your phone to use this agent there, starting with this chat. The code works once, for 5 minutes.',
-	LABEL: 'Open on your phone'
+	LABEL: 'Open on your phone',
+	SECTION_LABEL: 'Remote Access'
 } as const;
 
 /** The Environment card's switch that opens a session to paired devices on other computers. */

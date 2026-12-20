@@ -58,11 +58,20 @@
 	{/if}
 
 	{#if pairing.qr}
-		<img alt={AGENT_PAIRING_TEXT.QR_ALT} class="rounded-md" src={pairing.qr} />
+		<img
+			alt={AGENT_PAIRING_TEXT.QR_ALT}
+			class={['rounded-md transition-opacity duration-150', pairing.busy && 'opacity-60']}
+			src={pairing.qr}
+		/>
 	{/if}
 
 	{#if showCode}
-		<div class="flex w-full items-center gap-1.5 rounded-md bg-muted/60 px-2 py-1.5">
+		<div
+			class={[
+				'flex w-full items-center gap-1.5 rounded-md bg-muted/60 px-2 py-1.5 transition-opacity duration-150',
+				pairing.busy && 'opacity-60'
+			]}
+		>
 			<code class="min-w-0 flex-1 break-all font-mono text-caption select-all">{pairing.code}</code>
 
 			<Button
@@ -99,7 +108,7 @@
 
 		{#if onRefresh}
 			<Button disabled={pairing.busy} onclick={onRefresh} size="sm" variant="ghost">
-				<RefreshCw class={ICON_CLASS_DEFAULT} />
+				<RefreshCw class={[ICON_CLASS_DEFAULT, pairing.busy && 'animate-spin']} />
 
 				{AGENT_PAIRING_TEXT.NEW_CODE}
 			</Button>

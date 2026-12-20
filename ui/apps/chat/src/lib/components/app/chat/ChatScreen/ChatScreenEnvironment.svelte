@@ -10,7 +10,7 @@
 		GitCommitHorizontal,
 		Laptop,
 		Plus,
-		Smartphone,
+		Radio,
 		Wrench,
 		X
 	} from '@lucide/svelte';
@@ -127,27 +127,22 @@
 	const canReadFiles = $derived(toolsStore.hasServerTool(BuiltInTool.SERVER_READ_FILE));
 	const isBusy = $derived(conversationId !== null && chatStore.isChatLoading(conversationId));
 
-	// a pairing QR code on the host computer; remote clients show their connection status to the host instead
+	// Remote Access settings & pairing on the host; remote clients show their connection status to the host instead
 	const isRemoteClient = $derived(agentServers.isRemoteClient);
-	const canOpenOnPhone = $derived(
+	const canManageRemoteAccess = $derived(
 		agentMode.server && !isRemoteClient && !deviceStore.isMobile
 	);
 	const showRemoteClientStatus = $derived(agentMode.server && isRemoteClient);
-	let phoneOpen = $state(false);
+	let remoteAccessOpen = $state(false);
 	let hostConnectionOpen = $state(false);
 	const pairing = useAgentPairingLink(() =>
 		conversationId ? RouterService.chat(conversationId) : undefined
 	);
-	// a new code each time the row opens, for the chat open at that time
+	// clear any issued pairing code when Remote Access collapses or the active environment becomes remote
 	$effect(() => {
-		if (!phoneOpen || !canOpenOnPhone) return;
-
-		untrack(() => {
-			pairing.reset();
-			void pairing.generate();
-		});
-
-		return () => untrack(pairing.reset);
+		if (!remoteAccessOpen || !canManageRemoteAccess) {
+			untrack(pairing.reset);
+		}
 	});
 
 	let head = $state<GitHead | null>(null);
@@ -371,15 +366,15 @@
 		</li>
 	{/if}
 
-	{#if canOpenOnPhone}
-		<li class={[SECTION_CLASS, phoneOpen && SECTION_OPEN_CLASS]}>
-			<Collapsible.Root bind:open={phoneOpen}>
+	{#if canManageRemoteAccess}
+		<li class={[SECTION_CLASS, remoteAccessOpen && SECTION_OPEN_CLASS]}>
+			<Collapsible.Root bind:open={remoteAccessOpen}>
 				<Collapsible.Trigger class={ROW_BUTTON_CLASS}>
-					<Smartphone class={ICON_CLASS} />
+					<Radio class={ICON_CLASS} />
 
-					<span class="truncate">{PHONE_LINK_TEXT.LABEL}</span>
+					<span class="truncate">{PHONE_LINK_TEXT.SECTION_LABEL}</span>
 
-					{@render chevron(phoneOpen)}
+					{@render chevron(remoteAccessOpen)}
 				</Collapsible.Trigger>
 
 				<Collapsible.Content>
@@ -388,6 +383,7 @@
 							compact
 							computer={computer || REMOTE_CONTROL_TEXT.THIS_COMPUTER}
 							hint={PHONE_LINK_TEXT.HINT}
+							pairLabel={PHONE_LINK_TEXT.LABEL}
 							{pairing}
 							showCode
 						/>
