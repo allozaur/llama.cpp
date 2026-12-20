@@ -1,4 +1,5 @@
 import { MessageRole, SessionMethod } from '#lib/enums/index.ts';
+import { agentPairing } from '#lib/stores/agent-pairing.svelte.ts';
 import { ServerSessions } from '#lib/stores/server-sessions.svelte.ts';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -112,4 +113,31 @@ it('resumes after the last stored record and replaces partial text with the snap
 	expect(store.active).toBeNull();
 	expect(store.messages).toEqual([]);
 	store.client.close();
+});
+
+it('skips redeeming a pairing code when the browser is already paired', async () => {
+	const calls: string[] = [];
+	const loc = {
+		hash: '#agent-pair=deadbeef&to=%23%2Fchat%2F1',
+		href: 'http://localhost:9931/agent#agent-pair=deadbeef&to=%23%2Fchat%2F1',
+		pathname: '/agent',
+		search: ''
+	};
+
+	vi.stubGlobal('location', loc);
+	vi.stubGlobal('window', { location: loc });
+	vi.stubGlobal('history', { replaceState: vi.fn(), state: null });
+	vi.stubGlobal('fetch', async (url: string) => {
+		calls.push(String(url));
+		return {
+			json: async () => ({ authenticated: true, paired: true, startup: 'abc' }),
+			ok: true
+		};
+	});
+
+	agentPairing.capture();
+	expect(agentPairing.hasCode).toBe(true);
+	await agentPairing.exchange();
+	expect(calls.some((u) => u.endsWith('/agent/status'))).toBe(true);
+	expect(calls.some((u) => u.endsWith('/agent/auth'))).toBe(false);
 });

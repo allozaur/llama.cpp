@@ -83,6 +83,8 @@ class AgentPairing {
 			const code = this.code;
 
 			this.code = '';
+			// an already-paired browser keeps its existing device instead of burning the code and adding a duplicate
+			if (await this.check().catch(() => false)) return;
 			await this.redeem(code);
 		}
 	}
