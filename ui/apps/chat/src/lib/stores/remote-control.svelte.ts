@@ -2,9 +2,11 @@ import {
 	AGENT_APP_BRIDGE,
 	AGENT_APP_UA_REGEX,
 	AGENT_DEVICES_PATH,
+	HTTP_STATUS,
 	PAIRED_DEVICE_BROWSER_UA_PATTERNS,
 	PAIRED_DEVICE_OS_UA_PATTERNS,
 	PAIRED_DEVICE_TEXT,
+	REMOTE_CLIENT_TEXT,
 	REMOTE_CONTROL_LABEL_SEPARATOR as SEPARATOR,
 	REMOTE_CONTROL_TEXT,
 	TAILSCALE_HOST_REGEX
@@ -71,7 +73,14 @@ class RemoteControl {
 	/** The reach being set while the server restarts. */
 	changing = $state<RemoteReach | null>(null);
 	devices = $state<PairedDevice[]>([]);
+	/** True while revoking this client's pairing with the host. */
+	disconnecting = $state(false);
 	reach = $state<RemoteReachState | null>(null);
+
+	/** The server's pairing record for this browser or app, once loaded. */
+	get currentDevice(): PairedDevice | undefined {
+		return this.devices.find((device) => device.current);
+	}
 
 	/** The Agent app bridge is present (even if another app owns the shared service). */
 	get hasAppBridge(): boolean {
@@ -83,17 +92,23 @@ class RemoteControl {
 		return !!bridge() && this.reach?.canChange !== false;
 	}
 
-	async loadDevices() {
+	async loadDevices(): Promise<boolean> {
 		try {
 			const response = await fetch(agentServers.agentUrl(AGENT_DEVICES_PATH), {
 				...agentServers.requestInit,
 				cache: 'no-store'
 			});
 
-			if (response.ok) this.devices = await response.json();
+			if (response.ok) {
+				this.devices = await response.json();
+
+				return true;
+			}
 		} catch {
 			// the server restarts or is away: the list stays as it was
 		}
+
+		return false;
 	}
 
 	async loadReach() {
@@ -119,6 +134,47 @@ class RemoteControl {
 		}
 
 		await this.loadDevices();
+	}
+
+	/** Revokes this device's own pairing on the host (for cookie-paired remote browsers). */
+	async disconnectCurrentDevice(): Promise<boolean> {
+		if (this.disconnecting) return false;
+
+		this.disconnecting = true;
+		try {
+			if (!this.currentDevice && !(await this.loadDevices())) {
+				throw new Error('Cannot reach the host computer');
+			}
+
+			const current = this.currentDevice;
+
+			if (!current) {
+				this.devices = [];
+
+				return true;
+			}
+
+			const response = await fetch(
+				agentServers.agentUrl(`${AGENT_DEVICES_PATH}/${encodeURIComponent(current.id)}`),
+				{ ...agentServers.requestInit, method: 'DELETE' }
+			);
+
+			if (!response.ok && response.status !== HTTP_STATUS.UNAUTHORIZED) {
+				throw new Error(`${response.status} ${response.statusText}`.trim());
+			}
+
+			this.devices = [];
+
+			return true;
+		} catch (error) {
+			toast.error(REMOTE_CLIENT_TEXT.DISCONNECT_FAILED, {
+				description: error instanceof Error ? error.message : String(error)
+			});
+
+			return false;
+		} finally {
+			this.disconnecting = false;
+		}
 	}
 
 	/** Restarts the server for another reach. A pairing code issued before is gone with it. */

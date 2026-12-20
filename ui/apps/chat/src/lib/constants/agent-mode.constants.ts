@@ -73,6 +73,8 @@ export const AGENT_INTRO_TEXT = {
 	CONTINUE: 'Get started',
 	FILES: 'Files',
 	LEAD: 'Here, the model reads files and runs commands on this computer. It asks before it runs a tool.',
+	LEAD_REMOTE: (host: string) =>
+		`Here, the model reads files and runs commands on ${host}. It asks before it runs a tool.`,
 	NOTE: 'To work on another computer, or with its models, add it from Environment under the message box.',
 	SHELL: 'Shell',
 	THIS_COMPUTER: 'This computer',
@@ -165,6 +167,27 @@ export const REMOTE_CONTROL_TEXT = {
 	THIS_COMPUTER: 'This computer',
 	THIS_DEVICE: 'This device',
 	WAITING: 'Waiting for a device'
+} as const;
+
+/** Shown on a device connected as a client of another computer's agent, instead of host pairing and management controls. */
+export const REMOTE_CLIENT_TEXT = {
+	ADDRESS: 'Address',
+	CONNECTED: 'Connected',
+	CONNECTED_TO: (host: string) => `Connected to ${host}`,
+	DISCONNECT: 'Disconnect',
+	DISCONNECT_CONFIRM: 'Disconnect',
+	DISCONNECT_DESCRIPTION: (host: string) =>
+		`Disconnect this device from ${host}? You will need a new pairing link or code from ${host} to connect again.`,
+	DISCONNECT_FAILED: 'Could not disconnect this device',
+	DISCONNECT_TITLE: 'Disconnect from host',
+	HOST: 'Host',
+	HOST_MANAGED_HINT: (host: string) =>
+		`Pairing and device management are available on ${host}.`,
+	OFFLINE: 'Offline',
+	OFFLINE_FROM: (host: string) => `Offline — ${host}`,
+	RECONNECT: 'Reconnect',
+	RECONNECTING: 'Reconnecting...',
+	TITLE: 'Host connection'
 } as const;
 
 /** The Agent app's bridge to the page: `webkit.messageHandlers.agentApp`. */

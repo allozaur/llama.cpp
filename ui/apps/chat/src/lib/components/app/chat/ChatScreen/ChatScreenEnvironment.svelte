@@ -8,13 +8,14 @@
 		Folder,
 		GitBranch,
 		GitCommitHorizontal,
+		Laptop,
 		Plus,
 		Smartphone,
 		Wrench,
 		X
 	} from '@lucide/svelte';
 	import { ChatFormCurrentWorkingDirectory } from '#lib/components/app/chat/index.ts';
-	import { ServerPairingPanel } from '#lib/components/app/index.ts';
+	import { RemoteClientPanel, ServerPairingPanel } from '#lib/components/app/index.ts';
 	import {
 		AGENT_MODE_TITLE,
 		AGENT_SERVER_ICON,
@@ -31,6 +32,7 @@
 		ENVIRONMENT_WORKTREE_LABEL,
 		ENVIRONMENT_WORKTREE_TOOLTIP,
 		PHONE_LINK_TEXT,
+		REMOTE_CLIENT_TEXT,
 		REMOTE_CONTROL_TEXT,
 		REMOTE_ENVIRONMENT_LABEL,
 		SET_WORKING_DIRECTORY_LABEL,
@@ -50,6 +52,13 @@
 	import type { GitHead } from '#lib/utils/git-head.ts';
 	import { abbreviateHome, abbreviateWorkingDir } from '#lib/utils/index.ts';
 	import { untrack } from 'svelte';
+
+	interface Props {
+		/** Called after a remote client disconnects from its host, e.g. to close the mobile drawer. */
+		onDisconnect?: () => void;
+	}
+
+	let { onDisconnect }: Props = $props();
 
 	const ROW_CLASS = CHAT_SIDE_PANEL_ROW_CLASS;
 	const ROW_BUTTON_CLASS = [ROW_CLASS, CHAT_SIDE_PANEL_ROW_ACTION_CLASS];
@@ -118,17 +127,20 @@
 	const canReadFiles = $derived(toolsStore.hasServerTool(BuiltInTool.SERVER_READ_FILE));
 	const isBusy = $derived(conversationId !== null && chatStore.isChatLoading(conversationId));
 
-	// a pairing QR code that opens this chat on a phone, in this server's agent
+	// a pairing QR code on the host computer; remote clients show their connection status to the host instead
+	const isRemoteClient = $derived(agentServers.isRemoteClient);
 	const canOpenOnPhone = $derived(
-		agentMode.server && !agentServers.active && !deviceStore.isMobile
+		agentMode.server && !isRemoteClient && !deviceStore.isMobile
 	);
+	const showRemoteClientStatus = $derived(agentMode.server && isRemoteClient);
 	let phoneOpen = $state(false);
+	let hostConnectionOpen = $state(false);
 	const pairing = useAgentPairingLink(() =>
 		conversationId ? RouterService.chat(conversationId) : undefined
 	);
 	// a new code each time the row opens, for the chat open at that time
 	$effect(() => {
-		if (!phoneOpen) return;
+		if (!phoneOpen || !canOpenOnPhone) return;
 
 		untrack(() => {
 			pairing.reset();
@@ -379,6 +391,35 @@
 							{pairing}
 							showCode
 						/>
+					</div>
+				</Collapsible.Content>
+			</Collapsible.Root>
+		</li>
+	{:else if showRemoteClientStatus}
+		<li class={[SECTION_CLASS, hostConnectionOpen && SECTION_OPEN_CLASS]}>
+			<Collapsible.Root bind:open={hostConnectionOpen}>
+				<Collapsible.Trigger class={ROW_BUTTON_CLASS}>
+					<Laptop class={ICON_CLASS} />
+
+					<span class="min-w-0 flex-1 truncate text-left">
+						{isOffline
+							? REMOTE_CLIENT_TEXT.OFFLINE_FROM(agentServers.activeHostName)
+							: REMOTE_CLIENT_TEXT.CONNECTED_TO(agentServers.activeHostName)}
+					</span>
+
+					<span
+						class={[
+							'size-2 shrink-0 rounded-full',
+							isOffline ? 'bg-muted-foreground/50' : 'bg-fill-success'
+						]}
+					></span>
+
+					{@render chevron(hostConnectionOpen)}
+				</Collapsible.Trigger>
+
+				<Collapsible.Content>
+					<div class="px-2 pt-1 pb-3">
+						<RemoteClientPanel compact {onDisconnect} />
 					</div>
 				</Collapsible.Content>
 			</Collapsible.Root>

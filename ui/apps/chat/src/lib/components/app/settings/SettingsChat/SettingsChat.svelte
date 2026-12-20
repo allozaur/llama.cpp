@@ -48,6 +48,8 @@
 		initialKey?: string;
 		/** Where the phone's section tabs pin, see SettingsChatMobileHeader */
 		mobileHeaderClass?: string;
+		/** Closes the host settings dialog when an action requires leaving settings (e.g. disconnecting a remote client). */
+		onClose?: () => void;
 		/** Reports whether the section menu is on offer, so the dialog sizes itself around it. */
 		onMenuVisibilityChange?: (shown: boolean) => void;
 		onSectionChange?: (section: SettingsSectionTitle) => void;
@@ -57,6 +59,7 @@
 		initialKey,
 		initialSection,
 		mobileHeaderClass,
+		onClose,
 		onMenuVisibilityChange,
 		onSectionChange
 	}: Props = $props();
@@ -475,7 +478,7 @@
 					{/snippet}
 				</SettingsChatMcpServersTab>
 			{:else if activeSection.slug === SETTINGS_SECTION_SLUGS.REMOTE_CONTROL}
-				<SettingsRemoteControlTab />
+				<SettingsRemoteControlTab onDisconnect={onClose} />
 			{:else}
 				{@render groups(activeGroups, activeSection)}
 

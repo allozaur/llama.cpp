@@ -469,7 +469,7 @@
 	{#if slug === SETTINGS_SECTION_SLUGS.IMPORT_EXPORT}
 		<SettingsChatImportExportTab inset />
 	{:else if slug === SETTINGS_SECTION_SLUGS.REMOTE_CONTROL}
-		<SettingsRemoteControlTab />
+		<SettingsRemoteControlTab onDisconnect={() => (open = false)} />
 	{:else if slug === SETTINGS_SECTION_SLUGS.VOICE}
 		<SettingsChatVoiceTab
 			fields={section?.fields ?? []}

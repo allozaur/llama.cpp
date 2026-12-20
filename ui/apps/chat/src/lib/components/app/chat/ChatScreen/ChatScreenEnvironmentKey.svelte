@@ -41,7 +41,7 @@
 		</Drawer.Header>
 
 		<div class="px-4 pb-4">
-			<ChatScreenEnvironment />
+			<ChatScreenEnvironment onDisconnect={() => (open = false)} />
 		</div>
 	</Drawer.Content>
 </Drawer.Root>

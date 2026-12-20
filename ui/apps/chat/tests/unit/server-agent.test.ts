@@ -1,5 +1,7 @@
 import { MessageRole, SessionMethod } from '#lib/enums/index.ts';
 import { agentPairing } from '#lib/stores/agent-pairing.svelte.ts';
+import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
+import { remoteControl } from '#lib/stores/remote-control.svelte.ts';
 import { ServerSessions } from '#lib/stores/server-sessions.svelte.ts';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -298,4 +300,61 @@ it('shows optimistic user messages immediately and reconciles without duplicates
 	expect(store.messages).toHaveLength(1);
 	expect(store.messages[0].id).toBe('real-1');
 	store.client.close();
+});
+
+it('detects remote client state and disconnects only the current paired device', async () => {
+	const storage = new Map<string, string>();
+
+	vi.stubGlobal('localStorage', {
+		getItem: (key: string) => storage.get(key) ?? null,
+		removeItem: (key: string) => storage.delete(key),
+		setItem: (key: string, value: string) => storage.set(key, value)
+	});
+	vi.stubGlobal('location', { host: '100.64.1.2:9931', hostname: '100.64.1.2' });
+	vi.stubGlobal('window', {
+		location: { href: 'http://100.64.1.2:9931/agent', origin: 'http://100.64.1.2:9931' }
+	});
+
+	// With an added remote server active, client reflects that host's name and address.
+	agentServers.list = [{ base: 'http://100.64.1.2:9931', name: 'Studio Mac', token: 'dev1.sec' }];
+	agentServers.activate('http://100.64.1.2:9931');
+	expect(agentServers.isRemoteClient).toBe(true);
+	expect(agentServers.activeHostName).toBe('Studio Mac');
+	expect(agentServers.activeHostAddress).toBe('100.64.1.2:9931');
+
+	// Switching back clears active remote server.
+	agentServers.activate(null);
+	agentServers.list = [];
+	expect(agentServers.active).toBeUndefined();
+
+	// disconnectCurrentDevice loads devices and revokes only the `current: true` device.
+	const calls: { method: string; url: string }[] = [];
+
+	vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+		const url = String(input);
+		const method = init?.method ?? 'GET';
+
+		calls.push({ method, url });
+
+		if (method === 'GET') {
+			return {
+				json: async () => [
+					{ created_at: 1, current: false, id: 'host-app', last_seen: 2, user_agent: 'LlamaAgent/1.0' },
+					{ created_at: 3, current: true, id: 'phone-1', last_seen: 4, user_agent: 'iPhone Safari/' }
+				],
+				ok: true,
+				status: 200
+			};
+		}
+
+		return { json: async () => ({ revoked: true }), ok: true, status: 200 };
+	});
+
+	remoteControl.devices = [];
+	expect(await remoteControl.disconnectCurrentDevice()).toBe(true);
+	expect(calls).toEqual([
+		{ method: 'GET', url: '/agent/devices' },
+		{ method: 'DELETE', url: '/agent/devices/phone-1' }
+	]);
+	expect(remoteControl.devices).toEqual([]);
 });

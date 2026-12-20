@@ -72,3 +72,6 @@ export { default as RemoteReachPicker } from './RemoteReachPicker.svelte';
 
 /** This computer and the device that a pairing code waits for, with a link between them. */
 export { default as RemoteLinkVisual } from './RemoteLinkVisual.svelte';
+
+/** Host connection status and disconnect controls for a device connected as a remote client. */
+export { default as RemoteClientPanel } from './RemoteClientPanel.svelte';
