@@ -22,7 +22,7 @@
 	function addressLabel(url: string): string {
 		const { host, protocol } = new URL(url);
 
-		// an HTTPS address is the public one, e.g. from tailscale serve
+		// a full URL keeps its hostname for the label
 		return hostLabel(protocol === 'https:' ? url : host);
 	}
 </script>

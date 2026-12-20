@@ -157,6 +157,8 @@ export const REMOTE_CONTROL_TEXT = {
 	REMOVE: 'Remove',
 	REMOVE_FAILED: 'Could not remove the device',
 	RESTARTING: 'Restarting the service on the new addresses...',
+	SHARED_SERVICE_HINT:
+		'Another app runs this llama service, so Agent cannot restart it. Change who can connect where it is started, e.g. its --host option.',
 	TAILSCALE: 'Tailscale',
 	THIS_COMPUTER: 'This computer',
 	THIS_DEVICE: 'This device',

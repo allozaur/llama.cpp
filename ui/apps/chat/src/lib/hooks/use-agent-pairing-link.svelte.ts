@@ -57,7 +57,7 @@ export function useAgentPairingLink(route: () => string | undefined = () => unde
 			const [module, issued] = await Promise.all([
 				import('qrcode-generator'),
 				agentPairing.issue(),
-				remoteControl.canChangeReach ? remoteControl.loadReach() : undefined
+				remoteControl.hasAppBridge ? remoteControl.loadReach() : undefined
 			]);
 
 			qrcode = module.default;

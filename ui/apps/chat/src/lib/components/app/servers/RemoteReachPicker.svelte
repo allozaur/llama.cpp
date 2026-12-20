@@ -19,9 +19,10 @@
 	onMount(() => void remoteControl.loadReach());
 
 	const current = $derived(remoteControl.changing ?? remoteControl.reach?.reach);
+	const locked = $derived(remoteControl.reach?.canChange === false);
 
 	function available(value: RemoteReach) {
-		return value !== RemoteReach.TAILSCALE || !!remoteControl.reach?.tailscale;
+		return !locked && (value !== RemoteReach.TAILSCALE || !!remoteControl.reach?.tailscale);
 	}
 
 	async function pick(value: RemoteReach) {
@@ -31,14 +32,14 @@
 	}
 </script>
 
-{#if !remoteControl.canChangeReach}
+{#if !remoteControl.hasAppBridge}
 	<p class="text-caption text-muted-foreground">{REMOTE_CONTROL_TEXT.BROWSER_HINT}</p>
 {:else if compact}
 	<div class="flex flex-col gap-1.5">
 		<ToggleGroup.Root
 			aria-label={REMOTE_CONTROL_TEXT.REACH_TITLE}
 			class="grid w-full grid-cols-3"
-			disabled={!!remoteControl.changing}
+			disabled={locked || !!remoteControl.changing}
 			onValueChange={(value) => value && void pick(value as RemoteReach)}
 			type="single"
 			value={current}
@@ -62,6 +63,10 @@
 		{#if remoteControl.changing}
 			<p class="text-caption text-muted-foreground" role="status">
 				{REMOTE_CONTROL_TEXT.RESTARTING}
+			</p>
+		{:else if locked}
+			<p class="text-caption text-muted-foreground">
+				{REMOTE_CONTROL_TEXT.SHARED_SERVICE_HINT}
 			</p>
 		{/if}
 	</div>
@@ -94,4 +99,10 @@
 			</InsetListRow>
 		{/each}
 	</InsetList>
+
+	{#if locked}
+		<p class="text-caption text-muted-foreground">
+			{REMOTE_CONTROL_TEXT.SHARED_SERVICE_HINT}
+		</p>
+	{/if}
 {/if}

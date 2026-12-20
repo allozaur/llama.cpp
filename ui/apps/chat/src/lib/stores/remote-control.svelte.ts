@@ -17,10 +17,10 @@ import { toast } from 'svelte-sonner';
 
 /** Who can connect, and the addresses this computer has for it, as the Agent app tells them. */
 export interface RemoteReachState {
+	/** False when another app (such as Llama.app or llama serve) started the shared service. */
+	canChange?: boolean;
 	lan: string[];
 	reach: RemoteReach;
-	/** The HTTPS address `tailscale serve` shares the server on, if it does. */
-	serve?: string | null;
 	tailscale: string | null;
 }
 
@@ -46,14 +46,12 @@ function bridge(): Bridge | undefined {
 
 /** What an address is, for the list of addresses a pairing link can be made for. */
 export function hostLabel(host: string): string {
-	if (host.includes('://'))
-		return `${REMOTE_CONTROL_TEXT.TAILSCALE}${SEPARATOR}${urlHostname(host)}`;
+	const display = host.includes('://') ? urlHostname(host) : host;
+	const isTailscale =
+		TAILSCALE_HOST_REGEX.test(display) || display.toLowerCase().endsWith('.ts.net');
+	const kind = isTailscale ? REMOTE_CONTROL_TEXT.TAILSCALE : REMOTE_CONTROL_TEXT.LOCAL_NETWORK;
 
-	const kind = TAILSCALE_HOST_REGEX.test(host)
-		? REMOTE_CONTROL_TEXT.TAILSCALE
-		: REMOTE_CONTROL_TEXT.LOCAL_NETWORK;
-
-	return `${kind}${SEPARATOR}${host}`;
+	return `${kind}${SEPARATOR}${display}`;
 }
 
 /** A paired device's name, from the browser it paired with. */
@@ -75,9 +73,14 @@ class RemoteControl {
 	devices = $state<PairedDevice[]>([]);
 	reach = $state<RemoteReachState | null>(null);
 
-	/** The Agent app can restart the server on other addresses; a browser cannot. */
-	get canChangeReach(): boolean {
+	/** The Agent app bridge is present (even if another app owns the shared service). */
+	get hasAppBridge(): boolean {
 		return !!bridge();
+	}
+
+	/** The Agent app can restart the server on other addresses; a browser or shared external service cannot. */
+	get canChangeReach(): boolean {
+		return !!bridge() && this.reach?.canChange !== false;
 	}
 
 	async loadDevices() {
