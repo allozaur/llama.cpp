@@ -9,6 +9,7 @@
 		GitBranch,
 		GitCommitHorizontal,
 		Laptop,
+		LoaderCircle,
 		Plus,
 		Radio,
 		Wrench,
@@ -134,24 +135,27 @@
 		agentMode.server && !isRemoteClient && !deviceStore.isMobile
 	);
 	const showRemoteClientStatus = $derived(agentMode.server && isRemoteClient);
-	const remoteReachStatus = $derived.by(() => {
-		if (!remoteControl.hasAppBridge || !remoteControl.reach) return '';
-
-		const active = remoteControl.changing ?? remoteControl.reach.reach;
-
-		if (active === RemoteReach.LOCAL) return REMOTE_CONTROL_TEXT.OFF;
-		if (active === RemoteReach.TAILSCALE) return REMOTE_CONTROL_TEXT.TAILSCALE;
-
-		return remoteControl.reach.tailscale
-			? REMOTE_CONTROL_TEXT.LAN_TAILSCALE_SHORT
-			: REMOTE_CONTROL_TEXT.LAN_SHORT;
-	});
 	let remoteAccessOpen = $state(false);
 	let hostConnectionOpen = $state(false);
 
 	onMount(() => {
 		if (canManageRemoteAccess && remoteControl.hasAppBridge) void remoteControl.loadReach();
 	});
+
+	async function toggleRemoteAccess(next: boolean) {
+		if (remoteControl.reach?.canChange === false || remoteControl.changing) return;
+
+		const target = next ? remoteControl.defaultEnabledReach : RemoteReach.LOCAL;
+
+		if (await remoteControl.setReach(target)) {
+			if (next) {
+				remoteAccessOpen = true;
+			} else {
+				pairing.reset();
+				remoteAccessOpen = false;
+			}
+		}
+	}
 	const pairing = useAgentPairingLink(() =>
 		conversationId ? RouterService.chat(conversationId) : undefined
 	);
@@ -386,33 +390,48 @@
 	{#if canManageRemoteAccess}
 		<li class={[SECTION_CLASS, remoteAccessOpen && SECTION_OPEN_CLASS]}>
 			<Collapsible.Root bind:open={remoteAccessOpen}>
-				<Collapsible.Trigger class={ROW_BUTTON_CLASS}>
-					<Radio class={ICON_CLASS} />
+				<div class={ROW_BUTTON_CLASS}>
+					<Collapsible.Trigger
+						class="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left"
+					>
+						<Radio class={ICON_CLASS} />
 
-					<span class="truncate">{PHONE_LINK_TEXT.SECTION_LABEL}</span>
+						<span class="min-w-0 flex-1 truncate">{PHONE_LINK_TEXT.SECTION_LABEL}</span>
+					</Collapsible.Trigger>
 
-					{#if remoteReachStatus}
-						<span class="ml-auto flex shrink-0 items-center gap-1.5 text-caption text-muted-foreground">
-							{#if remoteControl.isExposed}
-								<span class="size-1.5 shrink-0 rounded-full bg-fill-success"></span>
-							{/if}
+					{#if remoteControl.hasAppBridge}
+						{#if remoteControl.changing}
+							<LoaderCircle class="size-3.5 shrink-0 animate-spin text-muted-foreground" />
+						{/if}
 
-							<span>{remoteReachStatus}</span>
-						</span>
+						<Switch
+							aria-label={PHONE_LINK_TEXT.SECTION_LABEL}
+							bind:checked={() => remoteControl.isExposed, (next) => void toggleRemoteAccess(next)}
+							disabled={remoteControl.reach?.canChange === false || !!remoteControl.changing}
+							size={deviceStore.isMobile ? SWITCH_SIZE.TOUCH : SWITCH_SIZE.DENSE}
+						/>
 					{/if}
 
-					<ChevronDown
-						class={[
-							!remoteReachStatus && 'ml-auto',
-							'size-icon-sm shrink-0 text-muted-foreground transition-[rotate] duration-200',
-							!remoteAccessOpen && '-rotate-90'
-						]}
-					/>
-				</Collapsible.Trigger>
+					<button
+						aria-expanded={remoteAccessOpen}
+						aria-label={PHONE_LINK_TEXT.SECTION_LABEL}
+						class="flex h-full shrink-0 cursor-pointer items-center text-muted-foreground"
+						onclick={() => (remoteAccessOpen = !remoteAccessOpen)}
+						type="button"
+					>
+						<ChevronDown
+							class={[
+								'size-icon-sm transition-[rotate] duration-200',
+								!remoteAccessOpen && '-rotate-90'
+							]}
+						/>
+					</button>
+				</div>
 
 				<Collapsible.Content>
 					<div class="px-2 pt-1 pb-3">
 						<ServerPairingPanel
+							autoGenerate={remoteAccessOpen}
 							compact
 							computer={computer || REMOTE_CONTROL_TEXT.THIS_COMPUTER}
 							hint={PHONE_LINK_TEXT.HINT}

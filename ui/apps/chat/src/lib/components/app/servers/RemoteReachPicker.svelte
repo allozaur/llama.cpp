@@ -3,14 +3,13 @@
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
 	import * as ToggleGroup from '@ggml-org/llama-ui/ui/toggle-group';
 	import { Check, LoaderCircle } from '@lucide/svelte';
-	import { REMOTE_CONTROL_TEXT, REMOTE_REACH_OPTIONS, SWITCH_SIZE } from '#lib/constants/index.ts';
+	import { REMOTE_CONTROL_TEXT, REMOTE_REACH_OPTIONS } from '#lib/constants/index.ts';
 	import { RemoteReach } from '#lib/enums/index.ts';
-	import { deviceStore } from '#lib/stores/device.svelte.ts';
 	import { remoteControl } from '#lib/stores/remote-control.svelte.ts';
 	import { onMount } from 'svelte';
 
 	interface Props {
-		/** Compact toggle and 2-way scope picker for the side panel. */
+		/** Compact 2-way scope picker for the side panel (toggle lives inline on the Remote Access row). */
 		compact?: boolean;
 		/** Called after the server restarts on the newly selected reach. */
 		onChange?: (reach: RemoteReach) => void;
@@ -49,23 +48,7 @@
 {#if !remoteControl.hasAppBridge}
 	<p class="text-caption text-muted-foreground">{REMOTE_CONTROL_TEXT.BROWSER_HINT}</p>
 {:else if compact}
-	<div class="flex flex-col gap-2">
-		<label class="flex items-center justify-between gap-2 py-0.5">
-			<span class="min-w-0 truncate text-body-sm">{REMOTE_CONTROL_TEXT.ENABLE_LABEL}</span>
-
-			<span class="flex shrink-0 items-center gap-1.5">
-				{#if isChanging}
-					<LoaderCircle class="size-3.5 animate-spin text-muted-foreground" />
-				{/if}
-
-				<Switch
-					bind:checked={() => enabled, (next) => toggleEnabled(next)}
-					disabled={locked || isChanging}
-					size={deviceStore.isMobile ? SWITCH_SIZE.TOUCH : SWITCH_SIZE.DENSE}
-				/>
-			</span>
-		</label>
-
+	<div class="flex flex-col gap-1.5">
 		{#if enabled}
 			{#if hasTailscale}
 				<ToggleGroup.Root

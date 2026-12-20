@@ -31,7 +31,13 @@
 		<div class="flex flex-col gap-3">
 			<h3 class="inset-list-title">{TEXT.PAIR_TITLE}</h3>
 
-			<ServerPairingPanel computer={TEXT.THIS_COMPUTER} hint={TEXT.PAIR_HINT} {pairing} showCode />
+			<ServerPairingPanel
+				autoGenerate
+				computer={TEXT.THIS_COMPUTER}
+				hint={TEXT.PAIR_HINT}
+				{pairing}
+				showCode
+			/>
 		</div>
 
 		<InsetList title={TEXT.DEVICES_TITLE}>

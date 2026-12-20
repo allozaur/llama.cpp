@@ -103,15 +103,17 @@ export const AGENT_PAIRING_QR = { CELL_PX: 5, ERROR_CORRECTION: 'M', TYPE_AUTO: 
 export const AGENT_PAIRING_TEXT = {
 	ADDRESS_LABEL: 'Address of this computer',
 	CODE_COPIED: 'Code copied',
+	CODE_LABEL: 'Code',
 	COPIED: 'Link copied',
 	COPY_CODE: 'Copy code',
 	COPY_FAILED: 'Could not copy link',
 	COPY_LINK: 'Copy link',
 	EXPIRED: 'The code has expired.',
+	LINK_LABEL: 'Link',
 	LOCAL_ONLY:
 		'The agent listens on this computer only. Start the service with --host 127.0.0.1,<Tailscale address> or --host 0.0.0.0 to pair another device.',
 	LOCAL_ONLY_PICK:
-		'Remote access is off. Enable Expose to network to pair another device.',
+		'Remote access is off. Enable Remote Access to pair another device.',
 	NEW_CODE: 'New code',
 	QR_ALT: 'Agent pairing QR code'
 } as const;
@@ -134,11 +136,16 @@ export const AGENT_PAIRING_DIALOG_TEXT = {
 	USE_CHAT_MODE: 'Use Chat mode'
 } as const;
 
-/** The Environment card's Remote Access section and its Open on your phone pairing option. */
+/** The Environment card's Remote Access section and its Phone / Computer pairing tabs. */
 export const PHONE_LINK_TEXT = {
+	COMPUTER_HINT:
+		'Open the link in another computer’s browser, or paste it in Environment → Add environment… to work on this computer from there.',
+	COMPUTER_TAB: 'Computer',
 	HINT: 'Scan with your phone to use this agent there, starting with this chat. The code works once, for 5 minutes.',
 	LABEL: 'Open on your phone',
-	SECTION_LABEL: 'Remote Access'
+	PHONE_TAB: 'Phone',
+	SECTION_LABEL: 'Remote Access',
+	TARGET_LABEL: 'Device to pair'
 } as const;
 
 /** The Environment card's switch that opens a session to paired devices on other computers. */
@@ -149,7 +156,7 @@ export const REMOTE_CONTROL_TEXT = {
 	DEVICES_TITLE: 'Paired devices',
 	ENABLE_DESCRIPTION_OFF: 'Only this computer can open the agent.',
 	ENABLE_DESCRIPTION_ON: 'Paired devices can connect over the selected network.',
-	ENABLE_LABEL: 'Expose to network',
+	ENABLE_LABEL: 'Remote Access',
 	HINT: 'Scan on your phone or another computer to open this session there. The code works once for 5 minutes.',
 	LABEL: 'Remote Control',
 	LAN_ONLY_DESCRIPTION:

@@ -11,11 +11,13 @@
 		pairing: ReturnType<typeof useAgentPairingLink>;
 		/** Asks for a new code; no refresh button without it. */
 		onRefresh?: () => void;
-		/** Shows the code under the QR code, for when scanning is not possible. */
+		/** Shows the code in a copyable box, for when scanning is not possible. */
 		showCode?: boolean;
+		/** Phone shows the QR code; computer focuses on the copyable pairing link and code. */
+		target?: 'phone' | 'computer';
 	}
 
-	let { onRefresh, pairing, showCode = false }: Props = $props();
+	let { onRefresh, pairing, showCode = false, target = 'phone' }: Props = $props();
 
 	const id = $props.id();
 
@@ -30,7 +32,7 @@
 <div class="flex flex-col items-start gap-3">
 	{#if pairing.urls.length > 1}
 		<!-- the other device must be on the network picked here -->
-		<div class="flex flex-col gap-1.5">
+		<div class="flex w-full flex-col gap-1.5">
 			<label class="text-body-sm text-muted-foreground" for={id}>
 				{AGENT_PAIRING_TEXT.ADDRESS_LABEL}
 			</label>
@@ -57,7 +59,7 @@
 		</p>
 	{/if}
 
-	{#if pairing.qr}
+	{#if target === 'phone' && pairing.qr}
 		<img
 			alt={AGENT_PAIRING_TEXT.QR_ALT}
 			class={['rounded-md transition-opacity duration-150', pairing.busy && 'opacity-60']}
@@ -65,30 +67,71 @@
 		/>
 	{/if}
 
-	{#if showCode}
-		<div
-			class={[
-				'flex w-full items-center gap-1.5 rounded-md bg-muted/60 px-2 py-1.5 transition-opacity duration-150',
-				pairing.busy && 'opacity-60'
-			]}
-		>
-			<code class="min-w-0 flex-1 break-all font-mono text-caption select-all">{pairing.code}</code>
+	{#if target === 'computer' && pairing.link}
+		<div class="flex w-full flex-col gap-1">
+			<span class="text-caption text-muted-foreground">{AGENT_PAIRING_TEXT.LINK_LABEL}</span>
 
-			<Button
-				aria-label={AGENT_PAIRING_TEXT.COPY_CODE}
-				class="size-7 shrink-0"
-				onclick={() =>
-					void copyToClipboard(
-						pairing.code,
-						AGENT_PAIRING_TEXT.CODE_COPIED,
-						AGENT_PAIRING_TEXT.COPY_FAILED
-					)}
-				size="icon"
-				title={AGENT_PAIRING_TEXT.COPY_CODE}
-				variant="ghost"
+			<div
+				class={[
+					'flex w-full items-center gap-1.5 rounded-md bg-muted/60 px-2 py-1.5 transition-opacity duration-150',
+					pairing.busy && 'opacity-60'
+				]}
 			>
-				<Copy class={ICON_CLASS_DEFAULT} />
-			</Button>
+				<code class="min-w-0 flex-1 break-all font-mono text-caption select-all">
+					{pairing.link}
+				</code>
+
+				<Button
+					aria-label={AGENT_PAIRING_TEXT.COPY_LINK}
+					class="size-7 shrink-0"
+					onclick={() =>
+						void copyToClipboard(
+							pairing.link,
+							AGENT_PAIRING_TEXT.COPIED,
+							AGENT_PAIRING_TEXT.COPY_FAILED
+						)}
+					size="icon"
+					title={AGENT_PAIRING_TEXT.COPY_LINK}
+					variant="ghost"
+				>
+					<Copy class={ICON_CLASS_DEFAULT} />
+				</Button>
+			</div>
+		</div>
+	{/if}
+
+	{#if showCode}
+		<div class="flex w-full flex-col gap-1">
+			{#if target === 'computer'}
+				<span class="text-caption text-muted-foreground">{AGENT_PAIRING_TEXT.CODE_LABEL}</span>
+			{/if}
+
+			<div
+				class={[
+					'flex w-full items-center gap-1.5 rounded-md bg-muted/60 px-2 py-1.5 transition-opacity duration-150',
+					pairing.busy && 'opacity-60'
+				]}
+			>
+				<code class="min-w-0 flex-1 break-all font-mono text-caption select-all">
+					{pairing.code}
+				</code>
+
+				<Button
+					aria-label={AGENT_PAIRING_TEXT.COPY_CODE}
+					class="size-7 shrink-0"
+					onclick={() =>
+						void copyToClipboard(
+							pairing.code,
+							AGENT_PAIRING_TEXT.CODE_COPIED,
+							AGENT_PAIRING_TEXT.COPY_FAILED
+						)}
+					size="icon"
+					title={AGENT_PAIRING_TEXT.COPY_CODE}
+					variant="ghost"
+				>
+					<Copy class={ICON_CLASS_DEFAULT} />
+				</Button>
+			</div>
 		</div>
 	{/if}
 
