@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import * as Select from '@ggml-org/llama-ui/ui/select';
-	import { RefreshCw } from '@lucide/svelte';
+	import { Copy, RefreshCw } from '@lucide/svelte';
 	import { AGENT_PAIRING_TEXT, ICON_CLASS_DEFAULT } from '#lib/constants/index.ts';
 	import type { useAgentPairingLink } from '#lib/hooks/use-agent-pairing-link.svelte.ts';
 	import { hostLabel, remoteControl } from '#lib/stores/remote-control.svelte.ts';
@@ -62,7 +62,25 @@
 	{/if}
 
 	{#if showCode}
-		<code class="break-all select-all">{pairing.code}</code>
+		<div class="flex w-full items-center gap-1.5 rounded-md bg-muted/60 px-2 py-1.5">
+			<code class="min-w-0 flex-1 break-all font-mono text-caption select-all">{pairing.code}</code>
+
+			<Button
+				aria-label={AGENT_PAIRING_TEXT.COPY_CODE}
+				class="size-7 shrink-0"
+				onclick={() =>
+					void copyToClipboard(
+						pairing.code,
+						AGENT_PAIRING_TEXT.CODE_COPIED,
+						AGENT_PAIRING_TEXT.COPY_FAILED
+					)}
+				size="icon"
+				title={AGENT_PAIRING_TEXT.COPY_CODE}
+				variant="ghost"
+			>
+				<Copy class={ICON_CLASS_DEFAULT} />
+			</Button>
+		</div>
 	{/if}
 
 	<div class="flex flex-wrap gap-2">

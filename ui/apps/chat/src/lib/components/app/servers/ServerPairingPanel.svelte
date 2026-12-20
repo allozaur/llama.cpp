@@ -38,7 +38,7 @@
 		{/if}
 
 		{#if pairing.isLocalOnly}
-			<ServerPairingLink {pairing} />
+			<ServerPairingLink onRefresh={pairAgain} {pairing} {showCode} />
 		{:else if link.linked}
 			<Button class="self-start" onclick={pairAgain} size="sm" variant="outline">
 				{TEXT.PAIR_ANOTHER}

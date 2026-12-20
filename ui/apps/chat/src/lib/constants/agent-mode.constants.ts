@@ -100,7 +100,9 @@ export const AGENT_PAIRING_QR = { CELL_PX: 5, ERROR_CORRECTION: 'M', TYPE_AUTO: 
 
 export const AGENT_PAIRING_TEXT = {
 	ADDRESS_LABEL: 'Address of this computer',
+	CODE_COPIED: 'Code copied',
 	COPIED: 'Link copied',
+	COPY_CODE: 'Copy code',
 	COPY_FAILED: 'Could not copy link',
 	COPY_LINK: 'Copy link',
 	EXPIRED: 'The code has expired.',

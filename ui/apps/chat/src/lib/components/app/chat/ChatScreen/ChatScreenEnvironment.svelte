@@ -377,6 +377,7 @@
 							computer={computer || REMOTE_CONTROL_TEXT.THIS_COMPUTER}
 							hint={PHONE_LINK_TEXT.HINT}
 							{pairing}
+							showCode
 						/>
 					</div>
 				</Collapsible.Content>
