@@ -48,6 +48,8 @@ interface SettingsLayoutSection {
 	requiresAgent?: boolean;
 	/** Only in a build with the agent's features, MCP among them; any server. */
 	requiresAgentBuild?: boolean;
+	/** Only when the server's own agent UI is open (at `/agent`). */
+	requiresAgentHome?: boolean;
 	/** Every setting of this registry section, drawn by that section's own tab. */
 	registrySlug?: string;
 	/** Drawn by its own tab, with no groups of fields. */
@@ -70,13 +72,6 @@ export interface SettingsAdvancedSection extends SettingsSection {
 }
 
 /** Registry sections whose settings the advanced settings do not show, not even under Other. */
-/** Remote Control of this computer, a page of its own beside General while the server runs agents. */
-export const SETTINGS_REMOTE_CONTROL_SECTION: SettingsSection = {
-	icon: Monitor,
-	slug: SETTINGS_SECTION_SLUGS.REMOTE_CONTROL,
-	title: SETTINGS_SECTION_TITLES.REMOTE_CONTROL
-};
-
 const HIDDEN_REGISTRY_SLUGS: readonly string[] = [SETTINGS_SECTION_SLUGS.SAMPLING_PENALTIES];
 /**
  * Settings the advanced settings do not show, not even under Other. The voice ones are in the
@@ -170,6 +165,14 @@ const SETTINGS_ADVANCED_LAYOUT: SettingsLayoutSection[] = [
 		slug: SETTINGS_SECTION_SLUGS.AGENTIC,
 		title: SETTINGS_SECTION_TITLES.AGENTIC
 	},
+	{
+		groups: [],
+		hasOwnPage: true,
+		icon: Monitor,
+		requiresAgentHome: true,
+		slug: SETTINGS_SECTION_SLUGS.REMOTE_CONTROL,
+		title: SETTINGS_SECTION_TITLES.REMOTE_CONTROL
+	},
 	// the MCP servers' page while MCP is on, with the switch under the list
 	{
 		groups: [{ keys: [SETTINGS_KEYS.ENABLE_MCP], title: SETTINGS_SECTION_TITLES.EXTENSIONS }],
@@ -224,8 +227,12 @@ export const SETTINGS_API_KEY_FIELDS: SettingsFieldConfig[] = SETTINGS_CHAT_SECT
  * here: General lists it for a server that asks for one. The tools have no section of their own: the tools panel beside the
  * chat form covers them.
  * @param serverOffersTools - llama-server offers its tools or its proxy
+ * @param hasAgentHome - the app is serving the server's own agent UI (`/agent`)
  */
-export function settingsAdvancedSections(serverOffersTools: boolean): SettingsAdvancedSection[] {
+export function settingsAdvancedSections(
+	serverOffersTools: boolean,
+	hasAgentHome = false
+): SettingsAdvancedSection[] {
 	const offersAgent = AGENT_ENABLED && serverOffersTools;
 	// what the first page already has is left out here, and so are the hidden settings
 	const isLeftOut = (field: SettingsFieldConfig) =>
@@ -255,7 +262,9 @@ export function settingsAdvancedSections(serverOffersTools: boolean): SettingsAd
 	const hasFields = (group: SettingsFieldGroup) => group.fields.length > 0;
 	const sections = SETTINGS_ADVANCED_LAYOUT.filter(
 		(section) =>
-			(!section.requiresAgent || offersAgent) && (!section.requiresAgentBuild || AGENT_ENABLED)
+			(!section.requiresAgent || offersAgent) &&
+			(!section.requiresAgentBuild || AGENT_ENABLED) &&
+			(!section.requiresAgentHome || (AGENT_ENABLED && hasAgentHome))
 	).map((section): SettingsAdvancedSection => {
 		const own = section.registrySlug
 			? (SETTINGS_CHAT_SECTIONS.find((entry) => entry.slug === section.registrySlug)?.fields ?? [])

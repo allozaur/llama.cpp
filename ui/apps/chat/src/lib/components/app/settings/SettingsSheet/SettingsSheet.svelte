@@ -32,7 +32,6 @@
 		SETTINGS_CHAT_SECTIONS,
 		SETTINGS_ESSENTIAL_FIELDS,
 		SETTINGS_KEYS,
-		SETTINGS_REMOTE_CONTROL_SECTION,
 		SETTINGS_SEARCH_TEXT,
 		SETTINGS_SECTION_SLUGS,
 		SETTINGS_SHEET_TEXT,
@@ -90,7 +89,7 @@
 
 	// every other setting, in sections by topic; a setting for another kind of device is left out
 	const advancedSections = $derived(
-		settingsAdvancedSections(agentMode.fromServer)
+		settingsAdvancedSections(agentMode.fromServer, agentMode.home)
 			.map((entry) => ({
 				...entry,
 				groups: entry.groups.map(form.shownOnThisDevice).filter((group) => group.fields.length > 0)
@@ -104,12 +103,7 @@
 	let showResetDialog = $state(false);
 
 	let slug = $derived(page.id === SettingsSheetPage.SECTION ? page.slug : undefined);
-	let section = $derived(
-		advancedSections.find((entry) => entry.slug === slug) ??
-			(slug === SETTINGS_REMOTE_CONTROL_SECTION.slug
-				? { ...SETTINGS_REMOTE_CONTROL_SECTION, groups: [] }
-				: undefined)
-	);
+	let section = $derived(advancedSections.find((entry) => entry.slug === slug));
 
 	const title = $derived.by(() => {
 		switch (page.id) {
@@ -428,10 +422,6 @@
 			onConfigChange={commit}
 			title={SETTINGS_SHEET_TEXT.SYSTEM_MESSAGE}
 		/>
-	{/if}
-
-	{#if agentMode.home}
-		{@render sectionRows([SETTINGS_REMOTE_CONTROL_SECTION])}
 	{/if}
 
 	<InsetList caption={SETTINGS_SHEET_TEXT.SAVED_NOTE}>

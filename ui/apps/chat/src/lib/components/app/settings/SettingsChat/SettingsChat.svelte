@@ -24,7 +24,6 @@
 		SETTINGS_CHAT_SECTIONS,
 		SETTINGS_ESSENTIAL_FIELDS,
 		SETTINGS_KEYS,
-		SETTINGS_REMOTE_CONTROL_SECTION,
 		SETTINGS_SEARCH_TEXT,
 		SETTINGS_SECTION_SLUGS,
 		SETTINGS_SHEET_TEXT,
@@ -105,7 +104,7 @@
 	// every other setting, in sections by topic with a menu beside them; the agent's only on a
 	// server that runs agents
 	const advancedSections = $derived(
-		settingsAdvancedSections(agentMode.fromServer).map((section) => ({
+		settingsAdvancedSections(agentMode.fromServer, agentMode.home).map((section) => ({
 			...section,
 			groups: section.groups.map(form.shownOnThisDevice).filter(hasFields)
 		}))
@@ -115,7 +114,6 @@
 	// them while the switch in General is on
 	const menuSections = $derived<SettingsSection[]>([
 		...registrySections(SETTINGS_SECTION_SLUGS.GENERAL),
-		...(agentMode.home ? [SETTINGS_REMOTE_CONTROL_SECTION] : []),
 		...(showAdvanced ? advancedSections : [])
 	]);
 
