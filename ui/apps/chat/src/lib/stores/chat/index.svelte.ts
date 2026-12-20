@@ -912,6 +912,7 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 					});
 				}
 
+				serverSessions.showOptimisticUserMessage(session, content, extras);
 				await this.deliverToServerSession(session, input.content);
 			} catch (error) {
 				this.showErrorDialog({
@@ -1797,12 +1798,17 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 
 	/** Sends a user message to a session of the server-side agent, with the tools left on for it. */
 	private async deliverToServerSession(session: string, content: unknown): Promise<void> {
-		await serverSessions.client.request(SessionMethod.SEND, {
-			content,
-			delivery: 'steer',
-			session,
-			tools: conversationsStore.preferences.enabledServerAgentTools()
-		});
+		try {
+			await serverSessions.client.request(SessionMethod.SEND, {
+				content,
+				delivery: 'steer',
+				session,
+				tools: conversationsStore.preferences.enabledServerAgentTools()
+			});
+		} catch (error) {
+			serverSessions.clearOptimistic();
+			throw error;
+		}
 	}
 
 	private async generateTitleWithLLM(

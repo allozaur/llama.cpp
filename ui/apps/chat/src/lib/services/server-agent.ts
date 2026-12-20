@@ -122,7 +122,23 @@ export class ServerAgent {
 	>();
 	private retry?: ReturnType<typeof setTimeout>;
 	private seq = 0;
+	private wakeAttached = false;
 	private ws?: WebSocket;
+	private readonly onWake = () => {
+		if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+
+		if (
+			this.ws &&
+			(this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)
+		) {
+			return;
+		}
+
+		clearTimeout(this.retry);
+		this.retry = undefined;
+		this.delay = 500;
+		void this.connect().catch(() => {});
+	};
 
 	/** Sends a method by its full name; `request` is for the `session.` ones. */
 	async call<T = void>(method: string, params: Record<string, unknown> = {}): Promise<T> {
@@ -143,6 +159,8 @@ export class ServerAgent {
 	close() {
 		this.generation++;
 		clearTimeout(this.retry);
+		this.retry = undefined;
+		this.detachWakeListeners();
 		const ws = this.ws;
 
 		this.ws = undefined;
@@ -154,6 +172,7 @@ export class ServerAgent {
 
 	async connect() {
 		this.close();
+		this.attachWakeListeners();
 		const generation = this.generation;
 
 		try {
@@ -290,7 +309,37 @@ export class ServerAgent {
 		if (session) await this.request(SessionMethod.SUBSCRIBE, { session, since: 0 });
 	}
 
+	private attachWakeListeners() {
+		if (this.wakeAttached) return;
+
+		this.wakeAttached = true;
+
+		if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+			document.addEventListener('visibilitychange', this.onWake);
+		}
+
+		if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+			window.addEventListener('online', this.onWake);
+		}
+	}
+
+	private detachWakeListeners() {
+		if (!this.wakeAttached) return;
+
+		this.wakeAttached = false;
+
+		if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+			document.removeEventListener('visibilitychange', this.onWake);
+		}
+
+		if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+			window.removeEventListener('online', this.onWake);
+		}
+	}
+
 	private reconnect() {
+		this.attachWakeListeners();
+		clearTimeout(this.retry);
 		this.retry = setTimeout(() => void this.connect().catch(() => {}), this.delay);
 		this.delay = Math.min(this.delay * 2, 10000);
 	}

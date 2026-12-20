@@ -207,8 +207,13 @@ export class ServerSessions {
 	private contents = new Map<string, SessionContent>();
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	private ids = $derived(new Set(this.conversations.map((c) => c.id)));
+	private deltaFrame: number | null = null;
 	private models = new SvelteMap<string, string>();
-	private partial = false;
+	private optimisticId: string | null = null;
+	private partials = 0;
+	private pendingReasoning = '';
+	private pendingText = '';
+	private pendingTool: { content: string; id: string } | null = null;
 	private policies = loadToolPolicies();
 	private records = new SvelteMap<string, DatabaseMessage>();
 	/** The model requests this tab sends for sessions, by the id of the request. */
@@ -262,6 +267,7 @@ export class ServerSessions {
 	}
 
 	clear() {
+		this.cancelDeltaFlush();
 		void this.client.select('');
 		this.tasksListener?.('', []);
 		this.model = '';
@@ -272,8 +278,52 @@ export class ServerSessions {
 		this.permission = null;
 		this.inbox = [];
 		this.toolId = null;
-		this.partial = false;
+		this.optimisticId = null;
+		this.partials = 0;
 		this.replaying = false;
+	}
+
+	/** Removes any pending optimistic user message (e.g. when send fails or the server record arrives). */
+	clearOptimistic() {
+		if (!this.optimisticId) return;
+
+		const id = this.optimisticId;
+
+		this.optimisticId = null;
+		const index = this.messages.findIndex((m) => m.id === id);
+
+		if (index >= 0) this.messages.splice(index, 1);
+	}
+
+	/** Immediately shows a sent user message before the server echoes it back over the socket. */
+	showOptimisticUserMessage(sessionId: string, content: string, extras?: DatabaseMessageExtra[]) {
+		const active = this.active;
+
+		if (
+			!active ||
+			active.id !== sessionId ||
+			this.replaying ||
+			this.partials > 0 ||
+			chatActivityStore.isLocal(sessionId)
+		) {
+			return;
+		}
+
+		this.clearOptimistic();
+		const id = `optimistic-${sessionId}`;
+
+		this.optimisticId = id;
+		this.messages.push({
+			children: [],
+			content,
+			convId: sessionId,
+			extra: extras && extras.length > 0 ? extras : undefined,
+			id,
+			parent: active.currNode,
+			role: MessageRole.USER,
+			timestamp: Date.now(),
+			type: MessageType.TEXT
+		});
 	}
 
 	/** What a record of the active session was sent as: its text, or its parts with the images. */
@@ -311,6 +361,7 @@ export class ServerSessions {
 
 	/** The socket dropped: what the server listed stays up until it answers again. */
 	disconnected() {
+		this.cancelDeltaFlush();
 		this.connected = false;
 		this.offline = true;
 		this.replaying = true;
@@ -325,6 +376,8 @@ export class ServerSessions {
 			case 'snapshot': {
 				const { inbox, metadata, partial, permission } = event.data;
 
+				this.cancelDeltaFlush();
+				this.clearOptimistic();
 				this.update(metadata);
 				this.replaying = false;
 				this.renderBranch();
@@ -363,6 +416,8 @@ export class ServerSessions {
 
 				if (this.replaying) break;
 
+				this.cancelDeltaFlush();
+				this.clearOptimistic();
 				this.discardPartial();
 				this.permission = null;
 				this.toolId = null;
@@ -380,26 +435,30 @@ export class ServerSessions {
 				break;
 			}
 			case 'text':
-				this.stream(MessageRole.ASSISTANT).content += event.data.delta;
+				this.pendingText += event.data.delta;
+				this.scheduleDeltaFlush();
 
 				break;
-			case 'reasoning': {
-				const row = this.stream(MessageRole.ASSISTANT);
-
-				row.reasoningContent = (row.reasoningContent ?? '') + event.data.delta;
+			case 'reasoning':
+				this.pendingReasoning += event.data.delta;
+				this.scheduleDeltaFlush();
 
 				break;
-			}
 			case 'tool_call':
 				this.toolId = event.data.tool_call.id;
 
 				break;
 			case 'tool_update':
 				this.permission = null;
-				this.stream(MessageRole.TOOL, event.data.tool_call.id).content = event.data.content ?? '';
+				this.pendingTool = {
+					content: event.data.content ?? '',
+					id: event.data.tool_call.id
+				};
+				this.scheduleDeltaFlush();
 
 				break;
 			case 'permission':
+				this.flushDeltas();
 				this.permission = event.data;
 
 				break;
@@ -408,6 +467,7 @@ export class ServerSessions {
 
 				break;
 			case 'inbox_added':
+				this.clearOptimistic();
 				this.inbox.push(event.data);
 
 				break;
@@ -422,6 +482,7 @@ export class ServerSessions {
 
 				break;
 			case 'input_error':
+				this.clearOptimistic();
 				toast.error(event.data.message);
 
 				break;
@@ -429,6 +490,8 @@ export class ServerSessions {
 			case 'done':
 				if (event.type === 'error') toast.error(event.data.message);
 
+				this.cancelDeltaFlush();
+				this.clearOptimistic();
 				this.discardPartial();
 				this.permission = null;
 				this.toolId = null;
@@ -573,6 +636,17 @@ export class ServerSessions {
 
 		this.model = this.models.get(id) ?? '';
 		this.replaying = true;
+		// Paint the cached transcript immediately while WebSocket SUBSCRIBE catches up from the server.
+		void SessionTranscriptsService.get(id).then((cached) => {
+			if (
+				this.active?.id === id &&
+				this.replaying &&
+				this.messages.length === 0 &&
+				cached.length > 0
+			) {
+				this.messages = cached;
+			}
+		});
 		await this.client.select(id);
 
 		return true;
@@ -703,10 +777,57 @@ export class ServerSessions {
 		if (shown) shown.timings = timings;
 	}
 
-	private discardPartial() {
-		if (this.partial) this.messages.pop();
+	private cancelDeltaFlush() {
+		if (this.deltaFrame !== null && typeof cancelAnimationFrame === 'function') {
+			cancelAnimationFrame(this.deltaFrame);
+		}
 
-		this.partial = false;
+		this.deltaFrame = null;
+		this.pendingText = '';
+		this.pendingReasoning = '';
+		this.pendingTool = null;
+	}
+
+	private flushDeltas() {
+		const text = this.pendingText;
+		const reasoning = this.pendingReasoning;
+		const tool = this.pendingTool;
+
+		this.cancelDeltaFlush();
+
+		if (!this.active) return;
+
+		if (text || reasoning) {
+			const row = this.stream(MessageRole.ASSISTANT);
+
+			if (text) row.content += text;
+
+			if (reasoning) row.reasoningContent = (row.reasoningContent ?? '') + reasoning;
+		}
+
+		if (tool) {
+			this.stream(MessageRole.TOOL, tool.id).content = tool.content;
+		}
+	}
+
+	private scheduleDeltaFlush() {
+		if (this.deltaFrame !== null) return;
+
+		if (typeof requestAnimationFrame === 'function') {
+			this.deltaFrame = requestAnimationFrame(() => {
+				this.deltaFrame = null;
+				this.flushDeltas();
+			});
+		} else {
+			this.flushDeltas();
+		}
+	}
+
+	private discardPartial() {
+		if (this.partials > 0) {
+			this.messages.splice(this.messages.length - this.partials, this.partials);
+			this.partials = 0;
+		}
 	}
 
 	/** Keeps what the open session shows, to read it while its server does not answer. */
@@ -837,31 +958,42 @@ export class ServerSessions {
 	private renderBranch() {
 		const head = this.active?.currNode;
 
+		this.cancelDeltaFlush();
+		this.optimisticId = null;
 		// no head is a branch moved back to before the first message, not the latest branch
 		this.messages = head
 			? (filterByLeafNodeId([...this.records.values()], head) as DatabaseMessage[])
 			: [];
-		this.partial = false;
+		this.partials = 0;
 	}
 
 	private stream(role: MessageRole, toolCallId?: string) {
 		const active = this.active!;
+		const start = Math.max(0, this.messages.length - this.partials);
 
-		if (!this.partial) {
-			this.messages.push({
-				children: [],
-				content: '',
-				convId: active.id,
-				id: `live-${active.id}`,
-				model: this.model,
-				parent: active.currNode,
-				role,
-				timestamp: Date.now(),
-				toolCallId,
-				type: MessageType.TEXT
-			});
-			this.partial = true;
+		for (let i = this.messages.length - 1; i >= start; i--) {
+			const existing = this.messages[i];
+
+			if (existing.role === role && existing.toolCallId === toolCallId) {
+				return existing;
+			}
 		}
+
+		const row: DatabaseMessage = {
+			children: [],
+			content: '',
+			convId: active.id,
+			id: `live-${active.id}-${role}${toolCallId ? `-${toolCallId}` : ''}`,
+			model: this.model,
+			parent: active.currNode,
+			role,
+			timestamp: Date.now(),
+			toolCallId,
+			type: MessageType.TEXT
+		};
+
+		this.messages.push(row);
+		this.partials++;
 
 		return this.messages[this.messages.length - 1];
 	}
