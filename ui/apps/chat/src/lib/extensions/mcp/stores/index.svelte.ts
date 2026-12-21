@@ -24,8 +24,13 @@ import {
 import { SETTINGS_KEYS } from '#lib/constants/index.ts';
 import { CACHE, DEFAULT_MCP_CONFIG, MCP_SERVER_ID_PREFIX } from '#lib/constants/index.ts';
 import { ColorMode, ServerToolType } from '#lib/enums/index.ts';
-import { bearerTokenOf } from '#lib/extensions/mcp/bearer-token.ts';
-import { mcpOAuthStorage, MCPService, reconnectWithBackoff } from '#lib/extensions/mcp/client.ts';
+import { bearerTokenOf, hasAuthorizationHeader } from '#lib/extensions/mcp/bearer-token.ts';
+import {
+	mcpOAuthRedirectUrl,
+	mcpOAuthStorage,
+	MCPService,
+	reconnectWithBackoff
+} from '#lib/extensions/mcp/client.ts';
 import { mcpConfigFile, type McpConfigFileServer } from '#lib/extensions/mcp/config-file.svelte.ts';
 import {
 	MCP_CONFIG_NAME_FALLBACK,
@@ -76,12 +81,40 @@ import {
 import { browser } from '$app/env';
 import { mode } from 'mode-watcher';
 
-/** The server as the agent's mcp.json keeps it, under `name`. */
+/** Browser-managed bearer Authorization header (OAuth or Hugging Face account) when the server has no manual one. */
+function browserManagedAuthHeader(server: MCPServerSettingsEntry): string | null {
+	if (hasAuthorizationHeader(server.headers)) return null;
+
+	if (typeof window !== 'undefined') {
+		const oauthToken = mcpOAuthStorage.get(server.id, server.url, mcpOAuthRedirectUrl())?.tokens
+			?.access_token;
+
+		if (oauthToken) return `Bearer ${oauthToken}`;
+	}
+
+	return currentHuggingFaceAccountHeaders(server)?.Authorization ?? null;
+}
+
+function headersEqual(a?: Record<string, string>, b?: Record<string, string>): boolean {
+	const entriesA = Object.entries(a ?? {});
+	const entriesB = Object.entries(b ?? {});
+
+	if (entriesA.length !== entriesB.length) return false;
+
+	return entriesA.every(([key, value]) => (b ?? {})[key] === value);
+}
+
+/** The server as the agent's mcp.json keeps it, under `name` (including browser-managed OAuth/account auth). */
 function toConfigFileServer(server: MCPServerSettingsEntry, name: string): McpConfigFileServer {
-	const headers = parseHeadersToArray(server.headers ?? '');
+	const headers = Object.fromEntries(
+		parseHeadersToArray(server.headers ?? '').map(({ key, value }) => [key, value])
+	);
+	const authHeader = browserManagedAuthHeader(server);
+
+	if (authHeader) headers.Authorization = authHeader;
 
 	return {
-		headers: Object.fromEntries(headers.map(({ key, value }) => [key, value])),
+		headers,
 		name,
 		url: server.url
 	};
@@ -1238,12 +1271,23 @@ class MCPStore implements McpHealthHost {
 		if (!file) return [];
 
 		const servers = this.getServers();
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local maps read once here
+		const fileByName = new Map(file.servers.map((server) => [server.name, server]));
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- a local, read once here
 		const pending = new Map(file.servers.map((server) => [server.name, server]));
-		const headersOf = (server: McpConfigFileServer, fallback?: string) =>
-			server.headers
-				? serializeHeaders(Object.entries(server.headers).map(([key, value]) => ({ key, value })))
-				: fallback;
+		const headersOf = (
+			server: McpConfigFileServer,
+			fallback?: string,
+			stripManagedAuth = false
+		) => {
+			if (!server.headers) return fallback;
+
+			const entries = Object.entries(server.headers)
+				.filter(([key]) => !stripManagedAuth || key.toLowerCase() !== 'authorization')
+				.map(([key, value]) => ({ key, value }));
+
+			return entries.length > 0 ? serializeHeaders(entries) : undefined;
+		};
 		const gone: string[] = [];
 		const synced = servers.flatMap((server) => {
 			// copies, so the cached list still tells what changed
@@ -1262,7 +1306,13 @@ class MCPStore implements McpHealthHost {
 
 			pending.delete(server.configName);
 
-			return [{ ...server, headers: headersOf(entry, server.headers), url: entry.url }];
+			return [
+				{
+					...server,
+					headers: headersOf(entry, server.headers, !!browserManagedAuthHeader(server)),
+					url: entry.url
+				}
+			];
 		});
 		const added: MCPServerSettingsEntry[] = [];
 
@@ -1310,6 +1360,20 @@ class MCPStore implements McpHealthHost {
 
 		for (const server of moved) this.addToConfigFile(server);
 
+		// push browser-managed OAuth/account tokens to mcp.json when missing or refreshed
+		if (file.writable) {
+			for (const server of synced) {
+				if (!server.configName || moved.includes(server)) continue;
+
+				const entry = fileByName.get(server.configName);
+				const desired = toConfigFileServer(server, server.configName);
+
+				if (entry && !headersEqual(entry.headers, desired.headers)) {
+					saveToConfigFile(mcpConfigFile.save(desired));
+				}
+			}
+		}
+
 		for (const id of gone) {
 			this.clearHealthCheck(id);
 			void this.disconnectServer(id);
@@ -1317,6 +1381,31 @@ class MCPStore implements McpHealthHost {
 		}
 
 		return added;
+	}
+
+	/** Called after a health check connects: syncs any newly obtained or refreshed OAuth token to mcp.json. */
+	onServerConnected(serverId: string): void {
+		this.syncServerAuthToConfigFile(serverId);
+	}
+
+	/** Writes a server's current auth headers (including OAuth/HF tokens) to mcp.json when changed. */
+	syncServerAuthToConfigFile(serverId: string): void {
+		if (!mcpConfigFile.writable) return;
+
+		const server = this.getServerById(serverId);
+
+		if (!server?.configName) return;
+
+		const desired = toConfigFileServer(server, server.configName);
+		const existing = mcpConfigFile.file?.servers.find((entry) => entry.name === server.configName);
+
+		if (
+			!existing ||
+			existing.url !== desired.url ||
+			!headersEqual(existing.headers, desired.headers)
+		) {
+			saveToConfigFile(mcpConfigFile.save(desired));
+		}
 	}
 
 	/**

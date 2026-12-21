@@ -11,6 +11,7 @@ vi.mock('#lib/extensions/mcp/client.ts', async (importOriginal) => ({
 
 import { SETTINGS_KEYS } from '#lib/constants/index.ts';
 import { ServerToolType, ToolSource } from '#lib/enums/index.ts';
+import { mcpOAuthRedirectUrl, mcpOAuthStorage } from '#lib/extensions/mcp/client.ts';
 import { type McpConfigFile, mcpConfigFile } from '#lib/extensions/mcp/config-file.svelte.ts';
 import { MCP_SERVERS_METHOD } from '#lib/extensions/mcp/constants/index.ts';
 import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
@@ -28,6 +29,7 @@ describe('mcpStore.syncConfigFile', () => {
 	afterEach(() => {
 		mcpConfigFile.file = null;
 		setServers([]);
+		vi.unstubAllGlobals();
 		vi.restoreAllMocks();
 	});
 
@@ -68,6 +70,64 @@ describe('mcpStore.syncConfigFile', () => {
 				url: 'https://docs.example.com/mcp'
 			})
 		);
+	});
+
+	it('syncs browser OAuth access tokens to mcp.json without overwriting server.headers', async () => {
+		vi.stubGlobal('window', { location: { origin: 'http://localhost:9931' } });
+		const call = vi
+			.spyOn(serverSessions.client, 'call')
+			.mockImplementation(async (_method, params) => ({
+				path: PATH,
+				servers: [params as unknown as McpConfigFile['servers'][number]],
+				writable: true
+			}));
+
+		vi.spyOn(serverSessions, 'loadTools').mockResolvedValue();
+		vi.spyOn(mcpOAuthStorage, 'get').mockReturnValue({
+			redirectUrl: mcpOAuthRedirectUrl(),
+			serverUrl: 'https://mcp.notion.com/mcp',
+			tokens: { access_token: 'notion-oauth-token', token_type: 'Bearer' }
+		});
+
+		setServers([
+			{
+				configName: 'Notion',
+				enabled: true,
+				id: 'notion-1',
+				url: 'https://mcp.notion.com/mcp'
+			}
+		]);
+		mcpConfigFile.file = {
+			path: PATH,
+			servers: [{ headers: {}, name: 'Notion', url: 'https://mcp.notion.com/mcp' }],
+			writable: true
+		};
+
+		mcpStore.syncConfigFile();
+
+		// OAuth token is pushed to mcp.json so the native agent can discover Notion's tools
+		await vi.waitFor(() =>
+			expect(call).toHaveBeenCalledWith(MCP_SERVERS_METHOD.SAVE, {
+				headers: { Authorization: 'Bearer notion-oauth-token' },
+				name: 'Notion',
+				url: 'https://mcp.notion.com/mcp'
+			})
+		);
+
+		// Reading mcp.json back keeps server.headers clean so OAuth refresh stays active
+		mcpConfigFile.file = {
+			path: PATH,
+			servers: [
+				{
+					headers: { Authorization: 'Bearer notion-oauth-token' },
+					name: 'Notion',
+					url: 'https://mcp.notion.com/mcp'
+				}
+			],
+			writable: true
+		};
+		mcpStore.syncConfigFile();
+		expect(mcpStore.getServerById('notion-1')?.headers).toBeUndefined();
 	});
 });
 

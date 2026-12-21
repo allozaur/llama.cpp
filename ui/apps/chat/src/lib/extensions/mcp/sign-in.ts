@@ -21,6 +21,8 @@ export function startSignIn(): () => void {
 
 		if (!server?.url.trim()) return;
 
+		mcpStore.syncServerAuthToConfigFile(server.id);
+
 		// a connection made before the sign-in keeps the tools it listed then: connect afresh
 		void mcpStore
 			.disconnectServer(server.id)
