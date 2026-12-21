@@ -396,6 +396,7 @@ export class ServerSessions {
 				if (partial.tool?.content)
 					this.stream(MessageRole.TOOL, this.toolId ?? undefined).content = partial.tool.content;
 
+				this.showPendingReply();
 				this.tasksListener?.(active.id, event.data.tasks ?? []);
 
 				break;
@@ -431,6 +432,7 @@ export class ServerSessions {
 					) as DatabaseMessage[];
 
 				active.currNode = row.id;
+				this.showPendingReply();
 
 				break;
 			}
@@ -709,6 +711,8 @@ export class ServerSessions {
 
 			if (changed && !this.replaying) this.renderBranch();
 
+			this.showPendingReply();
+
 			// a turn ended: what it left is what the session shows next time
 			if (meta.status !== SessionStatus.RUNNING && !this.replaying) this.keepTranscript();
 		}
@@ -965,6 +969,19 @@ export class ServerSessions {
 			? (filterByLeafNodeId([...this.records.values()], head) as DatabaseMessage[])
 			: [];
 		this.partials = 0;
+	}
+
+	/** A running turn shows its reply row before the first token, so the model load and the prompt processing have a status. */
+	private showPendingReply() {
+		const active = this.active;
+
+		if (!active || this.replaying || this.partials > 0) return;
+
+		if (!chatActivityStore.isLocal(active.id)) return;
+
+		if (this.messages.at(-1)?.role !== MessageRole.USER) return;
+
+		this.stream(MessageRole.ASSISTANT);
 	}
 
 	private stream(role: MessageRole, toolCallId?: string) {
