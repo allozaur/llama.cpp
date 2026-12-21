@@ -127,9 +127,7 @@
 
 				const anchor = sectionAnchorOf(conversation);
 
-				return (
-					groupsStore.groupIdOf(anchor) === group.id && !anchor.pinned && !anchor.archived
-				);
+				return groupsStore.groupIdOf(anchor) === group.id && !anchor.pinned && !anchor.archived;
 			})
 		}))
 	);
@@ -188,15 +186,38 @@
 	// never fewer than the other sections show
 	let recentPreviewCount = $state(SIDEBAR_SECTION_PREVIEW_COUNT);
 
+	// When shrinking drops a row that overflowed (for instance, a two-line row with a summary that
+	// is taller than the first row), remember the list height that overflowed so the next observer
+	// tick does not immediately add that same row back and oscillate.
+	let blockedRecentFit: {
+		count: number;
+		minBudget: number;
+		scrollerWidth: number;
+		signature: string;
+	} | null = null;
+
+	function recentFitSignature(count: number): string {
+		const suffix = count < unpinnedConversations.length ? 'more' : 'all';
+
+		return `${suffix}|${unpinnedConversations
+			.slice(0, count)
+			.map(({ conversation }) => `${conversation.id}:${conversation.summary ? 1 : 0}`)
+			.join('|')}`;
+	}
+
 	function fitRecent() {
 		const scroller = listRoot?.closest<HTMLElement>(`[${SIDEBAR_LIST_SCROLLER_ATTRIBUTE}]`);
 		const firstRow = recentList?.firstElementChild;
 		const last = listRoot?.lastElementChild;
+		const total = unpinnedConversations.length;
 
 		if (
 			!scroller ||
+			!recentList ||
 			!(firstRow instanceof HTMLElement) ||
 			!last ||
+			total === 0 ||
+			!uiStore.isSidebarSectionOpen(SIDEBAR_SECTION_IDS.RECENT) ||
 			uiStore.isSidebarSectionExpanded(SIDEBAR_SECTION_IDS.RECENT) ||
 			sidebarDragStore.sectionId ||
 			sidebarDragStore.convId
@@ -204,22 +225,121 @@
 			return;
 		}
 
-		const rowHeight = firstRow.offsetHeight;
+		const firstRowHeight = firstRow.getBoundingClientRect().height;
 
-		if (rowHeight === 0) return;
+		if (firstRowHeight === 0) return;
 
+		const scrollerRect = scroller.getBoundingClientRect();
 		const contentBottom =
-			last.getBoundingClientRect().bottom -
-			scroller.getBoundingClientRect().top +
-			scroller.scrollTop;
-		const room =
-			scroller.clientHeight - parseFloat(getComputedStyle(scroller).paddingBottom) - contentBottom;
-		const shownRows = Math.min(recentPreviewCount, unpinnedConversations.length);
+			last.getBoundingClientRect().bottom - scrollerRect.top + scroller.scrollTop;
+		const paddingBottom = parseFloat(getComputedStyle(scroller).paddingBottom) || 0;
+		const recentListHeight = recentList.getBoundingClientRect().height;
+		// Budget is invariant under recentPreviewCount changes because recentListHeight cancels out.
+		const budget = scroller.clientHeight - paddingBottom - (contentBottom - recentListHeight);
+		const room = budget - recentListHeight;
+		const shownRows = Math.min(recentPreviewCount, total);
+		const rows = Array.from(recentList.children).slice(0, shownRows) as HTMLElement[];
 
-		recentPreviewCount = Math.max(
-			SIDEBAR_SECTION_PREVIEW_COUNT,
-			shownRows + Math.floor(room / rowHeight)
-		);
+		if (rows.length < shownRows) return;
+
+		let plainHeight = 0;
+		let summaryHeight = 0;
+
+		for (let i = 0; i < shownRows; i++) {
+			const h = rows[i].getBoundingClientRect().height;
+
+			if (unpinnedConversations[i].conversation.summary) {
+				if (summaryHeight === 0) summaryHeight = h;
+			} else if (plainHeight === 0) {
+				plainHeight = h;
+			}
+		}
+
+		const showMoreEl =
+			shownRows < total ? (recentList.children[shownRows] as HTMLElement | undefined) : undefined;
+		const showMoreHeight =
+			showMoreEl?.getBoundingClientRect().height || plainHeight || firstRowHeight;
+		const fallbackRowHeight = plainHeight || firstRowHeight;
+		const estimateRowHeight = (index: number) =>
+			unpinnedConversations[index].conversation.summary
+				? summaryHeight || fallbackRowHeight
+				: fallbackRowHeight;
+
+		// Shrink: walk rendered rows from the bottom with their actual heights until the list fits.
+		if (room < -1) {
+			let nextCount = shownRows;
+			let height = recentListHeight;
+			let overflowedHeight = recentListHeight;
+
+			while (nextCount > SIDEBAR_SECTION_PREVIEW_COUNT && budget - height < -1) {
+				overflowedHeight = height;
+
+				const removedHeight = rows[nextCount - 1].getBoundingClientRect().height;
+
+				height -= removedHeight;
+
+				// Dropping below total brings the "Show more" row back into the list.
+				if (nextCount === total) {
+					height += showMoreHeight;
+				}
+
+				nextCount--;
+			}
+
+			if (nextCount < shownRows) {
+				blockedRecentFit = {
+					count: nextCount + 1,
+					minBudget: overflowedHeight,
+					scrollerWidth: scroller.clientWidth,
+					signature: recentFitSignature(nextCount + 1)
+				};
+				recentPreviewCount = nextCount;
+			}
+
+			return;
+		}
+
+		// Grow: fill remaining room without re-trying a count already measured as overflowing.
+		if (shownRows >= total) {
+			const clamped = Math.max(SIDEBAR_SECTION_PREVIEW_COUNT, total);
+
+			if (recentPreviewCount !== clamped) recentPreviewCount = clamped;
+
+			return;
+		}
+
+		let nextCount = shownRows;
+		let remaining = room;
+
+		while (nextCount < total) {
+			const candidateCount = nextCount + 1;
+
+			if (
+				blockedRecentFit &&
+				blockedRecentFit.count === candidateCount &&
+				blockedRecentFit.scrollerWidth === scroller.clientWidth &&
+				blockedRecentFit.signature === recentFitSignature(candidateCount)
+			) {
+				if (budget < blockedRecentFit.minBudget + 1) break;
+
+				blockedRecentFit = null;
+			}
+
+			const est = estimateRowHeight(nextCount);
+			// Showing the final row removes "Show more", freeing its height.
+			const delta = candidateCount === total ? est - showMoreHeight : est;
+
+			if (remaining < delta) break;
+
+			remaining -= delta;
+			nextCount = candidateCount;
+		}
+
+		const clamped = Math.max(SIDEBAR_SECTION_PREVIEW_COUNT, nextCount);
+
+		if (clamped !== recentPreviewCount) {
+			recentPreviewCount = clamped;
+		}
 	}
 
 	$effect(() => {
@@ -230,13 +350,27 @@
 		// the sections come and go with pins and groups
 		void sections;
 
-		const observer = new ResizeObserver(() => fitRecent());
+		let frame = 0;
+
+		const scheduleFit = () => {
+			if (frame) return;
+
+			frame = requestAnimationFrame(() => {
+				frame = 0;
+				fitRecent();
+			});
+		};
+		const observer = new ResizeObserver(scheduleFit);
 
 		observer.observe(scroller);
 
 		for (const child of listRoot.children) observer.observe(child);
 
-		return () => observer.disconnect();
+		return () => {
+			if (frame) cancelAnimationFrame(frame);
+
+			observer.disconnect();
+		};
 	});
 
 	$effect(() => {
