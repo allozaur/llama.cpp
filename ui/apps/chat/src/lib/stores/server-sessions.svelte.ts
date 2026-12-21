@@ -1,5 +1,6 @@
 import { agentServers } from './agent-servers.svelte.ts';
 import { chatActivityStore } from './chat/activity.svelte.ts';
+import { chatProcessingStore } from './chat/processing.svelte.ts';
 import {
 	API_CHAT,
 	LOCAL_ENVIRONMENT,
@@ -362,6 +363,7 @@ export class ServerSessions {
 	/** The socket dropped: what the server listed stays up until it answers again. */
 	disconnected() {
 		this.cancelDeltaFlush();
+		if (this.active) chatProcessingStore.setState(this.active.id, null);
 		this.connected = false;
 		this.offline = true;
 		this.replaying = true;
@@ -395,6 +397,13 @@ export class ServerSessions {
 
 				if (partial.tool?.content)
 					this.stream(MessageRole.TOOL, this.toolId ?? undefined).content = partial.tool.content;
+
+				chatProcessingStore.setActiveConversation(active.id);
+				if (partial.timings || partial.progress) {
+					chatProcessingStore.applyStreamTimings(partial.timings, partial.progress, active.id);
+				} else if (metadata.status === SessionStatus.RUNNING) {
+					chatProcessingStore.setState(active.id, null);
+				}
 
 				this.showPendingReply();
 				this.tasksListener?.(active.id, event.data.tasks ?? []);
@@ -432,6 +441,9 @@ export class ServerSessions {
 					) as DatabaseMessage[];
 
 				active.currNode = row.id;
+				if (row.role === MessageRole.USER || row.role === MessageRole.TOOL) {
+					chatProcessingStore.setState(active.id, null);
+				}
 				this.showPendingReply();
 
 				break;
@@ -444,6 +456,13 @@ export class ServerSessions {
 			case 'reasoning':
 				this.pendingReasoning += event.data.delta;
 				this.scheduleDeltaFlush();
+
+				break;
+			case 'timings':
+				if (this.replaying) break;
+
+				chatProcessingStore.setActiveConversation(active.id);
+				chatProcessingStore.applyStreamTimings(event.data.timings, event.data.progress, active.id);
 
 				break;
 			case 'tool_call':
@@ -497,6 +516,7 @@ export class ServerSessions {
 				this.discardPartial();
 				this.permission = null;
 				this.toolId = null;
+				chatProcessingStore.setState(active.id, null);
 				chatActivityStore.localEnded(active.id);
 
 				break;
@@ -636,6 +656,7 @@ export class ServerSessions {
 
 		if (!this.active) return false;
 
+		chatProcessingStore.setActiveConversation(this.active.id);
 		this.model = this.models.get(id) ?? '';
 		this.replaying = true;
 		// Paint the cached transcript immediately while WebSocket SUBSCRIBE catches up from the server.
@@ -658,6 +679,7 @@ export class ServerSessions {
 	async selectKept(session: DatabaseConversation) {
 		this.clear();
 		this.active = session;
+		chatProcessingStore.setActiveConversation(session.id);
 		this.replaying = true;
 		void this.client.select(session.id).catch(() => {});
 

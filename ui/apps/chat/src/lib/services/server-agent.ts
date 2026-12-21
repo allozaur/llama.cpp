@@ -4,7 +4,11 @@ import { SessionMethod, SessionNotification } from '#lib/enums/index.ts';
 import { agentPairing } from '#lib/stores/agent-pairing.svelte.ts';
 import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
 import type { DatabaseMessage } from '#lib/types/database.js';
-import type { BackgroundTask, ChatMessageTimings } from '#lib/types/index.ts';
+import type {
+	BackgroundTask,
+	ChatMessagePromptProgress,
+	ChatMessageTimings
+} from '#lib/types/index.ts';
 import { serverUrl } from '#lib/utils/server-config.ts';
 
 const SESSION_METHOD_PREFIX = 'session.';
@@ -73,6 +77,8 @@ export type SessionEvent =
 					text?: string;
 					reasoning?: string;
 					tool?: { tool_call: ToolCall; content?: string };
+					progress?: ChatMessagePromptProgress;
+					timings?: ChatMessageTimings;
 				};
 				permission: SessionPermission | null;
 				inbox: SessionInboxItem[];
@@ -89,6 +95,13 @@ export type SessionEvent =
 	| { type: 'inbox_added' | 'inbox_updated'; data: SessionInboxItem }
 	| { type: 'inbox_cancelled'; data: { id: number } }
 	| { type: 'text' | 'reasoning'; data: { delta: string } }
+	| {
+			type: 'timings';
+			data: {
+				progress?: ChatMessagePromptProgress;
+				timings?: ChatMessageTimings;
+			};
+	  }
 	| { type: 'tool_call' | 'tool_update'; data: { tool_call: ToolCall; content?: string } }
 	| { type: 'error' | 'input_error'; data: { message: string } }
 	| { type: 'done'; data: { reason: string } };
