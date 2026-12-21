@@ -13,8 +13,14 @@
 
 	let siblingInfo = $derived(messageActions.siblingInfo);
 
-	let hasPrevious = $derived(siblingInfo && siblingInfo.currentIndex > 0);
-	let hasNext = $derived(siblingInfo && siblingInfo.currentIndex < siblingInfo.totalSiblings - 1);
+	let hasPrevious = $derived(
+		!messageActions.readOnly && siblingInfo && siblingInfo.currentIndex > 0
+	);
+	let hasNext = $derived(
+		!messageActions.readOnly &&
+			siblingInfo &&
+			siblingInfo.currentIndex < siblingInfo.totalSiblings - 1
+	);
 	let nextSiblingId = $derived(
 		hasNext ? siblingInfo!.siblingIds[siblingInfo!.currentIndex + 1] : null
 	);

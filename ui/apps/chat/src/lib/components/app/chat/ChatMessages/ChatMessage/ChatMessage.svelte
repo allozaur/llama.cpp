@@ -117,6 +117,8 @@
 
 	// a server-side agent session only appends: no edit in place, and only user messages are sent again
 	let isServerSession = $derived(agentMode.server);
+	// the server refuses to move a running session's branch
+	let isReadOnly = $derived(isServerSession && chatStore.isLoading);
 	let showSaveOnlyOption = $derived(message.role === MessageRole.USER && !isServerSession);
 	let showBranchAfterEditOption = $derived(message.role === MessageRole.ASSISTANT);
 
@@ -191,6 +193,9 @@
 				: undefined;
 		},
 		navigateToSibling: handleNavigateToSibling,
+		get readOnly() {
+			return isReadOnly;
+		},
 		get requestDelete() {
 			return !isServerSession || message.role !== MessageRole.SYSTEM ? handleDelete : undefined;
 		},
