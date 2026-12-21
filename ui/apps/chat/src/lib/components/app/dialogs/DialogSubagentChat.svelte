@@ -11,7 +11,7 @@
 	} from '#lib/components/app/chat/index.ts';
 	import { MessageRole, type ToolPermissionDecision } from '#lib/enums/index.ts';
 	import { createStickToBottom } from '#lib/hooks/use-stick-to-bottom.svelte.ts';
-	import { agenticStore, conversationsStore } from '#lib/stores/index.ts';
+	import { agenticStore, conversationsStore, toolsStore } from '#lib/stores/index.ts';
 	import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 	import type { DatabaseMessage } from '#lib/types/index.ts';
 	import { copyToClipboard, hasAgenticContent } from '#lib/utils/index.ts';
@@ -118,10 +118,26 @@
 	const pendingPermission = $derived(
 		running && subagentConvId ? agenticStore.getPendingPermissionRequest(subagentConvId) : null
 	);
+	const siblingPermission = $derived.by(() => {
+		if (!running || pendingPermission) return null;
+
+		const perm = serverSessions.permission;
+		const call = perm?.tool_call;
+
+		if (!call || !perm?.subagent_call_id || perm.subagent_call_id === toolCallId) return null;
+
+		return {
+			serverLabel: toolsStore.getToolServerLabel(call.function.name),
+			subagentCallId: perm.subagent_call_id,
+			toolCallId: call.id,
+			toolName: call.function.name
+		};
+	});
+	const activePermission = $derived(pendingPermission ?? siblingPermission);
 	const pendingCommand = $derived.by(() => {
 		const rawArgs = serverSessions.permission?.tool_call.function.arguments;
 
-		if (!pendingPermission || !rawArgs) return undefined;
+		if (!activePermission || !rawArgs) return undefined;
 
 		try {
 			const parsed = JSON.parse(rawArgs);
@@ -132,7 +148,7 @@
 		}
 	});
 	// ChatMessageAgentTrace renders its own permission card when the last assistant entry is a trace;
-	// render the fallback card directly here only if no trace is currently rendering it.
+	// render the fallback card directly here if no trace is rendering it or if a sibling subagent is waiting.
 	const lastAssistantIsTrace = $derived.by(() => {
 		const last = displayEntries.findLast((entry) => entry.message.role === MessageRole.ASSISTANT);
 
@@ -140,7 +156,13 @@
 	});
 
 	function handlePermission(decision: ToolPermissionDecision) {
-		if (subagentConvId) agenticStore.resolvePermission(subagentConvId, decision);
+		const targetConvId = pendingPermission
+			? subagentConvId
+			: siblingPermission
+				? `subagent-${siblingPermission.subagentCallId}`
+				: null;
+
+		if (targetConvId) agenticStore.resolvePermission(targetConvId, decision);
 	}
 
 	const toolCallCount = $derived.by(() => {
@@ -289,13 +311,21 @@
 					{/each}
 				{/if}
 
-				{#if pendingPermission && !lastAssistantIsTrace}
-					<ChatMessageActionCardPermissionRequest
-						command={pendingCommand}
-						onDecision={handlePermission}
-						serverLabel={pendingPermission.serverLabel}
-						toolName={pendingPermission.toolName}
-					/>
+				{#if (pendingPermission && !lastAssistantIsTrace) || siblingPermission}
+					<div class="flex flex-col gap-2">
+						{#if siblingPermission}
+							<p class="text-caption text-muted-foreground">
+								Another parallel subagent is waiting for tool permission:
+							</p>
+						{/if}
+
+						<ChatMessageActionCardPermissionRequest
+							command={pendingCommand}
+							onDecision={handlePermission}
+							serverLabel={activePermission?.serverLabel ?? ''}
+							toolName={activePermission?.toolName ?? ''}
+						/>
+					</div>
 				{/if}
 
 				{#if running && !hasAssistantEntry}

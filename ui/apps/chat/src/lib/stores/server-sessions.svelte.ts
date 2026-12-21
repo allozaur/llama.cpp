@@ -607,7 +607,7 @@ export class ServerSessions {
 				this.cancelDeltaFlush();
 				this.clearOptimistic(false);
 				this.discardPartial();
-				this.permission = null;
+				if (!this.permission?.subagent_call_id) this.permission = null;
 				this.toolId = null;
 				this.inbox = this.inbox.filter((item) => item.id !== record.inbox_id);
 
@@ -652,7 +652,13 @@ export class ServerSessions {
 
 				break;
 			case 'tool_update':
-				this.permission = null;
+				if (
+					this.permission &&
+					!this.permission.subagent_call_id &&
+					this.permission.tool_call.id === event.data.tool_call.id
+				) {
+					this.permission = null;
+				}
 				this.pendingTool = {
 					content: event.data.content ?? '',
 					id: event.data.tool_call.id
