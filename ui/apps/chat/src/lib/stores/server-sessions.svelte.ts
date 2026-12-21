@@ -526,10 +526,15 @@ export class ServerSessions {
 				if (partial.tool?.content)
 					this.stream(MessageRole.TOOL, this.toolId ?? undefined).content = partial.tool.content;
 
-				if (partial.subagent?.tool_call_id) {
-					this.subagents.set(partial.subagent.tool_call_id, {
-						messages: [...partial.subagent.messages],
-						partial: { ...partial.subagent.partial },
+				const activeSubagents =
+					partial.subagents ?? (partial.subagent ? [partial.subagent] : []);
+
+				for (const sub of activeSubagents) {
+					if (!sub?.tool_call_id) continue;
+
+					this.subagents.set(sub.tool_call_id, {
+						messages: [...sub.messages],
+						partial: { ...sub.partial },
 						running: true
 					});
 				}

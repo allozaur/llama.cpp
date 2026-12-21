@@ -102,6 +102,7 @@ export type SessionEvent =
 					progress?: ChatMessagePromptProgress;
 					timings?: ChatMessageTimings;
 					subagent?: SubagentSnapshot;
+					subagents?: SubagentSnapshot[];
 				};
 				permission: SessionPermission | null;
 				inbox: SessionInboxItem[];
