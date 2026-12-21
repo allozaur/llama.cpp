@@ -24,6 +24,8 @@ export interface RemoteReachState {
 	lan: string[];
 	reach: RemoteReach;
 	tailscale: string | null;
+	/** Tailscale is installed but stopped: this computer has no Tailscale address right now. */
+	tailscaleOff?: boolean;
 }
 
 /** A device paired with this server's agent, as `/agent/devices` lists it. */
@@ -101,6 +103,11 @@ class RemoteControl {
 	disconnecting = $state(false);
 	reach = $state<RemoteReachState | null>(null);
 
+	/** The Agent app can restart the server on other addresses; a browser or shared external service cannot. */
+	get canChangeReach(): boolean {
+		return !!bridge() && this.reach?.canChange !== false;
+	}
+
 	/** The server's pairing record for this browser or app, once loaded. */
 	get currentDevice(): PairedDevice | undefined {
 		return this.devices.find((device) => device.current);
@@ -112,9 +119,15 @@ class RemoteControl {
 		const hasTailscale = !!this.reach?.tailscale;
 
 		if (preferred === RemoteReach.TAILSCALE && hasTailscale) return RemoteReach.TAILSCALE;
+
 		if (preferred === RemoteReach.NETWORK) return RemoteReach.NETWORK;
 
 		return hasTailscale ? RemoteReach.TAILSCALE : RemoteReach.NETWORK;
+	}
+
+	/** The Agent app bridge is present (even if another app owns the shared service). */
+	get hasAppBridge(): boolean {
+		return !!bridge();
 	}
 
 	/** True when the Agent app service is exposed beyond loopback. */
@@ -124,14 +137,45 @@ class RemoteControl {
 		return active === RemoteReach.TAILSCALE || active === RemoteReach.NETWORK;
 	}
 
-	/** The Agent app bridge is present (even if another app owns the shared service). */
-	get hasAppBridge(): boolean {
-		return !!bridge();
-	}
+	/** Revokes this device's own pairing on the host (for cookie-paired remote browsers). */
+	async disconnectCurrentDevice(): Promise<boolean> {
+		if (this.disconnecting) return false;
 
-	/** The Agent app can restart the server on other addresses; a browser or shared external service cannot. */
-	get canChangeReach(): boolean {
-		return !!bridge() && this.reach?.canChange !== false;
+		this.disconnecting = true;
+		try {
+			if (!this.currentDevice && !(await this.loadDevices())) {
+				throw new Error('Cannot reach the host computer');
+			}
+
+			const current = this.currentDevice;
+
+			if (!current) {
+				this.devices = [];
+
+				return true;
+			}
+
+			const response = await fetch(
+				agentServers.agentUrl(`${AGENT_DEVICES_PATH}/${encodeURIComponent(current.id)}`),
+				{ ...agentServers.requestInit, method: 'DELETE' }
+			);
+
+			if (!response.ok && response.status !== HTTP_STATUS.UNAUTHORIZED) {
+				throw new Error(`${response.status} ${response.statusText}`.trim());
+			}
+
+			this.devices = [];
+
+			return true;
+		} catch (error) {
+			toast.error(REMOTE_CLIENT_TEXT.DISCONNECT_FAILED, {
+				description: error instanceof Error ? error.message : String(error)
+			});
+
+			return false;
+		} finally {
+			this.disconnecting = false;
+		}
 	}
 
 	async loadDevices(): Promise<boolean> {
@@ -178,47 +222,6 @@ class RemoteControl {
 		}
 
 		await this.loadDevices();
-	}
-
-	/** Revokes this device's own pairing on the host (for cookie-paired remote browsers). */
-	async disconnectCurrentDevice(): Promise<boolean> {
-		if (this.disconnecting) return false;
-
-		this.disconnecting = true;
-		try {
-			if (!this.currentDevice && !(await this.loadDevices())) {
-				throw new Error('Cannot reach the host computer');
-			}
-
-			const current = this.currentDevice;
-
-			if (!current) {
-				this.devices = [];
-
-				return true;
-			}
-
-			const response = await fetch(
-				agentServers.agentUrl(`${AGENT_DEVICES_PATH}/${encodeURIComponent(current.id)}`),
-				{ ...agentServers.requestInit, method: 'DELETE' }
-			);
-
-			if (!response.ok && response.status !== HTTP_STATUS.UNAUTHORIZED) {
-				throw new Error(`${response.status} ${response.statusText}`.trim());
-			}
-
-			this.devices = [];
-
-			return true;
-		} catch (error) {
-			toast.error(REMOTE_CLIENT_TEXT.DISCONNECT_FAILED, {
-				description: error instanceof Error ? error.message : String(error)
-			});
-
-			return false;
-		} finally {
-			this.disconnecting = false;
-		}
 	}
 
 	/** Restarts the server for another reach. A pairing code issued before is gone with it. */

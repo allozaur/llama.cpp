@@ -112,8 +112,7 @@ export const AGENT_PAIRING_TEXT = {
 	LINK_LABEL: 'Link',
 	LOCAL_ONLY:
 		'The agent listens on this computer only. Start the service with --host 127.0.0.1,<Tailscale address> or --host 0.0.0.0 to pair another device.',
-	LOCAL_ONLY_PICK:
-		'Remote access is off. Enable Remote Access to pair another device.',
+	LOCAL_ONLY_PICK: 'Remote access is off. Enable Remote Access to pair another device.',
 	NEW_CODE: 'New code',
 	QR_ALT: 'Agent pairing QR code'
 } as const;
@@ -181,6 +180,8 @@ export const REMOTE_CONTROL_TEXT = {
 	SHARED_SERVICE_HINT:
 		'Another app runs this llama service, so Agent cannot restart it. Change who can connect where it is started, e.g. its --host option.',
 	TAILSCALE: 'Tailscale',
+	TAILSCALE_OFF:
+		'Tailscale is off, so devices cannot pair over it. Turn Tailscale on to see it here; the local network still works.',
 	THIS_COMPUTER: 'This computer',
 	THIS_DEVICE: 'This device',
 	WAITING: 'Waiting for a device'
@@ -198,8 +199,7 @@ export const REMOTE_CLIENT_TEXT = {
 	DISCONNECT_FAILED: 'Could not disconnect this device',
 	DISCONNECT_TITLE: 'Disconnect from host',
 	HOST: 'Host',
-	HOST_MANAGED_HINT: (host: string) =>
-		`Pairing and device management are available on ${host}.`,
+	HOST_MANAGED_HINT: (host: string) => `Pairing and device management are available on ${host}.`,
 	OFFLINE: 'Offline',
 	OFFLINE_FROM: (host: string) => `Offline — ${host}`,
 	RECONNECT: 'Reconnect',

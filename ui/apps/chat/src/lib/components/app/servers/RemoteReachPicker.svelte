@@ -23,6 +23,7 @@
 	const enabled = $derived(current === RemoteReach.TAILSCALE || current === RemoteReach.NETWORK);
 	const hasTailscale = $derived(!!remoteControl.reach?.tailscale);
 	const locked = $derived(remoteControl.reach?.canChange === false);
+	const tailscaleOff = $derived(!!remoteControl.reach?.tailscaleOff);
 	const isChanging = $derived(!!remoteControl.changing);
 	const lanSummary = $derived(remoteControl.reach?.lan.join(', ') ?? '');
 
@@ -94,6 +95,12 @@
 		{:else if locked}
 			<p class="text-caption text-muted-foreground">
 				{REMOTE_CONTROL_TEXT.SHARED_SERVICE_HINT}
+			</p>
+		{/if}
+
+		{#if tailscaleOff && !isChanging}
+			<p class="text-caption text-muted-foreground" role="status">
+				{REMOTE_CONTROL_TEXT.TAILSCALE_OFF}
 			</p>
 		{/if}
 	</div>
@@ -171,6 +178,12 @@
 	{#if locked}
 		<p class="text-caption text-muted-foreground">
 			{REMOTE_CONTROL_TEXT.SHARED_SERVICE_HINT}
+		</p>
+	{/if}
+
+	{#if tailscaleOff && !isChanging}
+		<p class="text-caption text-muted-foreground" role="status">
+			{REMOTE_CONTROL_TEXT.TAILSCALE_OFF}
 		</p>
 	{/if}
 {/if}
