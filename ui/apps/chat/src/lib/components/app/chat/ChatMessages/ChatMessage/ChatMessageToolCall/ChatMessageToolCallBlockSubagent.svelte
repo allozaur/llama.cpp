@@ -260,6 +260,7 @@
 	mode={parsedArgs.mode}
 	prompt={parsedArgs.prompt}
 	running={isLive}
+	subagentSessionId={transcript?.sessionId}
 	title={taskTitle || 'Subagent'}
 	toolCallId={section.toolCallId}
 />

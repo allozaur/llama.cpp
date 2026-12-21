@@ -28,6 +28,14 @@ export interface SessionMetadata {
 	pinned?: boolean;
 	/** What the session is about and where it stands, as its agent last wrote it */
 	summary?: string;
+	/** Owning parent session ID for nested sub-sessions and hidden subagents; empty for top-level sessions */
+	parent_id?: string;
+	/** Semantic kind of this session: top-level session, visible nested sub-session, or hidden subagent */
+	kind?: 'session' | 'subsession' | 'subagent';
+	/** Hidden from default sidebar/list views (used for subagent sub-sessions until promoted) */
+	hidden?: boolean;
+	/** Parent tool_call_id that spawned or last ran this subagent sub-session */
+	parent_tool_call_id?: string;
 	id: string;
 	head: string;
 	title: string;
@@ -48,6 +56,8 @@ export interface SessionRecord {
 	timings?: ChatMessageTimings;
 	/** Subagent tool result records: the child conversation's full messages, for UI display only. */
 	subagent?: SessionRecord['message'][];
+	/** Subagent tool result records: ID of the backing hidden sub-session. */
+	subagent_session_id?: string;
 	message: {
 		compaction_kept?: number;
 		role: DatabaseMessage['role'];
@@ -66,16 +76,28 @@ export interface SubagentPartial {
 
 export interface SubagentSnapshot {
 	tool_call_id: string;
+	session_id?: string;
 	messages: SessionRecord['message'][];
 	partial: SubagentPartial;
 }
 
 export type SubagentStreamEvent =
-	| { tool_call_id: string; event: 'start'; message: SessionRecord['message'] }
-	| { tool_call_id: string; event: 'text' | 'reasoning'; delta: string }
-	| { tool_call_id: string; event: 'tool_call'; tool_call: ToolCall }
-	| { tool_call_id: string; event: 'tool_update'; tool_call: ToolCall; content?: string }
-	| { tool_call_id: string; event: 'message'; message: SessionRecord['message'] };
+	| { tool_call_id: string; session_id?: string; event: 'start'; message: SessionRecord['message'] }
+	| { tool_call_id: string; session_id?: string; event: 'text' | 'reasoning'; delta: string }
+	| { tool_call_id: string; session_id?: string; event: 'tool_call'; tool_call: ToolCall }
+	| {
+			tool_call_id: string;
+			session_id?: string;
+			event: 'tool_update';
+			tool_call: ToolCall;
+			content?: string;
+	  }
+	| {
+			tool_call_id: string;
+			session_id?: string;
+			event: 'message';
+			message: SessionRecord['message'];
+	  };
 
 export interface SessionPermission {
 	id: string;

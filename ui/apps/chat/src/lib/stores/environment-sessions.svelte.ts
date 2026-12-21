@@ -156,13 +156,15 @@ class EnvironmentSessions {
 				event: () => {},
 				inference: () => {},
 				list: (sessions) => {
+					const visible = sessions.filter((s) => !s.hidden);
+
 					this.answers[base] = true;
 					for (const previous of this.kept[base] ?? []) chatActivityStore.localEnded(previous.id);
-					for (const s of sessions)
+					for (const s of visible)
 						if (s.status === SessionStatus.RUNNING) chatActivityStore.markLocal(s.id);
 					this.set(
 						base,
-						sessions.map((s) => sessionConversation(s, base))
+						visible.map((s) => sessionConversation(s, base))
 					);
 				},
 				remove: (id) => {
@@ -171,6 +173,13 @@ class EnvironmentSessions {
 					this.set(base, others(id));
 				},
 				update: (meta) => {
+					if (meta.hidden) {
+						chatActivityStore.localEnded(meta.id);
+						this.set(base, others(meta.id));
+
+						return;
+					}
+
 					if (meta.status === SessionStatus.RUNNING) chatActivityStore.markLocal(meta.id);
 					else chatActivityStore.localEnded(meta.id);
 

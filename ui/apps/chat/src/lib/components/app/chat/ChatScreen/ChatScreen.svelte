@@ -4,6 +4,9 @@
 	import ChatScreenEnvironmentKey from './ChatScreenEnvironmentKey.svelte';
 	import ChatScreenGreeting from './ChatScreenGreeting.svelte';
 	import ChatScreenMobileHeader from './ChatScreenMobileHeader.svelte';
+	import { Badge } from '@ggml-org/llama-ui/ui/badge';
+	import { Button } from '@ggml-org/llama-ui/ui/button';
+	import { ArrowLeft, ArrowUpLeft } from '@lucide/svelte';
 	import {
 		ChatMessages,
 		ChatScreenDeepLinkPrompt,
@@ -33,6 +36,7 @@
 	import { useChatScreenFileUpload } from '#lib/hooks/use-chat-screen-file-upload.svelte.ts';
 	import { useKeyboardShortcuts } from '#lib/hooks/use-keyboard-shortcuts.svelte.ts';
 	import { createStickToBottom } from '#lib/hooks/use-stick-to-bottom.svelte.ts';
+	import { RouterService } from '#lib/services/router.service.ts';
 	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import {
 		chatStore,
@@ -82,6 +86,18 @@
 	let hasPropsError = $derived(!!serverStore.error && !serverStore.isConnecting);
 	// a session whose environment does not answer shows the last state this browser saw
 	let isReadOnly = $derived(agentMode.server && serverSessions.readOnly);
+	let parentSession = $derived.by(() => {
+		const parentId = conversationsStore.activeConversation?.parentSessionId;
+
+		if (!parentId) return null;
+
+		return (
+			conversationsStore.conversations.find((c) => c.id === parentId) ?? {
+				id: parentId,
+				name: 'Parent session'
+			}
+		);
+	});
 	let isCurrentConversationLoading = $derived(chatStore.isLoading || chatStore.isStreaming());
 	let chatFormBottomPosition = $derived.by(() => {
 		if (!deviceStore.isMobile) return CHAT_FORM_BOTTOM_OFFSET.desktop;
@@ -376,6 +392,36 @@
 			<ChatScreenMobileHeader
 				onWorkingDirectoryClick={() => chatScreenForm?.openWorkingDirectoryPicker()}
 			/>
+		</div>
+	{/if}
+
+	{#if parentSession && conversationsStore.activeConversation}
+		<div class="mx-auto mb-2 flex w-full max-w-3xl items-center justify-between gap-2 pt-2">
+			<div class="flex min-w-0 items-center gap-2">
+				<a
+					class="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-border/60 bg-muted/40 px-2.5 py-1 text-caption text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+					href={RouterService.chat(parentSession.id)}
+				>
+					<ArrowLeft class="size-3 shrink-0" />
+					<span class="truncate">{parentSession.name}</span>
+				</a>
+
+				<Badge class="shrink-0 text-caption font-normal" variant="secondary">Sub-session</Badge>
+			</div>
+
+			{#if !isReadOnly}
+				<Button
+					class="h-7 shrink-0 px-2 text-caption text-muted-foreground hover:text-foreground"
+					onclick={() =>
+						conversationsStore.activeConversation &&
+						void conversationsStore.detachSubsession(conversationsStore.activeConversation.id)}
+					size="sm"
+					variant="ghost"
+				>
+					<ArrowUpLeft class="size-3.5" />
+					Move to top level
+				</Button>
+			{/if}
 		</div>
 	{/if}
 

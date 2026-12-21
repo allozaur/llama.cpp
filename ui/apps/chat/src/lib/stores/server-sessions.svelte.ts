@@ -84,13 +84,16 @@ export function sessionConversation(
 		cwd: meta.cwd || undefined,
 		environment,
 		groupId: meta.group || undefined,
+		hidden: meta.hidden || undefined,
 		id: meta.id,
 		lastModified: meta.updated,
 		name: meta.title,
 		order: meta.order,
+		parentSessionId: meta.parent_id || undefined,
 		permissionMode: meta.permission_mode as ToolPermissionMode | undefined,
 		pinned: meta.pinned,
 		server: true,
+		sessionKind: meta.kind,
 		summary: meta.summary || undefined,
 		worktree: meta.worktree || undefined
 	};
@@ -148,12 +151,14 @@ function message(session: string, record: SessionRecord, model: string): Databas
 export interface SubagentTranscript {
 	messages: DatabaseMessage[];
 	running: boolean;
+	sessionId?: string;
 }
 
 interface SubagentLiveState {
 	messages: SessionRecord['message'][];
 	partial: SubagentPartial;
 	running: boolean;
+	sessionId?: string;
 }
 
 function subagentToMessages(
@@ -466,6 +471,8 @@ export class ServerSessions {
 		options: {
 			cwd?: string;
 			group?: string;
+			kind?: 'session' | 'subsession' | 'subagent';
+			parentId?: string;
 			permissionMode?: ToolPermissionMode;
 			/** Asks for a git worktree of `cwd`; the server makes none outside a repository. */
 			worktree?: boolean;
@@ -474,7 +481,9 @@ export class ServerSessions {
 		const meta = await this.client.request<SessionMetadata>(SessionMethod.CREATE, {
 			cwd: options.cwd,
 			group: options.group,
+			kind: options.kind,
 			model: this.sessionModel(model),
+			parent_id: options.parentId,
 			permission_mode: options.permissionMode,
 			system,
 			title,
@@ -535,7 +544,8 @@ export class ServerSessions {
 					this.subagents.set(sub.tool_call_id, {
 						messages: [...sub.messages],
 						partial: { ...sub.partial },
-						running: true
+						running: true,
+						sessionId: sub.session_id
 					});
 				}
 
@@ -563,11 +573,14 @@ export class ServerSessions {
 
 				this.records.set(row.id, row);
 				this.contents.set(row.id, record.message.content);
-				if (record.subagent?.length && record.message.tool_call_id) {
+				if ((record.subagent?.length || record.subagent_session_id) && record.message.tool_call_id) {
+					const existing = this.subagents.get(record.message.tool_call_id);
+
 					this.subagents.set(record.message.tool_call_id, {
-						messages: record.subagent,
+						messages: record.subagent ?? existing?.messages ?? [],
 						partial: {},
-						running: false
+						running: false,
+						sessionId: record.subagent_session_id ?? existing?.sessionId
 					});
 				}
 				this.countStep(row);
@@ -782,14 +795,16 @@ export class ServerSessions {
 	}
 
 	list(sessions: SessionMetadata[]) {
+		const visible = sessions.filter((s) => !s.hidden);
+
 		this.connected = true;
 		this.failure = '';
 		this.offline = false;
-		this.models = new SvelteMap(sessions.map((s) => [s.id, this.localModel(s.model)]));
+		this.models = new SvelteMap(visible.map((s) => [s.id, this.localModel(s.model)]));
 		for (const previous of this.conversations) chatActivityStore.localEnded(previous.id);
-		for (const s of sessions)
+		for (const s of visible)
 			if (s.status === SessionStatus.RUNNING) chatActivityStore.markLocal(s.id);
-		this.conversations = sessions.map((s) =>
+		this.conversations = visible.map((s) =>
 			sessionConversation(s, this.environment, this.policies[s.id])
 		);
 		void this.loadTools();
@@ -895,7 +910,8 @@ export class ServerSessions {
 
 		return {
 			messages: subagentToMessages(toolCallId, state, this.model),
-			running: state.running
+			running: state.running,
+			sessionId: state.sessionId
 		};
 	}
 
@@ -914,6 +930,12 @@ export class ServerSessions {
 	}
 
 	update(meta: SessionMetadata) {
+		if (meta.hidden) {
+			this.conversations = this.conversations.filter((c) => c.id !== meta.id);
+
+			return;
+		}
+
 		const model = this.localModel(meta.model);
 
 		this.models.set(meta.id, model);
@@ -952,33 +974,47 @@ export class ServerSessions {
 		if (!id) return;
 
 		if (ev.event === 'start') {
-			this.subagents.set(id, { messages: [ev.message], partial: {}, running: true });
+			this.subagents.set(id, {
+				messages: [ev.message],
+				partial: {},
+				running: true,
+				sessionId: ev.session_id
+			});
 
 			return;
 		}
 
-		const prev = this.subagents.get(id) ?? { messages: [], partial: {}, running: true };
+		const prev = this.subagents.get(id) ?? {
+			messages: [],
+			partial: {},
+			running: true,
+			sessionId: ev.session_id
+		};
+		const sessionId = ev.session_id ?? prev.sessionId;
 
 		switch (ev.event) {
 			case 'text':
 				this.subagents.set(id, {
 					...prev,
 					partial: { ...prev.partial, text: (prev.partial.text ?? '') + ev.delta },
-					running: true
+					running: true,
+					sessionId
 				});
 				break;
 			case 'reasoning':
 				this.subagents.set(id, {
 					...prev,
 					partial: { ...prev.partial, reasoning: (prev.partial.reasoning ?? '') + ev.delta },
-					running: true
+					running: true,
+					sessionId
 				});
 				break;
 			case 'tool_call':
 				this.subagents.set(id, {
 					...prev,
 					partial: { ...prev.partial, tool: { tool_call: ev.tool_call } },
-					running: true
+					running: true,
+					sessionId
 				});
 				break;
 			case 'tool_update':
@@ -988,14 +1024,16 @@ export class ServerSessions {
 						...prev.partial,
 						tool: { content: ev.content, tool_call: ev.tool_call }
 					},
-					running: true
+					running: true,
+					sessionId
 				});
 				break;
 			case 'message':
 				this.subagents.set(id, {
 					messages: [...prev.messages, ev.message],
 					partial: {},
-					running: true
+					running: true,
+					sessionId
 				});
 				break;
 		}

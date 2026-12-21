@@ -92,6 +92,24 @@
 	];
 
 	let conversationTree = $derived(buildConversationTree(conversations));
+	let conversationsById = $derived(new Map(conversations.map((c) => [c.id, c])));
+
+	// Nested sub-sessions stay in the same sidebar section as their root ancestor so they never detach from their parent.
+	function sectionAnchorOf(conv: DatabaseConversation): DatabaseConversation {
+		let cur = conv;
+		const seen = new Set<string>([conv.id]);
+
+		while (cur.parentSessionId) {
+			const parent = conversationsById.get(cur.parentSessionId);
+
+			if (!parent || seen.has(parent.id)) break;
+
+			seen.add(parent.id);
+			cur = parent;
+		}
+
+		return cur;
+	}
 
 	// beside group sections it holds the chats in none of them
 	let groups = $derived(groupsStore.groups);
@@ -99,29 +117,41 @@
 
 	// Every group is a section of its own, between Pinned and Recent. A pinned
 	// chat stays in Pinned; any other chat in a group shows in its section only,
-	// with its forks nested under it as in Recent. None of them show a filed-away
+	// with its sub-sessions and forks nested under it as in Recent. None of them show a filed-away
 	// chat: the search dialog is where those are found.
 	let groupSections = $derived(
 		groups.map((group) => ({
 			group,
-			items: conversationTree.filter(
-				({ conversation }) =>
-					groupsStore.groupIdOf(conversation) === group.id &&
-					!conversation.pinned &&
-					!conversation.archived
-			)
+			items: conversationTree.filter(({ conversation }) => {
+				if (conversation.archived) return false;
+
+				const anchor = sectionAnchorOf(conversation);
+
+				return (
+					groupsStore.groupIdOf(anchor) === group.id && !anchor.pinned && !anchor.archived
+				);
+			})
 		}))
 	);
 
 	let pinnedConversations = $derived(
-		conversationTree.filter(({ conversation }) => conversation.pinned && !conversation.archived)
+		conversationTree.filter(({ conversation }) => {
+			if (conversation.archived) return false;
+
+			const anchor = sectionAnchorOf(conversation);
+
+			return Boolean(anchor.pinned && !anchor.archived);
+		})
 	);
 
 	let unpinnedConversations = $derived(
-		conversationTree.filter(
-			({ conversation }) =>
-				!conversation.pinned && !conversation.archived && !groupsStore.groupIdOf(conversation)
-		)
+		conversationTree.filter(({ conversation }) => {
+			if (conversation.archived) return false;
+
+			const anchor = sectionAnchorOf(conversation);
+
+			return !anchor.pinned && !anchor.archived && !groupsStore.groupIdOf(anchor);
+		})
 	);
 
 	/** How long the other sections take to slide aside for a moved one. */
@@ -363,8 +393,10 @@
 			id: conversation.id,
 			lastModified: conversation.lastModified,
 			name: conversation.name,
+			parentSessionId: conversation.parentSessionId,
 			pinned: conversation.pinned,
-			server: conversation.server
+			server: conversation.server,
+			sessionKind: conversation.sessionKind
 		}}
 		{depth}
 		folder={conversation.cwd ? lastPathSegment(conversation.cwd) : undefined}

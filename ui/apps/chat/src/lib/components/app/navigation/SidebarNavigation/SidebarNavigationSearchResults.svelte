@@ -58,7 +58,10 @@
 							id: conversation.id,
 							lastModified: conversation.lastModified,
 							name: conversation.name,
-							pinned: conversation.pinned
+							parentSessionId: conversation.parentSessionId,
+							pinned: conversation.pinned,
+							server: conversation.server,
+							sessionKind: conversation.sessionKind
 						}}
 						{depth}
 						isActive={currentChatId === conversation.id}

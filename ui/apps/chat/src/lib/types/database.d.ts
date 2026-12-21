@@ -34,6 +34,12 @@ export interface DatabaseConversation {
 	/** Tool categories disabled for this conversation */
 	disabledToolCategories?: ToolSource[];
 	forkedFromConversationId?: string;
+	/** Owning parent session ID for nested sub-sessions (server sessions). */
+	parentSessionId?: string;
+	/** Semantic session kind on the server ('session' | 'subsession' | 'subagent'). */
+	sessionKind?: 'session' | 'subsession' | 'subagent';
+	/** Whether this session is hidden from default sidebar lists (e.g. unpromoted subagent). */
+	hidden?: boolean;
 	/** Out of every sidebar section, found through the search dialog, its pin and group kept. */
 	archived?: boolean;
 	/** Sidebar group the conversation is sorted into. */

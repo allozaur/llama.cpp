@@ -2,7 +2,7 @@
 	import { Badge } from '@ggml-org/llama-ui/ui/badge';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import * as Dialog from '@ggml-org/llama-ui/ui/dialog';
-	import { Bot, Check, Copy, Loader2 } from '@lucide/svelte';
+	import { ArrowUpRight, Bot, Check, Copy, CornerDownRight, Loader2 } from '@lucide/svelte';
 	import {
 		ChatMessageActionCardPermissionRequest,
 		ChatMessageAgentTrace,
@@ -11,7 +11,7 @@
 	} from '#lib/components/app/chat/index.ts';
 	import { MessageRole, type ToolPermissionDecision } from '#lib/enums/index.ts';
 	import { createStickToBottom } from '#lib/hooks/use-stick-to-bottom.svelte.ts';
-	import { agenticStore } from '#lib/stores/index.ts';
+	import { agenticStore, conversationsStore } from '#lib/stores/index.ts';
 	import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 	import type { DatabaseMessage } from '#lib/types/index.ts';
 	import { copyToClipboard, hasAgenticContent } from '#lib/utils/index.ts';
@@ -26,6 +26,7 @@
 		running: boolean;
 		errorMessage?: string;
 		finalAnswer?: string;
+		subagentSessionId?: string;
 		toolCallId?: string;
 	}
 
@@ -38,6 +39,7 @@
 		open = $bindable(false),
 		prompt,
 		running,
+		subagentSessionId,
 		title,
 		toolCallId
 	}: Props = $props();
@@ -46,6 +48,7 @@
 	let contentEl = $state<HTMLDivElement | null>(null);
 	let stickPin = $state<HTMLDivElement | null>(null);
 	let copied = $state(false);
+	let promoting = $state(false);
 
 	const stick = createStickToBottom();
 
@@ -174,6 +177,19 @@
 		onOpenChange?.(value);
 	}
 
+	async function handlePromote(targetMode: 'subsession' | 'session') {
+		if (!subagentSessionId || promoting) return;
+
+		promoting = true;
+		try {
+			const ok = await conversationsStore.promoteSubagent(subagentSessionId, targetMode);
+
+			if (ok) handleOpenChange(false);
+		} finally {
+			promoting = false;
+		}
+	}
+
 	async function handleCopyAnswer() {
 		if (!finalAnswer) return;
 
@@ -299,29 +315,53 @@
 		</Dialog.Body>
 
 		<div
-			class="flex shrink-0 items-center justify-between gap-3 border-t border-border/60 px-4 py-2.5 text-caption text-muted-foreground"
+			class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border/60 px-4 py-2.5 text-caption text-muted-foreground"
 		>
 			<span>
 				{#if running}
-					Subagent is working in an isolated context
+					Hidden sub-session running
 				{:else}
-					Read-only subagent session{toolCallCount > 0
+					Hidden sub-session{toolCallCount > 0
 						? ` · ${toolCallCount} ${toolCallCount === 1 ? 'tool call' : 'tool calls'}`
 						: ''}
 				{/if}
 			</span>
 
-			{#if finalAnswer && !running}
-				<Button onclick={handleCopyAnswer} size="sm" variant="ghost">
-					{#if copied}
-						<Check class="size-3.5" />
-						Copied
-					{:else}
-						<Copy class="size-3.5" />
-						Copy answer
-					{/if}
-				</Button>
-			{/if}
+			<div class="flex flex-wrap items-center gap-1.5">
+				{#if subagentSessionId && !running}
+					<Button
+						disabled={promoting}
+						onclick={() => void handlePromote('subsession')}
+						size="sm"
+						variant="secondary"
+					>
+						<CornerDownRight class="size-3.5" />
+						Open as sub-session
+					</Button>
+
+					<Button
+						disabled={promoting}
+						onclick={() => void handlePromote('session')}
+						size="sm"
+						variant="ghost"
+					>
+						<ArrowUpRight class="size-3.5" />
+						Promote to session
+					</Button>
+				{/if}
+
+				{#if finalAnswer && !running}
+					<Button onclick={handleCopyAnswer} size="sm" variant="ghost">
+						{#if copied}
+							<Check class="size-3.5" />
+							Copied
+						{:else}
+							<Copy class="size-3.5" />
+							Copy answer
+						{/if}
+					</Button>
+				{/if}
+			</div>
 		</div>
 	</Dialog.Content>
 </Dialog.Root>

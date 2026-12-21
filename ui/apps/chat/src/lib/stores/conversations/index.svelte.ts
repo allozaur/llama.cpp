@@ -17,7 +17,7 @@ import { MessageRole, SessionMethod, WorktreeRemoval } from '#lib/enums/index.ts
 import { ConversationTransferService } from '#lib/services/conversation-transfer.service.ts';
 import { DatabaseService } from '#lib/services/database.service.ts';
 import { RouterService } from '#lib/services/router.service.ts';
-import type { ServerAgent } from '#lib/services/server-agent.ts';
+import type { ServerAgent, SessionMetadata } from '#lib/services/server-agent.ts';
 import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
@@ -461,6 +461,90 @@ class ConversationsStore implements ConversationsPreferencesHost {
 		}
 
 		return conversation.id;
+	}
+
+	/**
+	 * Creates a visible nested sub-session under an existing server session and navigates to it.
+	 */
+	async createSubsession(parentId: string, options: { title?: string } = {}): Promise<string | null> {
+		const sessionClient = environmentSessions.client(parentId);
+
+		if (!sessionClient) {
+			toast.error('Sub-sessions are only supported for server agent sessions');
+
+			return null;
+		}
+
+		try {
+			const meta = await sessionClient.request<SessionMetadata>(SessionMethod.CREATE, {
+				kind: 'subsession',
+				parent_id: parentId,
+				title: options.title ?? 'New sub-session'
+			});
+
+			if (sessionClient === serverSessions.client) {
+				serverSessions.update(meta);
+			}
+
+			await goto(RouterService.chat(meta.id));
+
+			return meta.id;
+		} catch (error) {
+			toast.error(errorText(error));
+
+			return null;
+		}
+	}
+
+	/**
+	 * Promotes a hidden subagent sub-session into a visible nested sub-session or a top-level session,
+	 * then navigates into it so the user can continue chatting directly.
+	 */
+	async promoteSubagent(
+		subSessionId: string,
+		mode: 'subsession' | 'session' = 'subsession'
+	): Promise<boolean> {
+		if (!agentMode.server) return false;
+
+		try {
+			const meta = await serverSessions.client.request<SessionMetadata>(SessionMethod.UPDATE, {
+				hidden: false,
+				kind: mode,
+				...(mode === 'session' ? { parent_id: '' } : {}),
+				session: subSessionId
+			});
+
+			serverSessions.update(meta);
+			await goto(RouterService.chat(meta.id));
+
+			return true;
+		} catch (error) {
+			toast.error(errorText(error));
+
+			return false;
+		}
+	}
+
+	/**
+	 * Detaches a nested sub-session from its parent so it becomes a top-level session in the sidebar.
+	 */
+	async detachSubsession(sessionId: string): Promise<boolean> {
+		const sessionClient = environmentSessions.client(sessionId);
+
+		if (!sessionClient) return false;
+
+		try {
+			await this.updateSession(sessionClient, sessionId, {
+				kind: 'session',
+				parent_id: ''
+			});
+
+			return true;
+		} catch (error) {
+			toast.error(errorText(error));
+
+			return false;
+		}
 	}
 
 	/**

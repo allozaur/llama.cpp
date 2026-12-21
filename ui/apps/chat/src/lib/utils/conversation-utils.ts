@@ -90,22 +90,28 @@ const comparePinnedThenRecent = (a: DatabaseConversation, b: DatabaseConversatio
  * @param convId - Any conversation of the family
  * @returns IDs of every conversation in the family, the original first
  */
+function parentIdOf(conv: DatabaseConversation | undefined): string | undefined {
+	return conv?.parentSessionId || conv?.forkedFromConversationId;
+}
+
 export function collectForkFamily(convs: DatabaseConversation[], convId: string): string[] {
 	const byId = new Map(convs.map((conv) => [conv.id, conv]));
 
 	let rootId = convId;
-	let parentId = byId.get(convId)?.forkedFromConversationId;
+	const seen = new Set<string>([convId]);
+	let parentId = parentIdOf(byId.get(convId));
 
-	while (parentId && byId.has(parentId)) {
+	while (parentId && byId.has(parentId) && !seen.has(parentId)) {
+		seen.add(parentId);
 		rootId = parentId;
-		parentId = byId.get(parentId)?.forkedFromConversationId;
+		parentId = parentIdOf(byId.get(parentId));
 	}
 
 	const ids = [rootId];
 
 	for (let i = 0; i < ids.length; i++) {
 		for (const conv of convs) {
-			if (conv.forkedFromConversationId === ids[i]) ids.push(conv.id);
+			if (parentIdOf(conv) === ids[i] && !ids.includes(conv.id)) ids.push(conv.id);
 		}
 	}
 
@@ -113,25 +119,27 @@ export function collectForkFamily(convs: DatabaseConversation[], convId: string)
 }
 
 /**
- * Builds a flat tree of conversations with depth levels for nested forks.
+ * Builds a flat tree of conversations with depth levels for nested sub-sessions and forks.
  * Accepts a pre-filtered list so search filtering stays in the component.
  *
  * Output order matches the sidebar render exactly: pinned first, then
- * unpinned by lastModified desc, with forks interleaved under their parents.
+ * unpinned by lastModified desc, with sub-sessions and forks interleaved under their parents.
  * Range-select / marquee in the sidebar rely on this alignment.
  */
 export function buildConversationTree(convs: DatabaseConversation[]): ConversationTreeItem[] {
 	const childrenByParent = new Map<string, DatabaseConversation[]>();
-	const forkIds = new Set<string>();
+	const childIds = new Set<string>();
 
 	for (const conv of convs) {
-		if (conv.forkedFromConversationId) {
-			forkIds.add(conv.id);
+		const parentId = parentIdOf(conv);
 
-			const siblings = childrenByParent.get(conv.forkedFromConversationId) || [];
+		if (parentId) {
+			childIds.add(conv.id);
+
+			const siblings = childrenByParent.get(parentId) || [];
 
 			siblings.push(conv);
-			childrenByParent.set(conv.forkedFromConversationId, siblings);
+			childrenByParent.set(parentId, siblings);
 		}
 	}
 
@@ -139,6 +147,8 @@ export function buildConversationTree(convs: DatabaseConversation[]): Conversati
 	const visited = new Set<string>();
 
 	function walk(conv: DatabaseConversation, depth: number) {
+		if (visited.has(conv.id)) return;
+
 		visited.add(conv.id);
 		result.push({ conversation: conv, depth });
 
@@ -153,7 +163,7 @@ export function buildConversationTree(convs: DatabaseConversation[]): Conversati
 		}
 	}
 
-	const roots = convs.filter((c) => !forkIds.has(c.id)).sort(comparePinnedThenRecent);
+	const roots = convs.filter((c) => !childIds.has(c.id)).sort(comparePinnedThenRecent);
 
 	for (const root of roots) {
 		walk(root, 0);
