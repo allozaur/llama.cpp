@@ -247,10 +247,19 @@ class AgenticStore {
 
 	getPendingPermissionRequest(conversationId: string): PendingPermissionRequest | null {
 		if (agentMode.server) {
-			const call = serverSessions.permission?.tool_call;
+			const perm = serverSessions.permission;
+			const call = perm?.tool_call;
+			const matchesParent = serverSessions.active?.id === conversationId;
+			const matchesSubagent = Boolean(
+				perm?.subagent_call_id && conversationId === `subagent-${perm.subagent_call_id}`
+			);
 
-			return call && serverSessions.active?.id === conversationId
-				? { serverLabel: 'Server', toolCallId: call.id, toolName: call.function.name }
+			return call && (matchesParent || matchesSubagent)
+				? {
+						serverLabel: toolsStore.getToolServerLabel(call.function.name),
+						toolCallId: call.id,
+						toolName: call.function.name
+					}
 				: null;
 		}
 
@@ -336,7 +345,13 @@ class AgenticStore {
 
 	resolvePermission(conversationId: string, decision: ToolPermissionDecision): void {
 		if (agentMode.server) {
-			if (serverSessions.active?.id === conversationId)
+			const perm = serverSessions.permission;
+			const matchesParent = serverSessions.active?.id === conversationId;
+			const matchesSubagent = Boolean(
+				perm?.subagent_call_id && conversationId === `subagent-${perm.subagent_call_id}`
+			);
+
+			if (matchesParent || matchesSubagent)
 				void serverSessions.answer(
 					decision === ToolPermissionDecision.DENY
 						? 'reject_once'

@@ -4,12 +4,15 @@
 	import * as Dialog from '@ggml-org/llama-ui/ui/dialog';
 	import { Bot, Check, Copy, Loader2 } from '@lucide/svelte';
 	import {
+		ChatMessageActionCardPermissionRequest,
 		ChatMessageAgentTrace,
 		ChatMessageAssistantProcessingInfo,
 		ChatMessageAssistantResponse
 	} from '#lib/components/app/chat/index.ts';
-	import { MessageRole } from '#lib/enums/index.ts';
+	import { MessageRole, type ToolPermissionDecision } from '#lib/enums/index.ts';
 	import { createStickToBottom } from '#lib/hooks/use-stick-to-bottom.svelte.ts';
+	import { agenticStore } from '#lib/stores/index.ts';
+	import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 	import type { DatabaseMessage } from '#lib/types/index.ts';
 	import { copyToClipboard, hasAgenticContent } from '#lib/utils/index.ts';
 
@@ -23,6 +26,7 @@
 		running: boolean;
 		errorMessage?: string;
 		finalAnswer?: string;
+		toolCallId?: string;
 	}
 
 	let {
@@ -34,7 +38,8 @@
 		open = $bindable(false),
 		prompt,
 		running,
-		title
+		title,
+		toolCallId
 	}: Props = $props();
 
 	let bodyEl = $state<HTMLDivElement | null>(null);
@@ -106,6 +111,35 @@
 		displayEntries.some((entry) => entry.message.role === MessageRole.ASSISTANT)
 	);
 
+	const subagentConvId = $derived(toolCallId ? `subagent-${toolCallId}` : null);
+	const pendingPermission = $derived(
+		running && subagentConvId ? agenticStore.getPendingPermissionRequest(subagentConvId) : null
+	);
+	const pendingCommand = $derived.by(() => {
+		const rawArgs = serverSessions.permission?.tool_call.function.arguments;
+
+		if (!pendingPermission || !rawArgs) return undefined;
+
+		try {
+			const parsed = JSON.parse(rawArgs);
+
+			return typeof parsed?.command === 'string' ? parsed.command : undefined;
+		} catch {
+			return undefined;
+		}
+	});
+	// ChatMessageAgentTrace renders its own permission card when the last assistant entry is a trace;
+	// render the fallback card directly here only if no trace is currently rendering it.
+	const lastAssistantIsTrace = $derived.by(() => {
+		const last = displayEntries.findLast((entry) => entry.message.role === MessageRole.ASSISTANT);
+
+		return last ? hasAgenticContent(last.message, last.toolMessages) : false;
+	});
+
+	function handlePermission(decision: ToolPermissionDecision) {
+		if (subagentConvId) agenticStore.resolvePermission(subagentConvId, decision);
+	}
+
 	const toolCallCount = $derived.by(() => {
 		let count = 0;
 
@@ -173,7 +207,11 @@
 					</Badge>
 				{/if}
 
-				{#if running}
+				{#if pendingPermission}
+					<Badge class="shrink-0 text-caption font-normal" variant="outline">
+						Needs permission
+					</Badge>
+				{:else if running}
 					<span class="inline-flex shrink-0 items-center gap-1.5 text-caption text-muted-foreground">
 						<Loader2 class="size-3.5 animate-spin" />
 						Running
@@ -233,6 +271,15 @@
 							</div>
 						{/if}
 					{/each}
+				{/if}
+
+				{#if pendingPermission && !lastAssistantIsTrace}
+					<ChatMessageActionCardPermissionRequest
+						command={pendingCommand}
+						onDecision={handlePermission}
+						serverLabel={pendingPermission.serverLabel}
+						toolName={pendingPermission.toolName}
+					/>
 				{/if}
 
 				{#if running && !hasAssistantEntry}

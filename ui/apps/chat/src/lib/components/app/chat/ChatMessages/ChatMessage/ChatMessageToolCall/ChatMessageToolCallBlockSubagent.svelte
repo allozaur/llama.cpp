@@ -43,6 +43,10 @@
 		Boolean(transcript?.running) || isExecuting || (isStreaming && isPreResult)
 	);
 
+	const needsPermission = $derived(
+		Boolean(section.toolCallId && serverSessions.permission?.subagent_call_id === section.toolCallId)
+	);
+
 	const errorMessage = $derived.by(() => {
 		if (isLive || !section.toolResult) return undefined;
 
@@ -183,7 +187,11 @@
 				<span class="truncate text-muted-foreground">{taskTitle}</span>
 			{/if}
 
-			{#if toolCallCount > 0}
+			{#if needsPermission}
+				<Badge class="shrink-0 text-caption font-normal" variant="outline">
+					Needs permission
+				</Badge>
+			{:else if toolCallCount > 0}
 				<span class="shrink-0 text-caption text-muted-foreground">
 					· {toolCallCount}
 					{toolCallCount === 1 ? 'step' : 'steps'}
@@ -201,7 +209,9 @@
 							<Badge class="text-caption font-normal" variant="secondary">{modeLabel}</Badge>
 						{/if}
 
-						{#if isLive}
+						{#if needsPermission}
+							<span class="text-caption text-foreground">Waiting for tool permission</span>
+						{:else if isLive}
 							<span class="inline-flex items-center gap-1.5 text-caption text-muted-foreground">
 								<Loader2 class="size-3 animate-spin" />
 								{latestToolName ? `Using ${latestToolName}...` : 'Working...'}
@@ -251,4 +261,5 @@
 	prompt={parsedArgs.prompt}
 	running={isLive}
 	title={taskTitle || 'Subagent'}
+	toolCallId={section.toolCallId}
 />

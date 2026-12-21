@@ -79,6 +79,7 @@ export type SubagentStreamEvent =
 
 export interface SessionPermission {
 	id: string;
+	subagent_call_id?: string;
 	tool_call: ToolCall;
 }
 
