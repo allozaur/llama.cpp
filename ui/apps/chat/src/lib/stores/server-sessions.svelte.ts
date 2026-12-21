@@ -300,6 +300,7 @@ export class ServerSessions {
 	private ids = $derived(new Set(this.conversations.map((c) => c.id)));
 	private deltaFrame: number | null = null;
 	private models = new SvelteMap<string, string>();
+	private nextRenderKey = 0;
 	private optimisticId: string | null = null;
 	private optimisticInboxId: number | null = null;
 	private optimisticRunning = false;
@@ -309,6 +310,8 @@ export class ServerSessions {
 	private pendingTool: { content: string; id: string } | null = null;
 	private policies = loadToolPolicies();
 	private records = new SvelteMap<string, DatabaseMessage>();
+	/** Maps live/optimistic ids and their promoted server record ids to one stable Svelte each-key so rows never unmount when streaming finishes. */
+	private stableKeys = new Map<string, string>();
 	/** Live and persisted subagent transcripts for the active session, keyed by parent tool_call_id. */
 	private subagents = new SvelteMap<string, SubagentLiveState>();
 	/** The model requests this tab sends for sessions, by the id of the request. */
@@ -370,6 +373,7 @@ export class ServerSessions {
 		this.active = null;
 		this.messages = [];
 		this.records.clear();
+		this.stableKeys.clear();
 		this.subagents.clear();
 		this.contents.clear();
 		this.permission = null;
@@ -395,9 +399,15 @@ export class ServerSessions {
 			const index = this.messages.findIndex((m) => m.id === id);
 
 			if (index >= 0) this.messages.splice(index, 1);
+
+			if (rollback) this.stableKeys.delete(id);
 		}
 
 		if (rollback && wasRunning) {
+			if (this.active) {
+				this.stableKeys.delete(`live-${this.active.id}-${MessageRole.ASSISTANT}`);
+			}
+
 			this.discardPartial();
 
 			if (this.active) chatActivityStore.localEnded(this.active.id);
@@ -424,6 +434,7 @@ export class ServerSessions {
 		this.clearOptimistic();
 		const id = `optimistic-${sessionId}`;
 
+		this.stableKeys.set(id, `live-key-${++this.nextRenderKey}`);
 		this.optimisticId = id;
 		this.optimisticInboxId = null;
 		this.optimisticRunning = true;
@@ -558,6 +569,23 @@ export class ServerSessions {
 
 				if (this.replaying) break;
 
+				if (row.role === MessageRole.USER && this.optimisticId) {
+					const key = this.stableKeys.get(this.optimisticId);
+
+					if (key) {
+						this.stableKeys.set(row.id, key);
+						this.stableKeys.delete(this.optimisticId);
+					}
+				} else if (row.role === MessageRole.ASSISTANT && this.partials > 0) {
+					const liveId = `live-${active.id}-${MessageRole.ASSISTANT}`;
+					const key = this.stableKeys.get(liveId);
+
+					if (key) {
+						this.stableKeys.set(row.id, key);
+						this.stableKeys.delete(liveId);
+					}
+				}
+
 				this.cancelDeltaFlush();
 				this.clearOptimistic(false);
 				this.discardPartial();
@@ -660,6 +688,7 @@ export class ServerSessions {
 
 				this.cancelDeltaFlush();
 				this.clearOptimistic(false);
+				this.stableKeys.delete(`live-${active.id}-${MessageRole.ASSISTANT}`);
 				this.discardPartial();
 				this.permission = null;
 				this.toolId = null;
@@ -844,6 +873,11 @@ export class ServerSessions {
 		const isOwn = modelServerId(model) === (environment ? agentServers.id(environment) : '');
 
 		return isOwn || !model ? bareModel(model) : `${SESSION_RELAY_MODEL_PREFIX}${model}`;
+	}
+
+	/** Stable render key for `{#each}` so an optimistic or streaming row is not unmounted when its server record arrives. */
+	renderKeyOf(id: string): string {
+		return this.stableKeys.get(id) ?? id;
 	}
 
 	/** Live or persisted child conversation of a `subagent` tool call, if known. */
@@ -1213,6 +1247,7 @@ export class ServerSessions {
 		const head = this.active?.currNode;
 
 		this.cancelDeltaFlush();
+		this.stableKeys.clear();
 		this.optimisticId = null;
 		this.optimisticInboxId = null;
 		this.optimisticRunning = false;
@@ -1248,11 +1283,17 @@ export class ServerSessions {
 			}
 		}
 
+		const id = `live-${active.id}-${role}${toolCallId ? `-${toolCallId}` : ''}`;
+
+		if (!this.stableKeys.has(id)) {
+			this.stableKeys.set(id, `live-key-${++this.nextRenderKey}`);
+		}
+
 		const row: DatabaseMessage = {
 			children: [],
 			content: '',
 			convId: active.id,
-			id: `live-${active.id}-${role}${toolCallId ? `-${toolCallId}` : ''}`,
+			id,
 			model: this.model,
 			parent: active.currNode,
 			role,

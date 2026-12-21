@@ -241,7 +241,7 @@
      mount eagerly at its bottom. -->
 {#key conversationsStore.activeConversation?.id ?? 'new'}
 	<div class="chat-messages">
-		{#each displayMessages as { isLastAssistantMessage, isLastUserMessage, message, nextAssistantMessage, siblingInfo, toolMessages }, index (message.id)}
+		{#each displayMessages as { isLastAssistantMessage, isLastUserMessage, message, nextAssistantMessage, siblingInfo, toolMessages }, index (agentMode.server ? serverSessions.renderKeyOf(message.id) : message.id)}
 			<LazyChatMessage
 				{chatActions}
 				class="mx-auto mt-8 w-full max-w-3xl"
