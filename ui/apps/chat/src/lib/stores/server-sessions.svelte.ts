@@ -211,6 +211,8 @@ export class ServerSessions {
 	private deltaFrame: number | null = null;
 	private models = new SvelteMap<string, string>();
 	private optimisticId: string | null = null;
+	private optimisticInboxId: number | null = null;
+	private optimisticRunning = false;
 	private partials = 0;
 	private pendingReasoning = '';
 	private pendingText = '';
@@ -269,6 +271,7 @@ export class ServerSessions {
 
 	clear() {
 		this.cancelDeltaFlush();
+		if (this.optimisticRunning && this.active) chatActivityStore.localEnded(this.active.id);
 		void this.client.select('');
 		this.tasksListener?.('', []);
 		this.model = '';
@@ -280,23 +283,38 @@ export class ServerSessions {
 		this.inbox = [];
 		this.toolId = null;
 		this.optimisticId = null;
+		this.optimisticInboxId = null;
+		this.optimisticRunning = false;
 		this.partials = 0;
 		this.replaying = false;
 	}
 
-	/** Removes any pending optimistic user message (e.g. when send fails or the server record arrives). */
-	clearOptimistic() {
-		if (!this.optimisticId) return;
-
+	/** Removes any pending optimistic send rows (rolling back the pending reply on failure). */
+	clearOptimistic(rollback = true) {
 		const id = this.optimisticId;
+		const wasRunning = this.optimisticRunning;
 
 		this.optimisticId = null;
-		const index = this.messages.findIndex((m) => m.id === id);
+		this.optimisticInboxId = null;
+		this.optimisticRunning = false;
 
-		if (index >= 0) this.messages.splice(index, 1);
+		if (id) {
+			const index = this.messages.findIndex((m) => m.id === id);
+
+			if (index >= 0) this.messages.splice(index, 1);
+		}
+
+		if (rollback && wasRunning) {
+			this.discardPartial();
+
+			if (this.active) chatActivityStore.localEnded(this.active.id);
+		}
 	}
 
-	/** Immediately shows a sent user message before the server echoes it back over the socket. */
+	/**
+	 * Immediately shows a sent user message and its pending reply row before the server echoes it
+	 * back over the socket, so the reply's min-height is present when the send glide runs.
+	 */
 	showOptimisticUserMessage(sessionId: string, content: string, extras?: DatabaseMessageExtra[]) {
 		const active = this.active;
 
@@ -314,6 +332,10 @@ export class ServerSessions {
 		const id = `optimistic-${sessionId}`;
 
 		this.optimisticId = id;
+		this.optimisticInboxId = null;
+		this.optimisticRunning = true;
+		chatProcessingStore.setState(sessionId, null);
+		chatActivityStore.markLocal(sessionId);
 		this.messages.push({
 			children: [],
 			content,
@@ -325,6 +347,7 @@ export class ServerSessions {
 			timestamp: Date.now(),
 			type: MessageType.TEXT
 		});
+		this.stream(MessageRole.ASSISTANT);
 	}
 
 	/** What a record of the active session was sent as: its text, or its parts with the images. */
@@ -363,6 +386,7 @@ export class ServerSessions {
 	/** The socket dropped: what the server listed stays up until it answers again. */
 	disconnected() {
 		this.cancelDeltaFlush();
+		this.clearOptimistic();
 		if (this.active) chatProcessingStore.setState(this.active.id, null);
 		this.connected = false;
 		this.offline = true;
@@ -427,7 +451,7 @@ export class ServerSessions {
 				if (this.replaying) break;
 
 				this.cancelDeltaFlush();
-				this.clearOptimistic();
+				this.clearOptimistic(false);
 				this.discardPartial();
 				this.permission = null;
 				this.toolId = null;
@@ -488,7 +512,12 @@ export class ServerSessions {
 
 				break;
 			case 'inbox_added':
-				this.clearOptimistic();
+				if (this.optimisticId && this.optimisticInboxId === null) {
+					this.optimisticInboxId = event.data.id;
+
+					break;
+				}
+
 				this.inbox.push(event.data);
 
 				break;
@@ -499,6 +528,12 @@ export class ServerSessions {
 
 				break;
 			case 'inbox_cancelled':
+				if (event.data.id === this.optimisticInboxId) {
+					this.clearOptimistic();
+
+					break;
+				}
+
 				this.inbox = this.inbox.filter((item) => item.id !== event.data.id);
 
 				break;
@@ -512,7 +547,7 @@ export class ServerSessions {
 				if (event.type === 'error') toast.error(event.data.message);
 
 				this.cancelDeltaFlush();
-				this.clearOptimistic();
+				this.clearOptimistic(false);
 				this.discardPartial();
 				this.permission = null;
 				this.toolId = null;
@@ -722,8 +757,13 @@ export class ServerSessions {
 			(a, b) => b.lastModified - a.lastModified
 		);
 
-		if (meta.status === SessionStatus.RUNNING) chatActivityStore.markLocal(meta.id);
-		else chatActivityStore.localEnded(meta.id);
+		if (meta.status === SessionStatus.RUNNING) {
+			if (this.active?.id === meta.id) this.optimisticRunning = false;
+
+			chatActivityStore.markLocal(meta.id);
+		} else if (!(this.optimisticRunning && this.active?.id === meta.id)) {
+			chatActivityStore.localEnded(meta.id);
+		}
 
 		if (this.active?.id === meta.id) {
 			const changed = this.active.currNode !== item.currNode;
@@ -986,6 +1026,8 @@ export class ServerSessions {
 
 		this.cancelDeltaFlush();
 		this.optimisticId = null;
+		this.optimisticInboxId = null;
+		this.optimisticRunning = false;
 		// no head is a branch moved back to before the first message, not the latest branch
 		this.messages = head
 			? (filterByLeafNodeId([...this.records.values()], head) as DatabaseMessage[])
