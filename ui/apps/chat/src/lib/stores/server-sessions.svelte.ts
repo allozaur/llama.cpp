@@ -27,7 +27,9 @@ import {
 	type SessionInboxItem,
 	type SessionMetadata,
 	type SessionPermission,
-	type SessionRecord
+	type SessionRecord,
+	type SubagentPartial,
+	type SubagentStreamEvent
 } from '#lib/services/server-agent.ts';
 import { SessionTranscriptsService } from '#lib/services/session-transcripts.service.ts';
 import { chatSidePanelStore } from '#lib/stores/chat-side-panel.svelte.ts';
@@ -143,6 +145,94 @@ function message(session: string, record: SessionRecord, model: string): Databas
 	};
 }
 
+export interface SubagentTranscript {
+	messages: DatabaseMessage[];
+	running: boolean;
+}
+
+interface SubagentLiveState {
+	messages: SessionRecord['message'][];
+	partial: SubagentPartial;
+	running: boolean;
+}
+
+function subagentToMessages(
+	toolCallId: string,
+	state: SubagentLiveState,
+	model: string
+): DatabaseMessage[] {
+	const convId = `subagent-${toolCallId}`;
+	const rows: DatabaseMessage[] = state.messages.map((item, index) =>
+		message(
+			convId,
+			{
+				id: `${convId}-msg-${index}`,
+				message: item,
+				parent: index > 0 ? `${convId}-msg-${index - 1}` : '',
+				seq: index + 1,
+				synthetic: false,
+				timestamp: index + 1
+			},
+			model
+		)
+	);
+
+	if (state.running) {
+		const { partial } = state;
+
+		if (partial.text || partial.reasoning) {
+			rows.push({
+				children: [],
+				content: partial.text ?? '',
+				convId,
+				id: `${convId}-live-assistant`,
+				model,
+				parent: rows.at(-1)?.id ?? null,
+				reasoningContent: partial.reasoning,
+				role: MessageRole.ASSISTANT,
+				timestamp: Date.now(),
+				type: MessageType.TEXT
+			});
+		}
+
+		if (partial.tool) {
+			const call = partial.tool.tool_call;
+			const last = rows.at(-1);
+
+			if (!last || last.role !== MessageRole.ASSISTANT || !last.toolCalls?.includes(call.id)) {
+				rows.push({
+					children: [],
+					content: '',
+					convId,
+					id: `${convId}-live-call-${call.id}`,
+					model,
+					parent: rows.at(-1)?.id ?? null,
+					role: MessageRole.ASSISTANT,
+					timestamp: Date.now(),
+					toolCalls: JSON.stringify([call]),
+					type: MessageType.TEXT
+				});
+			}
+
+			if (partial.tool.content) {
+				rows.push({
+					children: [],
+					content: partial.tool.content,
+					convId,
+					id: `${convId}-live-tool-${call.id}`,
+					parent: rows.at(-1)?.id ?? null,
+					role: MessageRole.TOOL,
+					timestamp: Date.now(),
+					toolCallId: call.id,
+					type: MessageType.TEXT
+				});
+			}
+		}
+	}
+
+	return rows;
+}
+
 /** A chat's messages as records of a new session, parents first; the root message is left out, so the first messages have no parent. */
 async function importRecords(messages: DatabaseMessage[]) {
 	const kept = messages.filter((m) => m.type !== MessageType.ROOT);
@@ -219,6 +309,8 @@ export class ServerSessions {
 	private pendingTool: { content: string; id: string } | null = null;
 	private policies = loadToolPolicies();
 	private records = new SvelteMap<string, DatabaseMessage>();
+	/** Live and persisted subagent transcripts for the active session, keyed by parent tool_call_id. */
+	private subagents = new SvelteMap<string, SubagentLiveState>();
 	/** The model requests this tab sends for sessions, by the id of the request. */
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	private relays = new Map<string, AbortController>();
@@ -278,6 +370,7 @@ export class ServerSessions {
 		this.active = null;
 		this.messages = [];
 		this.records.clear();
+		this.subagents.clear();
 		this.contents.clear();
 		this.permission = null;
 		this.inbox = [];
@@ -422,6 +515,14 @@ export class ServerSessions {
 				if (partial.tool?.content)
 					this.stream(MessageRole.TOOL, this.toolId ?? undefined).content = partial.tool.content;
 
+				if (partial.subagent?.tool_call_id) {
+					this.subagents.set(partial.subagent.tool_call_id, {
+						messages: [...partial.subagent.messages],
+						partial: { ...partial.subagent.partial },
+						running: true
+					});
+				}
+
 				chatProcessingStore.setActiveConversation(active.id);
 				if (partial.timings || partial.progress) {
 					chatProcessingStore.applyStreamTimings(partial.timings, partial.progress, active.id);
@@ -446,6 +547,13 @@ export class ServerSessions {
 
 				this.records.set(row.id, row);
 				this.contents.set(row.id, record.message.content);
+				if (record.subagent?.length && record.message.tool_call_id) {
+					this.subagents.set(record.message.tool_call_id, {
+						messages: record.subagent,
+						partial: {},
+						running: false
+					});
+				}
 				this.countStep(row);
 
 				if (this.replaying) break;
@@ -472,6 +580,10 @@ export class ServerSessions {
 
 				break;
 			}
+			case 'subagent':
+				this.applySubagentEvent(event.data);
+
+				break;
 			case 'text':
 				this.pendingText += event.data.delta;
 				this.scheduleDeltaFlush();
@@ -551,6 +663,7 @@ export class ServerSessions {
 				this.discardPartial();
 				this.permission = null;
 				this.toolId = null;
+				this.stopRunningSubagents();
 				chatProcessingStore.setState(active.id, null);
 				chatActivityStore.localEnded(active.id);
 
@@ -733,6 +846,20 @@ export class ServerSessions {
 		return isOwn || !model ? bareModel(model) : `${SESSION_RELAY_MODEL_PREFIX}${model}`;
 	}
 
+	/** Live or persisted child conversation of a `subagent` tool call, if known. */
+	subagentTranscript(toolCallId: string | undefined): SubagentTranscript | null {
+		if (!toolCallId) return null;
+
+		const state = this.subagents.get(toolCallId);
+
+		if (!state) return null;
+
+		return {
+			messages: subagentToMessages(toolCallId, state, this.model),
+			running: state.running
+		};
+	}
+
 	/** Keeps the tools switched off in a session, or forgets them with `null`. */
 	setToolPolicy(id: string, policy: SessionToolPolicy | null) {
 		if (policy) this.policies[id] = { ...this.policies[id], ...policy };
@@ -777,6 +904,67 @@ export class ServerSessions {
 
 			// a turn ended: what it left is what the session shows next time
 			if (meta.status !== SessionStatus.RUNNING && !this.replaying) this.keepTranscript();
+		}
+	}
+
+	private applySubagentEvent(ev: SubagentStreamEvent) {
+		const id = ev.tool_call_id;
+
+		if (!id) return;
+
+		if (ev.event === 'start') {
+			this.subagents.set(id, { messages: [ev.message], partial: {}, running: true });
+
+			return;
+		}
+
+		const prev = this.subagents.get(id) ?? { messages: [], partial: {}, running: true };
+
+		switch (ev.event) {
+			case 'text':
+				this.subagents.set(id, {
+					...prev,
+					partial: { ...prev.partial, text: (prev.partial.text ?? '') + ev.delta },
+					running: true
+				});
+				break;
+			case 'reasoning':
+				this.subagents.set(id, {
+					...prev,
+					partial: { ...prev.partial, reasoning: (prev.partial.reasoning ?? '') + ev.delta },
+					running: true
+				});
+				break;
+			case 'tool_call':
+				this.subagents.set(id, {
+					...prev,
+					partial: { ...prev.partial, tool: { tool_call: ev.tool_call } },
+					running: true
+				});
+				break;
+			case 'tool_update':
+				this.subagents.set(id, {
+					...prev,
+					partial: {
+						...prev.partial,
+						tool: { content: ev.content, tool_call: ev.tool_call }
+					},
+					running: true
+				});
+				break;
+			case 'message':
+				this.subagents.set(id, {
+					messages: [...prev.messages, ev.message],
+					partial: {},
+					running: true
+				});
+				break;
+		}
+	}
+
+	private stopRunningSubagents() {
+		for (const [id, state] of this.subagents) {
+			if (state.running) this.subagents.set(id, { ...state, partial: {}, running: false });
 		}
 	}
 

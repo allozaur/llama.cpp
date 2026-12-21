@@ -46,6 +46,8 @@ export interface SessionRecord {
 	synthetic: boolean;
 	/** Assistant records: the timings of the request that wrote the message. */
 	timings?: ChatMessageTimings;
+	/** Subagent tool result records: the child conversation's full messages, for UI display only. */
+	subagent?: SessionRecord['message'][];
 	message: {
 		compaction_kept?: number;
 		role: DatabaseMessage['role'];
@@ -55,6 +57,25 @@ export interface SessionRecord {
 		reasoning_content?: string;
 	};
 }
+
+export interface SubagentPartial {
+	text?: string;
+	reasoning?: string;
+	tool?: { tool_call: ToolCall; content?: string };
+}
+
+export interface SubagentSnapshot {
+	tool_call_id: string;
+	messages: SessionRecord['message'][];
+	partial: SubagentPartial;
+}
+
+export type SubagentStreamEvent =
+	| { tool_call_id: string; event: 'start'; message: SessionRecord['message'] }
+	| { tool_call_id: string; event: 'text' | 'reasoning'; delta: string }
+	| { tool_call_id: string; event: 'tool_call'; tool_call: ToolCall }
+	| { tool_call_id: string; event: 'tool_update'; tool_call: ToolCall; content?: string }
+	| { tool_call_id: string; event: 'message'; message: SessionRecord['message'] };
 
 export interface SessionPermission {
 	id: string;
@@ -79,6 +100,7 @@ export type SessionEvent =
 					tool?: { tool_call: ToolCall; content?: string };
 					progress?: ChatMessagePromptProgress;
 					timings?: ChatMessageTimings;
+					subagent?: SubagentSnapshot;
 				};
 				permission: SessionPermission | null;
 				inbox: SessionInboxItem[];
@@ -94,6 +116,7 @@ export type SessionEvent =
 	| { type: 'permission_answered'; data: { id: string } }
 	| { type: 'inbox_added' | 'inbox_updated'; data: SessionInboxItem }
 	| { type: 'inbox_cancelled'; data: { id: number } }
+	| { type: 'subagent'; data: SubagentStreamEvent }
 	| { type: 'text' | 'reasoning'; data: { delta: string } }
 	| {
 			type: 'timings';

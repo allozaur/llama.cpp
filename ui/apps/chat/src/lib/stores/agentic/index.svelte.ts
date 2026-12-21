@@ -21,7 +21,13 @@ import {
 	type ToolContext,
 	type ToolResult
 } from '@ggml-org/llama-harness';
-import { COMPACTION, DEFAULT_AGENTIC_CONFIG, IMAGE, NEWLINE } from '#lib/constants/index.ts';
+import {
+	AGENT_DEFAULT_SYSTEM_PROMPT,
+	COMPACTION,
+	DEFAULT_AGENTIC_CONFIG,
+	IMAGE,
+	NEWLINE
+} from '#lib/constants/index.ts';
 import {
 	AUDIO_MIME_TO_EXTENSION,
 	DATA_URI_BASE64_REGEX,
@@ -515,10 +521,30 @@ class AgenticStore {
 		// what the last request read and wrote, to measure the context before the next one
 		let lastTimings: ChatMessageTimings | undefined;
 
+		const agenticMessages = toAgenticMessages(messages) as Message[];
+
+		if (tools.some((t) => t.function.name === BuiltInTool.BROWSER_UPDATE_SESSION)) {
+			const first = agenticMessages[0];
+
+			if (first?.role === MessageRole.SYSTEM && typeof first.content === 'string') {
+				agenticMessages[0] = {
+					...first,
+					content: first.content.trim()
+						? `${first.content}\n\n${AGENT_DEFAULT_SYSTEM_PROMPT}`
+						: AGENT_DEFAULT_SYSTEM_PROMPT
+				};
+			} else {
+				agenticMessages.unshift({
+					content: AGENT_DEFAULT_SYSTEM_PROMPT,
+					role: MessageRole.SYSTEM
+				});
+			}
+		}
+
 		const events = runBrowserAgent(
 			params.core,
 			this.inferenceClient(options, conversationId),
-			toAgenticMessages(messages) as Message[],
+			agenticMessages,
 			harnessTools,
 			signal,
 			{

@@ -48,7 +48,11 @@ async function runSubagent(
 	const selected = tools.filter(({ definition }) => {
 		const name = definition.function.name;
 
-		return name !== BuiltInTool.SUBAGENT && (type === 'general' || options.exploreTool?.(name));
+		return (
+			name !== BuiltInTool.SUBAGENT &&
+			name !== BuiltInTool.BROWSER_UPDATE_SESSION &&
+			(type === 'general' || options.exploreTool?.(name))
+		);
 	});
 	const history: Message[] = [
 		...messages.filter((message) => message.role === 'system'),
