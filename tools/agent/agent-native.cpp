@@ -1435,7 +1435,7 @@ static constexpr const char * NATIVE_TOOL_FILE_SEARCH_TYPE_ALL  = "all";
 struct native_tool_file_glob_search : native_tool {
     native_tool_file_glob_search() {
         name = "file_glob_search";
-        display_name = "File search";
+        display_name = "Search files";
         uses_cwd = true;
         permission_write = false;
     }
@@ -1550,7 +1550,7 @@ static constexpr size_t NATIVE_TOOL_GREP_SEARCH_MAX_RESULTS = 100;
 struct native_tool_grep_search : native_tool {
     native_tool_grep_search() {
         name = "grep_search";
-        display_name = "Grep search";
+        display_name = "Search in files";
         uses_cwd = true;
         permission_write = false;
     }
@@ -2205,7 +2205,7 @@ struct native_tool_exec_shell_command : native_tool {
 
     explicit native_tool_exec_shell_command(tools_tasks * tasks) : tasks(tasks) {
         name = "exec_shell_command";
-        display_name = "Execute shell command";
+        display_name = "Run command";
         uses_cwd = true;
         permission_write = true;
     }
@@ -2782,7 +2782,7 @@ static constexpr int    NATIVE_TOOL_GET_INFO_TIMEOUT    = 5; // seconds
 struct native_tool_get_datetime : native_tool {
     native_tool_get_datetime() {
         name = "get_datetime";
-        display_name = "Get Date and Time";
+        display_name = "Current time";
     }
 
     json get_definition() const override {
@@ -2814,16 +2814,16 @@ struct native_tool_search_chat : native_tool {
 
     explicit native_tool_search_chat(const agent_native_params & params) : search(params.search_chat) {
         name = "search_chat";
-        display_name = "Search Chats";
+        display_name = "Search sessions";
     }
 
     json get_definition() const override {
         return {{"type", "function"}, {"function", {
             {"name", name},
-            {"description", "Search other saved chats on this server. Return the 10 most recent matching chats with excerpts from the visible branch."},
+            {"description", "Search other saved sessions on this server. Return the 10 most recent matching sessions with excerpts from the visible branch."},
             {"parameters", {
                 {"type", "object"},
-                {"properties", {{"query", {{"type", "string"}, {"description", "Text to find in titles or messages. Omit to list recent chats."}}}}},
+                {"properties", {{"query", {{"type", "string"}, {"description", "Text to find in titles or messages. Omit to list recent sessions."}}}}},
             }},
         }}};
     }
@@ -2978,7 +2978,7 @@ struct native_tool_create_subsession : native_tool {
 struct native_tool_get_info : native_tool {
     native_tool_get_info() {
         name = "get_info";
-        display_name = "Get Runtime Info";
+        display_name = "Runtime info";
         uses_cwd = true;
         permission_write = false;
     }
