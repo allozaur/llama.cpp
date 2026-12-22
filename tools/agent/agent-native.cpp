@@ -4,6 +4,7 @@
 #include "common.h"
 #include "log.h"
 #include "subproc.h"
+#include "unicode.h"
 
 #include <cpp-httplib/httplib.h>
 #include <nlohmann/json.hpp>
@@ -112,6 +113,18 @@ static UINT legacy_oem_code_page() {
     }();
     return cp;
 }
+
+// a character cut off at the end is fine, as a chunk can end inside one
+static bool is_utf8(const std::string & text) {
+    for (size_t pos = 0; pos < text.size();) {
+        const auto res = common_parse_utf8_codepoint(text, pos);
+        if (res.status != utf8_parse_result::SUCCESS) {
+            return res.status == utf8_parse_result::INCOMPLETE;
+        }
+        pos += res.bytes_consumed;
+    }
+    return true;
+}
 #endif
 
 // a child process writes in the legacy console code page, so accented output would reach
@@ -119,8 +132,7 @@ static UINT legacy_oem_code_page() {
 // code page never applies
 static std::string console_output_to_utf8(const std::string & text) {
 #if defined(_WIN32)
-    // a chunk can end mid sequence, so the incomplete tail is dropped first
-    if (text.empty() || is_valid_utf8(text.substr(0, validate_utf8(text)))) {
+    if (is_utf8(text)) {
         // never decode twice a child that already emits UTF-8
         return text;
     }
