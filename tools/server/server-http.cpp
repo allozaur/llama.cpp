@@ -17,6 +17,10 @@
 #include <thread>
 #include <mutex>
 
+#ifndef _WIN32
+#include <sys/stat.h>
+#endif
+
 //
 // HTTP implementation using cpp-httplib
 //
@@ -664,9 +668,16 @@ bool server_http_context::start(bool private_socket) {
         if (is_sock) {
             SRV_TRC("%s", "setting address family to AF_UNIX\n");
             srv->set_address_family(AF_UNIX);
+#ifndef _WIN32
+            // no other user can connect between bind and chmod
+            const mode_t mask = private_socket ? umask(077) : 0;
+#endif
             // AF_UNIX ignores the port, but bind_to_port requires a nonzero value.
             was_bound = srv->bind_to_port(host, 8080);
 #ifndef _WIN32
+            if (private_socket) {
+                umask(mask);
+            }
             if (was_bound && private_socket) {
                 std::error_code ec;
                 std::filesystem::permissions(host, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write, ec);
