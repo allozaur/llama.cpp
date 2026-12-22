@@ -209,11 +209,65 @@ static void test_settings() {
     CHECK(fails([&] { a.call("tools.call", {{"tool", "write_file"}, {"params", {{"path", "x"}, {"content", ""}}}, {"cwd", dir.work()}}); }));
 }
 
+static void test_import() {
+    test_model model;
+    test_dir dir;
+    agent_native_sessions sessions(model.params({}), dir.sessions());
+    test_client a{sessions};
+    auto item = [](const char * id, const char * parent, const char * role, json content) {
+        return json{{"id", id}, {"parent", parent}, {"message", {{"role", role}, {"content", std::move(content)}}}, {"timestamp", 7}};
+    };
+    json messages = {item("1", "", "user", "question"), item("2", "1", "assistant", "first"), item("3", "1", "assistant", "second")};
+    // a folder that is not on this computer is dropped
+    auto meta = a.call("session.create", {{"title", "imported"}, {"messages", messages}, {"head", "2"}, {"updated", 9},
+                                          {"cwd", (dir.path / "missing").string()}});
+    CHECK(meta["title"] == "imported" && meta["updated"] == 9 && meta["cwd"] == "");
+    auto records = a.call("session.history", {{"session", meta.at("id")}});
+    CHECK(records.size() == 3 && records[0]["timestamp"] == 7);
+    CHECK(records[1]["parent"] == records[0]["id"] && records[2]["parent"] == records[0]["id"]);
+    CHECK(meta["head"] == records[1]["id"]);
+
+    // a bad import leaves no session behind
+    CHECK(fails([&] { a.call("session.create", {{"messages", {item("2", "1", "user", "no parent")}}}); }));
+    CHECK(fails([&] { a.call("session.create", {{"messages", {item("1", "", "user", "a"), item("1", "", "user", "b")}}}); }));
+    CHECK(fails([&] { a.call("session.create", {{"messages", {item("1", "", "user", "a")}}, {"head", "9"}}); }));
+    CHECK(a.call("session.list").size() == 1);
+    CHECK(std::distance(fs::directory_iterator(dir.sessions()), {}) == 1);
+}
+
+#ifndef _WIN32
+static void test_background_tasks() {
+    test_model model;
+    test_dir dir;
+    agent_native_sessions sessions(model.params({"exec_shell_command"}), dir.sessions());
+    test_client a{sessions};
+    auto id = a.call("session.create", {{"cwd", dir.work()}, {"permission_mode", "bypass"}}).at("id");
+    CHECK(fails([&] { a.call("session.task_stop", {{"session", id}, {"id", 1}}); }));
+    a.call("session.subscribe", {{"session", id}});
+    a.call("session.send", {{"session", id}, {"content", "run"}});
+    auto tasks = a.next("tasks");
+    CHECK(tasks.size() == 1);
+    json task = {{"session", id}, {"id", tasks[0].at("id")}};
+    a.next("done");
+    auto read = a.call("session.task_output", task);
+    CHECK(read["output"] == "ready\n" && read["next"] == 6 && read["skipped"] == 0);
+    task["from"] = read["next"];
+    CHECK(a.call("session.task_output", task)["output"] == "");
+    a.call("session.task_stop", task);
+    CHECK(a.next("tasks")[0]["status"] != "running");
+    CHECK(fails([&] { a.call("session.task_stop", {{"session", id}, {"id", 99}}); }));
+}
+#endif
+
 int main() {
     test_depth();
     test_mcp_servers();
     test_update_after_done();
     test_settings();
+    test_import();
+#ifndef _WIN32
+    test_background_tasks();
+#endif
     auto dir = fs::temp_directory_path() / ("agent-sessions-" + std::to_string(std::random_device{}()));
     httplib::Server inference;
     std::mutex mu;

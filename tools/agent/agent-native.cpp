@@ -1817,6 +1817,7 @@ static constexpr size_t NATIVE_TOOL_TASK_READ_MAX_BYTES   = 16 * 1024;  // tail 
 static constexpr size_t NATIVE_TOOL_TASKS_MAX_PER_CONV    = 8;          // detached tasks running in one conversation
 static constexpr size_t NATIVE_TOOL_TASKS_MAX             = 32;         // detached tasks kept, running and finished
 static constexpr int    NATIVE_TOOL_TASK_BACKGROUND_AFTER = 1;          // seconds a background command runs attached by default, so early errors show
+static constexpr int    NATIVE_TOOL_TASK_NOTIFY_MS        = 250;        // shortest time between two notices that a task printed
 
 enum tools_task_status {
     TOOLS_TASK_STATUS_RUNNING,
@@ -1930,6 +1931,7 @@ static tools_task_read tools_task_read_output(const tools_task & task, size_t of
     tools_task_read r;
     std::lock_guard<std::mutex> lock(task.output.mutex);
     r.next = task.output.total_size();
+    offset = std::min(offset, r.next);
     size_t start = std::max(offset, task.output.dropped);
     if (r.next > max_bytes) {
         start = std::max(start, r.next - max_bytes);
@@ -3453,16 +3455,33 @@ struct agent_native::impl {
             if (!task || task->attached) {
                 return;
             }
+            auto notify = [&] {
+                if (params.tasks_changed) {
+                    params.tasks_changed(sess);
+                }
+            };
+            notify();
             {
                 std::unique_lock<std::mutex> lock(task->output.mutex);
+                size_t seen = task->output.total_size();
+                int64_t notified = tools_task_now_ms();
                 while (!stop && !task->output.done) {
                     task->output.changed.wait_for(lock, std::chrono::milliseconds(100));
+                    if (task->output.total_size() != seen && tools_task_now_ms() - notified >= NATIVE_TOOL_TASK_NOTIFY_MS) {
+                        seen = task->output.total_size();
+                        notified = tools_task_now_ms();
+                        // the listener reads the task, so it runs without the lock of its output
+                        lock.unlock();
+                        notify();
+                        lock.lock();
+                    }
                 }
             }
             if (stop) {
                 env.jobs.stop(*task);
                 return;
             }
+            notify();
             if (task->notify == "none" || task->status == TOOLS_TASK_STATUS_STOPPED) {
                 return;
             }
@@ -3533,6 +3552,34 @@ std::string agent_native::call_tool(const std::string & name, const std::string 
         return tool->invoke(std::move(params)).dump_safe();
     }
     throw std::invalid_argument("tool cannot run outside a session: " + name);
+}
+
+std::string agent_native::tasks(int32_t sess) const {
+    return p->environment(sess)->jobs.list({std::to_string(sess)}).dump_safe();
+}
+
+std::string agent_native::task_output(int32_t sess, int id, size_t from) const {
+    auto env = p->environment(sess);
+    auto task = env->jobs.get(id, std::to_string(sess));
+    if (!task) {
+        throw std::invalid_argument("no such background task");
+    }
+    auto read = tools_task_read_output(*task, from, NATIVE_TOOL_TASK_OUTPUT_MAX_BYTES);
+    json result = env->jobs.to_json(*task);
+    result["output"]  = console_output_to_utf8(read.text);
+    result["next"]    = read.next;
+    result["skipped"] = read.skipped;
+    return result.dump_safe();
+}
+
+std::string agent_native::stop_task(int32_t sess, int id) const {
+    auto env = p->environment(sess);
+    auto task = env->jobs.get(id, std::to_string(sess));
+    if (!task) {
+        throw std::invalid_argument("no such background task");
+    }
+    env->jobs.stop(*task);
+    return env->jobs.to_json(*task).dump_safe();
 }
 
 void agent_native::set_history(int32_t sess, std::string messages) {

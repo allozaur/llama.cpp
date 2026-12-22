@@ -217,7 +217,7 @@ All `session.` methods except `session.list` and `session.create` take a `sessio
 | Method | Parameters and behavior |
 |---|---|
 | `session.list` | Returns conversation metadata, including the current `head` and latest `seq`. |
-| `session.create` | Optional `title`, `model`, `system`, `auto_compact`, `compaction_prompt`, `cwd`, `group`, `pinned` and `permission_mode`. Returns the new conversation's metadata. |
+| `session.create` | Optional `title`, `model`, `system`, `auto_compact`, `compaction_prompt`, `cwd`, `group`, `pinned`, `archived` and `permission_mode`. To import a chat, pass `messages` in place of `system`: a list of `{id, parent, message, synthetic, timestamp, timings}`, each parent before its children, plus the `head` to open and the `updated` time. The session gets new IDs. Returns the new conversation's metadata. |
 | `session.update` | Change `title`, `summary`, `group`, `order`, `pinned`, `archived`, `permission_mode` or `auto_compact`. Changing the `model`, branch `head`, `compaction_prompt` or `cwd` requires an idle session. |
 | `session.delete` | Delete an idle conversation and its files. |
 | `session.subscribe` | Replay messages after `since` (default `0`), then send a snapshot and live events. |
@@ -231,6 +231,9 @@ All `session.` methods except `session.list` and `session.create` take a `sessio
 | `session.permissions.reset` | Clear all remembered tool decisions for this conversation. |
 | `session.compact` | Summarize an idle conversation. |
 | `mcp.servers.list`, `mcp.servers.save`, `mcp.servers.remove` | List, add or remove the URL servers of the user's `mcp.json`. `save` takes `{name, url, headers}`, `remove` takes `name`. Entries that run a command cannot be changed. |
+| `session.history` | Return every message of the conversation, e.g. to export it. |
+| `session.task_output` | Read a background task's output by its `id`, starting at the offset `from`. Returns the `output`, the `next` offset and the `skipped` bytes. |
+| `session.task_stop` | Stop a background task by its `id`. |
 | `tools.call` | Run a read-only `tool` with `params` in `cwd` outside a session, e.g. to browse folders. |
 
 #### Events and reconnects

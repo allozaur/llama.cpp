@@ -25,6 +25,8 @@ struct agent_native_params {
     std::function<std::string(const std::string &, const std::function<bool()> &)> search_chat;
     // sets the title and the summary of the session's own chat; throws on error
     std::function<void(const std::optional<std::string> & title, const std::optional<std::string> & summary)> update_session;
+    // a background task of the session started, printed or ended; called from a worker thread
+    std::function<void(int32_t sess)> tasks_changed;
 };
 
 struct agent_native {
@@ -37,6 +39,16 @@ struct agent_native {
     // run a read-only tool that uses the working directory outside a session, e.g. to browse folders
     // returns the tool's JSON result; can be called from any thread after tools_json()
     std::string call_tool(const std::string & name, const std::string & args, const std::string & cwd = "") const;
+
+    // the background tasks of a session, running and ended, as a JSON array; can be called from any thread after tools_json()
+    std::string tasks(int32_t sess) const;
+
+    // a background task with what it printed since an offset: "output", "next" for the next read and "skipped"
+    // throws when the session has no such task; can be called from any thread after tools_json()
+    std::string task_output(int32_t sess, int id, size_t from) const;
+
+    // stop a background task and everything it started, then return it; throws when the session has no such task
+    std::string stop_task(int32_t sess, int id) const;
 
     // create a session with its own runtime and MCP processes on the run() thread
     int32_t new_session(const std::string & config, const std::string & runtime, const std::string & cwd = "");

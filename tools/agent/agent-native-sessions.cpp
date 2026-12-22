@@ -92,10 +92,10 @@ struct conversation {
         }
     }
 
-    json append(json message, bool synthetic = false, json timings = nullptr) {
+    json append(json message, bool synthetic = false, json timings = nullptr, int64_t timestamp = 0) {
         auto seq = meta.at("seq").get<uint64_t>() + 1;
         json record = {{"seq", seq}, {"id", make_id()}, {"parent", meta.at("head")},
-                       {"timestamp", now_ms()}, {"message", std::move(message)}, {"synthetic", synthetic}};
+                       {"timestamp", timestamp > 0 ? timestamp : now_ms()}, {"message", std::move(message)}, {"synthetic", synthetic}};
         if (!timings.is_null()) {
             record["timings"] = std::move(timings); // of the request that wrote the message, for clients to show
         }
@@ -300,6 +300,51 @@ bool json_too_deep(const json & value, int depth = 0) {
         }
     }
     return false;
+}
+
+// writes the messages of another chat, e.g. an exported one, as the records of a new session
+// each item is {id, parent, message, synthetic?, timestamp?, timings?}, every parent before its children
+void import_messages(conversation & conv, const json & items, const std::string & head, int64_t updated) {
+    if (!items.is_array()) {
+        throw std::invalid_argument("expected a list of messages");
+    }
+    std::map<std::string, std::string> ids;
+    for (const auto & item : items) {
+        const auto & message = item.at("message");
+        if (!message.is_object() || !message.at("role").is_string()) {
+            throw std::invalid_argument("invalid message");
+        }
+        const auto & content = message.contains("content") ? message.at("content") : json();
+        if (content.is_array()) {
+            for (const auto & part : content) {
+                if (!part.is_object() || (part.contains("image_url") && !part.at("image_url").at("url").is_string())) {
+                    throw std::invalid_argument("invalid message part");
+                }
+            }
+        }
+        auto parent = item.value("parent", "");
+        auto found = ids.find(parent);
+        if (!parent.empty() && found == ids.end()) {
+            throw std::invalid_argument("message before its parent");
+        }
+        conv.meta["head"] = parent.empty() ? "" : found->second;
+        auto record = conv.append(message, item.value("synthetic", false), item.value("timings", json()), item.value("timestamp", int64_t(0)));
+        if (!ids.emplace(item.at("id").get<std::string>(), record.at("id").get<std::string>()).second) {
+            throw std::invalid_argument("duplicate message id");
+        }
+    }
+    auto it = ids.find(head);
+    if (!head.empty() && it == ids.end()) {
+        throw std::invalid_argument("unknown head");
+    }
+    // the branch the chat had open, else the last message
+    if (!head.empty()) {
+        conv.meta["head"] = it->second;
+    }
+    if (updated > 0) {
+        conv.meta["updated"] = updated;
+    }
+    conv.save();
 }
 
 // when a session asks before a tool that writes or runs commands:
@@ -575,7 +620,19 @@ struct agent_native_sessions::impl {
         config.update_session = [this, id](const std::optional<std::string> & title, const std::optional<std::string> & summary) {
             update_session(id, title, summary);
         };
+        config.tasks_changed = [this, id](int32_t) {
+            std::lock_guard<std::mutex> guard(mu);
+            auto it = sessions.find(id);
+            if (it != sessions.end() && it->second.live) {
+                broadcast(event(id, "tasks", tasks(it->second)), id);
+            }
+        };
         return config;
+    }
+
+    // the background tasks of a session; one that runs no agent has none
+    static json tasks(const session & s) {
+        return s.live ? json::parse(s.live->host.tasks(s.live->id)) : json::array();
     }
 
     // the title and the summary a session's agent writes; the list keeps its order, so "updated" stays
@@ -944,16 +1001,21 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
     }
     if (method == "session.create") {
         auto id = make_id();
-        auto cwd = p->checked_cwd(params);
+        // an imported chat keeps its folder only where this computer has it
+        const bool missing = params.contains("messages") && !fs::is_directory(fs::u8path(params.value("cwd", "")));
+        auto cwd = missing ? std::string() : p->checked_cwd(params);
         conversation conv;
         conv.dir = p->root / id;
         auto system = params.value("system", "");
         conv.meta = {{"version", 1}, {"id", id}, {"head", ""}, {"seq", 0}, {"bytes", 0}, {"updated", now_ms()},
                      {"auto_compact", params.value("auto_compact", true)}, {"compaction_prompt", params.value("compaction_prompt", "")},
                      {"title", params.value("title", "New chat")}, {"model", params.value("model", "")},
-                     {"runtime", p->params.runtime}, {"cwd", cwd}, {"archived", false},
+                     {"runtime", p->params.runtime}, {"cwd", cwd}, {"archived", params.value("archived", false)},
                      {"pinned", params.value("pinned", false)}, {"status", "idle"},
                      {"group", params.value("group", "")}, {"permission_mode", checked_permission_mode(params)}};
+        const auto & imported = params.contains("messages") ? params.at("messages") : json::array();
+        const auto head = params.value("head", "");
+        const auto updated = params.value("updated", int64_t(0));
         bool created = false;
         try {
             created = fs::create_directory(conv.dir);
@@ -961,14 +1023,18 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
                 throw std::runtime_error("session directory already exists");
             }
             write_file(conv.log(), "");
-            if (!system.empty()) {
-                conv.append({{"role", "system"}, {"content", system}});
-            }
-            if (!cwd.empty()) {
-                conv.append({{"role", "user"}, {"content", cwd_note(cwd)}}, true);
-            }
-            if (system.empty() && cwd.empty()) {
-                conv.save();
+            if (!imported.empty()) {
+                import_messages(conv, imported, head, updated);
+            } else {
+                if (!system.empty()) {
+                    conv.append({{"role", "system"}, {"content", system}});
+                }
+                if (!cwd.empty()) {
+                    conv.append({{"role", "user"}, {"content", cwd_note(cwd)}}, true);
+                }
+                if (system.empty() && cwd.empty()) {
+                    conv.save();
+                }
             }
         } catch (...) {
             // a half written session would be listed after a restart
@@ -997,6 +1063,33 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
         throw std::invalid_argument("unknown session");
     }
     auto & s = it->second;
+    if (method == "session.history") {
+        // every record of the session in one answer, as a subscription replays them, e.g. to export it
+        conversation conv = s;
+        guard.unlock();
+        std::ifstream in(conv.log(), std::ios::binary);
+        json records = json::array();
+        std::string line;
+        for (uint64_t seq = conv.meta.at("seq"); seq > 0; seq--) {
+            if (!std::getline(in, line)) {
+                throw std::runtime_error("could not read history");
+            }
+            auto record = json::parse(line);
+            conv.attachments(record, false);
+            records.push_back(std::move(record));
+        }
+        return records;
+    }
+    if (method == "session.task_output" || method == "session.task_stop") {
+        if (!s.live) {
+            throw std::invalid_argument("no such background task");
+        }
+        int task = params.at("id").get<int>();
+        if (method == "session.task_stop") {
+            return json::parse(s.live->host.stop_task(s.live->id, task));
+        }
+        return json::parse(s.live->host.task_output(s.live->id, task, params.value("from", size_t(0))));
+    }
     if (method == "session.subscribe") {
         if (peer.subscriptions.count(id)) {
             throw std::invalid_argument("already subscribed to this session");
@@ -1009,7 +1102,7 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
         if (since < s.meta.at("seq").get<uint64_t>()) {
             peer.queue.push_back({nullptr, std::make_unique<replay>(s, since)});
         }
-        json snapshot = {{"metadata", s.meta}, {"inbox", json::array()}, {"partial", json::object()}, {"permission", nullptr}};
+        json snapshot = {{"metadata", s.meta}, {"inbox", json::array()}, {"partial", json::object()}, {"permission", nullptr}, {"tasks", impl::tasks(s)}};
         if (s.live) {
             snapshot["partial"] = s.live->partial;
             snapshot["permission"] = s.live->permission;
