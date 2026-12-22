@@ -456,6 +456,9 @@ void server_agent_register(server_http_context & http, const common_params & par
             agent->serve(req, conn, *auth);
         } catch (const std::exception & e) {
             SRV_ERR("agent session failed: %s\n", e.what());
+            // tell the client why before the socket closes
+            const message failure = {{"method", "agent.error"}, {"params", {{"message", e.what()}}}};
+            conn.send(failure.dump(-1, ' ', false, message::error_handler_t::replace));
             conn.close();
         }
     });
