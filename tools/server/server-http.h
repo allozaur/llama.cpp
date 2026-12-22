@@ -64,6 +64,13 @@ struct server_http_req {
     }
 };
 
+// a page of another origin sent the request: Origin names another host than Host
+bool server_http_is_cross_origin(const std::string & origin, const std::string & host);
+
+// the credential of an agent request: the Authorization header, else a `token` query parameter as a bearer token
+// a browser cannot set headers on a WebSocket
+std::string server_http_agent_bearer(const std::string & authorization, const std::string & token);
+
 struct server_http_context {
     class Impl;
     std::unique_ptr<Impl> pimpl;

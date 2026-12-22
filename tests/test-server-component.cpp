@@ -3,6 +3,7 @@
 #include "../tools/server/server-chat.h"
 #include "../tools/server/server-common.h"
 #include "../tools/server/server-decision.h"
+#include "../tools/server/server-qr.h"
 #include "../tools/server/server-queue.h"
 #include "../tools/server/server-realtime.h"
 #include "../tools/server/server-schema.h"
@@ -1879,6 +1880,40 @@ static void test_server_slot_sched_paused(testing & t) {
     });
 }
 
+//
+// server_qr_encode
+//
+
+static void test_qr_encode(testing & t) {
+    // 17 bytes, the most that version 1 holds
+    const auto small = server_qr_encode("http://10.0.0.2/a");
+    t.assert_equal("version 1 has 21 rows", (size_t) 21, small.size());
+    t.assert_true("rows are square", std::all_of(small.begin(), small.end(), [](const std::vector<bool> & row) { return row.size() == 21; }));
+    if (small.size() == 21) {
+        // dark outer ring, light ring, dark 3x3 center
+        auto finder = [&](int x0, int y0) {
+            for (int y = 0; y < 7; y++) {
+                for (int x = 0; x < 7; x++) {
+                    const int d = std::max(std::abs(x - 3), std::abs(y - 3));
+                    if (small[y0 + y][x0 + x] != (d != 2)) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        };
+        t.assert_true("finder top left", finder(0, 0));
+        t.assert_true("finder top right", finder(14, 0));
+        t.assert_true("finder bottom left", finder(0, 14));
+    }
+
+    const auto large = server_qr_encode("http://192.168.1.2:8080/agent#agent-pair=" + std::string(64, 'f'));
+    t.assert_true("longer text takes a larger version", large.size() > 21 && large.size() % 4 == 1);
+
+    t.assert_true("too long text gives nothing", server_qr_encode(std::string(1000, 'a')).empty());
+    t.assert_true("too long text gives no lines", server_qr_lines(std::string(1000, 'a')).empty());
+}
+
 int main(int argc, char ** argv) {
     testing t;
 
@@ -1922,6 +1957,7 @@ int main(int argc, char ** argv) {
     t.test("responses_truncated_tool",        [](testing & t) { test_responses_tool_output_items(t, STOP_TYPE_LIMIT_TOKEN, 1); });
     t.test("responses_truncated_item_status", test_responses_truncated_item_status);
     t.test("responses_time_limit",            test_responses_time_limit);
+    t.test("qr_encode",                       test_qr_encode);
 
     return t.summary();
 }

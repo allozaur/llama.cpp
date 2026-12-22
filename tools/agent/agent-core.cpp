@@ -103,6 +103,13 @@ struct session {
     size_t                    call_idx = 0;
     json                      call_args;
     std::string               tool_output;
+    struct active_tool {
+        size_t      call_idx = 0;
+        std::string output;
+    };
+    std::map<int, active_tool>  pending_tools;
+    std::map<size_t, tool_result> batch_results;
+    size_t                      batch_end = 0;
 
     bool running() const { return state != sess_state::IDLE; }
 
@@ -112,7 +119,7 @@ struct session {
     bool deliver(bool idle);
     void stop(); // close the open request, drop the run state
     void cancel();
-    void on_answer(agent_ev_inp_type type, json item);
+    void on_answer(agent_ev_inp_type type, int re, json item);
 
     // steps of the loop
     void next_turn();
@@ -123,6 +130,8 @@ struct session {
     void on_chunk(const json & chunk);
     void end_turn(const json & error);
     void next_call();
+    void start_subagent_batch();
+    void flush_batch();
     void start_tool();
     void finish_call(const tool_result & res);
     void fail_run(const std::string & message, const char * code = nullptr);
@@ -417,9 +426,22 @@ void session::stop() {
         c->close(pending);
         pending = 0;
     }
+    if (!pending_tools.empty()) {
+        std::vector<int> ids;
+        ids.reserve(pending_tools.size());
+        for (const auto & pair : pending_tools) {
+            ids.push_back(pair.first);
+        }
+        pending_tools.clear();
+        for (int req_id : ids) {
+            c->close(req_id);
+        }
+    }
     if (state == sess_state::TOOL || state == sess_state::PERMISSION) {
         skip_calls();
     }
+    batch_results.clear();
+    batch_end = 0;
     wake = false;
     tool_output.clear();
     state = sess_state::IDLE;
@@ -722,13 +744,66 @@ void session::end_turn(const json & error) {
 
 void session::skip_calls() {
     for (; call_idx < out.calls.size(); ++call_idx) {
+        auto done = batch_results.find(call_idx);
+        if (done != batch_results.end()) {
+            emit({
+                {"type", "tool_result"},
+                {"tool_call", out.calls[call_idx].to_json()},
+                {"result", {{"content", done->second.content}, {"is_error", done->second.is_error}}},
+                {"skipped", false},
+            });
+        } else {
+            emit({
+                {"type", "tool_result"},
+                {"tool_call", out.calls[call_idx].to_json()},
+                {"result", {{"content", INTERRUPTED_TOOL_RESULT}, {"is_error", false}}},
+                {"skipped", true},
+            });
+        }
+    }
+    batch_results.clear();
+    batch_end = 0;
+}
+
+void session::start_subagent_batch() {
+    batch_end = call_idx;
+    while (batch_end < out.calls.size() && out.calls[batch_end].name == "subagent") {
+        batch_end++;
+    }
+    pending_tools.clear();
+    batch_results.clear();
+    for (size_t i = call_idx; i < batch_end; ++i) {
+        const tool_call & tc = out.calls[i];
+        emit({{"type", "tool_call"}, {"tool_call", tc.to_json()}});
+        json args = json::parse(tc.arguments.empty() ? "{}" : tc.arguments, nullptr, false);
+        if (!args.is_object()) {
+            batch_results[i] = {"Error: tool arguments are not a valid JSON object", true};
+            continue;
+        }
+        int req_id = c->open(*this, AGENT_EV_OUT_TYPE_TOOL_REQ, {{"name", tc.name}, {"args", args}, {"tool_call_id", tc.id}});
+        pending_tools[req_id] = {i, ""};
+    }
+    if (pending_tools.empty()) {
+        flush_batch();
+        return;
+    }
+    state = sess_state::TOOL;
+}
+
+void session::flush_batch() {
+    for (size_t i = call_idx; i < batch_end; ++i) {
+        const auto & res = batch_results.at(i);
         emit({
             {"type", "tool_result"},
-            {"tool_call", out.calls[call_idx].to_json()},
-            {"result", {{"content", INTERRUPTED_TOOL_RESULT}, {"is_error", false}}},
-            {"skipped", true},
+            {"tool_call", out.calls[i].to_json()},
+            {"result", {{"content", res.content}, {"is_error", res.is_error}}},
+            {"skipped", false},
         });
     }
+    call_idx = batch_end;
+    batch_end = 0;
+    batch_results.clear();
+    next_call();
 }
 
 void session::next_call() {
@@ -745,6 +820,20 @@ void session::next_call() {
         }
         next_turn();
         return;
+    }
+
+    if (out.calls[call_idx].name == "subagent" &&
+        call_idx + 1 < out.calls.size() &&
+        out.calls[call_idx + 1].name == "subagent") {
+        auto t = tool_writes.find("subagent");
+        bool allowed = t != tool_writes.end() && !(overrides.contains("tools") &&
+            std::none_of(overrides.at("tools").begin(), overrides.at("tools").end(), [](const json & def) {
+                return def.at("function").at("name") == "subagent";
+            }));
+        if (allowed && !(ask_permission && t->second)) {
+            start_subagent_batch();
+            return;
+        }
     }
 
     const tool_call & tc = out.calls[call_idx];
@@ -804,7 +893,7 @@ void session::finish_call(const tool_result & res) {
 }
 
 // an answer to the open request
-void session::on_answer(agent_ev_inp_type type, json item) {
+void session::on_answer(agent_ev_inp_type type, int re, json item) {
     switch (type) {
         case AGENT_EV_INP_TYPE_CONTEXT:
             pending = 0;
@@ -831,11 +920,29 @@ void session::on_answer(agent_ev_inp_type type, json item) {
             }
             break;
         }
-        case AGENT_EV_INP_TYPE_TOOL_CHUNK:
+        case AGENT_EV_INP_TYPE_TOOL_CHUNK: {
+            auto it = pending_tools.find(re);
+            if (it != pending_tools.end()) {
+                it->second.output += item.value("data", "");
+                emit({{"type", "tool_update"}, {"tool_call", out.calls[it->second.call_idx].to_json()}, {"content", it->second.output}});
+                break;
+            }
             tool_output += item.value("data", "");
             emit({{"type", "tool_update"}, {"tool_call", out.calls[call_idx].to_json()}, {"content", tool_output}});
             break;
+        }
         case AGENT_EV_INP_TYPE_TOOL_END: {
+            auto it = pending_tools.find(re);
+            if (it != pending_tools.end()) {
+                size_t idx = it->second.call_idx;
+                std::string content = item.contains("content") ? item.at("content").get<std::string>() : std::move(it->second.output);
+                pending_tools.erase(it);
+                batch_results[idx] = {std::move(content), item.value("is_error", false)};
+                if (pending_tools.empty()) {
+                    flush_batch();
+                }
+                break;
+            }
             pending = 0;
             finish_call({item.contains("content") ? item.at("content").get<std::string>() : std::move(tool_output),
                          item.value("is_error", false)});
@@ -904,7 +1011,7 @@ void ctx::answer(in_msg msg) {
         return;
     }
     auto s = sessions.find(r.sess);
-    if (s == sessions.end() || s->second->pending != msg.re) {
+    if (s == sessions.end() || (s->second->pending != msg.re && !s->second->pending_tools.count(msg.re))) {
         requests.erase(it);
         return;
     }
@@ -942,7 +1049,7 @@ void ctx::answer(in_msg msg) {
 
     session & ss = *s->second;
     try {
-        ss.on_answer(msg.type, std::move(item));
+        ss.on_answer(msg.type, msg.re, std::move(item));
     } catch (const std::exception & e) {
         ss.fail_run(std::string("internal error: ") + e.what());
     }

@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <fstream>
 #include <cstdio>
 #include <functional>
 #include <filesystem>
@@ -16,6 +17,10 @@
 #include <string>
 #include <thread>
 #include <mutex>
+
+#ifndef _WIN32
+#include <sys/stat.h>
+#endif
 
 //
 // HTTP implementation using cpp-httplib
@@ -132,6 +137,18 @@ static bool request_host_is_allowed(const std::string & cors_origins, const http
         }
     }
     return false;
+}
+
+bool server_http_is_cross_origin(const std::string & origin, const std::string & host) {
+    const size_t sep = origin.find("://");
+    return !origin.empty() && (sep == std::string::npos || ascii_lower(origin.substr(sep + 3)) != ascii_lower(host));
+}
+
+std::string server_http_agent_bearer(const std::string & authorization, const std::string & token) {
+    if (!authorization.empty() || token.empty()) {
+        return authorization;
+    }
+    return "Bearer " + token;
 }
 
 // CSRF guard when CORS is not "*"
@@ -332,7 +349,7 @@ bool server_http_context::init_listener(const common_params & params) {
 
     // Frontend paths - all embedded UI assets
     static const std::unordered_set<std::string> frontend_paths = []() {
-        std::unordered_set<std::string> paths { "/", "/agent" };
+        std::unordered_set<std::string> paths { "/", "/agent", "/agent/" };
         for (const llama_ui_asset & a : llama_ui_get_assets()) {
             paths.insert("/" + a.name);
         }
@@ -473,7 +490,10 @@ bool server_http_context::init_listener(const common_params & params) {
         // the agent and ui.json belong to the user of this machine: open CORS does not cover them
         const bool own_origin_only = (agent || req.path == path_prefix + "/storage/settings") &&
                                      (!params.cors_origins_explicit || params.cors_origins == "*");
-        if (!request_origin_is_allowed(own_origin_only ? "localhost" : params.cors_origins, req, frontend_paths.count(req.path) > 0)) {
+        // a page of another origin can pair and connect with a token: the browser never sends one on its own, so the cookie is not read
+        const bool agent_by_token = agent && own_origin_only && server_http_is_cross_origin(req.get_header_value("Origin"), req.get_header_value("Host")) &&
+                                    request_host_is_allowed("localhost", req);
+        if (!agent_by_token && !request_origin_is_allowed(own_origin_only ? "localhost" : params.cors_origins, req, frontend_paths.count(req.path) > 0)) {
             SRV_WRN("(CORS) rejected cross-origin request: %s %s, host = '%s', origin = '%s', sec-fetch-site = '%s'\n",
                     req.method.c_str(), req.path.c_str(), req.get_header_value("Host").c_str(),
                     req.get_header_value("Origin").c_str(), req.get_header_value("Sec-Fetch-Site").c_str());
@@ -496,7 +516,9 @@ bool server_http_context::init_listener(const common_params & params) {
         if (agent) {
             const auto route = req.path.substr(path_prefix.size());
             if (devices || route == "/agent/ws" || route == "/agent/token") {
-                if (!agent_authorized(req.get_header_value("Authorization"), req.get_header_value("Cookie"))) {
+                const std::string bearer = server_http_agent_bearer(req.get_header_value("Authorization"),
+                                                                    route == "/agent/ws" ? req.get_param_value("token") : "");
+                if (!agent_authorized(bearer, agent_by_token ? "" : req.get_header_value("Cookie"))) {
                     res.status = 401;
                     res.set_content(R"({"error":{"message":"Agent pairing required"}})", "application/json");
                     return httplib::Server::HandlerResponse::Handled;
@@ -521,6 +543,13 @@ bool server_http_context::init_listener(const common_params & params) {
         SRV_INF("%s", "The UI is disabled\n");
         SRV_INF("%s", "Use --ui/--no-ui (or deprecated --webui/--no-webui) to enable/disable\n");
     } else {
+        // the agent UI is the same page at "/agent": its asset URLs still resolve against the root
+        if (params.server_agent) {
+            srv->Get(params.api_prefix + "/agent/", [](const httplib::Request &, httplib::Response & res) {
+                res.set_redirect("../agent");
+            });
+        }
+
         // register static assets routes
         if (!params.public_path.empty()) {
             // Set the base directory for serving static files
@@ -529,8 +558,13 @@ bool server_http_context::init_listener(const common_params & params) {
                 return false;
             }
             if (params.server_agent) {
-                srv->Get(params.api_prefix + "/agent", [](const httplib::Request &, httplib::Response & res) {
-                    res.set_redirect("./");
+                srv->Get(params.api_prefix + "/agent", [public_path = params.public_path](const httplib::Request &, httplib::Response & res) {
+                    std::ifstream file(public_path + "/index.html", std::ios::binary);
+                    if (!file) {
+                        res.status = 404;
+                        return;
+                    }
+                    res.set_content(std::string(std::istreambuf_iterator<char>(file), {}), "text/html; charset=utf-8");
                 });
             }
         } else {
@@ -664,9 +698,16 @@ bool server_http_context::start(bool private_socket) {
         if (is_sock) {
             SRV_TRC("%s", "setting address family to AF_UNIX\n");
             srv->set_address_family(AF_UNIX);
+#ifndef _WIN32
+            // no other user can connect between bind and chmod
+            const mode_t mask = private_socket ? umask(077) : 0;
+#endif
             // AF_UNIX ignores the port, but bind_to_port requires a nonzero value.
             was_bound = srv->bind_to_port(host, 8080);
 #ifndef _WIN32
+            if (private_socket) {
+                umask(mask);
+            }
             if (was_bound && private_socket) {
                 std::error_code ec;
                 std::filesystem::permissions(host, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write, ec);

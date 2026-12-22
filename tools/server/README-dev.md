@@ -198,7 +198,9 @@ See [tools/agent](../agent/README.md) for the architecture, why we share the loo
 | `DELETE /agent/devices/:id` | Revokes one browser and closes its WebSockets. Returns `{"revoked":true}` or 404 for an unknown ID. |
 | `DELETE /agent/devices` | Revokes all browsers including the caller and invalidates outstanding pairing codes. Returns `{"revoked":true}`. |
 
-Put the token in the UI URL fragment `#agent-pair=<token>`. The UI removes the fragment before it exchanges the token. Don't put the agent key in the URL.
+A page of another origin gets no cookie: `POST /agent/auth` returns the device credential as `token`, and the page sends it as `Authorization: Bearer <token>`, or as `?token=<token>` on `/agent/ws`. The server ignores cookies on cross-origin agent requests.
+
+Put the token in the UI URL fragment `/agent#agent-pair=<token>`. `llama agent` adds `&cwd=<folder>`, the folder it ran in, URL-encoded: the new chat the link opens works there. The UI removes the fragment before it exchanges the token. Don't put the agent key in the URL.
 
 #### WebSocket protocol
 
@@ -210,13 +212,15 @@ Send one JSON object per text frame. Responses contain the same `id` and either 
 {"id":3,"method":"session.send","params":{"session":"...","content":"Hello"}}
 ```
 
-All `session.` methods except `session.list` and `session.create` take a `session` ID in `params`. The ID is optional for `session.tools`.
+A session's tools work in its `cwd`, an absolute path to a folder. Without one, they work where the server started. With `worktree: true` and a `cwd` in a git repository, `session.create` adds a git worktree for the session, and the tools work there. If git cannot add it, `session.create` fails. Deleting the session removes the worktree unless it has changes. When a session gets a `cwd` or changes it, the server adds a synthetic user message, `Set working directory to [file://<path>](<path>).`, so the model knows on its next turn.
+
+All `session.` methods except `session.list`, `session.create` and `session.inferences` take a `session` ID in `params`. The ID is optional for `session.tools`.
 
 | Method | Parameters and behavior |
 |---|---|
 | `session.list` | Returns conversation metadata, including the current `head` and latest `seq`. |
-| `session.create` | Optional `title`, `model`, `system`, `auto_compact` and `compaction_prompt`. Returns the new conversation's metadata. |
-| `session.update` | Change `title`, `archived` or `auto_compact`. Changing the `model`, branch `head` or `compaction_prompt` requires an idle session. |
+| `session.create` | Optional `title`, `model`, `system`, `auto_compact`, `compaction_prompt`, `cwd`, `worktree`, `group`, `pinned`, `archived` and `permission_mode`. To import a chat, pass `messages` in place of `system`: a list of `{id, parent, message, synthetic, timestamp, timings}`, each parent before its children, plus the `head` to open and the `updated` time. The session gets new IDs. Returns the new conversation's metadata. |
+| `session.update` | Change `title`, `summary`, `group`, `order`, `pinned`, `archived`, `permission_mode` or `auto_compact`. Changing the `model`, branch `head`, `compaction_prompt` or `cwd` requires an idle session. |
 | `session.delete` | Delete an idle conversation and its files. |
 | `session.subscribe` | Replay messages after `since` (default `0`), then send a snapshot and live events. |
 | `session.unsubscribe` | Stop receiving events for this session on this connection. The run continues. |
@@ -229,6 +233,12 @@ All `session.` methods except `session.list` and `session.create` take a `sessio
 | `session.permissions.reset` | Clear all remembered tool decisions for this conversation. |
 | `session.compact` | Summarize an idle conversation. |
 | `mcp.servers.list`, `mcp.servers.save`, `mcp.servers.remove` | List, add or remove the URL servers of the user's `mcp.json`. `save` takes `{name, url, headers}`, `remove` takes `name`. Entries that run a command cannot be changed. |
+| `session.history` | Return every message of the conversation, e.g. to export it. |
+| `session.task_output` | Read a background task's output by its `id`, starting at the offset `from`. Returns the `output`, the `next` offset and the `skipped` bytes. |
+| `session.task_stop` | Stop a background task by its `id`. |
+| `session.inferences` | List the relayed model requests that no client has claimed. |
+| `session.inference_claim`, `session.inference_chunk`, `session.inference_end` | Answer a relayed model request, see below. |
+| `tools.call` | Run a read-only `tool` with `params` in `cwd` outside a session, e.g. to browse folders. |
 
 #### Events and reconnects
 
@@ -252,7 +262,19 @@ For a `permission` event, copy `params.data.id` into `params.id` of the reply. T
 
 Use `allow_once` or `reject_once` for one call. `allow_always` and `reject_always` persist per conversation and tool across server restarts.
 
+The session's `permission_mode` decides when it asks: `auto` (default) asks unless the tool was always allowed or rejected, `ask` asks each time, and `bypass` allows every call.
+
 Automatic compaction is on by default. An empty `compaction_prompt` selects the core's default prompt. The summary is a synthetic message with `compaction_kept`, the number of recent steps retained after it. The original messages stay in history.
+
+#### Subagents
+
+Each `subagent` call runs in a hidden session of its own, with the caller's ID as `parent_id`. Calls next to each other in one model answer run in parallel. Subscribers of the caller get `subagent` events with the live output, and the tool result's record names the hidden session as `subagent_session_id`. `session.list` leaves hidden sessions out unless `include_hidden` is set; `parent_id` filters by parent.
+
+A session created with a `parent_id` is a visible sub-session. Set `hidden` to `false` with `session.update` to turn a subagent's session into one, or `parent_id` to `""` to detach it. Deleting a session deletes its sub-sessions.
+
+#### Relayed model requests
+
+A model named `relay::<name>` is asked by a client, for a model on a server that this machine may not reach. All clients get an `inference` event with the request's `id`. The first one that sends `session.inference_claim` gets the `request` body, the others get `null`. It sends the answer's chunks as `chunks` with `session.inference_chunk`, then `session.inference_end`, with an `error` if it failed. The run fails if that client disconnects.
 
 ### Router mode: how child <--> router communicates
 

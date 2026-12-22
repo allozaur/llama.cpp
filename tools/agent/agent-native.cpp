@@ -4,6 +4,7 @@
 #include "common.h"
 #include "log.h"
 #include "subproc.h"
+#include "unicode.h"
 
 #include <cpp-httplib/httplib.h>
 #include <nlohmann/json.hpp>
@@ -112,6 +113,18 @@ static UINT legacy_oem_code_page() {
     }();
     return cp;
 }
+
+// a character cut off at the end is fine, as a chunk can end inside one
+static bool is_utf8(const std::string & text) {
+    for (size_t pos = 0; pos < text.size();) {
+        const auto res = common_parse_utf8_codepoint(text, pos);
+        if (res.status != utf8_parse_result::SUCCESS) {
+            return res.status == utf8_parse_result::INCOMPLETE;
+        }
+        pos += res.bytes_consumed;
+    }
+    return true;
+}
 #endif
 
 // a child process writes in the legacy console code page, so accented output would reach
@@ -119,8 +132,7 @@ static UINT legacy_oem_code_page() {
 // code page never applies
 static std::string console_output_to_utf8(const std::string & text) {
 #if defined(_WIN32)
-    // a chunk can end mid sequence, so the incomplete tail is dropped first
-    if (text.empty() || is_valid_utf8(text.substr(0, validate_utf8(text)))) {
+    if (is_utf8(text)) {
         // never decode twice a child that already emits UTF-8
         return text;
     }
@@ -1423,7 +1435,7 @@ static constexpr const char * NATIVE_TOOL_FILE_SEARCH_TYPE_ALL  = "all";
 struct native_tool_file_glob_search : native_tool {
     native_tool_file_glob_search() {
         name = "file_glob_search";
-        display_name = "File search";
+        display_name = "Search files";
         uses_cwd = true;
         permission_write = false;
     }
@@ -1538,7 +1550,7 @@ static constexpr size_t NATIVE_TOOL_GREP_SEARCH_MAX_RESULTS = 100;
 struct native_tool_grep_search : native_tool {
     native_tool_grep_search() {
         name = "grep_search";
-        display_name = "Grep search";
+        display_name = "Search in files";
         uses_cwd = true;
         permission_write = false;
     }
@@ -1805,6 +1817,9 @@ static constexpr size_t NATIVE_TOOL_TASK_READ_MAX_BYTES   = 16 * 1024;  // tail 
 static constexpr size_t NATIVE_TOOL_TASKS_MAX_PER_CONV    = 8;          // detached tasks running in one conversation
 static constexpr size_t NATIVE_TOOL_TASKS_MAX             = 32;         // detached tasks kept, running and finished
 static constexpr int    NATIVE_TOOL_TASK_BACKGROUND_AFTER = 1;          // seconds a background command runs attached by default, so early errors show
+static constexpr int    NATIVE_TOOL_TASK_NOTIFY_MS        = 250;        // shortest time between two notices that a task printed
+// a model with this prefix is asked through agent_native_params::relay_inference
+static const char * const NATIVE_RELAY_MODEL_PREFIX = "relay::";
 
 enum tools_task_status {
     TOOLS_TASK_STATUS_RUNNING,
@@ -1918,6 +1933,7 @@ static tools_task_read tools_task_read_output(const tools_task & task, size_t of
     tools_task_read r;
     std::lock_guard<std::mutex> lock(task.output.mutex);
     r.next = task.output.total_size();
+    offset = std::min(offset, r.next);
     size_t start = std::max(offset, task.output.dropped);
     if (r.next > max_bytes) {
         start = std::max(start, r.next - max_bytes);
@@ -2189,7 +2205,7 @@ struct native_tool_exec_shell_command : native_tool {
 
     explicit native_tool_exec_shell_command(tools_tasks * tasks) : tasks(tasks) {
         name = "exec_shell_command";
-        display_name = "Execute shell command";
+        display_name = "Run command";
         uses_cwd = true;
         permission_write = true;
     }
@@ -2766,7 +2782,7 @@ static constexpr int    NATIVE_TOOL_GET_INFO_TIMEOUT    = 5; // seconds
 struct native_tool_get_datetime : native_tool {
     native_tool_get_datetime() {
         name = "get_datetime";
-        display_name = "Get Date and Time";
+        display_name = "Current time";
     }
 
     json get_definition() const override {
@@ -2798,16 +2814,16 @@ struct native_tool_search_chat : native_tool {
 
     explicit native_tool_search_chat(const agent_native_params & params) : search(params.search_chat) {
         name = "search_chat";
-        display_name = "Search Chats";
+        display_name = "Search sessions";
     }
 
     json get_definition() const override {
         return {{"type", "function"}, {"function", {
             {"name", name},
-            {"description", "Search other saved chats on this server. Return the 10 most recent matching chats with excerpts from the visible branch."},
+            {"description", "Search other saved sessions on this server. Return the 10 most recent matching sessions with excerpts from the visible branch."},
             {"parameters", {
                 {"type", "object"},
-                {"properties", {{"query", {{"type", "string"}, {"description", "Text to find in titles or messages. Omit to list recent chats."}}}}},
+                {"properties", {{"query", {{"type", "string"}, {"description", "Text to find in titles or messages. Omit to list recent sessions."}}}}},
             }},
         }}};
     }
@@ -2821,10 +2837,148 @@ struct native_tool_search_chat : native_tool {
     }
 };
 
+//
+// update_session: the title and the one-line summary of a saved chat
+//
+
+static constexpr size_t NATIVE_TOOL_UPDATE_SESSION_MAX_BYTES = 200;
+
+// one line: runs of whitespace become one space, cut at a UTF-8 character boundary
+static std::string native_tool_one_line(const std::string & text, size_t max_bytes) {
+    std::string line;
+    for (unsigned char c : text) {
+        if (std::isspace(c)) {
+            if (!line.empty() && line.back() != ' ') {
+                line += ' ';
+            }
+        } else {
+            line += (char) c;
+        }
+    }
+    if (line.size() > max_bytes) {
+        size_t end = max_bytes;
+        while (end > 0 && ((unsigned char) line[end] & 0xC0) == 0x80) {
+            end--;
+        }
+        line.resize(end);
+    }
+    while (!line.empty() && line.back() == ' ') {
+        line.pop_back();
+    }
+    return line;
+}
+
+struct native_tool_update_session : native_tool {
+    decltype(agent_native_params::update_session) update;
+
+    explicit native_tool_update_session(const agent_native_params & params) : update(params.update_session) {
+        name = "update_session";
+        display_name = "Update session";
+    }
+
+    json get_definition() const override {
+        return {{"type", "function"}, {"function", {
+            {"name", name},
+            {"description",
+                "Set the title or the summary of this session in the user's sidebar. Required after each round: "
+                "set a concise title when the session is new or the topic changes, and update the one-line summary of "
+                "what the session is about and where it stands now, in plain words, no markdown, in the user's language. "
+                "It is shown under the session's title. Give only the fields to change."},
+            {"parameters", {
+                {"type", "object"},
+                {"properties", {
+                    {"summary", {{"type", "string"}, {"description", "What the session is about and where it stands, max 200 bytes; \"\" clears it"}}},
+                    {"title",   {{"type", "string"}, {"description", "Session title, max 200 bytes"}}},
+                }},
+            }},
+        }}};
+    }
+
+    json invoke(json args, stream *, const std::function<bool()> &) const override {
+        std::optional<std::string> title;
+        std::optional<std::string> summary;
+        if (args.contains("title")) {
+            title = native_tool_one_line(args.at("title").get<std::string>(), NATIVE_TOOL_UPDATE_SESSION_MAX_BYTES);
+            if (title->empty()) {
+                return {{"error", "title must not be empty"}};
+            }
+        }
+        if (args.contains("summary")) {
+            summary = native_tool_one_line(args.at("summary").get<std::string>(), NATIVE_TOOL_UPDATE_SESSION_MAX_BYTES);
+        }
+        if (!title && !summary) {
+            return {{"error", "give at least one of title, summary"}};
+        }
+        try {
+            update(title, summary);
+        } catch (const std::exception & e) {
+            return {{"error", e.what()}};
+        }
+        return {{"plain_text_response", "updated"}};
+    }
+};
+
+struct native_tool_create_subsession : native_tool {
+    decltype(agent_native_params::create_subsession) create;
+
+    explicit native_tool_create_subsession(const agent_native_params & params) : create(params.create_subsession) {
+        name = "create_subsession";
+        display_name = "Create sub-session";
+        permission_write = false;
+    }
+
+    json get_definition() const override {
+        return {{"type", "function"}, {"function", {
+            {"name", name},
+            {"description",
+                "Create a visible nested sub-session owned by this session in the user's sidebar. "
+                "Use this when the user asks to spin up a dedicated child thread they can inspect and continue chatting in directly "
+                "(unlike subagent, which runs a hidden sub-session and returns a single answer)."},
+            {"parameters", {
+                {"type", "object"},
+                {"properties", {
+                    {"title",    {{"type", "string"}, {"description", "Short title for the sub-session, max 200 bytes"}}},
+                    {"prompt",   {{"type", "string"}, {"description", "Optional initial user prompt to send to the sub-session immediately"}}},
+                    {"cwd",      {{"type", "string"}, {"description", "Optional working directory override (absolute path); defaults to this session's cwd"}}},
+                    {"worktree", {{"type", "boolean"}, {"description", "Optional: create a dedicated git worktree for the sub-session"}}},
+                }},
+                {"required", json::array({"title"})},
+            }},
+        }}};
+    }
+
+    json invoke(json args, stream *, const std::function<bool()> &) const override {
+        if (!args.contains("title") || !args.at("title").is_string()) {
+            return {{"error", "title is required"}};
+        }
+        auto title = native_tool_one_line(args.at("title").get<std::string>(), NATIVE_TOOL_UPDATE_SESSION_MAX_BYTES);
+        if (title.empty()) {
+            return {{"error", "title must not be empty"}};
+        }
+        std::optional<std::string> prompt;
+        if (args.contains("prompt") && args.at("prompt").is_string()) {
+            auto p = args.at("prompt").get<std::string>();
+            if (p.find_first_not_of(" \t\r\n") != std::string::npos) {
+                prompt = std::move(p);
+            }
+        }
+        std::optional<std::string> cwd;
+        if (args.contains("cwd") && args.at("cwd").is_string() && !args.at("cwd").get<std::string>().empty()) {
+            cwd = args.at("cwd").get<std::string>();
+        }
+        const bool worktree = args.contains("worktree") && args.at("worktree").is_boolean() && args.at("worktree").get<bool>();
+        try {
+            return {{"plain_text_response", create(title, prompt, cwd, worktree)}};
+        } catch (const std::exception & e) {
+            return {{"error", e.what()}};
+        }
+    }
+};
+
 struct native_tool_get_info : native_tool {
     native_tool_get_info() {
         name = "get_info";
-        display_name = "Get Runtime Info";
+        display_name = "Runtime info";
         uses_cwd = true;
         permission_write = false;
     }
@@ -2899,6 +3053,9 @@ struct agent_mcp_tool : native_tool {
     json to_json() const override {
         json res = native_tool::to_json();
         res["mcp_server"] = def.server_name;
+        if (def.read_only) {
+            res["read_only"] = true;
+        }
         return res;
     }
 
@@ -2941,11 +3098,12 @@ struct tool_environment {
             json properties = {
                 {"description", {{"type", "string"}, {"description", "Short task title"}}},
                 {"prompt", {{"type", "string"}, {"description", "Self-contained task and relevant context"}}},
+                {"resume_id", {{"type", "string"}, {"description", "Optional hidden sub-session ID from an earlier subagent run to continue its conversation"}}},
                 {"type", {{"type", "string"}, {"enum", json::array({"explore", "general"})}}},
             };
             json fn = {
                 {"name", "subagent"},
-                {"description", "Delegate a task with fresh history and wait for its answer. Use explore for read-only work or general for other tasks."},
+                {"description", "Delegate a task to a hidden sub-session and wait for its answer. Use explore for read-only work (local file/session search and read-only MCP tools) or general for tasks needing write/shell tools or other MCP tools. Pass resume_id to continue an earlier subagent sub-session."},
                 {"parameters", {{"type", "object"}, {"properties", properties}, {"required", json::array({"prompt", "type"})}}},
             };
             list.push_back({{"tool", "subagent"}, {"display_name", "Subagent"}, {"type", "server"},
@@ -2990,6 +3148,12 @@ struct tool_environment {
             all_tools.push_back(std::make_unique<native_tool_get_datetime>());
             if (params.search_chat) {
                 all_tools.push_back(std::make_unique<native_tool_search_chat>(params));
+            }
+            if (params.update_session) {
+                all_tools.push_back(std::make_unique<native_tool_update_session>(params));
+            }
+            if (params.create_subsession) {
+                all_tools.push_back(std::make_unique<native_tool_create_subsession>(params));
             }
 
             // collect all known tool names for validation
@@ -3223,7 +3387,37 @@ struct agent_native::impl {
         }
     }
 
-    void inference(int id, std::string body, const history & messages, const std::atomic<bool> & stop) {
+    void inference(int id, int sess, std::string body, const history & messages, const std::atomic<bool> & stop) {
+        if (params.relay_inference) {
+            json head = json::parse_no_throw(body);
+            if (head.is_object() && head.value("model", std::string()).rfind(NATIVE_RELAY_MODEL_PREFIX, 0) == 0) {
+                body.pop_back();
+                body += ",\"messages\":[";
+                for (size_t i = 0; i < messages.size(); ++i) {
+                    if (i > 0) {
+                        body += ',';
+                    }
+                    body += *messages[i];
+                }
+                body += "]}";
+                std::string error = params.relay_inference(sess, body, [&](const std::string & text) {
+                    json chunk = json::parse_no_throw(text);
+                    if (!stop && !chunk.is_discarded()) {
+                        push_answer(AGENT_EV_INP_TYPE_INF_CHUNK, id, &chunk);
+                    }
+                }, stop);
+                if (stop) {
+                    return;
+                }
+                if (error.empty()) {
+                    push_answer(AGENT_EV_INP_TYPE_INF_END, id, nullptr);
+                } else {
+                    json err = {{"message", error}};
+                    push_answer(AGENT_EV_INP_TYPE_INF_END, id, &err);
+                }
+                return;
+            }
+        }
         // base_url = scheme://host[:port][/prefix]
         std::string base   = params.base_url;
         size_t      scheme = base.find("://");
@@ -3357,16 +3551,33 @@ struct agent_native::impl {
             if (!task || task->attached) {
                 return;
             }
+            auto notify = [&] {
+                if (params.tasks_changed) {
+                    params.tasks_changed(sess);
+                }
+            };
+            notify();
             {
                 std::unique_lock<std::mutex> lock(task->output.mutex);
+                size_t seen = task->output.total_size();
+                int64_t notified = tools_task_now_ms();
                 while (!stop && !task->output.done) {
                     task->output.changed.wait_for(lock, std::chrono::milliseconds(100));
+                    if (task->output.total_size() != seen && tools_task_now_ms() - notified >= NATIVE_TOOL_TASK_NOTIFY_MS) {
+                        seen = task->output.total_size();
+                        notified = tools_task_now_ms();
+                        // the listener reads the task, so it runs without the lock of its output
+                        lock.unlock();
+                        notify();
+                        lock.lock();
+                    }
                 }
             }
             if (stop) {
                 env.jobs.stop(*task);
                 return;
             }
+            notify();
             if (task->notify == "none" || task->status == TOOLS_TASK_STATUS_STOPPED) {
                 return;
             }
@@ -3417,6 +3628,129 @@ int32_t agent_native::new_session(const std::string & config, const std::string 
 
 std::string agent_native::tools_json() const {
     return p->environment(0)->definitions().dump();
+}
+
+std::string agent_native::call_tool(const std::string & name, const std::string & args, const std::string & cwd) const {
+    auto env = p->environment(0);
+    for (const auto & tool : env->tools) {
+        if (tool->name != name) {
+            continue;
+        }
+        if (!tool->uses_cwd || tool->permission_write) {
+            break;
+        }
+        json params = json::parse(args);
+        if (!params.is_object()) {
+            throw std::invalid_argument("expected tool arguments as a JSON object");
+        }
+        params["runtime"] = env->runtime ? env->runtime->spec() : "";
+        params["cwd"] = cwd;
+        return tool->invoke(std::move(params)).dump_safe();
+    }
+    throw std::invalid_argument("tool cannot run outside a session: " + name);
+}
+
+std::string agent_native::tasks(int32_t sess) const {
+    return p->environment(sess)->jobs.list({std::to_string(sess)}).dump_safe();
+}
+
+std::string agent_native::task_output(int32_t sess, int id, size_t from) const {
+    auto env = p->environment(sess);
+    auto task = env->jobs.get(id, std::to_string(sess));
+    if (!task) {
+        throw std::invalid_argument("no such background task");
+    }
+    auto read = tools_task_read_output(*task, from, NATIVE_TOOL_TASK_OUTPUT_MAX_BYTES);
+    json result = env->jobs.to_json(*task);
+    result["output"]  = console_output_to_utf8(read.text);
+    result["next"]    = read.next;
+    result["skipped"] = read.skipped;
+    return result.dump_safe();
+}
+
+std::string agent_native::stop_task(int32_t sess, int id) const {
+    auto env = p->environment(sess);
+    auto task = env->jobs.get(id, std::to_string(sess));
+    if (!task) {
+        throw std::invalid_argument("no such background task");
+    }
+    env->jobs.stop(*task);
+    return env->jobs.to_json(*task).dump_safe();
+}
+
+static constexpr int    NATIVE_WORKTREE_GIT_TIMEOUT    = 60;
+static constexpr size_t NATIVE_WORKTREE_GIT_MAX_OUTPUT = 1024 * 1024;
+static const char * const NATIVE_WORKTREE_FOLDER        = "/.llama/worktrees";
+static const char * const NATIVE_WORKTREE_BRANCH_PREFIX = "llama/";
+static const char * const NATIVE_WORKTREE_GIT_DIR       = "/.git";
+
+// runs git in dir; false when git fails, out gets what it printed
+static bool worktree_git(const std::string & runtime, const std::string & dir, std::vector<std::string> args, std::string & out) {
+    args.insert(args.begin(), "git");
+    auto io = make_tools_io({{"runtime", runtime}, {"cwd", dir}});
+    auto res = io->run(args, NATIVE_WORKTREE_GIT_MAX_OUTPUT, NATIVE_WORKTREE_GIT_TIMEOUT);
+    out = string_strip(res.output);
+    return res.exit_code == 0 && !res.timed_out;
+}
+
+// true when git lists path as a worktree of the repository at root
+static bool worktree_listed(const std::string & runtime, const std::string & root, const std::string & path) {
+    std::string list;
+    if (!worktree_git(runtime, root, {"worktree", "list", "--porcelain"}, list)) {
+        return false;
+    }
+    return ("\n" + list + "\n").find("\nworktree " + path + "\n") != std::string::npos;
+}
+
+std::string agent_native::add_worktree(const std::string & cwd, const std::string & name) const {
+    auto env = p->environment(0);
+    std::string runtime = env->runtime ? env->runtime->spec() : "";
+    std::string root;
+    if (!worktree_git(runtime, cwd, {"rev-parse", "--show-toplevel"}, root) || root.empty()) {
+        return "";
+    }
+    std::string folder = root + NATIVE_WORKTREE_FOLDER;
+    std::string path   = folder + "/" + name;
+    std::string branch = NATIVE_WORKTREE_BRANCH_PREFIX + name;
+    if (worktree_listed(runtime, root, path)) {
+        return path;
+    }
+    // the repository must not see the worktrees as new files
+    if (!make_tools_io({{"runtime", runtime}})->write_file(folder + "/.gitignore", "*\n")) {
+        throw std::runtime_error("cannot write " + folder + "/.gitignore");
+    }
+    std::string out;
+    // the branch can be left from an earlier worktree with this name
+    if (!worktree_git(runtime, root, {"worktree", "add", "-q", path, "-b", branch, "HEAD"}, out) &&
+            !worktree_git(runtime, root, {"worktree", "add", "-q", path, branch}, out)) {
+        throw std::runtime_error("cannot create a git worktree: " + out);
+    }
+    return path;
+}
+
+std::string agent_native::remove_worktree(const std::string & path) const {
+    auto env = p->environment(0);
+    std::string runtime = env->runtime ? env->runtime->spec() : "";
+    std::string common;
+    std::string git_dir = NATIVE_WORKTREE_GIT_DIR;
+    if (!worktree_git(runtime, path, {"rev-parse", "--path-format=absolute", "--git-common-dir"}, common) ||
+            common.size() <= git_dir.size() || common.compare(common.size() - git_dir.size(), git_dir.size(), git_dir) != 0) {
+        return "failed";
+    }
+    std::string root = common.substr(0, common.size() - git_dir.size());
+    // only a worktree git knows is removed, never a folder that is merely in its place
+    if (!worktree_listed(runtime, root, path)) {
+        return "failed";
+    }
+    std::string changes;
+    if (!worktree_git(runtime, path, {"status", "--porcelain"}, changes)) {
+        return "failed";
+    }
+    if (!changes.empty()) {
+        return "kept";
+    }
+    std::string out;
+    return worktree_git(runtime, root, {"worktree", "remove", path}, out) ? "removed" : "failed";
 }
 
 void agent_native::set_history(int32_t sess, std::string messages) {
@@ -3489,8 +3823,8 @@ void agent_native::run(const std::function<void(const agent_ev_out &)> & on_outp
                     } else {
                         history.request = body;
                     }
-                    p->start(o->id, [this, id = o->id, body = std::move(body), messages = std::move(messages)](const std::atomic<bool> & stop) mutable {
-                        p->inference(id, std::move(body), messages, stop);
+                    p->start(o->id, [this, id = o->id, sess = o->sess, body = std::move(body), messages = std::move(messages)](const std::atomic<bool> & stop) mutable {
+                        p->inference(id, sess, std::move(body), messages, stop);
                     });
                     break;
                 }

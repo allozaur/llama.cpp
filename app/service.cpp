@@ -1,5 +1,6 @@
 #include "server-common.h"
 #include "server-models.h"
+#include "server-agent.h"
 #include "server-service.h"
 
 #include "arg.h"
@@ -7,6 +8,8 @@
 #include "download.h"
 #include "preset.h"
 #include "subproc.h"
+
+#include <cpp-httplib/httplib.h>
 
 #include <atomic>
 #include <chrono>
@@ -341,6 +344,7 @@ int llama_agent(int argc, char ** argv) {
         fprintf(help ? stdout : stderr,
                 "Usage: llama agent [--reset]\n\n"
                 "Start or reuse the llama service and print a single-use pairing link.\n"
+                "A new chat from the link works in the current folder.\n"
                 "  --reset  Revoke all paired browsers and pending links instead.\n");
         return help ? 0 : 1;
     }
@@ -374,7 +378,32 @@ int llama_agent(int argc, char ** argv) {
             fprintf(stderr, "error: no pairing code returned by the service\n");
             return 1;
         }
-        printf("Agent pairing link (single use, expires in 5 minutes):\n%s#agent-pair=%s\n", url.c_str(), token.c_str());
+        std::string cwd_param;
+        // a new chat opens in this folder, as a terminal agent starts where it is run
+        std::error_code ec;
+        const auto cwd = std::filesystem::current_path(ec);
+        if (!ec) {
+            cwd_param = "&cwd=" + httplib::encode_uri_component(cwd.u8string());
+        }
+        const std::string local_fragment = "#agent-pair=" + token + cwd_param;
+        const auto urls = json_value(data, "urls", std::vector<std::string>());
+        std::string other_fragment;
+        if (!urls.empty()) {
+            // a separate single-use token for other devices / QR so scanning it does not invalidate the local link
+            std::string other_token;
+            try {
+                auto other_res = server_service_request(lock->sock, "POST", "/service/agent");
+                if (other_res.status == 200) {
+                    other_token = json_value(json::parse(other_res.body), "token", std::string());
+                }
+            } catch (const std::exception &) {
+            }
+            other_fragment = "#agent-pair=" + (other_token.empty() ? token : other_token) + cwd_param;
+        }
+        const auto text = server_agent_pairing_text(url, urls, local_fragment, other_fragment,
+                                                     "run the service on your network: llama service restart --agent --host 0.0.0.0",
+                                                     common_is_tty(stdout));
+        printf("%s", text.c_str());
         return 0;
     } catch (const std::exception & e) {
         fprintf(stderr, "error: cannot contact the agent: %s\n", e.what());

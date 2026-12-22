@@ -37,6 +37,7 @@ struct agent_mcp_tool_def {
     std::string name; // bare tool name, no "<server>_" prefix
     std::string description;
     common_json input_schema; // JSON Schema for the arguments, or null
+    bool read_only = false; // MCP annotations.readOnlyHint
     std::string full_name() const;
     common_json definition() const;
 };

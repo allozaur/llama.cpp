@@ -461,6 +461,46 @@ static void test_duplicate_tool() {
     CHECK(h.errors.size() == 1 && h.requests.empty());
 }
 
+static void test_parallel_subagents() {
+    fake_host h({{"tools", {tool("subagent", false)}}, {"ask_permission", true}});
+    h.responses.push_back({
+        tool_call_delta(0, "c1", "subagent", R"({"prompt":"one"})"),
+        tool_call_delta(1, "c2", "subagent", R"({"prompt":"two"})"),
+    });
+    h.start(USER_MSG);
+
+    std::vector<json> reqs;
+    while (const auto * out = agent_tick(h.c)) {
+        json m = to_json(out);
+        if (out->type == AGENT_EV_OUT_TYPE_TOOL_REQ) {
+            reqs.push_back(m);
+            continue;
+        }
+        CHECK(h.on_message(m));
+    }
+    CHECK(reqs.size() == 2);
+    CHECK(reqs[0]["request"]["tool_call_id"] == "c1" && reqs[1]["request"]["tool_call_id"] == "c2");
+
+    // finish second subagent before first: no tool_result emitted until both finish
+    const std::string second = "second done";
+    const std::string first = "first done";
+    h.push(AGENT_EV_INP_TYPE_TOOL_END, reqs[1]["id"].get<int>(), {{"is_error", false}}, &second);
+    while (const auto * out = agent_tick(h.c)) {
+        CHECK(h.on_message(to_json(out)));
+    }
+    CHECK(h.of_type("tool_result").empty());
+
+    h.responses.push_back({delta({{"content", "all done"}}, "stop")});
+    h.push(AGENT_EV_INP_TYPE_TOOL_END, reqs[0]["id"].get<int>(), {{"is_error", false}}, &first);
+    h.drive();
+
+    auto res = h.of_type("tool_result");
+    CHECK(res.size() == 2);
+    CHECK(res[0]["tool_call"]["id"] == "c1" && res[0]["result"]["content"] == "first done");
+    CHECK(res[1]["tool_call"]["id"] == "c2" && res[1]["result"]["content"] == "second done");
+    CHECK(h.last()["reason"] == "complete");
+}
+
 static void test_cancel_tool_history() {
     fake_host h(CFG_TOOLS);
     h.responses.push_back({
@@ -602,6 +642,7 @@ int main() {
     test_context_overflow();
     test_cancel();
     test_cancel_tool_history();
+    test_parallel_subagents();
     test_remembered_permission();
     test_duplicate_tool();
     test_two_sessions();
