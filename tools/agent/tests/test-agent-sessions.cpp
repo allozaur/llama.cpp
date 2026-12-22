@@ -146,9 +146,24 @@ static void test_mcp_servers() {
     CHECK(json::parse(std::ifstream(file))["mcpServers"] == json({{"local", {{"command", "run"}}}}));
 }
 
+static void test_update_after_done() {
+    test_model model;
+    test_dir dir;
+    agent_native_sessions sessions(model.params({}), dir.sessions());
+    test_client a{sessions};
+    auto id = a.call("session.create").at("id");
+    a.call("session.subscribe", {{"session", id}});
+    for (int i = 0; i < 100; i++) {
+        a.call("session.send", {{"session", id}, {"content", "hi"}});
+        a.next("done");
+        a.call("session.update", {{"session", id}, {"model", "model" + std::to_string(i)}});
+    }
+}
+
 int main() {
     test_depth();
     test_mcp_servers();
+    test_update_after_done();
     auto dir = fs::temp_directory_path() / ("agent-sessions-" + std::to_string(std::random_device{}()));
     httplib::Server inference;
     std::mutex mu;

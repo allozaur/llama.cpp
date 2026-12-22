@@ -22,6 +22,9 @@ namespace fs = std::filesystem;
 using json = nlohmann::json;
 using namespace std::chrono;
 
+// how long a request waits for the worker of a session whose turn has ended
+const int TURN_END_TIMEOUT_MS = 1000;
+
 std::string make_id() {
     std::random_device rng;
     std::string id;
@@ -659,6 +662,7 @@ struct agent_native_sessions::impl {
                     });
                     guard.lock();
                     live.busy = false;
+                    cv.notify_all();
                     continue;
                 }
                 auto ready = [&] { return stopping || s.evict || live.wake; };
@@ -798,6 +802,14 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
         return s.meta;
     }
     auto id = params.at("session").get<std::string>();
+    // clients hear that a turn ended a moment before its worker stops: wait for it, not refuse the request
+    if (method == "session.delete" || method == "session.update" || method == "session.compact") {
+        p->cv.wait_for(guard, milliseconds(TURN_END_TIMEOUT_MS), [&] {
+            auto found = p->sessions.find(id);
+            return p->stopping || found == p->sessions.end() || !found->second.live || !found->second.live->busy ||
+                   found->second.meta.at("status") == "running";
+        });
+    }
     auto it = p->sessions.find(id);
     if (it == p->sessions.end()) {
         throw std::invalid_argument("unknown session");
