@@ -2833,6 +2833,87 @@ struct native_tool_search_chat : native_tool {
     }
 };
 
+//
+// update_session: the title and the one-line summary of a saved chat
+//
+
+static constexpr size_t NATIVE_TOOL_UPDATE_SESSION_MAX_BYTES = 200;
+
+// one line: runs of whitespace become one space, cut at a UTF-8 character boundary
+static std::string native_tool_one_line(const std::string & text, size_t max_bytes) {
+    std::string line;
+    for (unsigned char c : text) {
+        if (std::isspace(c)) {
+            if (!line.empty() && line.back() != ' ') {
+                line += ' ';
+            }
+        } else {
+            line += (char) c;
+        }
+    }
+    if (line.size() > max_bytes) {
+        size_t end = max_bytes;
+        while (end > 0 && ((unsigned char) line[end] & 0xC0) == 0x80) {
+            end--;
+        }
+        line.resize(end);
+    }
+    while (!line.empty() && line.back() == ' ') {
+        line.pop_back();
+    }
+    return line;
+}
+
+struct native_tool_update_session : native_tool {
+    decltype(agent_native_params::update_session) update;
+
+    explicit native_tool_update_session(const agent_native_params & params) : update(params.update_session) {
+        name = "update_session";
+        display_name = "Update session";
+    }
+
+    json get_definition() const override {
+        return {{"type", "function"}, {"function", {
+            {"name", name},
+            {"description",
+                "Set the title or the summary of this session in the user's sidebar. Required after each round: "
+                "set a concise title when the session is new or the topic changes, and update the one-line summary of "
+                "what the session is about and where it stands now, in plain words, no markdown, in the user's language. "
+                "It is shown under the session's title. Give only the fields to change."},
+            {"parameters", {
+                {"type", "object"},
+                {"properties", {
+                    {"summary", {{"type", "string"}, {"description", "What the session is about and where it stands, max 200 bytes; \"\" clears it"}}},
+                    {"title",   {{"type", "string"}, {"description", "Session title, max 200 bytes"}}},
+                }},
+            }},
+        }}};
+    }
+
+    json invoke(json args, stream *, const std::function<bool()> &) const override {
+        std::optional<std::string> title;
+        std::optional<std::string> summary;
+        if (args.contains("title")) {
+            title = native_tool_one_line(args.at("title").get<std::string>(), NATIVE_TOOL_UPDATE_SESSION_MAX_BYTES);
+            if (title->empty()) {
+                return {{"error", "title must not be empty"}};
+            }
+        }
+        if (args.contains("summary")) {
+            summary = native_tool_one_line(args.at("summary").get<std::string>(), NATIVE_TOOL_UPDATE_SESSION_MAX_BYTES);
+        }
+        if (!title && !summary) {
+            return {{"error", "give at least one of title, summary"}};
+        }
+        try {
+            update(title, summary);
+        } catch (const std::exception & e) {
+            return {{"error", e.what()}};
+        }
+        return {{"plain_text_response", "updated"}};
+    }
+};
+
 struct native_tool_get_info : native_tool {
     native_tool_get_info() {
         name = "get_info";
@@ -3002,6 +3083,9 @@ struct tool_environment {
             all_tools.push_back(std::make_unique<native_tool_get_datetime>());
             if (params.search_chat) {
                 all_tools.push_back(std::make_unique<native_tool_search_chat>(params));
+            }
+            if (params.update_session) {
+                all_tools.push_back(std::make_unique<native_tool_update_session>(params));
             }
 
             // collect all known tool names for validation
@@ -3429,6 +3513,26 @@ int32_t agent_native::new_session(const std::string & config, const std::string 
 
 std::string agent_native::tools_json() const {
     return p->environment(0)->definitions().dump();
+}
+
+std::string agent_native::call_tool(const std::string & name, const std::string & args, const std::string & cwd) const {
+    auto env = p->environment(0);
+    for (const auto & tool : env->tools) {
+        if (tool->name != name) {
+            continue;
+        }
+        if (!tool->uses_cwd || tool->permission_write) {
+            break;
+        }
+        json params = json::parse(args);
+        if (!params.is_object()) {
+            throw std::invalid_argument("expected tool arguments as a JSON object");
+        }
+        params["runtime"] = env->runtime ? env->runtime->spec() : "";
+        params["cwd"] = cwd;
+        return tool->invoke(std::move(params)).dump_safe();
+    }
+    throw std::invalid_argument("tool cannot run outside a session: " + name);
 }
 
 void agent_native::set_history(int32_t sess, std::string messages) {

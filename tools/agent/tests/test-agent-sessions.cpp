@@ -160,10 +160,60 @@ static void test_update_after_done() {
     }
 }
 
+static void test_settings() {
+    test_model model;
+    test_dir dir;
+    agent_native_sessions sessions(model.params({"write_file", "file_glob_search"}), dir.sessions());
+    test_client a{sessions};
+    CHECK(fails([&] { a.call("session.create", {{"cwd", "work"}}); }));
+    CHECK(fails([&] { a.call("session.create", {{"cwd", (dir.path / "missing").string()}}); }));
+    CHECK(fails([&] { a.call("session.create", {{"permission_mode", "never"}}); }));
+    CHECK(a.call("session.list").empty());
+
+    auto meta = a.call("session.create", {{"cwd", dir.work()}, {"group", "g"}, {"pinned", true}});
+    auto id = meta.at("id");
+    CHECK(meta["cwd"] == dir.work() && meta["group"] == "g" && meta["pinned"] == true && meta["permission_mode"] == "auto");
+    a.call("session.subscribe", {{"session", id}});
+    auto note = a.next("message");
+    CHECK(note["synthetic"] == true && note["message"]["content"].get<std::string>().find(dir.work()) != std::string::npos);
+
+    // an allowed tool runs in the folder, and is asked again only in the "ask" mode
+    json write = {{"session", id}, {"content", "write"}};
+    const auto file = dir.path / "work" / "out.txt";
+    a.call("session.send", write);
+    auto request = a.next("permission");
+    CHECK(!fs::exists(file));
+    a.call("session.permission", {{"session", id}, {"id", request.at("id")}, {"option", "allow_always"}});
+    a.next("done");
+    CHECK(fs::remove(file));
+    a.call("session.send", write);
+    a.next("done");
+    CHECK(fs::remove(file));
+    a.call("session.update", {{"session", id}, {"permission_mode", "ask"}});
+    a.call("session.send", write);
+    a.next("permission");
+    CHECK(!fs::exists(file));
+    // "bypass" answers the call that waits
+    a.call("session.update", {{"session", id}, {"permission_mode", "bypass"}});
+    CHECK(a.next("permission_answered")["option"] == "allow_once");
+    a.next("done");
+    CHECK(fs::exists(file));
+
+    meta = a.call("session.update", {{"session", id}, {"summary", "s"}, {"order", 1.5}, {"group", ""}, {"pinned", false}, {"cwd", dir.path.string()}});
+    CHECK(meta["summary"] == "s" && meta["order"] == 1.5 && meta["group"] == "" && meta["pinned"] == false);
+    CHECK(a.next("message")["message"]["content"].get<std::string>().find(dir.path.string()) != std::string::npos);
+
+    // only read-only tools run outside a session
+    auto found = a.call("tools.call", {{"tool", "file_glob_search"}, {"params", {{"path", "."}, {"include", "*.txt"}}}, {"cwd", dir.work()}});
+    CHECK(found.dump().find("out.txt") != std::string::npos);
+    CHECK(fails([&] { a.call("tools.call", {{"tool", "write_file"}, {"params", {{"path", "x"}, {"content", ""}}}, {"cwd", dir.work()}}); }));
+}
+
 int main() {
     test_depth();
     test_mcp_servers();
     test_update_after_done();
+    test_settings();
     auto dir = fs::temp_directory_path() / ("agent-sessions-" + std::to_string(std::random_device{}()));
     httplib::Server inference;
     std::mutex mu;
@@ -237,8 +287,10 @@ int main() {
             json chunk = {{"choices", {{{"delta", delta}, {"finish_reason", "tool_calls"}}}}};
             res.set_content("data: " + chunk.dump() + "\n\n", "text/event-stream");
         } else if (msgs.back().at("content") == "first") {
+            CHECK(body.at("return_progress") == true && body.at("timings_per_token") == true);
             res.set_chunked_content_provider("text/event-stream", [&](size_t offset, httplib::DataSink & sink) {
                 if (!offset) {
+                    sink.os << "data: {\"prompt_progress\":{\"total\":100,\"cache\":20,\"processed\":60,\"time_ms\":250}}\n\n";
                     sink.os << "data: {\"choices\":[{\"delta\":{\"content\":\"partial\"}}]}\n\n";
                     return true;
                 }
@@ -276,6 +328,7 @@ int main() {
         a.next("snapshot");
         a.call("session.send", {{"session", id}, {"content", "first"}});
         parent = a.next("message").at("id");
+        CHECK(a.next("timings").at("progress").at("processed") == 60);
         CHECK(a.next("text").at("delta") == "partial");
         std::thread reader([&] {
             json msg;
@@ -284,7 +337,9 @@ int main() {
         sessions.disconnect(*a.peer);
         reader.join();
         b.call("session.subscribe", {{"session", id}, {"since", 2}});
-        CHECK(b.next("snapshot").at("partial").at("text") == "partial");
+        auto snap = b.next("snapshot");
+        CHECK(snap.at("partial").at("text") == "partial");
+        CHECK(!snap.at("partial").contains("progress"));
         other = b.call("session.create").at("id");
         b.call("session.subscribe", {{"session", other}});
         b.next("snapshot");

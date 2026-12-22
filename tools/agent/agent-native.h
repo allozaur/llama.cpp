@@ -8,6 +8,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -22,6 +23,8 @@ struct agent_native_params {
     std::string mcp_servers_json;
     std::string mcp_servers_user; // the user's mcp.json, read when it exists
     std::function<std::string(const std::string &, const std::function<bool()> &)> search_chat;
+    // sets the title and the summary of the session's own chat; throws on error
+    std::function<void(const std::optional<std::string> & title, const std::optional<std::string> & summary)> update_session;
 };
 
 struct agent_native {
@@ -30,6 +33,10 @@ struct agent_native {
 
     // JSON array for config.tools
     std::string tools_json() const;
+
+    // run a read-only tool that uses the working directory outside a session, e.g. to browse folders
+    // returns the tool's JSON result; can be called from any thread after tools_json()
+    std::string call_tool(const std::string & name, const std::string & args, const std::string & cwd = "") const;
 
     // create a session with its own runtime and MCP processes on the run() thread
     int32_t new_session(const std::string & config, const std::string & runtime, const std::string & cwd = "");

@@ -210,13 +210,15 @@ Send one JSON object per text frame. Responses contain the same `id` and either 
 {"id":3,"method":"session.send","params":{"session":"...","content":"Hello"}}
 ```
 
+A session's tools work in its `cwd`, an absolute path to a folder. Without one, they work where the server started. When a session gets a `cwd` or changes it, the server adds a synthetic user message, `Set working directory to [file://<path>](<path>).`, so the model knows on its next turn.
+
 All `session.` methods except `session.list` and `session.create` take a `session` ID in `params`. The ID is optional for `session.tools`.
 
 | Method | Parameters and behavior |
 |---|---|
 | `session.list` | Returns conversation metadata, including the current `head` and latest `seq`. |
-| `session.create` | Optional `title`, `model`, `system`, `auto_compact` and `compaction_prompt`. Returns the new conversation's metadata. |
-| `session.update` | Change `title`, `archived` or `auto_compact`. Changing the `model`, branch `head` or `compaction_prompt` requires an idle session. |
+| `session.create` | Optional `title`, `model`, `system`, `auto_compact`, `compaction_prompt`, `cwd`, `group`, `pinned` and `permission_mode`. Returns the new conversation's metadata. |
+| `session.update` | Change `title`, `summary`, `group`, `order`, `pinned`, `archived`, `permission_mode` or `auto_compact`. Changing the `model`, branch `head`, `compaction_prompt` or `cwd` requires an idle session. |
 | `session.delete` | Delete an idle conversation and its files. |
 | `session.subscribe` | Replay messages after `since` (default `0`), then send a snapshot and live events. |
 | `session.unsubscribe` | Stop receiving events for this session on this connection. The run continues. |
@@ -229,6 +231,7 @@ All `session.` methods except `session.list` and `session.create` take a `sessio
 | `session.permissions.reset` | Clear all remembered tool decisions for this conversation. |
 | `session.compact` | Summarize an idle conversation. |
 | `mcp.servers.list`, `mcp.servers.save`, `mcp.servers.remove` | List, add or remove the URL servers of the user's `mcp.json`. `save` takes `{name, url, headers}`, `remove` takes `name`. Entries that run a command cannot be changed. |
+| `tools.call` | Run a read-only `tool` with `params` in `cwd` outside a session, e.g. to browse folders. |
 
 #### Events and reconnects
 
@@ -251,6 +254,8 @@ For a `permission` event, copy `params.data.id` into `params.id` of the reply. T
 ```
 
 Use `allow_once` or `reject_once` for one call. `allow_always` and `reject_always` persist per conversation and tool across server restarts.
+
+The session's `permission_mode` decides when it asks: `auto` (default) asks unless the tool was always allowed or rejected, `ask` asks each time, and `bypass` allows every call.
 
 Automatic compaction is on by default. An empty `compaction_prompt` selects the core's default prompt. The summary is a synthetic message with `compaction_kept`, the number of recent steps retained after it. The original messages stay in history.
 
