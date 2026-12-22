@@ -470,8 +470,10 @@ bool server_http_context::init_listener(const common_params & params) {
         const bool devices = req.path == path_prefix + "/agent/devices" || string_starts_with(req.path, path_prefix + "/agent/devices/");
         const bool agent = agent_authorized && (devices || req.path == path_prefix + "/agent/ws" || req.path == path_prefix + "/agent/token" ||
                                                req.path == path_prefix + "/agent/auth" || req.path == path_prefix + "/agent/status");
-        const bool local_agent = agent && (!params.cors_origins_explicit || params.cors_origins == "*");
-        if (!request_origin_is_allowed(local_agent ? "localhost" : params.cors_origins, req, frontend_paths.count(req.path) > 0)) {
+        // the agent and ui.json belong to the user of this machine: open CORS does not cover them
+        const bool own_origin_only = (agent || req.path == path_prefix + "/storage/settings") &&
+                                     (!params.cors_origins_explicit || params.cors_origins == "*");
+        if (!request_origin_is_allowed(own_origin_only ? "localhost" : params.cors_origins, req, frontend_paths.count(req.path) > 0)) {
             SRV_WRN("(CORS) rejected cross-origin request: %s %s, host = '%s', origin = '%s', sec-fetch-site = '%s'\n",
                     req.method.c_str(), req.path.c_str(), req.get_header_value("Host").c_str(),
                     req.get_header_value("Origin").c_str(), req.get_header_value("Sec-Fetch-Site").c_str());

@@ -12,7 +12,7 @@
 // and in a router's child, GET answers {"writable": false} and the settings stay in each browser.
 struct server_ui_settings {
     // reachable_by_owner_only: bound to loopback only, or behind an API key
-    void setup(const common_params & params, bool reachable_by_owner_only);
+    void setup(bool reachable_by_owner_only);
 
     server_http_context::handler_t handle_get;  // GET  /storage/settings: {"writable", "path"?, "settings"?}, settings null before the file exists
     server_http_context::handler_t handle_post; // POST /storage/settings {settings}: replaces the file, answers as GET

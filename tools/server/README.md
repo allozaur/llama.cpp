@@ -454,13 +454,13 @@ Llama Chat keeps its settings in `${XDG_CONFIG_HOME:-~/.config}/llama/ui.json` (
 - `GET /storage/settings`: `{"writable", "path", "settings"}`, with `settings` null until the file exists.
 - `POST /storage/settings` with the settings object: replaces the file.
 
-The file is read and written only with `--cors-origins` other than `*` and on a loopback address or with `--api-key`. Elsewhere `GET` answers `{"writable": false}` and the settings stay in each browser.
+The file is read and written only on a loopback address or with `--api-key`. Elsewhere `GET` answers `{"writable": false}` and the settings stay in each browser.
 
 ### CORS
 
 By default the server reflects any `Origin` header back with credentials allowed. This matches the old, always-on `*` behavior and is fine as long as the server only exposes stateless, read-only endpoints.
 
-The `/agent/` endpoints, including the WebSocket, accept only same-origin browser requests by default, even with `--cors-origins '*'`. To allow a separately hosted UI, list its origin explicitly. Browser pairing also requires the browser to send the `SameSite=Strict` cookie.
+The `/agent/` endpoints, including the WebSocket, and `/storage/settings` accept only same-origin browser requests by default, even with `--cors-origins '*'`. To allow a separately hosted UI, list its origin explicitly. Browser pairing also requires the browser to send the `SameSite=Strict` cookie.
 
 Enabling `--ui-mcp-proxy` changes the default `--cors-origins` to `localhost` for the rest of the server. Configuring native tools or stdio MCP servers does not.
 
