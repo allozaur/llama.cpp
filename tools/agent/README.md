@@ -121,7 +121,7 @@ By default, `llama-server` generates a random 256-bit agent key at startup. Brow
 2. Llama Chat immediately removes the code from the address bar and exchanges it via `POST /agent/auth` for an `HttpOnly` cookie scoped to `/agent/`.
 3. The browser sends the cookie when opening `/agent/ws`. The cookie expires 366 days after pairing.
 
-Each pairing creates `devices/<id>.json` in the config directory. It stores a SHA-256 hash of the random browser secret, the user agent and timestamps. The server updates `last_seen` at most once every five minutes. Revoking a device through the [devices API](../server/README-dev.md#authentication) removes its file and closes its WebSockets. Conversation history stays in `sessions/`.
+Each pairing creates `agent/devices/<id>.json` in llama's data directory, `~/.llama` (or `$LLAMA_HOME`). It stores a SHA-256 hash of the random browser secret, the user agent and timestamps. The server updates `last_seen` at most once every five minutes. Revoking a device through the [devices API](../server/README-dev.md#authentication) removes its file and closes its WebSockets. Conversation history stays in `agent/sessions/`.
 
 The link is valid for 5 minutes. Run `llama agent` again for a fresh link. Standalone `llama-server` prints one link at startup.
 

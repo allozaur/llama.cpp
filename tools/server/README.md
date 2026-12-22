@@ -399,7 +399,7 @@ See [the agent architecture](../agent/README.md) for the differences between bro
 
 Only one server per llama.cpp config directory can run the agent. At startup it takes `agent.lock` until the process exits. If the lock is unavailable, the server warns and continues without the agent, unless you explicitly requested `--agent`, in which case startup fails. Restart the second server after the first exits to enable the agent, or use a separate config directory.
 
-Paired clients share the server's tools and conversation history under `sessions` in the llama.cpp config directory. Agent authentication is required even on localhost. `--api-key` protects inference and the optional MCP proxy separately.
+Paired clients share the server's tools and conversation history under `agent/sessions` in llama's data directory, `~/.llama` (or `$LLAMA_HOME`). Agent authentication is required even on localhost. `--api-key` protects inference and the optional MCP proxy separately.
 
 Run `llama agent` to print a single-use pairing link. It starts the background service if needed and uses the same port as `llama serve` (default: `9931`). Open the link within 5 minutes. Run the command again for another browser. The service does not print pairing links in its log.
 

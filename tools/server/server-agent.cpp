@@ -30,6 +30,10 @@ std::string server_agent_generate_key() {
     return hash_sha256_hex(bytes, sizeof(bytes));
 }
 
+std::filesystem::path server_agent_dir() {
+    return fs_get_data_directory() / "agent";
+}
+
 bool server_agent_prepare(common_params & params) {
     const bool default_tools = params.server_tools.empty();
     if (params.server_tools.size() == 1 && params.server_tools.front() == "none") {
@@ -99,7 +103,7 @@ struct agent_auth {
         }
     };
     using device_ptr = std::shared_ptr<device>;
-    const std::filesystem::path dir = fs_get_config_directory() / "devices";
+    const std::filesystem::path dir = server_agent_dir() / "devices";
     std::map<std::string, device_ptr> devices;
     const device_ptr cli = std::make_shared<device>();
     std::string key;
@@ -371,7 +375,7 @@ struct server_agent {
         native.mcp_servers_config = params.mcp_servers_config;
         native.mcp_servers_json = params.mcp_servers_json;
         native.mcp_servers_user = (fs_get_config_directory() / "mcp.json").string();
-        sessions = std::make_unique<agent_native_sessions>(std::move(native), (fs_get_config_directory() / "sessions").string());
+        sessions = std::make_unique<agent_native_sessions>(std::move(native), (server_agent_dir() / "sessions").string());
     }
 
     void serve(const server_http_req & req, server_http_context::ws_conn & conn, agent_auth & auth) {
