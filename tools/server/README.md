@@ -413,7 +413,7 @@ The agent enables all built-in tools by default. Use `--tools read_file,grep_sea
 
 ### MCP servers
 
-Besides the built-in tools, the server can expose tools coming from MCP servers, added in [#26062](https://github.com/ggml-org/llama.cpp/pull/26062). Only the stdio transport is supported: such a server is a child process reading JSON-RPC messages on its stdin and writing replies on its stdout, so nothing has to be started or maintained outside `llama-server`.
+Besides the built-in tools, the server can expose tools coming from MCP servers, added in [#26062](https://github.com/ggml-org/llama.cpp/pull/26062). A server is either a child process reading JSON-RPC messages on its stdin and writing replies on its stdout (stdio), or a remote server reached by URL (Streamable HTTP).
 
 Servers are declared in a Cursor-compatible JSON file:
 
@@ -438,6 +438,10 @@ The same JSON can be passed inline with `--mcp-servers-json`. Each entry under `
 | `env` | object merged over the parent environment |
 | `cwd` | working directory of the child process |
 | `timeout_ms` | per-tool-call timeout (default: 30000) |
+| `url` | a remote server's URL, in place of `command` |
+| `headers` | object of HTTP headers sent to `url`, e.g. `Authorization` |
+
+The agent also reads the MCP servers of `${XDG_CONFIG_HOME:-~/.config}/llama/mcp.json` (`%APPDATA%\llama\mcp.json` on Windows). A paired client can add and remove URL servers in it with [`mcp.servers.save` and `mcp.servers.remove`](./README-dev.md#websocket-protocol), and the agent runs them in each session it loads after the change. The file is readable by its owner only, as headers can hold tokens. Servers that run a command can be added to it by hand.
 
 The agent discovers MCP tools when it loads a session. `session.tools` lists them as `<server>_<tool>` alongside the built-in tools. A name colliding with an already registered tool is skipped. MCP servers can be the only tools available.
 
