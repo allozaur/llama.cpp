@@ -5,6 +5,7 @@
 #include <condition_variable>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <mutex>
 #include <random>
@@ -39,7 +40,115 @@ struct test_client {
     }
 };
 
+// answers a model request by its last message: "write" and "run" call a tool, anything else gets text
+struct test_model {
+    httplib::Server server;
+    std::thread listener;
+    int port = 0;
+
+    test_model() {
+        server.Post("/v1/chat/completions", [](const httplib::Request & req, httplib::Response & res) {
+            auto last = json::parse(req.body).at("messages").back();
+            json delta = {{"content", "ok"}};
+            auto call = [&](const std::string & name, const json & args) {
+                delta = {{"tool_calls", {{{"index", 0}, {"id", "call1"}, {"type", "function"},
+                                          {"function", {{"name", name}, {"arguments", args.dump()}}}}}}};
+            };
+            if (last.at("role") == "user" && last.at("content") == "write") {
+                call("write_file", {{"path", "out.txt"}, {"content", "test"}});
+            } else if (last.at("role") == "user" && last.at("content") == "run") {
+                call("exec_shell_command", {{"description", "test"}, {"command", "echo ready; sleep 30"}, {"background", true}, {"notify", "none"}});
+            }
+            json chunk = {{"choices", {{{"delta", delta}}}}};
+            res.set_content("data: " + chunk.dump() + "\n\n", "text/event-stream");
+        });
+        port = server.bind_to_any_port("127.0.0.1");
+        CHECK(port > 0);
+        listener = std::thread([this] { server.listen_after_bind(); });
+        server.wait_until_ready();
+    }
+
+    ~test_model() {
+        server.stop();
+        listener.join();
+    }
+
+    agent_native_params params(const std::vector<std::string> & tools) const {
+        agent_native_params params;
+        params.base_url = "http://127.0.0.1:" + std::to_string(port);
+        params.tools = tools;
+        return params;
+    }
+};
+
+struct test_dir {
+    fs::path path = fs::canonical(fs::temp_directory_path()) / ("agent-sessions-" + std::to_string(std::random_device{}()));
+    test_dir() { fs::create_directories(path / "work"); }
+    ~test_dir() { fs::remove_all(path); }
+    std::string sessions() const { return (path / "sessions").string(); }
+    std::string work() const { return (path / "work").string(); }
+};
+
+static bool fails(const std::function<void()> & fn) {
+    try {
+        fn();
+    } catch (const std::exception &) {
+        return true;
+    }
+    return false;
+}
+
+static void test_depth() {
+    test_model model;
+    test_dir dir;
+    agent_native_sessions sessions(model.params({}), dir.sessions());
+    test_client a{sessions};
+    auto id = a.call("session.create").at("id");
+    json deep = "x";
+    for (int i = 0; i < 2000; i++) {
+        deep = json::array({std::move(deep)});
+    }
+    CHECK(fails([&] { a.call("session.send", {{"session", id}, {"content", {{{"type", "text"}, {"text", std::move(deep)}}}}}); }));
+}
+
+static void test_mcp_servers() {
+    test_model model;
+    test_dir dir;
+    auto params = model.params({});
+    {
+        agent_native_sessions sessions(params, dir.sessions());
+        test_client a{sessions};
+        CHECK(fails([&] { a.call("mcp.servers.list"); }));
+    }
+
+    const auto file = dir.path / "config" / "mcp.json";
+    params.mcp_servers_user = file.string();
+    agent_native_sessions sessions(params, dir.sessions());
+    test_client a{sessions};
+    CHECK(a.call("mcp.servers.list")["servers"].empty() && !fs::exists(file));
+    json remote = {{"name", "remote"}, {"url", "https://example.com/mcp"}, {"headers", {{"Authorization", "Bearer secret"}}}};
+    CHECK(a.call("mcp.servers.save", remote)["servers"] == json::array({remote}));
+#ifndef _WIN32
+    // headers can hold tokens
+    CHECK(fs::status(file).permissions() == (fs::perms::owner_read | fs::perms::owner_write));
+#endif
+
+    // an entry that runs a command stays as the user wrote it
+    auto config = json::parse(std::ifstream(file));
+    config["mcpServers"]["local"] = {{"command", "run"}};
+    std::ofstream(file) << config.dump();
+    CHECK(a.call("mcp.servers.list")["servers"].size() == 1);
+    CHECK(fails([&] { a.call("mcp.servers.save", {{"name", "local"}, {"url", "https://example.com"}}); }));
+    a.call("mcp.servers.remove", {{"name", "local"}});
+    CHECK(fails([&] { a.call("mcp.servers.save", {{"name", "a b"}, {"url", "https://example.com"}}); }));
+    CHECK(fails([&] { a.call("mcp.servers.save", {{"name", "file"}, {"url", "file:///etc/passwd"}}); }));
+    CHECK(a.call("mcp.servers.remove", {{"name", "remote"}})["servers"].empty());
+    CHECK(json::parse(std::ifstream(file))["mcpServers"] == json({{"local", {{"command", "run"}}}}));
+}
+
 int main() {
+    test_depth();
+    test_mcp_servers();
     auto dir = fs::temp_directory_path() / ("agent-sessions-" + std::to_string(std::random_device{}()));
     httplib::Server inference;
     std::mutex mu;

@@ -85,9 +85,40 @@ int main(int argc, char ** argv) {
         }
         res.set_content("data: {\"choices\":[{\"delta\":{\"content\":\"ack\"},\"finish_reason\":\"stop\"}]}\n\n", "text/event-stream");
     });
+    // a remote MCP server: JSON replies, SSE for tools/call
+    server.Post("/mcp", [&](const httplib::Request & req, httplib::Response & res) {
+        CHECK(req.get_header_value("Authorization") == "Bearer secret");
+        auto msg = json::parse(req.body);
+        auto method = msg.at("method").get<std::string>();
+        if (!msg.contains("id")) {
+            res.status = 202;
+            return;
+        }
+        json result = json::object();
+        if (method == "initialize") {
+            result["protocolVersion"] = msg.at("params").at("protocolVersion");
+            res.set_header("Mcp-Session-Id", "s1");
+        } else {
+            CHECK(req.get_header_value("Mcp-Session-Id") == "s1");
+            if (method == "tools/list") {
+                result["tools"] = {{{"name", "echo"}, {"inputSchema", {{"type", "object"}}}}};
+            } else {
+                result["content"] = {{{"type", "text"}, {"text", msg.at("params").at("arguments").dump()}}};
+            }
+        }
+        json response = {{"jsonrpc", "2.0"}, {"id", msg.at("id")}, {"result", result}};
+        if (method == "tools/call") {
+            res.set_content("event: message\ndata: " + response.dump() + "\n\n", "text/event-stream");
+        } else {
+            res.set_content(response.dump(), "application/json");
+        }
+    });
     int port = server.bind_to_any_port("127.0.0.1");
     CHECK(port > 0);
     params.base_url = "http://127.0.0.1:" + std::to_string(port);
+    json remote = {{"url", params.base_url + "/mcp"}, {"headers", {{"Authorization", "Bearer secret"}}}};
+    std::ofstream(dir / "mcp.json") << json{{"mcpServers", {{"remote", remote}}}}.dump();
+    params.mcp_servers_user = (dir / "mcp.json").string();
     std::thread listener([&] { server.listen_after_bind(); });
     server.wait_until_ready();
 #endif
@@ -132,6 +163,9 @@ int main(int argc, char ** argv) {
     json original = {{"cwd", "tool argument"}, {"runtime", "custom"}, {"resp_type", "text"}};
     call("demo_echo", original);
     call("demo_echo", {{"fail", true}});
+#ifndef _WIN32
+    call("remote_echo", {{"x", 1}});
+#endif
     push(AGENT_EV_INP_TYPE_INF_END, id, nullptr);
     std::vector<std::string> results;
     bool streamed = false;
@@ -146,7 +180,11 @@ int main(int argc, char ** argv) {
             results.push_back(result.at("content").get<std::string>());
         }
     });
+#ifndef _WIN32
+    CHECK(results.size() == 12 && json::parse(results[11]) == json::parse(R"({"x":1})"));
+#else
     CHECK(results.size() == 11);
+#endif
     CHECK(json::parse(results[0])["bytes"] == 9);
     CHECK(json::parse(results[1])["edits_applied"] == 1);
     CHECK(results[2] == "xyz\n");

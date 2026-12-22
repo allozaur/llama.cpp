@@ -2889,7 +2889,7 @@ struct agent_mcp_tool : native_tool {
         , mcp_mgr(mgr)
     {
         name = def.full_name();
-        display_name = name;
+        display_name = def.name;
         permission_write = true;
     }
 

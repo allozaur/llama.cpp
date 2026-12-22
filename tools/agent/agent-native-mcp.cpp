@@ -3,6 +3,7 @@
 #include "agent-native-mcp.h"
 #include "agent-native.h"
 #include "common.h"
+#include "http.h"
 #include "log.h"
 #include "subproc.h"
 
@@ -12,6 +13,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <functional>
 #include <queue>
@@ -321,9 +323,17 @@ std::vector<agent_mcp_server_config> agent_mcp_server_config::parse_cursor_forma
                 sc.env[k] = v.get<std::string>();
             }
         }
-
         if (sc.command.empty()) {
-            LOG_WRN("MCP server '%s' has no command, skipping\n", name.c_str());
+            sc.url = cfg.value("url", std::string());
+        }
+        if (cfg.contains("headers") && cfg.at("headers").is_object()) {
+            for (const auto & [k, v] : cfg.at("headers").items()) {
+                sc.headers[k] = v.get<std::string>();
+            }
+        }
+
+        if (sc.command.empty() && sc.url.empty()) {
+            LOG_WRN("MCP server '%s' has no command or url, skipping\n", name.c_str());
             continue;
         }
         result.push_back(std::move(sc));
@@ -856,6 +866,283 @@ void agent_mcp_stdio::join_pumps() {
 
 
 //
+// agent_mcp_http: a remote server over Streamable HTTP. each message is one POST; the reply is JSON or an SSE stream
+//
+
+struct agent_mcp_http : agent_mcp_transport {
+    explicit agent_mcp_http(const agent_mcp_server_config & config) : config(config) {
+        name = config.name;
+        timeout_ms = config.timeout_ms;
+    }
+    ~agent_mcp_http() override { close(); }
+
+    bool start() override {
+        try {
+            auto [client, parts] = common_http_client(config.url);
+            cli = std::make_unique<httplib::Client>(std::move(client));
+            path = parts.path.empty() ? "/" : parts.path;
+        } catch (const std::exception & e) {
+            set_error(e.what());
+            return false;
+        }
+        cli->set_connection_timeout(10);
+        cli->set_read_timeout(std::chrono::milliseconds(timeout_ms));
+        running.store(true);
+        worker = std::thread([this]() { worker_loop(); });
+        return true;
+    }
+
+    void close() override {
+        running.store(false);
+        if (cli) {
+            cli->stop();
+        }
+        to_server.close_write();
+        if (worker.joinable()) {
+            worker.join();
+        }
+        from_server.close_write();
+    }
+
+    bool is_alive() const override { return running.load(); }
+
+    std::string diagnostics() override {
+        std::lock_guard<std::mutex> lock(err_mu);
+        return error.empty() ? agent_mcp_transport::diagnostics() : error;
+    }
+
+private:
+    agent_mcp_server_config config;
+    std::unique_ptr<httplib::Client> cli;
+    std::string path;
+    std::string session_id; // Mcp-Session-Id, only the worker reads and writes it
+    std::thread worker;
+    std::atomic<bool> running{false};
+
+    // not rpc_mutex: send_rpc() holds it while the worker runs
+    std::mutex err_mu;
+    std::string error;
+
+    void set_error(const std::string & msg) {
+        std::lock_guard<std::mutex> lock(err_mu);
+        error = msg;
+    }
+
+    void worker_loop() {
+        std::string msg;
+        while (to_server.read(msg, [this]() { return !running.load(); })) {
+            post(msg);
+        }
+        from_server.close_write();
+    }
+
+    // a failed request answers its caller at once, not at its deadline
+    void fail(const std::string & body, const std::string & msg) {
+        set_error(msg);
+        auto req = json::parse_no_throw(body);
+        if (req.is_object() && req.contains("id")) {
+            json reply = {{"jsonrpc", "2.0"}, {"id", req.at("id")}, {"error", {{"code", -32603}, {"message", msg}}}};
+            from_server.write(reply.dump());
+        }
+    }
+
+    void deliver(const std::string & data) {
+        auto msg = json::parse_no_throw(data);
+        if (msg.is_array()) {
+            for (const auto & item : msg) {
+                from_server.write(item.dump());
+            }
+        } else if (msg.is_object()) {
+            from_server.write(msg.dump());
+        }
+    }
+
+    // takes the complete SSE events off the front of buf; an event's data lines make one message
+    void drain_events(std::string & buf) {
+        size_t end;
+        while ((end = buf.find("\n\n")) != std::string::npos) {
+            std::string data;
+            std::istringstream lines(buf.substr(0, end));
+            for (std::string line; std::getline(lines, line);) {
+                if (line.rfind("data:", 0) == 0) {
+                    data += line.substr(line.size() > 5 && line[5] == ' ' ? 6 : 5);
+                    data += "\n";
+                }
+            }
+            buf.erase(0, end + 2);
+            if (!data.empty()) {
+                deliver(data);
+            }
+        }
+    }
+
+    void post(const std::string & body) {
+        httplib::Headers headers = {{"Accept", "application/json, text/event-stream"}};
+        for (const auto & [k, v] : config.headers) {
+            headers.emplace(k, v);
+        }
+        if (!session_id.empty()) {
+            headers.emplace("Mcp-Session-Id", session_id);
+        }
+
+        std::string buf;
+        bool sse = false;
+        bool decided = false;
+        auto res = cli->Post(path, headers, body, "application/json", [&](const char * data, size_t n) {
+            for (size_t i = 0; i < n; i++) {
+                if (data[i] != '\r') {
+                    buf += data[i];
+                }
+            }
+            if (!decided) {
+                auto first = buf.find_first_not_of(" \t\n");
+                if (first != std::string::npos) {
+                    sse = buf[first] != '{' && buf[first] != '[';
+                    decided = true;
+                }
+            }
+            if (sse) {
+                drain_events(buf);
+            }
+            return running.load();
+        });
+
+        if (!res) {
+            fail(body, "HTTP request failed: " + httplib::to_string(res.error()));
+            return;
+        }
+        auto sid = res->get_header_value("Mcp-Session-Id");
+        if (!sid.empty()) {
+            session_id = sid;
+        }
+        if (res->status == 404 && !session_id.empty()) {
+            // the server ended the session: a fresh transport starts a new one
+            running.store(false);
+        }
+        if (res->status >= 400) {
+            std::string detail = buf.empty() ? res->body : buf;
+            fail(body, "HTTP " + std::to_string(res->status) + (detail.empty() ? "" : ": " + detail.substr(0, 200)));
+            return;
+        }
+        if (sse) {
+            buf += "\n\n";
+            drain_events(buf);
+        } else if (!buf.empty()) {
+            deliver(buf);
+        }
+    }
+};
+
+//
+// the user's mcp.json
+//
+
+static std::mutex user_file_mutex;
+
+static json read_user_file(const std::string & path) {
+    std::ifstream f(path);
+    if (!f) {
+        return json::object();
+    }
+    std::stringstream ss;
+    ss << f.rdbuf();
+    auto j = json::parse_no_throw(ss.str());
+    if (!j.is_object()) {
+        throw std::runtime_error("invalid JSON in " + path);
+    }
+    return j;
+}
+
+static json user_servers_of(const std::string & path, const json & file) {
+    json servers = json::array();
+    if (file.contains("mcpServers") && file.at("mcpServers").is_object()) {
+        for (const auto & [name, cfg] : file.at("mcpServers").items()) {
+            if (!cfg.is_object() || cfg.contains("command") || !cfg.value("url", json()).is_string()) {
+                continue;
+            }
+            servers.push_back({{"name", name}, {"url", cfg.at("url")}, {"headers", cfg.value("headers", json::object())}});
+        }
+    }
+    return {{"path", path}, {"servers", servers}, {"writable", true}};
+}
+
+// written beside it and renamed over it, readable by its owner only: headers can hold tokens
+static void write_user_file(const std::string & path, const json & file) {
+    namespace fs = std::filesystem;
+    fs::path target = path;
+    if (fs::is_symlink(target)) {
+        target = fs::canonical(target);
+    }
+    fs::create_directories(target.parent_path());
+    fs::path tmp = target;
+    tmp += ".tmp";
+    {
+        std::ofstream f(tmp, std::ios::trunc);
+        fs::permissions(tmp, fs::perms::owner_read | fs::perms::owner_write, fs::perm_options::replace);
+        f << file.dump(2) << "\n";
+        if (!f) {
+            throw std::runtime_error("failed to write " + tmp.string());
+        }
+    }
+    fs::rename(tmp, target);
+}
+
+json agent_mcp_user_servers(const std::string & path) {
+    std::lock_guard<std::mutex> lock(user_file_mutex);
+    return user_servers_of(path, read_user_file(path));
+}
+
+json agent_mcp_save_user_server(const std::string & path, const json & server) {
+    const auto name = server.value("name", std::string());
+    const auto url = server.value("url", std::string());
+    if (name.empty() || name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != std::string::npos) {
+        throw std::invalid_argument("an MCP server name has only letters, digits, '_' and '-'");
+    }
+    if (url.rfind("http://", 0) != 0 && url.rfind("https://", 0) != 0) {
+        throw std::invalid_argument("an MCP server URL starts with http:// or https://");
+    }
+    json entry = {{"url", url}};
+    const auto headers = server.value("headers", json::object());
+    if (!headers.is_object()) {
+        throw std::invalid_argument("headers is an object of strings");
+    }
+    for (const auto & [k, v] : headers.items()) {
+        if (!v.is_string()) {
+            throw std::invalid_argument("headers is an object of strings");
+        }
+    }
+    if (!headers.empty()) {
+        entry["headers"] = headers;
+    }
+
+    std::lock_guard<std::mutex> lock(user_file_mutex);
+    auto file = read_user_file(path);
+    if (!file.contains("mcpServers") || !file.at("mcpServers").is_object()) {
+        file["mcpServers"] = json::object();
+    }
+    auto & servers = file["mcpServers"];
+    if (servers.contains(name) && servers.at(name).contains("command")) {
+        throw std::invalid_argument("'" + name + "' runs a command: edit it in " + path);
+    }
+    servers[name] = entry;
+    write_user_file(path, file);
+    return user_servers_of(path, file);
+}
+
+json agent_mcp_remove_user_server(const std::string & path, const std::string & name) {
+    std::lock_guard<std::mutex> lock(user_file_mutex);
+    auto file = read_user_file(path);
+    if (file.contains("mcpServers") && file.at("mcpServers").is_object()) {
+        auto & servers = file["mcpServers"];
+        if (servers.contains(name) && !servers.at(name).contains("command")) {
+            servers.erase(name);
+            write_user_file(path, file);
+        }
+    }
+    return user_servers_of(path, file);
+}
+
+//
 // agent_mcp
 //
 
@@ -879,6 +1166,9 @@ agent_mcp::~agent_mcp() {
 }
 
 std::shared_ptr<agent_mcp_transport> agent_mcp::create_transport(const agent_mcp_server_config & cfg) {
+    if (!cfg.url.empty()) {
+        return std::make_shared<agent_mcp_http>(cfg);
+    }
     auto config = cfg;
     prepare(config);
     return std::make_shared<agent_mcp_stdio>(config);
@@ -928,6 +1218,14 @@ void agent_mcp::start(const agent_native_params & params, mcp_prepare prepare) {
     }
     if (!params.mcp_servers_json.empty()) {
         append(params.mcp_servers_json);
+    }
+    // a broken user file must not stop the session
+    if (!params.mcp_servers_user.empty() && std::filesystem::exists(params.mcp_servers_user)) {
+        try {
+            append(read_user_file(params.mcp_servers_user).dump());
+        } catch (const std::exception & e) {
+            LOG_WRN("MCP config %s: %s\n", params.mcp_servers_user.c_str(), e.what());
+        }
     }
 
     if (configs.empty()) {
