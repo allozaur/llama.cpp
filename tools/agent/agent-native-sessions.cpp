@@ -1,5 +1,7 @@
 #include "agent-native-sessions.h"
 
+#include "common.h"
+
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -251,6 +253,21 @@ struct conversation {
         save();
     }
 };
+
+// true when value nests deeper than COMMON_RECURSIVE_LIMIT, as it is dumped recursively later
+bool json_too_deep(const json & value, int depth = 0) {
+    if (depth > COMMON_RECURSIVE_LIMIT) {
+        return true;
+    }
+    if (value.is_structured()) {
+        for (const auto & child : value) {
+            if (json_too_deep(child, depth + 1)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
 
 struct live_session {
     std::unique_ptr<agent_ctx, decltype(&agent_free)> ctx{agent_init(), agent_free};
@@ -686,6 +703,9 @@ void agent_native_sessions::disconnect(client & peer) {
 }
 
 json agent_native_sessions::request(client & peer, const std::string & method, const json & params) {
+    if (json_too_deep(params)) {
+        throw std::invalid_argument("request nested more than " + std::to_string(COMMON_RECURSIVE_LIMIT) + " levels deep");
+    }
     std::unique_lock<std::mutex> guard(p->mu);
     if (p->stopping || peer.closed || !params.is_object()) {
         throw std::invalid_argument("invalid session request");
