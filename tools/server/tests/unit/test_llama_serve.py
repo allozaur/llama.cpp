@@ -1,4 +1,5 @@
 import os
+import re
 import signal
 import subprocess
 import tempfile
@@ -52,8 +53,11 @@ def test_llama_agent(router):
         return subprocess.run([LLAMA, "agent", *args], check=True, capture_output=True, text=True, timeout=45).stdout
 
     def pair():
-        link = agent().strip().splitlines()[-1]
-        url, token = link.split("#agent-pair=")
+        # the first link is the one for this computer
+        out = agent()
+        link = re.search(r"(\S+)#agent-pair=([0-9a-f]+)", out)
+        assert link, out
+        url, token = link.groups()
         assert url.endswith(f":{router.server_port}/agent")
         return url, token
 
@@ -89,6 +93,20 @@ def test_llama_agent_disabled(router):
     assert result.returncode == 1
     assert "agent unavailable" in result.stderr
     assert _service("status").stdout.splitlines()[0] == before
+
+
+def test_llama_agent_separate_local_and_remote_tokens(router):
+    _service("start", "--agent", "--host", "0.0.0.0")
+    out = subprocess.run([LLAMA, "agent"], check=True, capture_output=True, text=True, timeout=45).stdout
+    tokens = re.findall(r"#agent-pair=([0-9a-f]+)", out)
+    if len(tokens) >= 2:
+        local_token, remote_token = tokens[0], tokens[1]
+        assert local_token != remote_token
+        url = router.make_url("/agent")
+        phone = requests.Session()
+        browser = requests.Session()
+        assert phone.post(url + "/auth", data=remote_token, timeout=5).ok
+        assert browser.post(url + "/auth", data=local_token, timeout=5).ok
 
 
 def test_llama_serve_through_service(router, tmp_path):

@@ -198,7 +198,9 @@ See [tools/agent](../agent/README.md) for the architecture, why we share the loo
 | `DELETE /agent/devices/:id` | Revokes one browser and closes its WebSockets. Returns `{"revoked":true}` or 404 for an unknown ID. |
 | `DELETE /agent/devices` | Revokes all browsers including the caller and invalidates outstanding pairing codes. Returns `{"revoked":true}`. |
 
-Put the token in the UI URL fragment `#agent-pair=<token>`. The UI removes the fragment before it exchanges the token. Don't put the agent key in the URL.
+A page of another origin gets no cookie: `POST /agent/auth` returns the device credential as `token`, and the page sends it as `Authorization: Bearer <token>`, or as `?token=<token>` on `/agent/ws`. The server ignores cookies on cross-origin agent requests.
+
+Put the token in the UI URL fragment `/agent#agent-pair=<token>`. `llama agent` adds `&cwd=<folder>`, the folder it ran in, URL-encoded: the new chat the link opens works there. The UI removes the fragment before it exchanges the token. Don't put the agent key in the URL.
 
 #### WebSocket protocol
 

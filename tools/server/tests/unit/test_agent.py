@@ -137,12 +137,52 @@ def test_agent_disabled(server):
 def test_agent_origin(server, tools):
     server.server_tools = tools
     server.start()
+    # a page of another origin connects with a token only
     for origin in ["http://evil.com", "http://localhost:5173"]:
         with pytest.raises(InvalidStatus) as exc:
-            open_agent(server, origin=origin)
-        assert exc.value.response.status_code == 403
+            open_agent(server, origin=origin, additional_headers={})
+        assert exc.value.response.status_code == 401
+        with open_agent(server, origin=origin) as ws:
+            assert call(ws, "list") == []
     with open_agent(server, origin=server.make_url("")) as ws:
         assert call(ws, "list") == []
+
+
+def test_agent_pair_cross_origin(server):
+    server.start()
+    url = server.make_url("/agent/")
+    key = {"Authorization": "Bearer test-agent-key"}
+    origin = {"Origin": "http://localhost:5173"}
+    code = requests.post(url + "token", headers=key, timeout=5).json()["token"]
+    browser = requests.Session()
+    res = browser.post(url + "auth", data=code, headers=origin, timeout=5)
+    assert res.status_code == 200 and "Set-Cookie" not in res.headers and not browser.cookies
+    token = res.json()["token"]
+    bearer = {**origin, "Authorization": f"Bearer {token}"}
+    assert requests.get(url + "status", headers=bearer, timeout=5).json()["authenticated"]
+    assert requests.post(url + "token", headers=bearer, timeout=5).ok
+    assert requests.get(url + "devices", headers=bearer, timeout=5).ok
+
+    # the cookie of a same-origin page is ignored cross-origin
+    same = requests.Session()
+    code = requests.post(url + "token", headers=key, timeout=5).json()["token"]
+    assert same.post(url + "auth", data=code, timeout=5).ok
+    cookie = next(iter(same.cookies))
+    jar = {"Cookie": f"{cookie.name}={cookie.value}"}
+    assert requests.post(url + "token", headers=jar, timeout=5).ok
+    assert requests.post(url + "token", headers={**origin, **jar}, timeout=5).status_code == 401
+    assert requests.get(url + "devices", headers={**origin, **jar}, timeout=5).status_code == 401
+    assert not requests.get(url + "status", headers={**origin, **jar}, timeout=5).json()["authenticated"]
+    with pytest.raises(InvalidStatus) as exc:
+        open_agent(server, origin=origin["Origin"], additional_headers=jar)
+    assert exc.value.response.status_code == 401
+
+    ws_url = server.make_url("/agent/ws").replace("http://", "ws://", 1)
+    with connect(f"{ws_url}?token={token}", origin=origin["Origin"], open_timeout=5, close_timeout=2, proxy=None) as ws:
+        assert call(ws, "list") == []
+    with pytest.raises(InvalidStatus) as exc:
+        connect(f"{ws_url}?token={token}0", origin=origin["Origin"], open_timeout=5, close_timeout=2, proxy=None)
+    assert exc.value.response.status_code == 401
 
 
 def test_agent_api_key(server):
@@ -166,7 +206,8 @@ def test_agent_pair(server, tmp_path, monkeypatch):
     assert browser.post(url + "auth", data=token, timeout=5).status_code == 200
     assert requests.post(url + "auth", data=token, timeout=5).status_code == 401
     assert browser.get(url + "status", timeout=5).json()["authenticated"]
-    assert browser.post(url + "token", headers={"Origin": "https://evil.com"}, timeout=5).status_code == 403
+    # another origin gets no access from the cookie
+    assert browser.post(url + "token", headers={"Origin": "https://evil.com"}, timeout=5).status_code == 401
     second = browser.post(url + "token", timeout=5).json()["token"]
     assert requests.post(url + "auth", data=second, timeout=5).status_code == 200
     cookie = next(iter(browser.cookies))
@@ -215,7 +256,7 @@ def test_agent_devices(server, tmp_path):
     assert all(d["user_agent"] == "Same UA" and "token_hash" not in d for d in rows)
     target = devices + "/" + next(d["id"] for d in rows if d["current"])
     assert requests.delete(target, timeout=5).status_code == 401
-    assert b.delete(target, headers={"Origin": "https://evil.com"}, timeout=5).status_code == 403
+    assert b.delete(target, headers={"Origin": "https://evil.com"}, timeout=5).status_code == 401
     cookie = next(iter(a.cookies))
     with open_agent(server, additional_headers={"Cookie": f"{cookie.name}={cookie.value}"}) as ws:
         assert call(ws, "list") == []

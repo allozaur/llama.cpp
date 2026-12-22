@@ -401,11 +401,15 @@ Only one server per llama.cpp config directory can run the agent. At startup it 
 
 Paired clients share the server's tools and conversation history under `agent/sessions` in llama's data directory, `~/.llama` (or `$LLAMA_HOME`). Agent authentication is required even on localhost. `--api-key` protects inference and the optional MCP proxy separately.
 
-Run `llama agent` to print a single-use pairing link. It starts the background service if needed and uses the same port as `llama serve` (default: `9931`). Open the link within 5 minutes. Run the command again for another browser. The service does not print pairing links in its log.
+The agent UI is at `/agent`. Llama Chat at `/` stays a plain chat and never pairs.
+
+Run `llama agent` to print a single-use pairing link to `/agent`. It starts the background service if needed and uses the same port as `llama serve` (default: `9931`). A new chat from the link works in the folder you ran the command in. Open the link within 5 minutes, or paste the link or its code into the pairing dialog at `/agent`. Run the command again for another browser. When the service listens on your network (`llama service restart --agent --host 0.0.0.0`), the command also prints the link on the machine's network address, and in a terminal a QR code of it to scan with your phone. The service does not print pairing links in its log.
 
 Run `llama agent --reset` to disconnect all paired browsers and invalidate pending links. This keeps your conversations and the CLI agent key. Run `llama agent` again to pair.
 
-Standalone `llama-server` prints one link at startup. Restart it for a fresh link if the first expires. In either mode, a paired browser can share a link, code or QR code from Settings > General > Pair another device.
+Standalone `llama-server` prints one link at startup. With `--host 0.0.0.0` it also prints the link for each network address of the machine, for other devices on the LAN or tailnet, and in a terminal a QR code of the first one for your phone. Restart it for a fresh link if the first expires.
+
+You don't need the terminal to pair another device. In a paired browser, open Settings > General > Pair another device for a link, code or QR code. To open the agent on your phone, use Open on your phone in a conversation's Environment card: its QR code pairs the phone and opens that conversation, with all your other conversations there too.
 
 Each paired browser gets a cookie valid for 366 days across server restarts. Use the [devices API](./README-dev.md#authentication) to list or revoke browser access. Changing the agent key only affects bearer authentication. To connect a remote CLI, set `LLAMA_ARG_AGENT_KEY` or `--agent-key` to the same secret on both sides. Use HTTPS for remote access.
 

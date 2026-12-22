@@ -9,7 +9,7 @@ In Llama Chat, we use the same C++17 code for the agent loop (`agent-core`) in t
 | Tools | Browser tools, JavaScript and browser MCP extensions | Native tools and stdio MCP |
 | Closing the tab | Stops the loop | Disconnects the client. The run continues. |
 
-If `/props` returns `agent_enabled: true`, Llama Chat defaults to server mode. You can switch between the two modes in the sidebar. Each has its own list of conversations. We don't copy conversations from one to the other.
+Llama Chat at `/` runs the agent in the browser. The agent UI at `/agent` uses the server's sessions, when `/props` returns `agent_enabled: true`. Each has its own list of conversations. We don't copy conversations from one to the other.
 
 `llama-cli` defaults to server-side agent sessions, even when the CLI starts its own `llama-server`. Use `--no-agent` for plain chat.
 
@@ -125,7 +125,7 @@ Each pairing creates `agent/devices/<id>.json` in llama's data directory, `~/.ll
 
 The link is valid for 5 minutes. Run `llama agent` again for a fresh link. Standalone `llama-server` prints one link at startup.
 
-To pair another device, open **Settings > General > Pair another device** in a paired browser. You can share a link, copy the code or scan the QR code. If you lose access to all paired browsers on a standalone server, restart `llama-server` for a fresh terminal link.
+To pair another device without the terminal, open **Settings > General > Pair another device** in a paired browser. You can share a link, copy the code or scan the QR code. **Open on your phone** in a conversation's Environment card gives a QR code that pairs a phone and opens that conversation. A paired device sees all conversations. If you lose access to all paired browsers on a standalone server, restart `llama-server` for a fresh terminal link.
 
 **What about `llama-cli --agent`?** The embedded server and CLI share the key in memory. With `--server-base`, set the same agent key on both sides. The CLI sends it as a bearer token. Use HTTPS for remote access.
 
