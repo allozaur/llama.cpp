@@ -1818,6 +1818,8 @@ static constexpr size_t NATIVE_TOOL_TASKS_MAX_PER_CONV    = 8;          // detac
 static constexpr size_t NATIVE_TOOL_TASKS_MAX             = 32;         // detached tasks kept, running and finished
 static constexpr int    NATIVE_TOOL_TASK_BACKGROUND_AFTER = 1;          // seconds a background command runs attached by default, so early errors show
 static constexpr int    NATIVE_TOOL_TASK_NOTIFY_MS        = 250;        // shortest time between two notices that a task printed
+// a model with this prefix is asked through agent_native_params::relay_inference
+static const char * const NATIVE_RELAY_MODEL_PREFIX = "relay::";
 
 enum tools_task_status {
     TOOLS_TASK_STATUS_RUNNING,
@@ -3385,7 +3387,37 @@ struct agent_native::impl {
         }
     }
 
-    void inference(int id, std::string body, const history & messages, const std::atomic<bool> & stop) {
+    void inference(int id, int sess, std::string body, const history & messages, const std::atomic<bool> & stop) {
+        if (params.relay_inference) {
+            json head = json::parse_no_throw(body);
+            if (head.is_object() && head.value("model", std::string()).rfind(NATIVE_RELAY_MODEL_PREFIX, 0) == 0) {
+                body.pop_back();
+                body += ",\"messages\":[";
+                for (size_t i = 0; i < messages.size(); ++i) {
+                    if (i > 0) {
+                        body += ',';
+                    }
+                    body += *messages[i];
+                }
+                body += "]}";
+                std::string error = params.relay_inference(sess, body, [&](const std::string & text) {
+                    json chunk = json::parse_no_throw(text);
+                    if (!stop && !chunk.is_discarded()) {
+                        push_answer(AGENT_EV_INP_TYPE_INF_CHUNK, id, &chunk);
+                    }
+                }, stop);
+                if (stop) {
+                    return;
+                }
+                if (error.empty()) {
+                    push_answer(AGENT_EV_INP_TYPE_INF_END, id, nullptr);
+                } else {
+                    json err = {{"message", error}};
+                    push_answer(AGENT_EV_INP_TYPE_INF_END, id, &err);
+                }
+                return;
+            }
+        }
         // base_url = scheme://host[:port][/prefix]
         std::string base   = params.base_url;
         size_t      scheme = base.find("://");
@@ -3791,8 +3823,8 @@ void agent_native::run(const std::function<void(const agent_ev_out &)> & on_outp
                     } else {
                         history.request = body;
                     }
-                    p->start(o->id, [this, id = o->id, body = std::move(body), messages = std::move(messages)](const std::atomic<bool> & stop) mutable {
-                        p->inference(id, std::move(body), messages, stop);
+                    p->start(o->id, [this, id = o->id, sess = o->sess, body = std::move(body), messages = std::move(messages)](const std::atomic<bool> & stop) mutable {
+                        p->inference(id, sess, std::move(body), messages, stop);
                     });
                     break;
                 }
