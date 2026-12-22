@@ -73,12 +73,14 @@ describe('chat-only build', { timeout: 30_000 }, () => {
 });
 
 describe('agent mode', { timeout: 30_000 }, () => {
-	it('offers browser tools independently of MCP and none in server mode', async () => {
+	it('offers the browser tools only with Enable MCP and their toggle on, and none in server mode', async () => {
 		vi.resetModules();
 
 		const { agentMode } = await import('#lib/stores/agent-mode.svelte.ts');
 		const { SETTINGS_KEYS } = await import('#lib/constants/index.ts');
+		const { ToolSource } = await import('#lib/enums/index.ts');
 		const { settingsStore } = await import('#lib/stores/settings/index.svelte.ts');
+		const { serverStore } = await import('#lib/stores/llama-server.svelte.ts');
 		const { toolsStore } = await import('#lib/stores/tools.svelte.ts');
 		const { activateBuiltInTools } = await import('../helpers/built-in-tools');
 		const names = () =>
@@ -86,26 +88,40 @@ describe('agent mode', { timeout: 30_000 }, () => {
 				.getEnabledToolsForLLM()
 				.map((tool) => tool.function.name)
 				.sort();
-		const defaults = ['get_datetime', 'run_javascript', 'search_chat', 'subagent'];
+		const defaults = [
+			'get_datetime',
+			'run_javascript',
+			'search_chat',
+			'subagent',
+			'update_session'
+		];
 
 		await activateBuiltInTools();
 
 		expect(agentMode.enabled).toBe(true);
-		expect(agentMode.fromServer).toBe(false);
 		expect(settingsStore.config[SETTINGS_KEYS.ENABLE_MCP]).toBe(false);
-		expect(names()).toEqual(defaults);
+		expect(names()).toEqual([]);
 
 		settingsStore.config[SETTINGS_KEYS.ENABLE_MCP] = true;
 
 		expect(names()).toEqual(defaults);
 
+		// a server that runs an agent does not turn them on in Chat mode
 		settingsStore.config[SETTINGS_KEYS.ENABLE_MCP] = false;
-		const { serverStore } = await import('#lib/stores/llama-server.svelte.ts');
-
 		serverStore.props = { agent_enabled: true } as typeof serverStore.props;
 
+		expect(names()).toEqual([]);
+
+		settingsStore.config[SETTINGS_KEYS.ENABLE_MCP] = true;
+		toolsStore.setCategoryEnabled(ToolSource.BROWSER, false);
+
+		expect(names()).toEqual([]);
+
+		toolsStore.setCategoryEnabled(ToolSource.BROWSER, true);
+
 		expect(names()).toEqual(defaults);
-		agentMode.server = true;
+		// server mode follows the page: the agent UI at /agent
+		vi.spyOn(agentMode, 'server', 'get').mockReturnValue(true);
 		expect(names()).toEqual([]);
 	});
 
@@ -141,6 +157,11 @@ describe('agent mode', { timeout: 30_000 }, () => {
 		expect(slugs(true)).not.toContain(TOOLS);
 		expect(slugs(false)).not.toContain(TOOLS);
 		expect(slugs(true)).toContain(AGENTIC);
+		// Remote Control lives in Advanced settings and only appears on the server's own agent UI
+		expect(slugs(true)).not.toContain(c.SETTINGS_SECTION_SLUGS.REMOTE_CONTROL);
+		expect(c.settingsAdvancedSections(true, true).map((section) => section.slug)).toContain(
+			c.SETTINGS_SECTION_SLUGS.REMOTE_CONTROL
+		);
 		// a plain chat has no agent to set up
 		expect(slugs(false)).not.toContain(AGENTIC);
 		expect(keys(false)).not.toContain(c.SETTINGS_KEYS.AGENTIC_MAX_TURNS);
@@ -156,11 +177,12 @@ describe('agent mode', { timeout: 30_000 }, () => {
 
 	it('leaves the Agent and MCP settings out of a chat-only build', async () => {
 		const c = await loadConstants('false');
-		const sections = c.settingsAdvancedSections(true);
+		const sections = c.settingsAdvancedSections(true, true);
 		const slugs = sections.map((section) => section.slug);
 		const keys = sections.flatMap((section) => (section.fields ?? []).map((field) => field.key));
 
 		expect(slugs).not.toContain(c.SETTINGS_SECTION_SLUGS.AGENTIC);
+		expect(slugs).not.toContain(c.SETTINGS_SECTION_SLUGS.REMOTE_CONTROL);
 		expect(slugs).not.toContain(c.SETTINGS_SECTION_SLUGS.EXTENSIONS);
 		expect(keys).not.toContain(c.SETTINGS_KEYS.ENABLE_MCP);
 	});

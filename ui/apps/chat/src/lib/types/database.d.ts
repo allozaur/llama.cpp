@@ -1,5 +1,10 @@
 import type { ToolActivity } from '@ggml-org/llama-harness';
-import { AttachmentType, ReasoningEffort, ToolSource } from '#lib/enums/index.ts';
+import {
+	AttachmentType,
+	ReasoningEffort,
+	ToolPermissionMode,
+	ToolSource
+} from '#lib/enums/index.ts';
 import type { ChatMessageTimings, ChatMessageType, ChatRole } from '#lib/types/chat.js';
 import type { Group } from '#lib/types/groups.js';
 
@@ -29,11 +34,29 @@ export interface DatabaseConversation {
 	/** Tool categories disabled for this conversation */
 	disabledToolCategories?: ToolSource[];
 	forkedFromConversationId?: string;
+	/** Owning parent session ID for nested sub-sessions (server sessions). */
+	parentSessionId?: string;
+	/** Semantic session kind on the server ('session' | 'subsession' | 'subagent'). */
+	sessionKind?: 'session' | 'subsession' | 'subagent';
+	/** Whether this session is hidden from default sidebar lists (e.g. unpromoted subagent). */
+	hidden?: boolean;
 	/** Out of every sidebar section, found through the search dialog, its pin and group kept. */
 	archived?: boolean;
 	/** Sidebar group the conversation is sorted into. */
 	groupId?: string;
+	/** Where a drag left the conversation among its section's rows: sorts it in place of lastModified. */
+	order?: number;
+	/** When a server session asks before a tool call; a browser conversation follows the picked mode. */
+	permissionMode?: ToolPermissionMode;
 	pinned?: boolean;
+	/** The environment a session lives in: an added server's address, empty for the app's own. */
+	environment?: string;
+	/** A session of the server's agent, kept on the server; the browser keeps its own chats. */
+	server?: boolean;
+	/** One line on what the chat is about, as its agent last wrote it with update_session; shown under the title in the sidebar. */
+	summary?: string;
+	/** The session's own git worktree, where its tools work; `cwd` stays the folder picked. */
+	worktree?: string;
 }
 
 export interface DatabaseMessageExtraAudioFile {

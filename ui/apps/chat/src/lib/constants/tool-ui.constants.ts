@@ -18,6 +18,7 @@ import FileSearch from '@lucide/svelte/icons/file-search';
 import FileText from '@lucide/svelte/icons/file-text';
 import Info from '@lucide/svelte/icons/info';
 import MessagesSquare from '@lucide/svelte/icons/messages-square';
+import NotebookPen from '@lucide/svelte/icons/notebook-pen';
 import SearchCode from '@lucide/svelte/icons/search-code';
 import Terminal from '@lucide/svelte/icons/terminal';
 import { BuiltInTool, ToolSource } from '#lib/enums/index.ts';
@@ -37,7 +38,12 @@ export const TOOL_UI: Readonly<Record<BuiltInTool, ToolUiEntry>> = {
 	},
 	[BuiltInTool.BROWSER_SEARCH_CHATS]: {
 		icon: MessagesSquare,
-		label: 'Search chats',
+		label: 'Search sessions',
+		source: ToolSource.BROWSER
+	},
+	[BuiltInTool.BROWSER_UPDATE_SESSION]: {
+		icon: NotebookPen,
+		label: 'Update session',
 		source: ToolSource.BROWSER
 	},
 	[BuiltInTool.SERVER_BACKGROUND_TASK]: {

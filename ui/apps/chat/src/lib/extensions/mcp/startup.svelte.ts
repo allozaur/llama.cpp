@@ -1,5 +1,9 @@
 import { ToolSource } from '#lib/enums/index.ts';
+import { mcpConfigFile } from '#lib/extensions/mcp/config-file.svelte.ts';
 import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
+import { enableAllToolsForServer } from '#lib/extensions/mcp/tools.ts';
+import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
+import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 import { toolsStore } from '#lib/stores/tools.svelte.ts';
 import { untrack } from 'svelte';
 
@@ -44,4 +48,27 @@ export function startHealthChecks(): () => void {
 			}
 		});
 	});
+}
+
+/** Mirror the agent's mcp.json on each connection: each environment has a file of its own. */
+export function startConfigFileSync(): () => void {
+	return $effect.root(() => {
+		$effect(() => {
+			if (!agentMode.server || !serverSessions.connected) return;
+
+			void agentMode.key;
+			untrack(() => void loadConfigFile());
+		});
+	});
+}
+
+/** Bring in the URL servers of the agent's mcp.json, connecting to those new here. */
+async function loadConfigFile(): Promise<void> {
+	await mcpConfigFile.load();
+
+	for (const server of mcpStore.syncConfigFile()) {
+		if (!mcpStore.isFeatureEnabled) continue;
+
+		void mcpStore.runHealthCheck(server, true).then(() => enableAllToolsForServer(server.id));
+	}
 }

@@ -15,7 +15,7 @@ vi.mock('#lib/utils/cap-img-size.ts', () => ({
 	capImageDataUrlSize: (url: string) => capImage(url)
 }));
 
-import { activateBuiltInTools, BUILT_IN_TOOLS_ID } from '../helpers/built-in-tools';
+import { activateBrowserTools, BUILT_IN_TOOLS_ID } from '../helpers/built-in-tools';
 import { isContextOverflowError } from '@ggml-org/llama-harness';
 import { COMPACTION } from '#lib/constants/index.ts';
 import {
@@ -166,7 +166,7 @@ function runFlow(callbacks: AgenticFlowCallbacks, signal?: AbortSignal) {
 beforeEach(async () => {
 	vi.stubGlobal('fetch', async () => new Response(readFileSync('static/agent-core.wasm')));
 	vi.restoreAllMocks();
-	await activateBuiltInTools();
+	await activateBrowserTools();
 	// a server that offers its tools, so the browser's tools are on
 	vi.spyOn(agentMode, 'fromServer', 'get').mockReturnValue(true);
 	capImage = async (url) => url;

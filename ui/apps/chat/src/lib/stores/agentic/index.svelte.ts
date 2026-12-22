@@ -21,7 +21,13 @@ import {
 	type ToolContext,
 	type ToolResult
 } from '@ggml-org/llama-harness';
-import { COMPACTION, DEFAULT_AGENTIC_CONFIG, IMAGE, NEWLINE } from '#lib/constants/index.ts';
+import {
+	AGENT_DEFAULT_SYSTEM_PROMPT,
+	COMPACTION,
+	DEFAULT_AGENTIC_CONFIG,
+	IMAGE,
+	NEWLINE
+} from '#lib/constants/index.ts';
 import {
 	AUDIO_MIME_TO_EXTENSION,
 	DATA_URI_BASE64_REGEX,
@@ -48,6 +54,7 @@ import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 import { AgenticGates } from '#lib/stores/agentic/gates.svelte.ts';
 import { chatActivityStore } from '#lib/stores/chat/activity.svelte.ts';
 import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
+import { environmentSessions } from '#lib/stores/environment-sessions.svelte.ts';
 import { modelsStore } from '#lib/stores/models/index.svelte.ts';
 import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
@@ -240,10 +247,19 @@ class AgenticStore {
 
 	getPendingPermissionRequest(conversationId: string): PendingPermissionRequest | null {
 		if (agentMode.server) {
-			const call = serverSessions.permission?.tool_call;
+			const perm = serverSessions.permission;
+			const call = perm?.tool_call;
+			const matchesParent = serverSessions.active?.id === conversationId;
+			const matchesSubagent = Boolean(
+				perm?.subagent_call_id && conversationId === `subagent-${perm.subagent_call_id}`
+			);
 
-			return call && serverSessions.active?.id === conversationId
-				? { serverLabel: 'Server', toolCallId: call.id, toolName: call.function.name }
+			return call && (matchesParent || matchesSubagent)
+				? {
+						serverLabel: toolsStore.getToolServerLabel(call.function.name),
+						toolCallId: call.id,
+						toolName: call.function.name
+					}
 				: null;
 		}
 
@@ -300,7 +316,7 @@ class AgenticStore {
 	}
 
 	isRunning(conversationId: string): boolean {
-		if (agentMode.server) return chatActivityStore.isLocal(conversationId);
+		if (environmentSessions.has(conversationId)) return chatActivityStore.isLocal(conversationId);
 
 		return this.sessions.get(conversationId)?.isRunning ?? false;
 	}
@@ -329,7 +345,13 @@ class AgenticStore {
 
 	resolvePermission(conversationId: string, decision: ToolPermissionDecision): void {
 		if (agentMode.server) {
-			if (serverSessions.active?.id === conversationId)
+			const perm = serverSessions.permission;
+			const matchesParent = serverSessions.active?.id === conversationId;
+			const matchesSubagent = Boolean(
+				perm?.subagent_call_id && conversationId === `subagent-${perm.subagent_call_id}`
+			);
+
+			if (matchesParent || matchesSubagent)
 				void serverSessions.answer(
 					decision === ToolPermissionDecision.DENY
 						? 'reject_once'
@@ -514,10 +536,30 @@ class AgenticStore {
 		// what the last request read and wrote, to measure the context before the next one
 		let lastTimings: ChatMessageTimings | undefined;
 
+		const agenticMessages = toAgenticMessages(messages) as Message[];
+
+		if (tools.some((t) => t.function.name === BuiltInTool.BROWSER_UPDATE_SESSION)) {
+			const first = agenticMessages[0];
+
+			if (first?.role === MessageRole.SYSTEM && typeof first.content === 'string') {
+				agenticMessages[0] = {
+					...first,
+					content: first.content.trim()
+						? `${first.content}\n\n${AGENT_DEFAULT_SYSTEM_PROMPT}`
+						: AGENT_DEFAULT_SYSTEM_PROMPT
+				};
+			} else {
+				agenticMessages.unshift({
+					content: AGENT_DEFAULT_SYSTEM_PROMPT,
+					role: MessageRole.SYSTEM
+				});
+			}
+		}
+
 		const events = runBrowserAgent(
 			params.core,
 			this.inferenceClient(options, conversationId),
-			toAgenticMessages(messages) as Message[],
+			agenticMessages,
 			harnessTools,
 			signal,
 			{

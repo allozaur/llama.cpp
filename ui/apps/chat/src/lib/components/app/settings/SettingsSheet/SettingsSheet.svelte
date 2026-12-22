@@ -22,7 +22,8 @@
 		SettingsChatFieldsInset,
 		SettingsChatImportExportTab,
 		SettingsChatMcpServersTab,
-		SettingsChatVoiceTab
+		SettingsChatVoiceTab,
+		SettingsRemoteControlTab
 	} from '#lib/components/app/settings/index.ts';
 	import {
 		NUMERIC_FIELDS,
@@ -88,7 +89,7 @@
 
 	// every other setting, in sections by topic; a setting for another kind of device is left out
 	const advancedSections = $derived(
-		settingsAdvancedSections(agentMode.fromServer)
+		settingsAdvancedSections(agentMode.fromServer, agentMode.home)
 			.map((entry) => ({
 				...entry,
 				groups: entry.groups.map(form.shownOnThisDevice).filter((group) => group.fields.length > 0)
@@ -467,6 +468,8 @@
 {#snippet sectionPage(slug: string)}
 	{#if slug === SETTINGS_SECTION_SLUGS.IMPORT_EXPORT}
 		<SettingsChatImportExportTab inset />
+	{:else if slug === SETTINGS_SECTION_SLUGS.REMOTE_CONTROL}
+		<SettingsRemoteControlTab onDisconnect={() => (open = false)} />
 	{:else if slug === SETTINGS_SECTION_SLUGS.VOICE}
 		<SettingsChatVoiceTab
 			fields={section?.fields ?? []}

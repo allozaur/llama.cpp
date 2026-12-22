@@ -6,25 +6,37 @@
  * overrides, reasoning effort, cwd) live in ConversationPreferences,
  * composed as {@link ConversationsStore.preferences}.
  */
-import { NEW_CHAT_TAB_ID, ROUTES } from '#lib/constants/index.ts';
-import { MessageRole } from '#lib/enums/index.ts';
+import {
+	LOCAL_ENVIRONMENT,
+	NEW_CHAT_TAB_ID,
+	ROUTES,
+	SETTINGS_KEYS,
+	WORKTREE_KEPT_MESSAGE
+} from '#lib/constants/index.ts';
+import { MessageRole, SessionMethod, WorktreeRemoval } from '#lib/enums/index.ts';
 import { ConversationTransferService } from '#lib/services/conversation-transfer.service.ts';
 import { DatabaseService } from '#lib/services/database.service.ts';
-import { MigrationService } from '#lib/services/migration.service.ts';
 import { RouterService } from '#lib/services/router.service.ts';
+import type { ServerAgent, SessionMetadata } from '#lib/services/server-agent.ts';
 import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
+import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { draftMessagesStore } from '#lib/stores/chat/drafts.svelte.ts';
 import {
 	ConversationPreferences,
 	type ConversationsPreferencesHost
 } from '#lib/stores/conversations/preferences.svelte.ts';
+import { environmentSessions } from '#lib/stores/environment-sessions.svelte.ts';
 import { groupsStore } from '#lib/stores/groups.svelte.ts';
+import { modelsStore } from '#lib/stores/models/index.svelte.ts';
+import { permissionsStore } from '#lib/stores/permissions.svelte.ts';
 import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
 import { tabsStore } from '#lib/stores/tabs.svelte.ts';
 import {
 	collectForkFamily,
+	conversationOrderBetween,
+	type ConversationTreeItem,
 	filterByLeafNodeId,
 	findLeafNode,
 	generateConversationTitle
@@ -34,6 +46,8 @@ import { browser } from '$app/env';
 import { resolve } from '$app/paths';
 import { SvelteSet } from 'svelte/reactivity';
 import { toast } from 'svelte-sonner';
+
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 class ConversationsStore implements ConversationsPreferencesHost {
 	/** Whether the store has been initialized */
@@ -47,6 +61,8 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	 * without introducing a circular import back into this store.
 	 */
 	private conversationDeletionListeners = new Set<(convIds: string[]) => void>();
+	/** Counts environment switches, so only the latest one reports how it went. */
+	private environmentSwitch = 0;
 
 	/** In-flight init run; shared by concurrent callers, reset on failure to allow retry */
 	private initPromise: Promise<void> | null = null;
@@ -63,12 +79,22 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	 */
 	private lastMessageIndex: { id: string; index: number } | null = null;
 
-	/** Currently active conversation */
-	private localConversation = $state<DatabaseConversation | null>(null);
 	/** List of all conversations */
 	private localConversations = $state<DatabaseConversation[]>([]);
+	/** The sidebar's chats, newest first: the sessions of every environment in the agent UI, the tab's own chats in the chat UI. */
+	private listed = $derived(
+		agentMode.server
+			? environmentSessions.all.toSorted((a, b) => b.lastModified - a.lastModified)
+			: this.localConversations
+	);
+	/** Currently active conversation */
+	private localConversation = $state<DatabaseConversation | null>(null);
+
 	/** Messages in the active conversation (filtered by currNode path) */
 	private localMessages = $state<DatabaseMessage[]>([]);
+
+	/** The server's sessions, once its socket has listed them; nothing to wait for without an agent. */
+	private sessionsReady: Promise<void> = Promise.resolve();
 
 	get activeConversation() {
 		return agentMode.server ? serverSessions.active : this.localConversation;
@@ -79,7 +105,7 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	}
 
 	get conversations() {
-		return agentMode.server ? serverSessions.conversations : this.localConversations;
+		return this.listed;
 	}
 
 	get preferences() {
@@ -112,10 +138,10 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	 * mirror one side.
 	 */
 	applyConversationUpdate(id: string, updates: Partial<DatabaseConversation>): void {
-		const convIndex = this.conversations.findIndex((c) => c.id === id);
+		const convIndex = this.localConversations.findIndex((c) => c.id === id);
 
 		if (convIndex !== -1) {
-			const target = this.conversations[convIndex] as unknown as Record<string, unknown>;
+			const target = this.localConversations[convIndex] as unknown as Record<string, unknown>;
 
 			for (const [key, value] of Object.entries(updates)) {
 				if (target[key] !== value) target[key] = value;
@@ -168,14 +194,16 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	 * if the currently-open chat was among the deleted ones.
 	 * @param convIds - Conversation IDs to delete
 	 */
-	async bulkDeleteConversations(convIds: string[]): Promise<void> {
-		if (agentMode.server) {
-			for (const id of convIds) await this.deleteConversation(id);
+	async bulkDeleteConversations(convIds: string[]): Promise<boolean> {
+		let deleted = true;
 
-			return;
+		for (const id of convIds) {
+			if (environmentSessions.has(id)) deleted = (await this.deleteConversation(id)) && deleted;
 		}
 
-		if (convIds.length === 0) return;
+		convIds = convIds.filter((id) => !environmentSessions.has(id));
+
+		if (convIds.length === 0) return deleted;
 
 		try {
 			const idsToRemove = new SvelteSet(convIds);
@@ -186,7 +214,7 @@ class ConversationsStore implements ConversationsPreferencesHost {
 			while (queue.length > 0) {
 				const parentId = queue.pop()!;
 
-				for (const c of this.conversations) {
+				for (const c of this.localConversations) {
 					if (c.forkedFromConversationId === parentId && !idsToRemove.has(c.id)) {
 						idsToRemove.add(c.id);
 						queue.push(c.id);
@@ -199,7 +227,7 @@ class ConversationsStore implements ConversationsPreferencesHost {
 
 			await DatabaseService.bulkDeleteConversations([...idsToRemove]);
 
-			this.conversations = this.conversations.filter((c) => !idsToRemove.has(c.id));
+			this.localConversations = this.localConversations.filter((c) => !idsToRemove.has(c.id));
 			this.notifyConversationsDeleted([...idsToRemove]);
 
 			if (activeWasDeleted) {
@@ -217,9 +245,13 @@ class ConversationsStore implements ConversationsPreferencesHost {
 					? 'Conversation deleted'
 					: `${idsToRemove.size} conversations deleted`
 			);
+
+			return deleted;
 		} catch (error) {
 			console.error('Failed to bulk delete conversations:', error);
 			toast.error('Failed to delete conversations');
+
+			return false;
 		}
 	}
 
@@ -262,15 +294,17 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	 * @param archived - True to file them away, false to bring them back
 	 */
 	async bulkSetConversationsArchived(convIds: string[], archived: boolean): Promise<void> {
-		if (agentMode.server) {
-			for (const id of convIds) await this.setConversationArchived(id, archived);
-
-			return;
+		for (const id of convIds) {
+			if (environmentSessions.has(id)) await this.setConversationArchived(id, archived);
 		}
+
+		convIds = convIds.filter((id) => !environmentSessions.has(id));
 
 		if (convIds.length === 0) return;
 
-		const ids = [...new Set(convIds.flatMap((id) => collectForkFamily(this.conversations, id)))];
+		const ids = [
+			...new Set(convIds.flatMap((id) => collectForkFamily(this.localConversations, id)))
+		];
 
 		try {
 			await DatabaseService.bulkSetConversationsArchived(ids, archived);
@@ -301,7 +335,9 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	 * @param convIds - Conversation IDs to toggle
 	 */
 	async bulkToggleConversationPin(convIds: string[]): Promise<void> {
-		if (agentMode.server) return;
+		for (const id of convIds) if (environmentSessions.has(id)) await this.toggleConversationPin(id);
+
+		convIds = convIds.filter((id) => !environmentSessions.has(id));
 
 		if (convIds.length === 0) return;
 
@@ -331,7 +367,7 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	 * Clears the active conversation and messages.
 	 */
 	clearActiveConversation(): void {
-		if (agentMode.server) {
+		if (agentMode.server || serverSessions.active) {
 			serverSessions.clear();
 		}
 
@@ -369,8 +405,22 @@ class ConversationsStore implements ConversationsPreferencesHost {
 			const id = await serverSessions.create(
 				conversationName,
 				config?.model ?? '',
-				config?.system ?? ''
+				config?.system ?? '',
+				{
+					cwd: this.preferences.pendingCwd ?? undefined,
+					// a session carries its group's name
+					group: groupsStore.get(this.preferences.pendingGroupId ?? '')?.name,
+					permissionMode: permissionsStore.mode,
+					// the Worktree switch on: the session's tools work in a worktree of the folder
+					worktree:
+						!!this.preferences.pendingCwd &&
+						settingsStore.config[SETTINGS_KEYS.AGENTIC_USE_WORKTREE_FOR_CWD] === true
+				}
 			);
+
+			this.preferences.pendingCwd = null;
+			this.preferences.pendingGroupId = null;
+			serverSessions.setToolPolicy(id, this.preferences.getToolPolicySnapshot());
 
 			if (draft) draftMessagesStore.saveDraftMessage(id, draft.message, draft.files);
 
@@ -384,9 +434,10 @@ class ConversationsStore implements ConversationsPreferencesHost {
 		// the defaults. Working directory picked on the new-chat screen gets
 		// threaded in here too, then cleared so it doesn't bleed onto subsequent
 		// new chats.
+		const { pendingGroupId } = this.preferences;
 		const conversation = await DatabaseService.createConversation(conversationName, {
 			cwd: this.preferences.pendingCwd ?? undefined,
-			groupId: this.preferences.pendingGroupId ?? undefined,
+			groupId: pendingGroupId ? await groupsStore.localIdOf(pendingGroupId) : undefined,
 			reasoningEffort: this.preferences.pendingReasoningEffort,
 			...this.preferences.getToolPolicySnapshot()
 		});
@@ -394,7 +445,7 @@ class ConversationsStore implements ConversationsPreferencesHost {
 		this.preferences.pendingCwd = null;
 		this.preferences.pendingGroupId = null;
 
-		this.conversations = [conversation, ...this.conversations];
+		this.localConversations = [conversation, ...this.localConversations];
 		this.activeConversation = conversation;
 		this.activeMessages = [];
 
@@ -413,10 +464,102 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	}
 
 	/**
+	 * Creates a visible nested sub-session under an existing server session and navigates to it.
+	 */
+	async createSubsession(parentId: string, options: { title?: string } = {}): Promise<string | null> {
+		const sessionClient = environmentSessions.client(parentId);
+
+		if (!sessionClient) {
+			toast.error('Sub-sessions are only supported for server agent sessions');
+
+			return null;
+		}
+
+		try {
+			const meta = await sessionClient.request<SessionMetadata>(SessionMethod.CREATE, {
+				kind: 'subsession',
+				parent_id: parentId,
+				title: options.title ?? 'New sub-session'
+			});
+
+			if (sessionClient === serverSessions.client) {
+				serverSessions.update(meta);
+			}
+
+			await goto(RouterService.chat(meta.id));
+
+			return meta.id;
+		} catch (error) {
+			toast.error(errorText(error));
+
+			return null;
+		}
+	}
+
+	/**
+	 * Promotes a hidden subagent sub-session into a visible nested sub-session or a top-level session,
+	 * then navigates into it so the user can continue chatting directly.
+	 */
+	async promoteSubagent(
+		subSessionId: string,
+		mode: 'subsession' | 'session' = 'subsession'
+	): Promise<boolean> {
+		if (!agentMode.server) return false;
+
+		try {
+			const meta = await serverSessions.client.request<SessionMetadata>(SessionMethod.UPDATE, {
+				hidden: false,
+				kind: mode,
+				...(mode === 'session' ? { parent_id: '' } : {}),
+				session: subSessionId
+			});
+
+			serverSessions.update(meta);
+			await goto(RouterService.chat(meta.id));
+
+			return true;
+		} catch (error) {
+			toast.error(errorText(error));
+
+			return false;
+		}
+	}
+
+	/**
+	 * Detaches a nested sub-session from its parent so it becomes a top-level session in the sidebar.
+	 */
+	async detachSubsession(sessionId: string): Promise<boolean> {
+		const sessionClient = environmentSessions.client(sessionId);
+
+		if (!sessionClient) return false;
+
+		try {
+			await this.updateSession(sessionClient, sessionId, {
+				kind: 'session',
+				parent_id: ''
+			});
+
+			return true;
+		} catch (error) {
+			toast.error(errorText(error));
+
+			return false;
+		}
+	}
+
+	/**
 	 * Deletes all conversations and their messages
 	 */
 	async deleteAll(): Promise<void> {
-		if (agentMode.server) return this.bulkDeleteConversations(this.conversations.map((c) => c.id));
+		// the sessions of the environment the chats are on: other environments keep theirs
+		if (agentMode.server) {
+			const environment = agentServers.nameOf(serverSessions.environment);
+
+			if (await this.bulkDeleteConversations(serverSessions.conversations.map((c) => c.id)))
+				toast.success(`All sessions on ${environment} deleted`);
+
+			return;
+		}
 
 		try {
 			const allConversations = await DatabaseService.getAllConversations();
@@ -425,7 +568,7 @@ class ConversationsStore implements ConversationsPreferencesHost {
 			await DatabaseService.bulkDeleteConversations(allIds);
 
 			this.clearActiveConversation();
-			this.conversations = [];
+			this.localConversations = [];
 			tabsStore.clear();
 			this.notifyConversationsDeleted(allIds);
 
@@ -442,19 +585,32 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	 * Deletes a conversation and all its messages
 	 * @param convId - The conversation ID to delete
 	 */
-	async deleteConversation(convId: string, options?: { deleteWithForks?: boolean }): Promise<void> {
-		if (agentMode.server) {
+	async deleteConversation(
+		convId: string,
+		options?: { deleteWithForks?: boolean }
+	): Promise<boolean> {
+		const sessionClient = environmentSessions.client(convId);
+
+		if (sessionClient) {
 			try {
 				const active = this.activeConversation?.id === convId;
+				const deleted = await sessionClient.request<{
+					worktree?: { path: string; state: WorktreeRemoval };
+				} | null>(SessionMethod.DELETE, { session: convId });
 
-				await serverSessions.client.request('delete', { session: convId });
+				// a worktree with changes stays in place, and a toast says where
+				if (deleted?.worktree?.state === WorktreeRemoval.KEPT) {
+					toast.warning(WORKTREE_KEPT_MESSAGE(deleted.worktree.path));
+				}
 
 				if (active) await this.openNewChat();
-			} catch (error) {
-				toast.error(String(error));
-			}
 
-			return;
+				return true;
+			} catch (error) {
+				toast.error(errorText(error));
+
+				return false;
+			}
 		}
 
 		try {
@@ -468,14 +624,14 @@ class ConversationsStore implements ConversationsPreferencesHost {
 				while (queue.length > 0) {
 					const parentId = queue.pop()!;
 
-					for (const c of this.conversations) {
+					for (const c of this.localConversations) {
 						if (c.forkedFromConversationId === parentId && !idsToRemove.has(c.id)) {
 							idsToRemove.add(c.id);
 							queue.push(c.id);
 						}
 					}
 				}
-				this.conversations = this.conversations.filter((c) => !idsToRemove.has(c.id));
+				this.localConversations = this.localConversations.filter((c) => !idsToRemove.has(c.id));
 
 				if (this.activeConversation && idsToRemove.has(this.activeConversation.id)) {
 					const activeId = this.activeConversation.id;
@@ -490,10 +646,10 @@ class ConversationsStore implements ConversationsPreferencesHost {
 				this.notifyConversationsDeleted([...idsToRemove]);
 			} else {
 				// Reparent direct children to deleted conv's parent (or promote to top-level)
-				const deletedConv = this.conversations.find((c) => c.id === convId);
+				const deletedConv = this.localConversations.find((c) => c.id === convId);
 				const newParent = deletedConv?.forkedFromConversationId;
 
-				this.conversations = this.conversations
+				this.localConversations = this.localConversations
 					.filter((c) => c.id !== convId)
 					.map((c) =>
 						c.forkedFromConversationId === convId
@@ -510,8 +666,12 @@ class ConversationsStore implements ConversationsPreferencesHost {
 
 				this.notifyConversationsDeleted([convId]);
 			}
+
+			return true;
 		} catch (error) {
 			console.error('Failed to delete conversation:', error);
+
+			return false;
 		}
 	}
 
@@ -579,7 +739,7 @@ class ConversationsStore implements ConversationsPreferencesHost {
 				options
 			);
 
-			this.conversations = [newConv, ...this.conversations];
+			this.localConversations = [newConv, ...this.localConversations];
 
 			await goto(RouterService.chat(newConv.id));
 
@@ -600,7 +760,7 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	 * @returns Array of messages
 	 */
 	async getConversationMessages(convId: string): Promise<DatabaseMessage[]> {
-		if (agentMode.server) return serverSessions.history(convId);
+		if (serverSessions.has(convId)) return serverSessions.history(convId);
 
 		return await DatabaseService.getConversationMessages(convId);
 	}
@@ -611,16 +771,36 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	 * @returns List of conversations with messages, ordered by the input IDs
 	 */
 	async getConversationsForExport(convIds: string[]): Promise<ExportedConversation[]> {
-		if (agentMode.server) throw new Error('Export is only available for browser conversations.');
-
-		const [fetched, groups] = await Promise.all([
-			DatabaseService.getConversationsWithMessages(convIds),
-			DatabaseService.getAllGroups()
+		// a session's messages are on its server; the database has the tab's own chats
+		const [fetched, groups, sessions] = await Promise.all([
+			DatabaseService.getConversationsWithMessages(
+				convIds.filter((id) => !environmentSessions.has(id))
+			),
+			DatabaseService.getAllGroups(),
+			// an environment that does not answer leaves its sessions out, not the whole export
+			Promise.allSettled(
+				convIds
+					.filter((id) => environmentSessions.has(id))
+					.map((id) => environmentSessions.exported(id))
+			)
 		]);
+		const failed = sessions.filter((result) => result.status === 'rejected').length;
+
+		if (failed > 0) {
+			toast.warning(
+				`${failed} session${failed === 1 ? '' : 's'} left out: ${failed === 1 ? 'its' : 'their'} environment did not answer`
+			);
+		}
+
 		const groupsById = new Map(groups.map((group) => [group.id, group]));
+		const sessionsById = new Map(
+			sessions.flatMap((result): [string, ExportedConversation][] =>
+				result.status === 'fulfilled' && result.value ? [[result.value.conv.id, result.value]] : []
+			)
+		);
 
 		return convIds
-			.map((id) => fetched.get(id))
+			.map((id) => fetched.get(id) ?? sessionsById.get(id))
 			.filter((entry): entry is ExportedConversation => entry !== undefined)
 			.map((entry) => {
 				const group = entry.conv.groupId ? groupsById.get(entry.conv.groupId) : undefined;
@@ -637,9 +817,11 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	async importConversationsData(
 		data: ExportedConversations
 	): Promise<{ imported: DatabaseConversation[]; skipped: DatabaseConversation[] }> {
-		if (agentMode.server) throw new Error('Switch to Browser to import conversations.');
+		const items = Array.isArray(data) ? data : [data];
 
-		const result = await DatabaseService.importConversations(Array.isArray(data) ? data : [data]);
+		if (agentMode.server) return this.importSessions(items);
+
+		const result = await DatabaseService.importConversations(items);
 
 		await this.loadConversations();
 
@@ -676,13 +858,19 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	 */
 	async loadConversation(convId: string): Promise<boolean> {
 		try {
-			if (agentMode.server) return await serverSessions.select(convId);
+			// the agent UI opens sessions only, the chat UI the tab's own chats only
+			if (agentMode.server) {
+				// maybe asked for before the list was in
+				if (!environmentSessions.find(convId)) await this.sessionsReady;
+
+				const session = environmentSessions.find(convId);
+
+				return session ? await this.openSession(session) : false;
+			}
 
 			const conversation = await DatabaseService.getConversation(convId);
 
-			if (!conversation) {
-				return false;
-			}
+			if (!conversation) return false;
 
 			// Drop any cwd the user drafted on the empty new-chat screen -
 			// it doesn't belong to this conversation.
@@ -693,6 +881,7 @@ class ConversationsStore implements ConversationsPreferencesHost {
 			// set conversation and messages in one sync block so effects never see
 			// the new conversation with the previous conversation's messages
 			this.lastLoadedMessages = { convId, messages: allMessages };
+
 			this.activeConversation = conversation;
 			this.activeMessages = conversation.currNode
 				? (filterByLeafNodeId(allMessages, conversation.currNode, false) as DatabaseMessage[])
@@ -710,11 +899,12 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	 * Loads all conversations from the database
 	 */
 	async loadConversations(): Promise<void> {
-		if (agentMode.server) return serverSessions.client.connect();
+		const sessions = agentMode.server ? serverSessions.client.connect() : Promise.resolve();
 
-		const conversations = await DatabaseService.getAllConversations();
+		this.sessionsReady = sessions.catch(() => {});
 
-		this.conversations = conversations;
+		if (agentMode.server) await sessions;
+		else this.localConversations = await DatabaseService.getAllConversations();
 	}
 
 	/**
@@ -728,7 +918,7 @@ class ConversationsStore implements ConversationsPreferencesHost {
 			const session = this.activeConversation.id;
 			const head = findLeafNode(serverSessions.history(session), siblingId);
 
-			await serverSessions.client.request('update', { head, session });
+			await serverSessions.client.request(SessionMethod.UPDATE, { head, session });
 
 			return;
 		}
@@ -787,6 +977,46 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	}
 
 	/**
+	 * Keeps a conversation where it was dropped in its section; only its own order is written.
+	 *
+	 * @param convId - The dropped conversation
+	 * @param items - The section's chats, in the order shown
+	 * @param aboveId - The chat it was dropped under, null for the top of the section
+	 */
+	async placeConversation(
+		convId: string,
+		items: ConversationTreeItem[],
+		aboveId: string | null
+	): Promise<void> {
+		// forks stay under their parent
+		const roots = items
+			.filter(({ conversation, depth }) => depth === 0 && conversation.id !== convId)
+			.map(({ conversation }) => conversation);
+		const index = roots.findIndex((conversation) => conversation.id === aboveId);
+
+		if (aboveId && index === -1) return;
+
+		const order = conversationOrderBetween(roots[index], roots[index + 1]);
+
+		if (order === null) return;
+
+		const sessionClient = environmentSessions.client(convId);
+
+		if (sessionClient) {
+			await this.updateSession(sessionClient, convId, { order });
+
+			return;
+		}
+
+		try {
+			await DatabaseService.updateConversation(convId, { order });
+			this.applyConversationUpdate(convId, { order });
+		} catch (error) {
+			console.error('Failed to reorder conversation:', error);
+		}
+	}
+
+	/**
 	 * Refreshes active messages based on currNode after branch navigation.
 	 */
 	async refreshActiveMessages(): Promise<void> {
@@ -821,29 +1051,16 @@ class ConversationsStore implements ConversationsPreferencesHost {
 		return undefined;
 	}
 
-	async selectMode(server: boolean) {
-		if (this.switchingMode || server === agentMode.server) return;
+	/** Moves the chats' agent to an added server, or back to the app's own with null; only the sessions change hands. */
+	async selectServer(base: string | null) {
+		if (this.switchingMode) return;
 
 		this.switchingMode = true;
 		try {
 			await this.openNewChat();
-
-			if (agentMode.server) {
-				serverSessions.client.close();
-				serverSessions.list([]);
-				serverSessions.disconnected();
-			}
-
-			if (!server) await MigrationService.runAllMigrations();
-
-			agentMode.select(server);
-
-			if (!agentMode.server) void groupsStore.initialize();
-
-			await this.loadConversations();
-			tabsStore.init(this.conversations.map((c) => c.id));
+			await this.switchEnvironment(base ?? LOCAL_ENVIRONMENT);
 		} catch (error) {
-			toast.error(String(error));
+			toast.error(errorText(error));
 		} finally {
 			this.switchingMode = false;
 		}
@@ -856,7 +1073,10 @@ class ConversationsStore implements ConversationsPreferencesHost {
 
 		try {
 			if (agentMode.server) {
-				await serverSessions.client.request('update', { auto_compact: enabled, session: id });
+				await serverSessions.client.request(SessionMethod.UPDATE, {
+					auto_compact: enabled,
+					session: id
+				});
 			} else {
 				await DatabaseService.updateConversation(id, { autoCompact: enabled });
 				this.applyConversationUpdate(id, { autoCompact: enabled });
@@ -876,10 +1096,15 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	 * @param archived - True to archive, false to restore
 	 */
 	async setConversationArchived(convId: string, archived: boolean): Promise<void> {
-		if (agentMode.server)
-			return serverSessions.client.request('update', { archived, session: convId });
+		const sessionClient = environmentSessions.client(convId);
 
-		const ids = collectForkFamily(this.conversations, convId);
+		if (sessionClient) {
+			await this.updateSession(sessionClient, convId, { archived });
+
+			return;
+		}
+
+		const ids = collectForkFamily(this.localConversations, convId);
 
 		try {
 			await DatabaseService.bulkSetConversationsArchived(ids, archived);
@@ -900,14 +1125,31 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	 * @param groupId - Target group, null to take the conversations out of their group
 	 */
 	async setConversationGroup(convId: string, groupId: string | null): Promise<void> {
-		if (agentMode.server) return;
+		const sessionClient = environmentSessions.client(convId);
 
-		const ids = new Set(collectForkFamily(this.conversations, convId));
+		if (sessionClient) {
+			const group = groupId ? groupsStore.get(groupId)?.name : '';
+
+			if (group === undefined) return;
+
+			// a session carries its group's name; it leaves Pinned and the archive, as below
+			await this.updateSession(sessionClient, convId, {
+				group,
+				...(groupId ? { archived: false, pinned: false } : {})
+			});
+
+			return;
+		}
+
+		// a group only the server's sessions carry becomes one of the tab's own, of the same name; an unknown id is kept, so the chat never drops out of its group
+		if (groupId) groupId = (await groupsStore.localIdOf(groupId)) ?? groupId;
+
+		const ids = new Set(collectForkFamily(this.localConversations, convId));
 
 		try {
 			await DatabaseService.setConversationsGroup([...ids], groupId);
 
-			for (const conversation of this.conversations) {
+			for (const conversation of this.localConversations) {
 				if (!ids.has(conversation.id)) continue;
 
 				this.applyConversationUpdate(conversation.id, {
@@ -919,6 +1161,27 @@ class ConversationsStore implements ConversationsPreferencesHost {
 		} catch (error) {
 			console.error('Failed to move conversation to group:', error);
 		}
+	}
+
+	/**
+	 * Saves the summary the agent wrote with update_session, shown under the chat's title in the sidebar.
+	 *
+	 * @param convId - The conversation to describe
+	 * @param summary - The summary, empty to clear it
+	 */
+	async setSessionSummary(convId: string, summary: string): Promise<void> {
+		const sessionClient = environmentSessions.client(convId);
+
+		if (sessionClient) {
+			await this.updateSession(sessionClient, convId, { summary });
+
+			return;
+		}
+
+		const updates = { summary: summary || undefined };
+
+		await DatabaseService.updateConversation(convId, updates);
+		this.applyConversationUpdate(convId, updates);
 	}
 
 	/**
@@ -936,12 +1199,23 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	 * @returns The new pinned status
 	 */
 	async toggleConversationPin(convId: string): Promise<boolean> {
-		if (agentMode.server) return false;
+		const session = environmentSessions.find(convId);
+		const sessionClient = environmentSessions.client(convId);
+
+		if (session && sessionClient) {
+			const pinned = !session.pinned;
+			const changed = await this.updateSession(sessionClient, convId, {
+				pinned,
+				...(pinned ? { archived: false } : {})
+			});
+
+			return changed ? pinned : !pinned;
+		}
 
 		try {
 			const newPinnedState = await DatabaseService.toggleConversationPin(convId);
 
-			if (newPinnedState && this.conversations.find((c) => c.id === convId)?.archived)
+			if (newPinnedState && this.localConversations.find((c) => c.id === convId)?.archived)
 				await this.setConversationArchived(convId, false);
 
 			this.applyConversationUpdate(convId, { pinned: newPinnedState });
@@ -960,8 +1234,13 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	 * @param name - The new name for the conversation
 	 */
 	async updateConversationName(convId: string, name: string): Promise<void> {
-		if (agentMode.server)
-			return serverSessions.client.request('update', { session: convId, title: name });
+		const sessionClient = environmentSessions.client(convId);
+
+		if (sessionClient) {
+			await this.updateSession(sessionClient, convId, { title: name });
+
+			return;
+		}
 
 		try {
 			await DatabaseService.updateConversation(convId, { name });
@@ -980,20 +1259,18 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	 * @param convId - Conversation that produced the activity, defaults to the active one
 	 */
 	updateConversationTimestamp(convId?: string): void {
-		if (agentMode.server) return;
-
 		const targetId = convId ?? this.activeConversation?.id;
 
-		if (!targetId) return;
+		if (!targetId || environmentSessions.has(targetId)) return;
 
 		const now = Date.now();
-		const chatIndex = this.conversations.findIndex((c) => c.id === targetId);
+		const chatIndex = this.localConversations.findIndex((c) => c.id === targetId);
 
 		if (chatIndex !== -1) {
-			this.conversations[chatIndex].lastModified = now;
-			const updatedConv = this.conversations.splice(chatIndex, 1)[0];
+			this.localConversations[chatIndex].lastModified = now;
+			const updatedConv = this.localConversations.splice(chatIndex, 1)[0];
 
-			this.conversations = [updatedConv, ...this.conversations];
+			this.localConversations = [updatedConv, ...this.localConversations];
 		}
 
 		if (this.activeConversation?.id === targetId) {
@@ -1045,6 +1322,77 @@ class ConversationsStore implements ConversationsPreferencesHost {
 		}
 	}
 
+	/** One chat at a time, so a chat too big for the socket does not stop the rest; a single chat that fails throws. */
+	private async importSessions(
+		items: ExportedConversation[]
+	): Promise<{ imported: DatabaseConversation[]; skipped: DatabaseConversation[] }> {
+		const imported: DatabaseConversation[] = [];
+		const skipped: DatabaseConversation[] = [];
+		const model = modelsStore.selectedModelName ?? '';
+
+		let failed = 0;
+
+		for (const item of items) {
+			if (environmentSessions.has(item.conv.id)) {
+				skipped.push(item.conv);
+
+				continue;
+			}
+
+			try {
+				imported.push(await serverSessions.imported(item, model));
+			} catch (error) {
+				if (items.length === 1) throw error;
+
+				console.error('Failed to import a conversation as a session:', error);
+				failed++;
+			}
+		}
+
+		if (failed > 0)
+			toast.error(`Failed to import ${failed} conversation${failed === 1 ? '' : 's'}`);
+
+		return { imported, skipped };
+	}
+
+	private notifyConversationsDeleted(convIds: string[]): void {
+		if (convIds.length === 0) return;
+
+		for (const listener of this.conversationDeletionListeners) {
+			listener(convIds);
+		}
+	}
+
+	/** Moves the agent UI to the session's environment; a session whose environment has not answered opens as last shown. */
+	private openSession(session: DatabaseConversation): Promise<boolean> {
+		const base = session.environment ?? LOCAL_ENVIRONMENT;
+
+		// the session shows as last seen while its environment connects
+		if (base !== serverSessions.environment) void this.switchEnvironment(base).catch(() => {});
+
+		return serverSessions.connected
+			? serverSessions.select(session.id)
+			: serverSessions.selectKept(session);
+	}
+
+	/** A switch overtaken by a later one ends quietly: the later one closed its socket and settles the tools. */
+	private async switchEnvironment(base: string): Promise<void> {
+		const generation = ++this.environmentSwitch;
+
+		serverSessions.reset();
+		agentServers.activate(base || null);
+
+		try {
+			if (agentMode.available) await serverSessions.client.connect();
+		} catch (error) {
+			if (generation === this.environmentSwitch) throw error;
+		} finally {
+			// no server took over: the tools kept from the last one are nobody's
+			if (generation === this.environmentSwitch && !serverSessions.connected)
+				serverSessions.tools = [];
+		}
+	}
+
 	/**
 	 *
 	 *
@@ -1053,11 +1401,20 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	 *
 	 */
 
-	private notifyConversationsDeleted(convIds: string[]): void {
-		if (convIds.length === 0) return;
+	/** Changes a session on the server it lives in. False, with a toast, when the server refuses. */
+	private async updateSession(
+		client: ServerAgent,
+		convId: string,
+		changes: Record<string, unknown>
+	): Promise<boolean> {
+		try {
+			await client.request(SessionMethod.UPDATE, { ...changes, session: convId });
 
-		for (const listener of this.conversationDeletionListeners) {
-			listener(convIds);
+			return true;
+		} catch (error) {
+			toast.error(errorText(error));
+
+			return false;
 		}
 	}
 }

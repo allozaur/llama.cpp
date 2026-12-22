@@ -18,6 +18,7 @@
  * handled in-app via `onSectionChange` rather than URL navigation.
  */
 export { default as DialogSettingsChat } from './DialogSettingsChat.svelte';
+export { default as DialogSubagentChat } from './DialogSubagentChat.svelte';
 
 /**
  *
@@ -541,3 +542,15 @@ export { default as DialogDiscoverModels } from './DialogDiscoverModels.svelte';
  * in the chat form.
  */
 export { default as DialogSystemMessageEdit } from './DialogSystemMessageEdit.svelte';
+
+/** **DialogAgentIntro** - Agent mode's first-run intro. */
+export { default as DialogAgentIntro } from './DialogAgentIntro.svelte';
+
+/** **DialogAgentPairing** - Asks for a pairing code when the environment's agent needs one. */
+export { default as DialogAgentPairing } from './DialogAgentPairing.svelte';
+
+/** **DialogAgentServerAdd** - Adds an environment by pairing link, or a server's models by address. */
+export { default as DialogAgentServerAdd } from './DialogAgentServerAdd.svelte';
+
+/** **DialogAgentServerRemove** - Confirms removing an added environment (`agentServers.removing`). */
+export { default as DialogAgentServerRemove } from './DialogAgentServerRemove.svelte';

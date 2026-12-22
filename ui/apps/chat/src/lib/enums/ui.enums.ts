@@ -18,6 +18,14 @@ export enum SidebarAction {
 	SETTINGS = 'settings'
 }
 
+/** The cards of the chat screen's side panel. */
+export enum ChatSidePanel {
+	BACKGROUND_TASKS = 'background-tasks',
+	CONTEXT = 'context',
+	ENVIRONMENT = 'environment',
+	SYSTEM_MESSAGE = 'system-message'
+}
+
 /** How a desktop install's window shares its title bar with the page, which lays out its top by it. */
 export enum TitlebarLayout {
 	/** An install keeping the browser's title bar, though it could give it to the page. */
@@ -69,6 +77,20 @@ export enum ColorLevel {
 	NEUTRAL = 'neutral',
 	OK = 'ok',
 	WARNING = 'warning'
+}
+
+/** What another computer adds in the Add environment dialog: its models only, or its computer for the agent. */
+export enum AgentAddKindId {
+	COMPUTER = 'computer',
+	MODELS = 'models'
+}
+
+/** Where adding another computer stands, as the Add environment drawing shows it. */
+export enum AgentAddLinkState {
+	CONNECTED = 'connected',
+	CONNECTING = 'connecting',
+	FAILED = 'failed',
+	IDLE = 'idle'
 }
 
 /**

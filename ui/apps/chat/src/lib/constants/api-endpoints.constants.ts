@@ -27,11 +27,8 @@ export const API_TOOLS = {
 	LIST: '/tools'
 };
 
-// the background tasks of a conversation: `POST` moves a running command to the background,
-// `DELETE` stops one, and both answer with the task they changed
+// `POST` moves a running command to the background and answers with the task
 export const API_TOOLS_TASKS = {
-	EVENTS: '/tools/tasks/events',
-	OUTPUT: '/tools/tasks/output',
 	TASKS: '/tools/tasks'
 };
 

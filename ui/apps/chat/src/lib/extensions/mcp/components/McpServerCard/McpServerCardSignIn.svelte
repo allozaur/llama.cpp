@@ -65,6 +65,7 @@
 
 		try {
 			await mcpOAuthFlow.signOut(target);
+			mcpStore.syncServerAuthToConfigFile(server.id);
 			// its tools go with the tokens; the check that follows shows the sign-in again
 			await mcpStore.disconnectServer(server.id);
 			mcpStore.clearHealthCheck(server.id);

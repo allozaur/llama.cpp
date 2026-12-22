@@ -1,4 +1,5 @@
 import { DEFAULT_MODEL_ORG, FILE_PATH_SEPARATOR_REGEX, MODEL_ID } from '#lib/constants/index.ts';
+import { bareModel, modelServerId, qualifyModel } from '#lib/utils/model-server.ts';
 
 /**
  * Normalizes a model name by extracting the filename from a path, but preserves Hugging Face repository format.
@@ -19,7 +20,7 @@ import { DEFAULT_MODEL_ORG, FILE_PATH_SEPARATOR_REGEX, MODEL_ID } from '#lib/con
  * normalizeModelName('  spaced  ') // Returns: 'spaced'
  * normalizeModelName('') // Returns: ''
  */
-export function normalizeModelName(modelName: string): string {
+function normalizeBareModelName(modelName: string): string {
 	const trimmed = modelName.trim();
 
 	if (!trimmed) {
@@ -47,6 +48,11 @@ export function normalizeModelName(modelName: string): string {
 	return normalized && normalized.length > 0 ? normalized : trimmed;
 }
 
+/** As {@link normalizeBareModelName}; a model of an added server keeps the id of its server. */
+export function normalizeModelName(modelName: string): string {
+	return qualifyModel(modelServerId(modelName), normalizeBareModelName(bareModel(modelName)));
+}
+
 /**
  * Validates if a model name is valid (non-empty after normalization).
  *
@@ -65,7 +71,9 @@ export function isValidModelName(modelName: string): boolean {
 export function orgOf(repoId: string | null | undefined): string {
 	if (!repoId) return '';
 
-	return repoId.split(MODEL_ID.ORG_SEPARATOR)[0] || repoId;
+	const bare = bareModel(repoId);
+
+	return bare.split(MODEL_ID.ORG_SEPARATOR)[0] || bare;
 }
 
 /** Whether a model id is from {@link DEFAULT_MODEL_ORG}, e.g. `ggml-org/gemma-3-4b-it-GGUF`. */
@@ -75,10 +83,16 @@ export function isDefaultOrgModel(modelId: string): boolean {
 
 /**
  * Repo of a quantized model id (`ggml-org/Qwen3-8B-GGUF:Q4_K_M` ->
- * `ggml-org/Qwen3-8B-GGUF`), the id itself when it carries no quant tag.
+ * `ggml-org/Qwen3-8B-GGUF`), the id itself when it carries no quant tag. The id of an added
+ * server stays on it, so the same repo on two servers is two models.
  */
 export function repoOf(modelId: string): string {
-	return modelId.split(MODEL_ID.QUANTIZATION_SEPARATOR)[0] || modelId;
+	const bare = bareModel(modelId);
+
+	return qualifyModel(
+		modelServerId(modelId),
+		bare.split(MODEL_ID.QUANTIZATION_SEPARATOR)[0] || bare
+	);
 }
 
 /**
@@ -86,5 +100,7 @@ export function repoOf(modelId: string): string {
  * the input itself when it carries no org separator.
  */
 export function nameOf(repoId: string): string {
-	return repoId.split(MODEL_ID.ORG_SEPARATOR).pop() || repoId;
+	const bare = bareModel(repoId);
+
+	return bare.split(MODEL_ID.ORG_SEPARATOR).pop() || bare;
 }

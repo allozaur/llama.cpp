@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { ModelBadge, ModelsSelector } from '#lib/components/app/index.ts';
 	import { ServerModelStatus } from '#lib/enums/index.ts';
-	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import { modelsStore } from '#lib/stores/index.ts';
 	import { copyToClipboard } from '#lib/utils/index.ts';
 
@@ -19,7 +18,7 @@
 	}
 </script>
 
-{#if isRouter && !agentMode.server}
+{#if isRouter}
 	<ModelsSelector
 		currentModel={displayedModel}
 		disabled={isLoading}
