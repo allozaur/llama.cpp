@@ -2916,6 +2916,63 @@ struct native_tool_update_session : native_tool {
     }
 };
 
+struct native_tool_create_subsession : native_tool {
+    decltype(agent_native_params::create_subsession) create;
+
+    explicit native_tool_create_subsession(const agent_native_params & params) : create(params.create_subsession) {
+        name = "create_subsession";
+        display_name = "Create sub-session";
+        permission_write = false;
+    }
+
+    json get_definition() const override {
+        return {{"type", "function"}, {"function", {
+            {"name", name},
+            {"description",
+                "Create a visible nested sub-session owned by this session in the user's sidebar. "
+                "Use this when the user asks to spin up a dedicated child thread they can inspect and continue chatting in directly "
+                "(unlike subagent, which runs a hidden sub-session and returns a single answer)."},
+            {"parameters", {
+                {"type", "object"},
+                {"properties", {
+                    {"title",    {{"type", "string"}, {"description", "Short title for the sub-session, max 200 bytes"}}},
+                    {"prompt",   {{"type", "string"}, {"description", "Optional initial user prompt to send to the sub-session immediately"}}},
+                    {"cwd",      {{"type", "string"}, {"description", "Optional working directory override (absolute path); defaults to this session's cwd"}}},
+                    {"worktree", {{"type", "boolean"}, {"description", "Optional: create a dedicated git worktree for the sub-session"}}},
+                }},
+                {"required", json::array({"title"})},
+            }},
+        }}};
+    }
+
+    json invoke(json args, stream *, const std::function<bool()> &) const override {
+        if (!args.contains("title") || !args.at("title").is_string()) {
+            return {{"error", "title is required"}};
+        }
+        auto title = native_tool_one_line(args.at("title").get<std::string>(), NATIVE_TOOL_UPDATE_SESSION_MAX_BYTES);
+        if (title.empty()) {
+            return {{"error", "title must not be empty"}};
+        }
+        std::optional<std::string> prompt;
+        if (args.contains("prompt") && args.at("prompt").is_string()) {
+            auto p = args.at("prompt").get<std::string>();
+            if (p.find_first_not_of(" \t\r\n") != std::string::npos) {
+                prompt = std::move(p);
+            }
+        }
+        std::optional<std::string> cwd;
+        if (args.contains("cwd") && args.at("cwd").is_string() && !args.at("cwd").get<std::string>().empty()) {
+            cwd = args.at("cwd").get<std::string>();
+        }
+        const bool worktree = args.contains("worktree") && args.at("worktree").is_boolean() && args.at("worktree").get<bool>();
+        try {
+            return {{"plain_text_response", create(title, prompt, cwd, worktree)}};
+        } catch (const std::exception & e) {
+            return {{"error", e.what()}};
+        }
+    }
+};
+
 struct native_tool_get_info : native_tool {
     native_tool_get_info() {
         name = "get_info";
@@ -2994,6 +3051,9 @@ struct agent_mcp_tool : native_tool {
     json to_json() const override {
         json res = native_tool::to_json();
         res["mcp_server"] = def.server_name;
+        if (def.read_only) {
+            res["read_only"] = true;
+        }
         return res;
     }
 
@@ -3036,11 +3096,12 @@ struct tool_environment {
             json properties = {
                 {"description", {{"type", "string"}, {"description", "Short task title"}}},
                 {"prompt", {{"type", "string"}, {"description", "Self-contained task and relevant context"}}},
+                {"resume_id", {{"type", "string"}, {"description", "Optional hidden sub-session ID from an earlier subagent run to continue its conversation"}}},
                 {"type", {{"type", "string"}, {"enum", json::array({"explore", "general"})}}},
             };
             json fn = {
                 {"name", "subagent"},
-                {"description", "Delegate a task with fresh history and wait for its answer. Use explore for read-only work or general for other tasks."},
+                {"description", "Delegate a task to a hidden sub-session and wait for its answer. Use explore for read-only work (local file/session search and read-only MCP tools) or general for tasks needing write/shell tools or other MCP tools. Pass resume_id to continue an earlier subagent sub-session."},
                 {"parameters", {{"type", "object"}, {"properties", properties}, {"required", json::array({"prompt", "type"})}}},
             };
             list.push_back({{"tool", "subagent"}, {"display_name", "Subagent"}, {"type", "server"},
@@ -3088,6 +3149,9 @@ struct tool_environment {
             }
             if (params.update_session) {
                 all_tools.push_back(std::make_unique<native_tool_update_session>(params));
+            }
+            if (params.create_subsession) {
+                all_tools.push_back(std::make_unique<native_tool_create_subsession>(params));
             }
 
             // collect all known tool names for validation

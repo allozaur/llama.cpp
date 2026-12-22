@@ -25,6 +25,8 @@ struct agent_native_params {
     std::function<std::string(const std::string &, const std::function<bool()> &)> search_chat;
     // sets the title and the summary of the session's own chat; throws on error
     std::function<void(const std::optional<std::string> & title, const std::optional<std::string> & summary)> update_session;
+    // creates a visible nested sub-session owned by this session; returns JSON metadata; throws on error
+    std::function<std::string(const std::string & title, const std::optional<std::string> & prompt, const std::optional<std::string> & cwd, bool worktree)> create_subsession;
     // a background task of the session started, printed or ended; called from a worker thread
     std::function<void(int32_t sess)> tasks_changed;
 };

@@ -92,12 +92,19 @@ struct conversation {
         }
     }
 
-    json append(json message, bool synthetic = false, json timings = nullptr, int64_t timestamp = 0) {
+    json append(json message, bool synthetic = false, json timings = nullptr, int64_t timestamp = 0,
+                json subagent = nullptr, const std::string & subagent_session_id = "") {
         auto seq = meta.at("seq").get<uint64_t>() + 1;
         json record = {{"seq", seq}, {"id", make_id()}, {"parent", meta.at("head")},
                        {"timestamp", timestamp > 0 ? timestamp : now_ms()}, {"message", std::move(message)}, {"synthetic", synthetic}};
         if (!timings.is_null()) {
             record["timings"] = std::move(timings); // of the request that wrote the message, for clients to show
+        }
+        if (!subagent.is_null() && !subagent.empty()) {
+            record["subagent"] = std::move(subagent); // full child conversation of a subagent tool call, for UI display only
+        }
+        if (!subagent_session_id.empty()) {
+            record["subagent_session_id"] = subagent_session_id; // backing hidden sub-session id for this subagent call
         }
         attachments(record, true);
         write_file(log(), record.dump() + "\n", true);
@@ -186,6 +193,27 @@ struct conversation {
         if (!system_injected && host) {
             host->restore_message(sess, {{"role", "system"}, {"content", default_system}});
         }
+    }
+
+    json branch_messages(const std::string & head) const {
+        json msgs = json::array();
+        if (head.empty()) {
+            return msgs;
+        }
+        std::ifstream in(log(), std::ios::binary);
+        const auto branch = branch_offsets(in, head);
+        std::string line;
+        for (auto it = branch.rbegin(); it != branch.rend(); ++it) {
+            in.seekg(*it);
+            std::getline(in, line);
+            auto item = json::parse(line);
+            attachments(item, false);
+            auto & msg = item.at("message");
+            if (msg.value("role", "") != "system") {
+                msgs.push_back(std::move(msg));
+            }
+        }
+        return msgs;
     }
 
     json search(const std::string & query, const std::function<bool()> & stop) const {
@@ -328,7 +356,9 @@ void import_messages(conversation & conv, const json & items, const std::string 
             throw std::invalid_argument("message before its parent");
         }
         conv.meta["head"] = parent.empty() ? "" : found->second;
-        auto record = conv.append(message, item.value("synthetic", false), item.value("timings", json()), item.value("timestamp", int64_t(0)));
+        auto record = conv.append(message, item.value("synthetic", false), item.value("timings", json()),
+                                  item.value("timestamp", int64_t(0)), item.value("subagent", json()),
+                                  item.value("subagent_session_id", std::string()));
         if (!ids.emplace(item.at("id").get<std::string>(), record.at("id").get<std::string>()).second) {
             throw std::invalid_argument("duplicate message id");
         }
@@ -361,6 +391,36 @@ std::string checked_permission_mode(const json & params) {
     return mode;
 }
 
+std::string checked_session_kind(const json & params, bool has_parent) {
+    auto kind = params.value("kind", has_parent ? "subsession" : "session");
+    if (kind != "session" && kind != "subsession" && kind != "subagent") {
+        throw std::invalid_argument("invalid session kind");
+    }
+    return kind;
+}
+
+std::string subagent_title(const json & args) {
+    auto desc = args.value("description", std::string());
+    std::string raw = !desc.empty() ? desc : args.value("prompt", std::string());
+    std::string out;
+    for (unsigned char c : raw) {
+        if (std::isspace(c)) {
+            if (!out.empty() && out.back() != ' ') {
+                out += ' ';
+            }
+        } else {
+            out += (char) c;
+        }
+        if (out.size() >= 80) {
+            break;
+        }
+    }
+    while (!out.empty() && out.back() == ' ') {
+        out.pop_back();
+    }
+    return out.empty() ? "Subagent" : out;
+}
+
 static constexpr const char * AGENT_DEFAULT_SESSION_SYSTEM_PROMPT =
     "After each round, call update_session to set a concise session title (if it is not set yet or the topic changed) "
     "and update the one-line summary of what the session is about and where it stands now.";
@@ -375,13 +435,51 @@ struct live_session {
     json timings; // of the model's request in flight
     json permission;
     int permission_request = 0;
+    int permission_sess = 0;
+    struct queued_permission {
+        int sess = 0;
+        int request = 0;
+        json data;
+    };
+    std::deque<queued_permission> permission_queue;
     std::map<int, json> inbox;
     json tools;
     bool has_update_session = false;
     std::string user_system;
-    int child = 0;
-    int delegation = 0;
-    std::string answer;
+    struct child_run {
+        int sess = 0;
+        int delegation = 0;
+        std::string call_id;
+        std::string sub_session_id;
+        std::string answer;
+        json messages = json::array();
+        json partial = json::object();
+
+        json state() const {
+            json res = {{"tool_call_id", call_id}, {"messages", messages}, {"partial", partial}};
+            if (!sub_session_id.empty()) {
+                res["session_id"] = sub_session_id;
+            }
+            return res;
+        }
+    };
+    std::map<int, child_run> children;
+    std::map<std::string, json> completed_subagents;
+    std::map<std::string, std::string> completed_subagent_sessions;
+
+    void sync_subagents_partial() {
+        if (children.empty()) {
+            partial.erase("subagent");
+            partial.erase("subagents");
+            return;
+        }
+        json list = json::array();
+        for (const auto & pair : children) {
+            list.push_back(pair.second.state());
+        }
+        partial["subagents"] = list;
+        partial["subagent"] = list.front();
+    }
 
     int new_session(const json & meta, const json & selected, json cfg = json::object()) {
         cfg["model"] = meta.at("model");
@@ -422,19 +520,19 @@ struct live_session {
         return host.push({type, id, re, body.is_null() ? nullptr : text.c_str(), nullptr, 0});
     }
 
-    void finish_delegation(const std::string & result, bool error) {
-        host.push({AGENT_EV_INP_TYPE_TOOL_END, id, delegation, error ? R"({"is_error":true})" : nullptr,
+    void finish_delegation(int delegation_req, const std::string & result, bool error) {
+        host.push({AGENT_EV_INP_TYPE_TOOL_END, id, delegation_req, error ? R"({"is_error":true})" : nullptr,
                    result.data(), result.size()});
-        delegation = 0;
     }
 
-    void delegate(const json & args, const json & meta) {
+    json delegate(int delegation_req, const json & args, const json & meta, const std::string & call_id,
+                  const std::string & sub_session_id, const conversation * existing_sub = nullptr) {
         const auto type = args.value("type", json());
         const auto prompt = args.value("prompt", json());
         if ((type != "explore" && type != "general") || !prompt.is_string() ||
                 prompt.get_ref<const std::string &>().find_first_not_of(" \t\r\n") == std::string::npos) {
-            finish_delegation("Expected a non-empty prompt and type explore or general", true);
-            return;
+            finish_delegation(delegation_req, "Expected a non-empty prompt and type explore or general", true);
+            return nullptr;
         }
         auto params = json::parse(host.last_request(id));
         std::set<std::string> enabled;
@@ -445,59 +543,174 @@ struct live_session {
         json selected = json::array();
         for (const auto & tool : tools) {
             const auto name = tool.at("tool").get<std::string>();
-            if (name == "subagent" || name == "update_session" || !enabled.count(name)) {
+            if (name == "subagent" || name == "update_session" || name == "create_subsession" || !enabled.count(name)) {
                 continue;
             }
             static const std::set<std::string> read_only = {
                 "read_file", "file_glob_search", "grep_search", "get_info", "get_datetime", "search_chat"
             };
-            if (type == "explore" && (tool.at("type") != "server" || !read_only.count(name))) {
+            const bool allowed_in_explore =
+                (tool.at("type") == "server" && read_only.count(name)) ||
+                (tool.at("type") == "mcp" && tool.value("read_only", false));
+            if (type == "explore" && !allowed_in_explore) {
                 continue;
             }
             selected.push_back(tool);
         }
-        child = new_session(meta, selected, {{"params", std::move(params)}, {"max_turns", 12}});
-        answer.clear();
-        // the prompt for update_session is not for a subagent, which does not have the tool
-        if (!has_update_session) {
-            host.copy_system(id, child);
-        } else if (!user_system.empty()) {
-            host.restore_message(child, {{"role", "system"}, {"content", user_system}});
+        int child_sess = new_session(meta, selected, {{"params", std::move(params)}, {"max_turns", 12}});
+        json first_msg = {{"role", "user"}, {"content", prompt}};
+        child_run run;
+        run.sess = child_sess;
+        run.delegation = delegation_req;
+        run.call_id = call_id;
+        run.sub_session_id = sub_session_id;
+        run.partial = json::object();
+        if (existing_sub) {
+            std::vector<std::string> pending;
+            existing_sub->history(existing_sub->meta.at("head"), pending, &host, child_sess);
+            if (!pending.empty()) {
+                host.push({AGENT_EV_INP_TYPE_SESS_FREE, child_sess, 0, nullptr, nullptr, 0});
+                finish_delegation(delegation_req, "Cannot resume sub-session: branch ends inside a tool call", true);
+                return nullptr;
+            }
+            run.messages = existing_sub->branch_messages(existing_sub->meta.at("head"));
+            run.messages.push_back(first_msg);
+        } else {
+            run.messages = json::array({first_msg});
+            if (has_update_session) {
+                if (!user_system.empty()) {
+                    host.restore_message(child_sess, {{"role", "system"}, {"content", user_system}});
+                }
+            } else {
+                host.copy_system(id, child_sess);
+            }
         }
-        host.restore_message(child, {{"role", "user"}, {"content", prompt}});
-        host.push({AGENT_EV_INP_TYPE_SESS_RUN, child, 0, nullptr, nullptr, 0});
+        children[child_sess] = std::move(run);
+        sync_subagents_partial();
+        host.restore_message(child_sess, first_msg);
+        host.push({AGENT_EV_INP_TYPE_SESS_RUN, child_sess, 0, nullptr, nullptr, 0});
+        json ev = {{"tool_call_id", call_id}, {"event", "start"}, {"message", std::move(first_msg)}};
+        if (!sub_session_id.empty()) {
+            ev["session_id"] = sub_session_id;
+        }
+        return ev;
     }
 
-    void free_child() {
-        host.push({AGENT_EV_INP_TYPE_SESS_FREE, child, 0, nullptr, nullptr, 0});
-        child = 0;
-        delegation = 0;
-        answer.clear();
-    }
-
-    void child_output(const agent_ev_out & out) {
-        if (out.sess != child || !child) {
+    void free_child(int child_sess, const std::function<void(const std::string &)> & on_abort = nullptr) {
+        auto it = children.find(child_sess);
+        if (it == children.end()) {
             return;
         }
-        if (out.type == AGENT_EV_OUT_TYPE_TOOL_CALL) {
-            auto name = json::parse(out.json).at("tool_call").at("function").at("name").get<std::string>() + "\n";
-            host.push({AGENT_EV_INP_TYPE_TOOL_CHUNK, id, delegation, nullptr, name.data(), name.size()});
-        } else if (out.type == AGENT_EV_OUT_TYPE_MESSAGE) {
-            auto msg = json::parse(out.json);
-            if (msg.at("final")) {
-                answer = msg.at("content").get<std::string>();
-            }
-        } else if (out.type == AGENT_EV_OUT_TYPE_DONE || out.type == AGENT_EV_OUT_TYPE_ERROR) {
-            auto data = json::parse(out.json);
-            if (out.type == AGENT_EV_OUT_TYPE_ERROR) {
-                finish_delegation(data.at("message"), true);
-            } else if (data.at("reason") != "complete" || answer.empty()) {
-                finish_delegation("Subagent returned no complete answer: " + data.at("reason").get<std::string>(), true);
-            } else {
-                finish_delegation(answer, false);
-            }
-            free_child();
+        auto sub_id = it->second.sub_session_id;
+        host.push({AGENT_EV_INP_TYPE_SESS_FREE, child_sess, 0, nullptr, nullptr, 0});
+        children.erase(it);
+        permission_queue.erase(
+            std::remove_if(permission_queue.begin(), permission_queue.end(),
+                           [&](const queued_permission & q) { return q.sess == child_sess; }),
+            permission_queue.end());
+        if (permission_sess == child_sess) {
+            permission = nullptr;
+            permission_request = 0;
+            permission_sess = 0;
         }
+        sync_subagents_partial();
+        if (on_abort && !sub_id.empty()) {
+            on_abort(sub_id);
+        }
+    }
+
+    void free_all_children(const std::function<void(const std::string &)> & on_abort = nullptr) {
+        std::vector<int> ids;
+        ids.reserve(children.size());
+        for (const auto & pair : children) {
+            ids.push_back(pair.first);
+        }
+        for (int cid : ids) {
+            free_child(cid, on_abort);
+        }
+    }
+
+    json child_output(const agent_ev_out & out,
+                      const std::function<void(const std::string &, const json &)> & on_record = nullptr,
+                      const std::function<void(const std::string &, const std::string &)> & on_end = nullptr) {
+        auto it = children.find(out.sess);
+        if (it == children.end()) {
+            return nullptr;
+        }
+        auto & run = it->second;
+        auto tag = [&](json ev) {
+            if (!run.sub_session_id.empty()) {
+                ev["session_id"] = run.sub_session_id;
+            }
+            return ev;
+        };
+        if (out.type == AGENT_EV_OUT_TYPE_TEXT || out.type == AGENT_EV_OUT_TYPE_REASONING) {
+            auto name = out.type == AGENT_EV_OUT_TYPE_TEXT ? "text" : "reasoning";
+            std::string delta(out.raw, out.n_raw);
+            auto & value = run.partial[name];
+            if (value.is_null()) {
+                value = "";
+            }
+            value.get_ref<std::string &>() += delta;
+            sync_subagents_partial();
+            return tag({{"tool_call_id", run.call_id}, {"event", name}, {"delta", std::move(delta)}});
+        }
+        if (out.type == AGENT_EV_OUT_TYPE_TOOL_CALL) {
+            auto tc = json::parse(out.json).at("tool_call");
+            auto name = tc.at("function").at("name").get<std::string>() + "\n";
+            host.push({AGENT_EV_INP_TYPE_TOOL_CHUNK, id, run.delegation, nullptr, name.data(), name.size()});
+            run.partial["tool"] = {{"tool_call", tc}};
+            sync_subagents_partial();
+            return tag({{"tool_call_id", run.call_id}, {"event", "tool_call"}, {"tool_call", std::move(tc)}});
+        }
+        if (out.type == AGENT_EV_OUT_TYPE_TOOL_UPDATE) {
+            auto tc = json::parse(out.json).at("tool_call");
+            std::string content(out.raw, out.n_raw);
+            run.partial["tool"] = {{"tool_call", tc}, {"content", content}};
+            sync_subagents_partial();
+            return tag({{"tool_call_id", run.call_id}, {"event", "tool_update"}, {"tool_call", std::move(tc)}, {"content", std::move(content)}});
+        }
+        if (out.type == AGENT_EV_OUT_TYPE_MESSAGE || out.type == AGENT_EV_OUT_TYPE_TOOL_RESULT) {
+            run.partial.clear();
+            auto record_msg = json::parse(host.last_message(run.sess));
+            run.messages.push_back(record_msg);
+            if (on_record && !run.sub_session_id.empty()) {
+                on_record(run.sub_session_id, record_msg);
+            }
+            if (out.type == AGENT_EV_OUT_TYPE_MESSAGE) {
+                auto msg = json::parse(out.json);
+                if (msg.at("final")) {
+                    run.answer = msg.at("content").get<std::string>();
+                }
+            }
+            sync_subagents_partial();
+            return tag({{"tool_call_id", run.call_id}, {"event", "message"}, {"message", std::move(record_msg)}});
+        }
+        if (out.type == AGENT_EV_OUT_TYPE_DONE || out.type == AGENT_EV_OUT_TYPE_ERROR) {
+            if (!run.call_id.empty() && !run.messages.empty()) {
+                completed_subagents[run.call_id] = run.messages;
+            }
+            if (!run.call_id.empty() && !run.sub_session_id.empty()) {
+                completed_subagent_sessions[run.call_id] = run.sub_session_id;
+            }
+            int delegation_req = run.delegation;
+            std::string final_answer = run.answer;
+            std::string sub_id = run.sub_session_id;
+            auto data = json::parse(out.json);
+            std::string status = out.type == AGENT_EV_OUT_TYPE_DONE ? data.at("reason").get<std::string>() : "error";
+            if (out.type == AGENT_EV_OUT_TYPE_ERROR) {
+                finish_delegation(delegation_req, data.at("message"), true);
+            } else if (status != "complete" || final_answer.empty()) {
+                finish_delegation(delegation_req, "Subagent returned no complete answer: " + status, true);
+            } else {
+                finish_delegation(delegation_req, final_answer, false);
+            }
+            free_child(out.sess);
+            if (on_end && !sub_id.empty()) {
+                on_end(sub_id, status);
+            }
+        }
+        return nullptr;
     }
 };
 
@@ -564,6 +777,7 @@ struct agent_native_sessions::impl {
             config.mcp_servers_user.clear();
             config.search_chat = nullptr;
             config.update_session = nullptr;
+            config.create_subsession = nullptr;
             tools = std::make_unique<tool_host>(std::move(config));
         }
         return tools->host;
@@ -638,6 +852,10 @@ struct agent_native_sessions::impl {
         config.update_session = [this, id](const std::optional<std::string> & title, const std::optional<std::string> & summary) {
             update_session(id, title, summary);
         };
+        config.create_subsession = [this, id](const std::string & title, const std::optional<std::string> & prompt,
+                                              const std::optional<std::string> & cwd, bool worktree) {
+            return create_subsession(id, title, prompt, cwd, worktree);
+        };
         config.tasks_changed = [this, id](int32_t) {
             std::lock_guard<std::mutex> guard(mu);
             auto it = sessions.find(id);
@@ -676,7 +894,7 @@ struct agent_native_sessions::impl {
         {
             std::lock_guard<std::mutex> guard(mu);
             for (const auto & pair : sessions) {
-                if (pair.first != current) {
+                if (pair.first != current && !pair.second.meta.value("hidden", false)) {
                     chats.push_back(pair.second);
                 }
             }
@@ -736,16 +954,305 @@ struct agent_native_sessions::impl {
     }
 
     void changed(const session & s) {
-        broadcast({{"method", "session.updated"}, {"params", s.meta}});
+        if (!s.meta.value("hidden", false)) {
+            broadcast({{"method", "session.updated"}, {"params", s.meta}});
+        }
+    }
+
+    bool would_create_cycle(const std::string & id, const std::string & new_parent_id) const {
+        if (new_parent_id.empty()) {
+            return false;
+        }
+        std::string cur = new_parent_id;
+        for (size_t hops = 0; !cur.empty() && hops <= sessions.size(); ++hops) {
+            if (cur == id) {
+                return true;
+            }
+            auto found = sessions.find(cur);
+            if (found == sessions.end()) {
+                return false;
+            }
+            cur = found->second.meta.value("parent_id", std::string());
+        }
+        return true;
+    }
+
+    std::vector<std::string> collect_descendants(const std::string & root_id) const {
+        std::vector<std::string> descendants;
+        std::set<std::string> seen = {root_id};
+        std::deque<std::string> q = {root_id};
+        while (!q.empty()) {
+            auto cur = std::move(q.front());
+            q.pop_front();
+            for (const auto & pair : sessions) {
+                if (pair.second.meta.value("parent_id", std::string()) == cur && seen.insert(pair.first).second) {
+                    descendants.push_back(pair.first);
+                    q.push_back(pair.first);
+                }
+            }
+        }
+        return descendants;
+    }
+
+    const live_session::child_run * find_running_child(const std::string & sub_id) const {
+        for (const auto & pair : sessions) {
+            if (!pair.second.live) {
+                continue;
+            }
+            for (const auto & child : pair.second.live->children) {
+                if (child.second.sub_session_id == sub_id) {
+                    return &child.second;
+                }
+            }
+        }
+        return nullptr;
+    }
+
+    void mark_subagent_ended(const std::string & sub_id, const std::string & status) {
+        auto it = sessions.find(sub_id);
+        if (it == sessions.end()) {
+            return;
+        }
+        auto & sub = it->second;
+        sub.meta["status"] = status;
+        sub.save();
+        broadcast(event(sub_id, status == "error" ? "error" : "done",
+                        status == "error" ? json{{"message", "Subagent failed"}} : json{{"reason", status}}), sub_id);
+        changed(sub);
+    }
+
+    json delegate_subagent(session & parent, int delegation_req, const json & args, const std::string & call_id) {
+        auto & live = *parent.live;
+        const auto type = args.value("type", json());
+        const auto prompt = args.value("prompt", json());
+        if ((type != "explore" && type != "general") || !prompt.is_string() ||
+                prompt.get_ref<const std::string &>().find_first_not_of(" \t\r\n") == std::string::npos) {
+            live.finish_delegation(delegation_req, "Expected a non-empty prompt and type explore or general", true);
+            return nullptr;
+        }
+        const auto parent_id = parent.meta.at("id").get<std::string>();
+        const auto resume_id = args.value("resume_id", std::string());
+        std::string sub_id;
+        conversation * existing_sub = nullptr;
+
+        if (!resume_id.empty()) {
+            auto found = sessions.find(resume_id);
+            if (found == sessions.end() || found->second.meta.value("parent_id", std::string()) != parent_id) {
+                live.finish_delegation(delegation_req, "Unknown subagent sub-session: " + resume_id, true);
+                return nullptr;
+            }
+            if (found->second.live || found->second.loading || found->second.evict || find_running_child(resume_id)) {
+                live.finish_delegation(delegation_req, "Subagent sub-session is currently active: " + resume_id, true);
+                return nullptr;
+            }
+            sub_id = resume_id;
+            existing_sub = &found->second;
+            existing_sub->meta["status"] = "running";
+            existing_sub->meta["parent_tool_call_id"] = call_id;
+            existing_sub->save();
+        } else {
+            sub_id = make_id();
+            conversation conv;
+            conv.dir = root / sub_id;
+            conv.meta = {
+                {"version", 1}, {"id", sub_id}, {"head", ""}, {"seq", 0}, {"bytes", 0}, {"updated", now_ms()},
+                {"auto_compact", parent.meta.value("auto_compact", true)},
+                {"compaction_prompt", parent.meta.value("compaction_prompt", "")},
+                {"title", subagent_title(args)}, {"model", parent.meta.value("model", "")},
+                {"runtime", parent.meta.value("runtime", params.runtime)},
+                {"cwd", parent.meta.value("cwd", "")},
+                {"archived", false}, {"pinned", false}, {"status", "running"},
+                {"group", parent.meta.value("group", "")},
+                {"permission_mode", permission_mode(parent.meta)},
+                {"parent_id", parent_id}, {"kind", "subagent"}, {"hidden", true},
+                {"parent_tool_call_id", call_id},
+            };
+            if (parent.meta.contains("worktree")) {
+                conv.meta["worktree"] = parent.meta.at("worktree");
+            }
+            fs::create_directory(conv.dir);
+            write_file(conv.log(), "");
+            if (live.has_update_session) {
+                if (!live.user_system.empty()) {
+                    conv.append({{"role", "system"}, {"content", live.user_system}});
+                }
+            } else if (!parent.meta.value("head", "").empty()) {
+                // mirror parent's system prompt into persisted sub-session history if present
+                std::ifstream in(parent.log(), std::ios::binary);
+                std::string first_line;
+                if (std::getline(in, first_line)) {
+                    auto first_rec = json::parse(first_line, nullptr, false);
+                    if (first_rec.is_object() && first_rec.contains("message") &&
+                            first_rec["message"].value("role", "") == "system") {
+                        conv.append(first_rec["message"]);
+                    }
+                }
+            }
+            conv.save();
+            auto & sub = sessions[sub_id];
+            static_cast<conversation &>(sub) = std::move(conv);
+        }
+
+        auto ev = live.delegate(delegation_req, args, parent.meta, call_id, sub_id, existing_sub);
+        if (ev.is_null()) {
+            mark_subagent_ended(sub_id, "error");
+            return nullptr;
+        }
+        auto & sub = sessions.at(sub_id);
+        auto user_rec = sub.append({{"role", "user"}, {"content", prompt}});
+        broadcast(event(sub_id, "message", user_rec), sub_id);
+        return ev;
+    }
+
+    std::string create_subsession(const std::string & parent_id, const std::string & title,
+                                  const std::optional<std::string> & prompt,
+                                  const std::optional<std::string> & cwd_opt, bool worktree_flag) {
+        std::unique_lock<std::mutex> guard(mu);
+        auto pit = sessions.find(parent_id);
+        if (pit == sessions.end()) {
+            throw std::invalid_argument("parent session is gone");
+        }
+        const auto parent_meta = pit->second.meta;
+        const std::string cwd = cwd_opt ? checked_cwd({{"cwd", *cwd_opt}}) : parent_meta.value("cwd", "");
+        auto id = make_id();
+        conversation conv;
+        conv.dir = root / id;
+        conv.meta = {
+            {"version", 1}, {"id", id}, {"head", ""}, {"seq", 0}, {"bytes", 0}, {"updated", now_ms()},
+            {"auto_compact", parent_meta.value("auto_compact", true)},
+            {"compaction_prompt", parent_meta.value("compaction_prompt", "")},
+            {"title", title}, {"model", parent_meta.value("model", "")},
+            {"runtime", params.runtime}, {"cwd", cwd}, {"archived", false}, {"pinned", false},
+            {"status", "idle"}, {"group", parent_meta.value("group", "")},
+            {"permission_mode", permission_mode(parent_meta)},
+            {"parent_id", parent_id}, {"kind", "subsession"}, {"hidden", false},
+        };
+        std::string worktree;
+        if (worktree_flag && !cwd.empty()) {
+            guard.unlock();
+            worktree = shared_tools().add_worktree(cwd, id);
+            guard.lock();
+            if (!worktree.empty()) {
+                conv.meta["worktree"] = worktree;
+            }
+        }
+        bool created = false;
+        try {
+            created = fs::create_directory(conv.dir);
+            if (!created) {
+                throw std::runtime_error("session directory already exists");
+            }
+            write_file(conv.log(), "");
+            if (!cwd.empty()) {
+                conv.append({{"role", "user"}, {"content", cwd_note(cwd)}}, true);
+            } else {
+                conv.save();
+            }
+        } catch (...) {
+            if (created) {
+                std::error_code ec;
+                fs::remove_all(conv.dir, ec);
+            }
+            release_worktree(worktree, guard);
+            throw;
+        }
+        auto & child = sessions[id];
+        static_cast<conversation &>(child) = std::move(conv);
+        changed(child);
+
+        if (prompt && !prompt->empty()) {
+            if (child.meta.at("runtime") == params.runtime) {
+                child.loading = true;
+                guard.unlock();
+                try {
+                    auto config = session_params(id);
+                    config.cwd = child.meta.value("worktree", child.meta.value("cwd", ""));
+                    auto live = std::make_unique<live_session>(std::move(config), child);
+                    guard.lock();
+                    if (!stopping) {
+                        child.live = std::move(live);
+                        child.worker = std::async(std::launch::async, [this, &child] { run(child); });
+                    }
+                } catch (...) {
+                    if (!guard.owns_lock()) {
+                        guard.lock();
+                    }
+                    child.live.reset();
+                    child.loading = false;
+                    throw;
+                }
+                child.loading = false;
+                if (child.live) {
+                    json body = {{"message", {{"role", "user"}, {"content", *prompt}}}, {"delivery", "steer"}};
+                    child.live->push(AGENT_EV_INP_TYPE_INBOX_ADD, 0, body);
+                    cv.notify_all();
+                }
+            }
+        }
+        return json{{"session_id", id}, {"title", title}, {"parent_id", parent_id},
+                    {"status", prompt ? "running" : "idle"}}.dump();
+    }
+
+    void promote_permission(session & s) {
+        auto & live = *s.live;
+        auto id = s.meta.at("id").get<std::string>();
+        auto mode = permission_mode(s.meta);
+        auto remembered = s.meta.value("permissions", json::object());
+        while (live.permission.is_null() && !live.permission_queue.empty()) {
+            auto next = std::move(live.permission_queue.front());
+            live.permission_queue.pop_front();
+            auto name = next.data.at("tool_call").at("function").at("name").get<std::string>();
+            std::string option;
+            if (mode == "bypass") {
+                option = "allow_once";
+            } else if (mode == "auto" && remembered.contains(name)) {
+                option = remembered.at(name).get<bool>() ? "allow_once" : "reject_once";
+            }
+            if (!option.empty()) {
+                live.push(AGENT_EV_INP_TYPE_UI_ANSWER, next.request, {{"outcome", "selected"}, {"option_id", option}});
+                continue;
+            }
+            live.permission_request = next.request;
+            live.permission_sess = next.sess;
+            live.permission = std::move(next.data);
+            broadcast(event(id, "permission", live.permission), id);
+        }
     }
 
     void output(session & s, const agent_ev_out & out) {
         auto & live = *s.live;
-        if (out.sess && out.sess != live.id && (out.type != AGENT_EV_OUT_TYPE_UI_REQ || out.sess != live.child)) {
-            live.child_output(out);
+        auto id = s.meta.at("id").get<std::string>();
+        if (out.sess && out.sess != live.id && (out.type != AGENT_EV_OUT_TYPE_UI_REQ || !live.children.count(out.sess))) {
+            auto sub = live.child_output(
+                out,
+                [&](const std::string & sub_id, const json & record_msg) {
+                    auto sit = sessions.find(sub_id);
+                    if (sit != sessions.end()) {
+                        auto rec = sit->second.append(record_msg);
+                        broadcast(event(sub_id, "message", rec), sub_id);
+                        changed(sit->second);
+                    }
+                },
+                [&](const std::string & sub_id, const std::string & status) {
+                    mark_subagent_ended(sub_id, status);
+                });
+            if (!sub.is_null()) {
+                broadcast(event(id, "subagent", sub), id);
+                auto sub_id = sub.value("session_id", std::string());
+                if (!sub_id.empty()) {
+                    const auto ev_type = sub.value("event", std::string());
+                    if (ev_type == "text" || ev_type == "reasoning") {
+                        broadcast(event(sub_id, ev_type, {{"delta", sub.at("delta")}}), sub_id);
+                    } else if (ev_type == "tool_call") {
+                        broadcast(event(sub_id, "tool_call", {{"tool_call", sub.at("tool_call")}}), sub_id);
+                    } else if (ev_type == "tool_update") {
+                        broadcast(event(sub_id, "tool_update", {{"tool_call", sub.at("tool_call")}, {"content", sub.value("content", std::string())}}), sub_id);
+                    }
+                }
+            }
+            promote_permission(s);
             return;
         }
-        auto id = s.meta.at("id").get<std::string>();
         json data = json::object();
         if (out.json && out.type != AGENT_EV_OUT_TYPE_INBOX_DELIVERED &&
             out.type != AGENT_EV_OUT_TYPE_MESSAGE && out.type != AGENT_EV_OUT_TYPE_TOOL_RESULT) {
@@ -802,7 +1309,22 @@ struct agent_native_sessions::impl {
                     timings = std::move(live.timings);
                 }
                 live.timings = nullptr;
-                auto record = s.append(std::move(message), synthetic, std::move(timings));
+                json subagent;
+                std::string subagent_session_id;
+                if (out.type == AGENT_EV_OUT_TYPE_TOOL_RESULT) {
+                    auto call_id = message.value("tool_call_id", std::string());
+                    auto it = live.completed_subagents.find(call_id);
+                    if (it != live.completed_subagents.end()) {
+                        subagent = std::move(it->second);
+                        live.completed_subagents.erase(it);
+                    }
+                    auto sit = live.completed_subagent_sessions.find(call_id);
+                    if (sit != live.completed_subagent_sessions.end()) {
+                        subagent_session_id = std::move(sit->second);
+                        live.completed_subagent_sessions.erase(sit);
+                    }
+                }
+                auto record = s.append(std::move(message), synthetic, std::move(timings), 0, std::move(subagent), subagent_session_id);
                 if (out.id) {
                     record["inbox_id"] = out.id;
                 }
@@ -836,8 +1358,9 @@ struct agent_native_sessions::impl {
                 if (data.at("name") != "subagent") {
                     throw std::invalid_argument("unsupported session tool");
                 }
-                live.delegation = out.id;
-                live.delegate(data.at("args"), s.meta);
+                if (auto sub = delegate_subagent(s, out.id, data.at("args"), data.value("tool_call_id", std::string())); !sub.is_null()) {
+                    broadcast(event(id, "subagent", sub), id);
+                }
                 break;
             case AGENT_EV_OUT_TYPE_UI_REQ: {
                 auto mode = permission_mode(s.meta);
@@ -853,25 +1376,55 @@ struct agent_native_sessions::impl {
                     live.push(AGENT_EV_INP_TYPE_UI_ANSWER, out.id, {{"outcome", "selected"}, {"option_id", option}});
                     break;
                 }
-                live.permission_request = out.id;
                 data["id"] = make_id();
-                live.permission = data;
-                send("permission");
+                auto child_it = live.children.find(out.sess);
+                if (child_it != live.children.end() && !child_it->second.call_id.empty()) {
+                    data["subagent_call_id"] = child_it->second.call_id;
+                }
+                if (live.permission.is_null()) {
+                    live.permission_request = out.id;
+                    live.permission_sess = out.sess;
+                    live.permission = data;
+                    send("permission");
+                } else {
+                    live.permission_queue.push_back({out.sess, out.id, std::move(data)});
+                }
                 break;
             }
-            case AGENT_EV_OUT_TYPE_CLOSE:
-                if (live.child && live.delegation == out.id) {
-                    live.free_child();
+            case AGENT_EV_OUT_TYPE_CLOSE: {
+                for (const auto & pair : live.children) {
+                    if (pair.second.delegation == out.id) {
+                        live.free_child(pair.first, [&](const std::string & sub_id) {
+                            mark_subagent_ended(sub_id, "aborted");
+                        });
+                        break;
+                    }
                 }
-                live.permission = nullptr;
+                live.permission_queue.erase(
+                    std::remove_if(live.permission_queue.begin(), live.permission_queue.end(),
+                                   [&](const live_session::queued_permission & q) { return q.request == out.id; }),
+                    live.permission_queue.end());
+                if (live.permission_request == out.id) {
+                    live.permission = nullptr;
+                    live.permission_request = 0;
+                    live.permission_sess = 0;
+                }
+                promote_permission(s);
                 break;
+            }
             case AGENT_EV_OUT_TYPE_INP_ERROR:
                 send("input_error");
                 break;
             case AGENT_EV_OUT_TYPE_DONE:
             case AGENT_EV_OUT_TYPE_ERROR:
+                live.free_all_children([&](const std::string & sub_id) {
+                    mark_subagent_ended(sub_id, "aborted");
+                });
                 live.partial.clear();
                 live.permission = nullptr;
+                live.permission_request = 0;
+                live.permission_sess = 0;
+                live.permission_queue.clear();
                 s.meta["status"] = out.type == AGENT_EV_OUT_TYPE_DONE ? data.at("reason").get<std::string>() : "error";
                 s.save();
                 send(out.type == AGENT_EV_OUT_TYPE_DONE ? "done" : "error");
@@ -951,8 +1504,17 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
         throw std::invalid_argument("invalid session request");
     }
     if (method == "session.list") {
+        const bool include_hidden = params.value("include_hidden", false);
+        const bool filter_parent = params.contains("parent_id") && params.at("parent_id").is_string();
+        const auto parent_filter = filter_parent ? params.at("parent_id").get<std::string>() : std::string();
         json list = json::array();
         for (const auto & pair : p->sessions) {
+            if (!include_hidden && pair.second.meta.value("hidden", false)) {
+                continue;
+            }
+            if (filter_parent && pair.second.meta.value("parent_id", std::string()) != parent_filter) {
+                continue;
+            }
             list.push_back(pair.second.meta);
         }
         std::sort(list.begin(), list.end(), [](const json & a, const json & b) { return a.at("updated") > b.at("updated"); });
@@ -1018,19 +1580,46 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
         return p->call_tool(params);
     }
     if (method == "session.create") {
+        const auto parent_id = params.value("parent_id", std::string());
+        const json * parent_meta = nullptr;
+        if (!parent_id.empty()) {
+            auto pit = p->sessions.find(parent_id);
+            if (pit == p->sessions.end()) {
+                throw std::invalid_argument("unknown parent session");
+            }
+            parent_meta = &pit->second.meta;
+        }
         auto id = make_id();
         // an imported chat keeps its folder only where this computer has it
         const bool missing = params.contains("messages") && !fs::is_directory(fs::u8path(params.value("cwd", "")));
-        auto cwd = missing ? std::string() : p->checked_cwd(params);
+        std::string cwd;
+        if (!missing) {
+            if (params.contains("cwd")) {
+                cwd = p->checked_cwd(params);
+            } else if (parent_meta) {
+                cwd = parent_meta->value("cwd", "");
+            }
+        }
         conversation conv;
         conv.dir = p->root / id;
         auto system = params.value("system", "");
+        const auto kind = checked_session_kind(params, !parent_id.empty());
+        const bool hidden = params.value("hidden", kind == "subagent");
+        const auto default_title = !parent_id.empty() ? "New sub-session" : "New chat";
         conv.meta = {{"version", 1}, {"id", id}, {"head", ""}, {"seq", 0}, {"bytes", 0}, {"updated", now_ms()},
-                     {"auto_compact", params.value("auto_compact", true)}, {"compaction_prompt", params.value("compaction_prompt", "")},
-                     {"title", params.value("title", "New chat")}, {"model", params.value("model", "")},
+                     {"auto_compact", params.value("auto_compact", parent_meta ? parent_meta->value("auto_compact", true) : true)},
+                     {"compaction_prompt", params.value("compaction_prompt", parent_meta ? parent_meta->value("compaction_prompt", "") : "")},
+                     {"title", params.value("title", default_title)},
+                     {"model", params.value("model", parent_meta ? parent_meta->value("model", "") : "")},
                      {"runtime", p->params.runtime}, {"cwd", cwd}, {"archived", params.value("archived", false)},
                      {"pinned", params.value("pinned", false)}, {"status", "idle"},
-                     {"group", params.value("group", "")}, {"permission_mode", checked_permission_mode(params)}};
+                     {"group", params.value("group", parent_meta ? parent_meta->value("group", "") : "")},
+                     {"permission_mode", params.contains("permission_mode") ? checked_permission_mode(params)
+                                                                            : (parent_meta ? permission_mode(*parent_meta) : std::string("auto"))},
+                     {"parent_id", parent_id}, {"kind", kind}, {"hidden", hidden}};
+        if (params.contains("parent_tool_call_id") && params.at("parent_tool_call_id").is_string()) {
+            conv.meta["parent_tool_call_id"] = params.at("parent_tool_call_id").get<std::string>();
+        }
         const auto & imported = params.contains("messages") ? params.at("messages") : json::array();
         const auto head = params.value("head", "");
         const auto updated = params.value("updated", int64_t(0));
@@ -1139,6 +1728,8 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
             for (const auto & item : s.live->inbox) {
                 snapshot["inbox"].push_back(item.second);
             }
+        } else if (const auto * child = p->find_running_child(id)) {
+            snapshot["partial"] = child->partial;
         }
         peer.queue.push_back({std::make_shared<json>(event(id, "snapshot", snapshot)), nullptr});
         p->cv.notify_all();
@@ -1159,11 +1750,33 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
         throw std::runtime_error("session is changing state");
     }
     if (method == "session.delete" || method == "session.update") {
+        const bool was_hidden = s.meta.value("hidden", false);
         auto meta = s.meta;
         for (auto key : {"title", "model", "head", "compaction_prompt", "group", "summary"}) {
             if (params.contains(key)) {
                 meta[key] = params.at(key).get<std::string>();
             }
+        }
+        if (params.contains("parent_id")) {
+            auto next_parent = params.at("parent_id").get<std::string>();
+            if (!next_parent.empty()) {
+                if (!p->sessions.count(next_parent)) {
+                    throw std::invalid_argument("unknown parent session");
+                }
+                if (p->would_create_cycle(id, next_parent)) {
+                    throw std::invalid_argument("cannot reparent session into its own descendant");
+                }
+            }
+            meta["parent_id"] = next_parent;
+            if (!params.contains("kind")) {
+                meta["kind"] = next_parent.empty() ? "session" : (meta.value("hidden", false) ? "subagent" : "subsession");
+            }
+        }
+        if (params.contains("hidden")) {
+            meta["hidden"] = params.at("hidden").get<bool>();
+        }
+        if (params.contains("kind")) {
+            meta["kind"] = checked_session_kind(params, !meta.value("parent_id", std::string()).empty());
         }
         if (params.contains("order")) {
             meta["order"] = params.at("order").get<double>();
@@ -1190,6 +1803,68 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
         if (method == "session.delete" || meta.at("head") != s.meta.at("head") || meta.at("model") != s.meta.at("model") ||
                 meta.value("cwd", "") != s.meta.value("cwd", "") ||
                 meta.value("compaction_prompt", "") != s.meta.value("compaction_prompt", "")) {
+            if (method == "session.delete") {
+                if (p->find_running_child(id)) {
+                    throw std::runtime_error("session is active");
+                }
+                auto descendants = p->collect_descendants(id);
+                std::vector<std::string> targets = descendants;
+                targets.push_back(id);
+                for (const auto & tid : targets) {
+                    auto tit = p->sessions.find(tid);
+                    if (tit == p->sessions.end()) {
+                        continue;
+                    }
+                    auto & target = tit->second;
+                    if (target.loading || target.evict || p->find_running_child(tid)) {
+                        throw std::runtime_error("session is active");
+                    }
+                    if (target.live && (target.live->busy || target.live->wake || !target.live->permission.is_null() || !target.live->inbox.empty())) {
+                        throw std::runtime_error("session is active");
+                    }
+                }
+                for (const auto & tid : targets) {
+                    auto tit = p->sessions.find(tid);
+                    if (tit != p->sessions.end() && tit->second.live) {
+                        tit->second.evict = true;
+                    }
+                }
+                p->cv.notify_all();
+                p->cv.wait(guard, [&] {
+                    return std::all_of(targets.begin(), targets.end(), [&](const std::string & tid) {
+                        auto tit = p->sessions.find(tid);
+                        return tit == p->sessions.end() || !tit->second.live;
+                    });
+                });
+                std::vector<std::string> worktrees;
+                std::vector<std::string> deleted_visible;
+                for (const auto & tid : targets) {
+                    auto tit = p->sessions.find(tid);
+                    if (tit == p->sessions.end()) {
+                        continue;
+                    }
+                    auto wt = tit->second.meta.value("worktree", "");
+                    if (!wt.empty()) {
+                        worktrees.push_back(std::move(wt));
+                    }
+                    if (!tit->second.meta.value("hidden", false)) {
+                        deleted_visible.push_back(tid);
+                    }
+                    fs::remove_all(tit->second.dir);
+                    p->sessions.erase(tit);
+                }
+                for (const auto & tid : deleted_visible) {
+                    p->broadcast({{"method", "session.deleted"}, {"params", {{"session", tid}}}});
+                }
+                json released = nullptr;
+                for (const auto & wt : worktrees) {
+                    auto r = p->release_worktree(wt, guard);
+                    if (released.is_null() && !r.is_null()) {
+                        released = std::move(r);
+                    }
+                }
+                return released.is_null() ? json() : json{{"worktree", released}};
+            }
             if (s.live) {
                 if (s.live->busy || s.live->wake || !s.live->permission.is_null() || !s.live->inbox.empty()) {
                     throw std::runtime_error("session is active");
@@ -1199,14 +1874,6 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
                 p->cv.wait(guard, [&] { return !s.live; });
                 s.evict = false;
             }
-            if (method == "session.delete") {
-                auto worktree = s.meta.value("worktree", "");
-                fs::remove_all(s.dir);
-                p->sessions.erase(it);
-                p->broadcast({{"method", "session.deleted"}, {"params", {{"session", id}}}});
-                auto released = p->release_worktree(worktree, guard);
-                return released.is_null() ? json() : json{{"worktree", released}};
-            }
             std::vector<std::string> pending;
             s.history(meta.at("head"), pending);
             if (!pending.empty()) {
@@ -1215,6 +1882,7 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
         }
         meta["updated"] = now_ms();
         const bool moved = meta.value("cwd", "") != s.meta.value("cwd", "");
+        const bool now_hidden = meta.value("hidden", false);
         s.meta = std::move(meta);
         s.save();
         // the tool calls before ran in the old folder: tell the model on its next turn
@@ -1231,10 +1899,19 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
             auto request = s.live->permission.at("id");
             s.live->push(AGENT_EV_INP_TYPE_UI_ANSWER, s.live->permission_request, {{"outcome", "selected"}, {"option_id", "allow_once"}});
             s.live->permission = nullptr;
+            s.live->permission_request = 0;
+            s.live->permission_sess = 0;
             p->broadcast(event(id, "permission_answered", {{"id", request}, {"option", "allow_once"}}), id);
+            p->promote_permission(s);
             p->cv.notify_all();
         }
-        p->changed(s);
+        if (was_hidden && !now_hidden) {
+            p->changed(s);
+        } else if (!was_hidden && now_hidden) {
+            p->broadcast({{"method", "session.deleted"}, {"params", {{"session", id}}}});
+        } else {
+            p->changed(s);
+        }
         auto result = s.meta;
         p->release_worktree(left, guard);
         return result;
@@ -1244,8 +1921,8 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
         s.save();
         if (s.live) {
             s.live->push(AGENT_EV_INP_TYPE_PERMISSIONS_RESET);
-            if (s.live->child) {
-                s.live->host.push({AGENT_EV_INP_TYPE_PERMISSIONS_RESET, s.live->child, 0, nullptr, nullptr, 0});
+            for (const auto & pair : s.live->children) {
+                s.live->host.push({AGENT_EV_INP_TYPE_PERMISSIONS_RESET, pair.first, 0, nullptr, nullptr, 0});
             }
             p->cv.notify_all();
         }
@@ -1283,6 +1960,9 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
         }
     }
     if (method == "session.send" || method == "session.tools" || method == "session.compact") {
+        if (p->find_running_child(id)) {
+            throw std::runtime_error("session is active");
+        }
         if (!s.live) {
             if (s.meta.at("runtime") != p->params.runtime) {
                 throw std::runtime_error("session runtime differs from the configured runtime");
@@ -1369,7 +2049,10 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
         bool allow = option == "allow_once" || option == "allow_always";
         live.push(AGENT_EV_INP_TYPE_UI_ANSWER, live.permission_request, {{"outcome", "selected"}, {"option_id", allow ? "allow_once" : "reject_once"}});
         live.permission = nullptr;
+        live.permission_request = 0;
+        live.permission_sess = 0;
         p->broadcast(event(id, "permission_answered", {{"id", re}, {"option", option}}), id);
+        p->promote_permission(s);
     } else if (method == "session.inbox.cancel" || method == "session.inbox.update") {
         int item = params.at("item").get<int>();
         if (method == "session.inbox.cancel") {
