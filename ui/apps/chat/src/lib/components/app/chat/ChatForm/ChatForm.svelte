@@ -354,7 +354,7 @@
 	const voiceMode = useChatFormVoiceMode({
 		enabled: untrack(() => hasVoiceMode),
 		isLoading: () => isLoading,
-		send: handleStopAndSend,
+		send: submit,
 		voice
 	});
 
@@ -857,7 +857,8 @@
 
 	/** Stops the recording and sends the message once its text or clip is in the form. */
 	async function handleStopAndSend() {
-		await voice.stop();
+		if (!(await voice.stop())) return;
+
 		await tick();
 		await submit();
 	}

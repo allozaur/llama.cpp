@@ -1,7 +1,7 @@
 import { STORAGE_APP_NAME } from './storage.constants';
 import { VOICE_WAVEFORM_DEFAULT_LABEL } from '@ggml-org/llama-ui/constants';
 import { VoiceRecordingBarStatus } from '@ggml-org/llama-ui/voice';
-import { VOICE_ERROR_MESSAGE } from '@ggml-org/llama-voice';
+import { VOICE_ERROR_MESSAGE, VOICE_SPEECH_START } from '@ggml-org/llama-voice';
 import { ChatFormVoiceState } from '#lib/enums/voice.enums.ts';
 
 /** What the chat form's microphone says it will do, or why it can't, on its button. */
@@ -185,11 +185,13 @@ export const VOICE_MODEL_ROLE_DESCRIPTION = {
 		'Hears audio: as the chat model it gets your voice messages, and it can also transcribe dictation.'
 } as const;
 
+export const VOICE_DICTATION_CARD_DELAY_MS = 200;
+
 /** The quiet after speech that ends a voice mode turn and sends its voice message. */
-export const VOICE_AUTO_SEND_PAUSE_MS = 600;
+export const VOICE_AUTO_SEND_PAUSE_MS = VOICE_SPEECH_START.PAUSE_MS;
 
 /** The speech a voice mode turn needs before a pause ends it: a click or a cough alone does not. */
-export const VOICE_MODE_MIN_SPEECH_MS = 400;
+export const VOICE_MODE_MIN_SPEECH_MS = VOICE_SPEECH_START.MIN_SPEECH_MS;
 
 /**
  * The browser's call processing, which voice mode records with: echo cancellation keeps a reply said

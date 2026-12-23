@@ -1,13 +1,4 @@
-/**
- * voiceStore - Which model does what in voice input
- *
- * One place for what the microphone does with the conversation's model (dictation, or
- * nothing, see resolveVoiceMode), whether voice mode can send it voice messages, and for
- * the model that transcribes
- * dictation, so the chat form, the model picker and the Models manager agree on it: where
- * models are listed, a badge says what kind of hearing model each is (roleOf) and a
- * microphone which one transcribes dictation (isDictationModel), and picks it.
- */
+/** Resolves the models for dictation, voice messages and speech playback. */
 
 import {
 	SETTINGS_KEYS,
@@ -23,25 +14,6 @@ import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
 import { dictationModelFor, resolveVoiceMode, voiceModelRole } from '#lib/utils/voice-mode.ts';
 
 class VoiceStore {
-	/** A router with a model that hears: the microphone stays, so it can say where to pick one. */
-	readonly anyAudioModel = $derived.by(() => {
-		void modelsStore.props.cacheVersion;
-
-		return (
-			serverStore.isRouterMode && modelsStore.models.some((option) => this.hasAudio(option.model))
-		);
-	});
-	private readonly config = $derived(settingsStore.config);
-
-	private readonly transcriptionSetting = $derived(
-		String(this.config[SETTINGS_KEYS.VOICE_TRANSCRIPTION_MODEL] ?? VOICE_TRANSCRIPTION_MODEL_AUTO)
-	);
-
-	/** The dictation model is picked automatically, not chosen in Settings > Voice. */
-	readonly dictationIsAutomatic = $derived(
-		this.transcriptionSetting.trim() === VOICE_TRANSCRIPTION_MODEL_AUTO
-	);
-
 	/** Router mode: what Automatic transcribes with when the chat model can't hear, a loaded model with audio input. */
 	readonly loadedAudioModel = $derived.by(() => {
 		void modelsStore.props.cacheVersion;
@@ -54,6 +26,32 @@ class VoiceStore {
 			)?.model ?? null
 		);
 	});
+
+	/** Router mode: a model with audio input for voice mode, loaded or not; a loaded one first. */
+	readonly listedAudioModel = $derived.by(() => {
+		void modelsStore.props.cacheVersion;
+
+		if (!serverStore.isRouterMode) return null;
+
+		return (
+			this.loadedAudioModel ??
+			modelsStore.models.find((option) => this.hasAudio(option.model))?.model ??
+			null
+		);
+	});
+
+	readonly anyAudioModel = $derived(this.listedAudioModel !== null);
+
+	private readonly config = $derived(settingsStore.config);
+
+	private readonly transcriptionSetting = $derived(
+		String(this.config[SETTINGS_KEYS.VOICE_TRANSCRIPTION_MODEL] ?? VOICE_TRANSCRIPTION_MODEL_AUTO)
+	);
+
+	/** The dictation model is picked automatically, not chosen in Settings > Voice. */
+	readonly dictationIsAutomatic = $derived(
+		this.transcriptionSetting.trim() === VOICE_TRANSCRIPTION_MODEL_AUTO
+	);
 
 	/** The model that transcribes dictation for chat models that can't hear, null when none can. */
 	readonly dictationModel = $derived.by(() => {
@@ -69,18 +67,6 @@ class VoiceStore {
 		});
 	});
 
-	/** Router mode: a model with audio input for voice mode, loaded or not; a loaded one first. */
-	readonly listedAudioModel = $derived.by(() => {
-		void modelsStore.props.cacheVersion;
-
-		if (!serverStore.isRouterMode) return null;
-
-		return (
-			this.loadedAudioModel ??
-			modelsStore.models.find((option) => this.hasAudio(option.model))?.model ??
-			null
-		);
-	});
 	/** What the microphone does for the conversation's model: it always dictates. */
 	readonly resolution = $derived.by(() =>
 		this.resolve(VoiceInputMode.DICTATION, this.loadedAudioModel)
@@ -185,13 +171,7 @@ class VoiceStore {
 	enterVoiceMode(): void {
 		this.voiceModeOn = true;
 
-		const model = this.voiceModeModel;
-
-		if (model && !modelsStore.isModelLoaded(model)) {
-			void modelsStore.status
-				.load(model)
-				.catch((error) => console.error('Unable to load the voice mode model:', error));
-		}
+		if (this.voiceModeModel) this.loadAudioModel(this.voiceModeModel);
 	}
 
 	/** Whether a model has audio input, as far as its props say. */
@@ -214,11 +194,7 @@ class VoiceStore {
 	linkDictation(model: string): void {
 		this.useForDictation(model);
 
-		if (this.dictationIsNeeded && !modelsStore.isModelLoaded(model)) {
-			void modelsStore.status
-				.load(model)
-				.catch((error) => console.error('Unable to load the dictation model:', error));
-		}
+		if (this.dictationIsNeeded) this.loadAudioModel(model);
 	}
 
 	/** What kind of model with audio input a model is, null when it cannot hear. */
@@ -252,6 +228,14 @@ class VoiceStore {
 	 */
 	wouldUnloadOnUnlink(model: string): boolean {
 		return this.dictationIsNeeded && modelsStore.isModelLoaded(model);
+	}
+
+	private loadAudioModel(model: string): void {
+		if (!serverStore.isRouterMode || modelsStore.isModelLoaded(model)) return;
+
+		void modelsStore.status
+			.load(model)
+			.catch((error) => console.error('Unable to load the audio model:', error));
 	}
 
 	private resolve(setting: VoiceInputMode, audioModel: string | null) {

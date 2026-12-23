@@ -314,23 +314,21 @@
 		</Button>
 	{/if}
 
-	{#snippet record()}
-		<ChatFormActionRecord
-			action={voice?.action}
-			{disabled}
-			hint={voice?.hint}
-			isRecording={voice?.recording}
-			{micWarning}
-			{onMicClick}
-			onPrepare={voice?.prepare}
-			onPrepareEnd={voice?.unprepare}
-			secondary
-			unavailableReason={voice?.unavailableReason}
-		/>
-	{/snippet}
-
 	{#if showRecord}
-		<ChatFormActionVoiceMenu children={record} {disabled} />
+		<ChatFormActionVoiceMenu {disabled}>
+			<ChatFormActionRecord
+				action={voice?.action}
+				{disabled}
+				hint={voice?.hint}
+				isRecording={voice?.recording}
+				{micWarning}
+				{onMicClick}
+				onPrepare={voice?.prepare}
+				onPrepareEnd={voice?.unprepare}
+				secondary
+				unavailableReason={voice?.unavailableReason}
+			/>
+		</ChatFormActionVoiceMenu>
 	{/if}
 
 	{#if voiceMode?.isOn}
@@ -340,7 +338,7 @@
 			onEnd={voiceMode.onEnd}
 			onToggleMute={voiceMode.onToggleMute}
 		/>
-	{:else if showStop && voiceMode?.available}
+	{:else if showStop && voiceMode?.available && !voice?.recording}
 		<!-- a reply streams: voice mode starts beside the stop button, and what is said goes in as it does when typed -->
 		<ChatFormActionVoiceMode {disabled} onEnter={voiceMode.onEnter} />
 	{/if}

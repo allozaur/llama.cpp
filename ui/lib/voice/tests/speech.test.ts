@@ -2,8 +2,8 @@
 // well; while it streams, only finished sentences are read early, only when the reply comes fast
 // enough, and the player is not taken before there is something to read.
 
-import { speakableText, speechSentences, StreamedSpeech, type SpeechFeed } from '../src/speech.js';
-import { VOICE_SPEECH_PIECE_MAX_CHARS } from '../src/constants.js';
+import { speakableText, speechSentences, SpeechPlayer, StreamedSpeech, type SpeechFeed } from '../src/speech.js';
+import { VOICE_SPEECH_PIECE_MAX_CHARS, VOICE_SPEECH_STREAM_MIN_CHARS_PER_S } from '../src/constants.js';
 import { describe, expect, it, vi } from 'vitest';
 
 function fakeFeed() {
@@ -51,12 +51,15 @@ describe('StreamedSpeech', () => {
 	it('reads a fast reply early, a finished sentence at a time', async () => {
 		const { added, feed, start } = fakeFeed();
 		let now = 0;
-		const speech = new StreamedSpeech(start, 40, () => now);
+		const speech = new StreamedSpeech(start, VOICE_SPEECH_STREAM_MIN_CHARS_PER_S, () => now);
 
 		speech.update('Hello');
 		expect(start).not.toHaveBeenCalled();
 
 		now = 100;
+		speech.update('Hello world.');
+		speech.update('Hello world. ');
+		expect(start).not.toHaveBeenCalled();
 		speech.update('Hello world. And');
 		expect(speech.isEarly).toBe(true);
 		expect(added).toEqual([sentences('Hello world.')]);
@@ -72,7 +75,7 @@ describe('StreamedSpeech', () => {
 	it('waits for the end of a slow reply, and takes the player only then', async () => {
 		const { added, start } = fakeFeed();
 		let now = 0;
-		const speech = new StreamedSpeech(start, 40, () => now);
+		const speech = new StreamedSpeech(start, VOICE_SPEECH_STREAM_MIN_CHARS_PER_S, () => now);
 
 		speech.update('Hi');
 		now = 1000;
@@ -85,5 +88,23 @@ describe('StreamedSpeech', () => {
 
 		await speech.finish(reply);
 		expect(added.flat()).toEqual(sentences(reply));
+	});
+});
+
+describe('SpeechPlayer', () => {
+	it('does not play a late response after stop', async () => {
+		const player = new SpeechPlayer();
+		const unlock = vi.spyOn(player, 'unlock').mockImplementation(() => {});
+		let finish!: (blob: Blob) => void;
+		const response = new Promise<Blob>((resolve) => (finish = resolve));
+		const synthesize = vi.fn(() => response);
+		const playback = player.speak('First. Second.', synthesize);
+
+		await vi.waitFor(() => expect(synthesize).toHaveBeenCalledOnce());
+		player.stop();
+		finish(new Blob());
+		await playback;
+		expect(synthesize).toHaveBeenCalledOnce();
+		expect(unlock).not.toHaveBeenCalled();
 	});
 });

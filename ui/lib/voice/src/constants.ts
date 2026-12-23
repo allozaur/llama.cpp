@@ -1,5 +1,7 @@
 /** Voice engine defaults. */
 
+export const MS_PER_SECOND = 1000;
+
 /** Type of the recorded clips: 16-bit PCM WAV, what speech encoders and `input_audio` take. */
 export const VOICE_WAV_MIME = 'audio/wav';
 
@@ -293,7 +295,8 @@ export const VOICE_SILENCE_DB = -120;
 export const VOICE_SPEECH_START = {
 	/** The lead-in kept while the start is held: speech over what plays, little of its echo */
 	HELD_PRE_ROLL_MS: 500,
-	MIN_SPEECH_MS: 150,
+	MIN_SPEECH_MS: 400,
+	PAUSE_MS: 600,
 	PRE_ROLL_MS: 1000
 } as const;
 
@@ -306,8 +309,8 @@ export const VOICE_SPEECH_START = {
  */
 export const VOICE_TRIM = {
 	BELOW_PEAK_DB: 25,
-	FLOOR_PERCENTILE: 0.1,
-	FRAME_MS: 20,
+	FLOOR_PERCENTILE: VOICE_GAIN.FLOOR_QUANTILE,
+	FRAME_MS: VOICE_GAIN.FRAME_MS,
 	MARGIN_MS: 250,
 	PEAK_PERCENTILE: 0.95
 } as const;
@@ -405,6 +408,8 @@ export const VOICE_CLIP_FILENAME = {
 
 /** The header the browser sets itself for a multipart body. */
 export const VOICE_CONTENT_TYPE_HEADER = 'content-type';
+export const VOICE_JSON_MIME = 'application/json';
+export const VOICE_POST_METHOD = 'POST';
 
 /** An error body that is an HTML page, which says nothing useful in a toast. */
 export const VOICE_HTML_BODY_PATTERN = /^</;

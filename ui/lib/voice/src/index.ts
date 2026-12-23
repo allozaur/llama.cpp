@@ -15,6 +15,7 @@ export {
 	VOICE_MICROPHONE_MESSAGE,
 	VOICE_PEAKS_COUNT,
 	VOICE_SAMPLE_RATE,
+	VOICE_SPEECH_START,
 	VOICE_WAV_MIME
 } from './constants.js';
 export {

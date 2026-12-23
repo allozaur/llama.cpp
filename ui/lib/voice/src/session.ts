@@ -273,7 +273,8 @@ function gatePcmOnSpeech(
 	const pauses = new PauseDetector({
 		intervalMs: capture.levelsIntervalMs,
 		maxSegmentMs: Infinity,
-		minSpeechMs: VOICE_SPEECH_START.MIN_SPEECH_MS
+		minSpeechMs: VOICE_SPEECH_START.MIN_SPEECH_MS,
+		pauseMs: VOICE_SPEECH_START.PAUSE_MS
 	});
 	const preRollMs = () => (isHeld() ? VOICE_SPEECH_START.HELD_PRE_ROLL_MS : VOICE_SPEECH_START.PRE_ROLL_MS);
 

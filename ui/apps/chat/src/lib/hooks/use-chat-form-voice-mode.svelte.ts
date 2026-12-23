@@ -1,15 +1,4 @@
-/**
- * Voice mode for the chat form: a talk with the model, in voice messages for a model that hears, in dictated text for
- * one that does not (a model that hears transcribes it). The microphone button stays dictation; this is the send
- * button's voice mode.
- *
- * Once on, it records, sends what was said when the speaker pauses, and listens again, until it is ended. It is one
- * switch for the app: it stays on as other conversations open and ends when the open one is deleted. What is said while
- * a reply streams goes in as a typed message would (steering an agent, or queued for after the reply).
- *
- * It says the reply aloud when a model can speak, unless Settings > Voice turns it off: while it streams when it comes
- * fast enough and is offered no tools, else once it is done. Speech over it stops it; so does the stop action under it.
- */
+/** Hands-free turns stay enabled across chats. Each recording and reply belongs to one chat. */
 
 import {
 	StreamedSpeech,
@@ -35,7 +24,7 @@ import {
 	voiceStore
 } from '#lib/stores/index.ts';
 import { replyRootId, spokenReply } from '#lib/utils/index.ts';
-import { onDestroy, untrack } from 'svelte';
+import { onDestroy, tick, untrack } from 'svelte';
 
 interface UseChatFormVoiceModeOptions {
 	/** The form talks in voice mode; one form on the page does. */
@@ -43,7 +32,7 @@ interface UseChatFormVoiceModeOptions {
 	voice: ReturnType<typeof useChatFormVoice>;
 	/** A reply streams. */
 	isLoading: () => boolean;
-	/** Stops the recording and sends it with the message. */
+	/** Submits the form once the recording is ready. */
 	send: () => Promise<void>;
 }
 
@@ -84,6 +73,7 @@ export function useChatFormVoiceMode({
 
 	const { player } = speechStore;
 	const isMuted = $derived(isOn && voiceStore.voiceModeMuted);
+	const isRecording = $derived(voice.state === ChatFormVoiceState.RECORDING);
 	const isListening = $derived(isOn && !isMuted && voice.isVoiceModeTurn);
 	// a reply is read aloud, by voice mode or the action under it: the microphone hears it
 	const isPlaying = $derived(speechStore.readingId !== null);
@@ -101,7 +91,7 @@ export function useChatFormVoiceMode({
 
 	// stops voice mode's own reading; the play action under another reply is left alone
 	function stopReading() {
-		if (readingId) {
+		if (readingId && speechStore.readingId === readingId) {
 			player.stop();
 			speechStore.finish(readingId);
 		}
@@ -190,17 +180,25 @@ export function useChatFormVoiceMode({
 	}
 
 	async function sendTurn() {
-		previousReplyId = replyRootId(conversationsStore.activeMessages);
-		stopReading();
-		isAwaitingReply = true;
-		// a reply streams already (an agent steered, or the message queued): its end is waited for
-		hasReplyStarted = isLoading();
-
-		if (!hasReplyStarted) waitForReply();
+		if (isSending || !isListening || !isRecording) return;
 
 		isSending = true;
+		stopReading();
 
 		try {
+			if (!(await voice.stop())) return;
+
+			await tick();
+
+			if (!isOn || isMuted) return;
+
+			// A slow transcription must not consume the time allowed for the reply.
+			previousReplyId = replyRootId(conversationsStore.activeMessages);
+			isAwaitingReply = true;
+			hasReplyStarted = isLoading();
+
+			if (!hasReplyStarted) waitForReply();
+
 			await send();
 		} finally {
 			isSending = false;
@@ -209,29 +207,26 @@ export function useChatFormVoiceMode({
 
 	// the speaker paused: the message goes out; the speaker talked over a reply: it stops
 	$effect(() => {
-		const level = voice.levels.at(-1) ?? 0;
-
-		if (!isListening || voice.state !== ChatFormVoiceState.RECORDING) {
+		if (!isListening || !isRecording) {
 			turns.reset();
 
 			return;
 		}
 
-		untrack(() => (isReady = true));
+		isReady = true;
 
-		const event = turns.push(level, { db: player.outputDb, playing: isPlaying });
+		const level = voice.levels.at(-1) ?? 0;
+		const event = untrack(() => turns.push(level, { db: player.outputDb, playing: isPlaying }));
 
 		if (event === VoiceTurnEvent.INTERRUPT) untrack(() => speechStore.stop());
 		else if (event === VoiceTurnEvent.END) untrack(() => void sendTurn());
 	});
 
 	// between turns voice mode goes on looking like it listens, unless the restart takes long
-	const isRecording = $derived(voice.state === ChatFormVoiceState.RECORDING);
-
 	$effect(() => {
 		isRestartSlow = false;
 
-		if (!isOn || isRecording) return;
+		if (!isOn || isMuted || isRecording) return;
 
 		const timer = setTimeout(() => (isRestartSlow = true), VOICE_MODE_RESTART_SHOWN_AFTER_MS);
 
@@ -297,10 +292,7 @@ export function useChatFormVoiceMode({
 
 	// muted: the turn under way is dropped and the microphone closes, until it is unmuted
 	$effect(() => {
-		if (!isMuted || !voice.isVoiceModeTurn) return;
-
-		if (voice.state === ChatFormVoiceState.STARTING || voice.state === ChatFormVoiceState.RECORDING)
-			untrack(() => voice.cancel());
+		if (isMuted && voice.isVoiceModeTurn) untrack(() => voice.cancel());
 	});
 
 	$effect(() => {
@@ -315,7 +307,7 @@ export function useChatFormVoiceMode({
 
 		untrack(() => {
 			// a new chat that gets its id with the first message stays the same conversation
-			if (openConversationId && id !== openConversationId && isOn) dropTurn();
+			if (id !== openConversationId && isOn && (openConversationId || !isAwaitingReply)) dropTurn();
 
 			openConversationId = id;
 		});

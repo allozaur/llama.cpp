@@ -1,3 +1,4 @@
+import type { ButtonVariant } from '../components/ui/button/index.js';
 import { VoiceWaveformSize } from '../enums/voice.enums.js';
 
 /** A peak under this share of the clip's loudest one counts as a pause, not speech. */
@@ -65,7 +66,7 @@ export const VOICE_WAVEFORM_SIZES = {
 	{
 		barWidthPx: number;
 		button: string;
-		buttonVariant: 'default' | 'ghost';
+		buttonVariant: ButtonVariant;
 		gap: string;
 		icon: string;
 		time: string;

@@ -149,11 +149,15 @@ export function spokenReply(messages: readonly DatabaseMessage[]): string | null
  * message, the one its actions are under even when tool calls follow it. Null when there is none.
  */
 export function replyRootId(messages: readonly DatabaseMessage[]): string | null {
-	let index = messages.length - 1;
+	let id: string | null = null;
 
-	while (index >= 0 && messages[index].role !== MessageRole.USER) index--;
+	for (let index = messages.length - 1; index >= 0; index--) {
+		const message = messages[index];
 
-	return (
-		messages.slice(index + 1).find((message) => message.role === MessageRole.ASSISTANT)?.id ?? null
-	);
+		if (message.role === MessageRole.USER) break;
+
+		if (message.role === MessageRole.ASSISTANT) id = message.id;
+	}
+
+	return id;
 }

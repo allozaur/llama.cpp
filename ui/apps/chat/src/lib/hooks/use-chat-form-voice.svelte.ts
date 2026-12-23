@@ -262,7 +262,9 @@ export function useChatFormVoice(options: UseChatFormVoiceOptions) {
 				capture: { ...wiring.capture, ...(stream ? { stream } : {}) },
 				holdStart: voiceMode?.holdStart,
 				// a voice message's text reaches the message only once the user made it editable
-				onText: (text) => dictation.write(text),
+				onText: (text) => {
+					if (run === generation) dictation.write(text);
+				},
 				// voice mode may wait long for speech: the silence before it is let go
 				startOnSpeech: forVoiceMode
 			});
@@ -293,50 +295,50 @@ export function useChatFormVoice(options: UseChatFormVoiceOptions) {
 		return true;
 	}
 
-	async function stop() {
-		if (!recorder || state !== ChatFormVoiceState.RECORDING) return;
+	async function stop(): Promise<boolean> {
+		if (!recorder || state !== ChatFormVoiceState.RECORDING) return false;
 
 		const run = generation;
-		const mode = recordingMode;
 
-		let result: VoiceSessionResult;
+		state = ChatFormVoiceState.TRANSCRIBING;
 
 		try {
-			result = await recorder.stop();
+			const result = await recorder.stop();
+
+			if (run !== generation) return false;
+
+			if (recordingMode === VoiceMode.VOICE_MESSAGE) {
+				const preview = await readAsDataUrl(result.clip.blob);
+
+				if (run !== generation) return false;
+
+				const taken = dictation.take();
+
+				attachVoiceMessage(result, preview, taken?.userEdited ? taken.text : null);
+			} else {
+				// Manual dictation stays editable while the transcript is refined.
+				if (!isVoiceModeTurn && result.liveText) state = ChatFormVoiceState.IDLE;
+
+				await dictation.finish(result);
+			}
+
+			return run === generation;
 		} catch (error) {
-			console.error('Failed to stop the recording:', error);
-			dictation.cancel();
-			state = ChatFormVoiceState.IDLE;
+			if (run === generation) {
+				console.error('Failed to stop the recording:', error);
+				dictation.cancel();
+			}
 
-			return;
+			return false;
+		} finally {
+			if (run === generation) state = ChatFormVoiceState.IDLE;
 		}
-
-		if (run !== generation) return;
-
-		if (mode === VoiceMode.VOICE_MESSAGE) {
-			// the clip carries the text from here: what the user edited is its transcript
-			const taken = dictation.take();
-
-			state = ChatFormVoiceState.IDLE;
-			await attachVoiceMessage(result, taken?.userEdited ? taken.text : null);
-
-			return;
-		}
-
-		// with live text the message already shows it and can be edited, while the whole
-		// recording is transcribed once more to refine it; otherwise wait for the text
-		state =
-			result.transcript && !result.liveText
-				? ChatFormVoiceState.TRANSCRIBING
-				: ChatFormVoiceState.IDLE;
-		await dictation.finish(result);
-
-		if (run === generation) state = ChatFormVoiceState.IDLE;
 	}
 
-	async function attachVoiceMessage(
+	function attachVoiceMessage(
 		{ clip, transcript }: VoiceSessionResult,
-		edited: string | null = null
+		preview: string,
+		edited: string | null
 	) {
 		const name = `${VOICE_CLIP_NAME_PREFIX}${Date.now()}-${uuid().slice(0, VOICE_CLIP_ID_LENGTH)}${VOICE_CLIP_EXTENSION}`;
 		const file = new File([clip.blob], name, { type: MimeTypeAudio.WAV });
@@ -349,7 +351,7 @@ export function useChatFormVoice(options: UseChatFormVoiceOptions) {
 			file,
 			id: uuid(),
 			name,
-			preview: await readAsDataUrl(clip.blob),
+			preview,
 			size: file.size,
 			type: MimeTypeAudio.WAV,
 			voice: { durationMs: clip.durationMs, peaks: clip.peaks }

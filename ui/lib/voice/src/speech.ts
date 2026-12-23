@@ -1,7 +1,11 @@
 import {
+	MS_PER_SECOND,
 	VOICE_API_PATHS,
 	VOICE_AUDIO_CONTEXT_STATE,
+	VOICE_CONTENT_TYPE_HEADER,
 	VOICE_ERROR_MESSAGE,
+	VOICE_JSON_MIME,
+	VOICE_POST_METHOD,
 	VOICE_SAMPLE_RATE,
 	VOICE_SILENCE_DB,
 	VOICE_SPEECH_ANALYSER_SIZE,
@@ -12,6 +16,7 @@ import {
 	VOICE_SPEECH_SENTENCE_END_PATTERN,
 	VOICE_SPEECH_STREAM_MIN_CHARS_PER_S,
 	VOICE_SPEECH_UNLOCK_SAMPLES,
+	VOICE_TRAILING_SPACE_PATTERN,
 	VOICE_WHITESPACE_RUN_PATTERN
 } from './constants.js';
 import { rms, rmsToDb } from './levels.js';
@@ -28,14 +33,18 @@ export async function synthesizeSpeech(
 	text: string,
 	options: SynthesizeSpeechOptions = {}
 ): Promise<Blob> {
+	const headers = new Headers(context.getHeaders?.());
+
+	headers.set(VOICE_CONTENT_TYPE_HEADER, VOICE_JSON_MIME);
+
 	const response = await (context.fetch ?? fetch)(context.resolveUrl(VOICE_API_PATHS.SPEECH), {
 		body: JSON.stringify({
 			input: text,
 			response_format: VOICE_SPEECH_FORMAT,
 			...(options.model ? { model: options.model } : {})
 		}),
-		headers: { ...context.getHeaders?.(), 'Content-Type': 'application/json' },
-		method: 'POST',
+		headers,
+		method: VOICE_POST_METHOD,
 		signal: options.signal
 	});
 
@@ -151,7 +160,7 @@ export class SpeechPlayer {
 		};
 		const fetchNext = () =>
 			nextPiece().then((piece) => {
-				if (piece === null) return null;
+				if (signal.aborted || piece === null) return null;
 
 				const blob = synthesize(piece, signal);
 
@@ -166,13 +175,19 @@ export class SpeechPlayer {
 
 				while (next && !signal.aborted) {
 					const blob = await next.blob;
+
+					if (signal.aborted) break;
+
 					const following = fetchNext();
 
 					await this.play(blob, signal);
 					next = await following;
 				}
 			} catch (error) {
-				if (!signal.aborted) console.warn('Speaking the reply failed:', error);
+				if (!signal.aborted) {
+					controller.abort();
+					console.warn('Speaking the reply failed:', error);
+				}
 			} finally {
 				if (this.controller === controller) this.controller = null;
 			}
@@ -282,7 +297,7 @@ export class StreamedSpeech {
 	private feed: SpeechFeed | null = null;
 	private firstAt: number | null = null;
 	private queued = 0;
-	private started = false;
+	private checkedLength = 0;
 
 	constructor(
 		private readonly start: () => SpeechFeed,
@@ -292,28 +307,33 @@ export class StreamedSpeech {
 
 	/** Whether the reply started to be said before it was finished. */
 	get isEarly(): boolean {
-		return this.started;
+		return this.feed !== null;
 	}
 
 	/** Takes the reply as written so far, in Markdown. */
 	update(markdown: string): void {
-		if (!markdown) return;
+		if (!markdown || VOICE_TRAILING_SPACE_PATTERN.test(markdown)) return;
 
 		const now = this.now();
 
 		this.firstAt ??= now;
+
+		// A new sentence boundary can straddle two chunks.
+		const tail = markdown.slice(Math.max(0, this.checkedLength - 1));
+
+		this.checkedLength = markdown.length;
+
+		if (!VOICE_SPEECH_SENTENCE_END_PATTERN.test(tail)) return;
 
 		const sentences = speechSentences(speakableText(markdown));
 		const finished = sentences.slice(0, -1);
 
 		if (finished.length <= this.queued) return;
 
-		if (!this.started) {
-			const seconds = (now - this.firstAt) / 1000;
+		if (!this.feed) {
+			const seconds = (now - this.firstAt) / MS_PER_SECOND;
 
 			if (seconds > 0 && markdown.length / seconds < this.minCharsPerS) return;
-
-			this.started = true;
 		}
 
 		this.add(finished);

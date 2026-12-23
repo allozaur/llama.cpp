@@ -25,6 +25,8 @@
 		onEnter,
 		onToggleMute
 	}: Props = $props();
+
+	const muteLabel = $derived(isMuted ? VOICE_MODE_TEXT.UNMUTE : VOICE_MODE_TEXT.MUTE);
 </script>
 
 {#if isOn}
@@ -33,7 +35,7 @@
 			{#snippet child({ props })}
 				<Button
 					{...props}
-					aria-label={isMuted ? VOICE_MODE_TEXT.UNMUTE : VOICE_MODE_TEXT.MUTE}
+					aria-label={muteLabel}
 					aria-pressed={isMuted}
 					class="size-8 rounded-full p-0 max-md:size-9"
 					onclick={onToggleMute}
@@ -50,7 +52,7 @@
 		</Tooltip.Trigger>
 
 		<Tooltip.Content>
-			<p>{isMuted ? VOICE_MODE_TEXT.UNMUTE : VOICE_MODE_TEXT.MUTE}</p>
+			<p>{muteLabel}</p>
 		</Tooltip.Content>
 	</Tooltip.Root>
 

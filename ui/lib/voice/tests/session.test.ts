@@ -3,6 +3,7 @@
 // to one HTTP transcription of the clip without telling the user anything went wrong.
 
 import { type VoiceCapture } from '../src/capture.js';
+import { VOICE_SPEECH_START } from '../src/constants.js';
 import { startVoiceSession } from '../src/session.js';
 import { type VoiceClip, type VoicePcmListener, type VoiceServerContext } from '../src/types.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -44,6 +45,7 @@ function fakeCapture() {
 	const levels = new Set<(levels: number[]) => void>();
 	const capture = {
 		cancel: vi.fn(),
+		keepLatest: vi.fn(),
 		levels: [0, 0],
 		levelsIntervalMs: 50,
 		onLevels: vi.fn((listener: (levels: number[]) => void) => {
@@ -103,6 +105,37 @@ describe('startVoiceSession', () => {
 
 		expect(FakeWebSocket.instances).toHaveLength(0);
 		await expect(session.stop()).resolves.toEqual({ clip, liveText: null, transcript: null });
+	});
+
+	it('keeps only the lead-in after a short sound and streams it once speech starts', async () => {
+		const { capture, emitPcm, holdLevel, raw } = fakeCapture();
+		const session = await startVoiceSession({
+			capture,
+			startOnSpeech: true,
+			transcribe: { context: serverContext(vi.fn()) }
+		});
+		const ws = FakeWebSocket.instances[0];
+
+		ws.emit({ session: { type: 'transcription' }, type: 'session.created' });
+		await flush();
+
+		const { MIN_SPEECH_MS, PAUSE_MS, PRE_ROLL_MS } = VOICE_SPEECH_START;
+		const chunk = new Int16Array(capture.sampleRate);
+		const sent = () => ws.sent.filter((event) => event.type === 'input_audio_buffer.append');
+
+		holdLevel(0, PAUSE_MS);
+		holdLevel(1, MIN_SPEECH_MS - capture.levelsIntervalMs);
+		emitPcm(chunk);
+		holdLevel(0, PAUSE_MS);
+		emitPcm(chunk);
+		expect(sent()).toHaveLength(0);
+		expect(raw.keepLatest).toHaveBeenLastCalledWith(PRE_ROLL_MS);
+
+		holdLevel(1, MIN_SPEECH_MS);
+		expect(sent()).toHaveLength(1);
+		emitPcm(chunk);
+		expect(sent()).toHaveLength(2);
+		session.cancel();
 	});
 
 	it('streams to the realtime socket and takes its transcript', async () => {

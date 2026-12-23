@@ -3,25 +3,27 @@
 // messages; the recording row, dictated text written into the message around what the user
 // types, and a voice message whose transcript comes later.
 
-import { modelServerProps, seedStores } from '../stories/chat/form/fixtures';
+import { conversation, modelServerProps, seedStores } from '../stories/chat/form/fixtures';
 import { deferred, FakeVoiceRecorder } from '../stories/voice/fake-voice-recorder.svelte';
 import ChatFormVoiceTestWrapper from './components/ChatFormVoiceTestWrapper.svelte';
 import { EditorView } from '@codemirror/view';
 import { VoiceTranscriptStatus } from '@ggml-org/llama-ui/voice';
-import { VoiceRecorderStatus } from '@ggml-org/llama-voice';
+import { VOICE_LEVELS_INTERVAL_MS, VoiceRecorderStatus } from '@ggml-org/llama-voice';
 import {
 	SETTINGS_KEYS,
+	VOICE_AUTO_SEND_PAUSE_MS,
 	VOICE_CLIP_EXTENSION,
 	VOICE_CLIP_NAME_PREFIX,
 	VOICE_MENU_TEXT,
 	VOICE_MODE_CONSTRAINTS,
 	VOICE_MODE_MESSAGE,
+	VOICE_MODE_MIN_SPEECH_MS,
 	VOICE_MODE_TEXT,
 	VOICE_MODE_WARMUP_MS,
 	VOICE_WARMUP_REST_MS
 } from '#lib/constants/index.ts';
 import { MimeTypeAudio, ServerRole } from '#lib/enums/index.ts';
-import { voiceStore, voiceTranscriptsStore } from '#lib/stores/index.ts';
+import { conversationsStore, voiceStore, voiceTranscriptsStore } from '#lib/stores/index.ts';
 import { parseFilesToMessageExtras } from '#lib/utils/browser-only.ts';
 import { tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -261,6 +263,58 @@ describe('voice mode', () => {
 		await expect.poll(placeholder).toBe(VOICE_MODE_TEXT.LISTENING);
 	});
 
+	it('sends one turn at a pause and opens the microphone again', async () => {
+		seed(true);
+
+		const { recorder, state, voiceMode, voiceModeReady } = await renderForm();
+		const start = vi.spyOn(recorder, 'start');
+		const hold = async (level: number, ms: number) => {
+			for (let elapsed = 0; elapsed < ms; elapsed += VOICE_LEVELS_INTERVAL_MS) {
+				recorder.setLevels([level]);
+				await tick();
+			}
+		};
+
+		await voiceMode().click();
+		await voiceModeReady();
+		await hold(1, VOICE_MODE_MIN_SPEECH_MS);
+		expect(state.sent).toBe(0);
+		await hold(0, VOICE_AUTO_SEND_PAUSE_MS);
+		await expect.poll(() => state.sent).toBe(1);
+		await expect.poll(() => start.mock.calls.length).toBe(2);
+		expect(state.files).toHaveLength(1);
+	});
+
+	it('drops a turn still stopping when another chat opens and leaves its draft alone', async () => {
+		seed(true);
+
+		const reset = seedStores({ activeConversation: null });
+
+		try {
+			const { recorder, send, state, voiceMode, voiceModeReady } = await renderForm();
+			const pending = deferred<Awaited<ReturnType<typeof recorder.stop>>>();
+			const result = await recorder.stop();
+			const stop = vi.spyOn(recorder, 'stop').mockReturnValueOnce(pending.promise);
+
+			await voiceMode().click();
+			await voiceModeReady();
+			await send().click();
+			expect(stop).toHaveBeenCalledOnce();
+			conversationsStore.activeConversation = conversation;
+			await tick();
+			state.value = 'Draft in the other chat';
+			pending.resolve(result);
+
+			await expect.poll(() => recorder.cancelled).toBe(1);
+			await expect.poll(() => recorder.status).toBe(VoiceRecorderStatus.RECORDING);
+			expect(state.files).toHaveLength(0);
+			expect(state.sent).toBe(0);
+			expect(state.value).toBe('Draft in the other chat');
+		} finally {
+			reset();
+		}
+	});
+
 	it('ends on End or Escape, dropping what it records', async () => {
 		seed(true);
 
@@ -383,11 +437,13 @@ describe('while a reply streams', () => {
 	it('offers to send what is dictated as soon as its first words are in the message', async () => {
 		seed(true);
 
-		const { mic, recorder, send, state, stop } = await renderForm({ isLoading: true });
+		const { mic, recorder, send, state, stop, voiceMode } = await renderForm({ isLoading: true });
 
 		recorder.transcript = Promise.resolve('And one more thing');
 		await mic().click();
 		await expect.poll(() => recorder.status).toBe(VoiceRecorderStatus.RECORDING);
+
+		await expect.element(voiceMode()).not.toBeInTheDocument();
 
 		// nothing said yet: nothing to send, the reply's stop button stays
 		await expect.element(stop()).toBeInTheDocument();
