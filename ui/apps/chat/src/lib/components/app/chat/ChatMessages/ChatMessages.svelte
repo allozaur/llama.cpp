@@ -264,8 +264,7 @@
 					content={pendingContent}
 					extras={agenticStore.getPendingSteeringMessageExtras(convId)}
 					onCancel={() => chatStore.returnQueuedMessages(convId)}
-					onEdit={(newContent, extras) =>
-						agenticStore.injectSteeringMessage(convId, newContent, extras)}
+					onEdit={() => chatStore.editQueuedMessages(convId)}
 					onSendImmediately={() => chatStore.abortCurrentFlow(convId)}
 				/>
 			{/if}
@@ -279,8 +278,7 @@
 					content={pendingContent}
 					extras={chatStore.getPendingMessageExtras(convId)}
 					onCancel={() => chatStore.returnQueuedMessages(convId)}
-					onEdit={(newContent, extras) =>
-						chatStore.injectPendingMessage(convId, newContent, extras)}
+					onEdit={() => chatStore.editQueuedMessages(convId)}
 					onSendImmediately={() => chatStore.abortCurrentFlow(convId)}
 				/>
 			{/if}

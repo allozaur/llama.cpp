@@ -10,7 +10,7 @@
  * sent again instead of being lost.
  */
 
-import { NEW_CHAT_DRAFT_KEY } from '#lib/constants/index.ts';
+import { JOINED_MESSAGES_SEPARATOR, NEW_CHAT_DRAFT_KEY } from '#lib/constants/index.ts';
 import type { DatabaseMessageExtra } from '#lib/types/index.ts';
 import { SvelteMap } from 'svelte/reactivity';
 
@@ -24,11 +24,13 @@ interface DraftMessage {
 interface ReturnedMessage {
 	message: string;
 	extras: DatabaseMessageExtra[];
+	/** It came back to be edited: the input box takes the focus. */
+	focus?: boolean;
 }
 
-/** Puts a returned message in front of what the input box already holds. */
-export function mergeReturnedMessage(returned: ReturnedMessage, message: string): string {
-	return [returned.message, message].filter((part) => part.trim()).join('\n\n');
+/** Joins messages into one, in order, leaving out empty ones. */
+export function joinMessages(...messages: string[]): string {
+	return messages.filter((message) => message.trim()).join(JOINED_MESSAGES_SEPARATOR);
 }
 
 class DraftMessagesStore {
@@ -61,14 +63,16 @@ class DraftMessagesStore {
 		chatId: string,
 		message: string,
 		extras: DatabaseMessageExtra[] = [],
-		displayed: boolean
+		displayed: boolean,
+		focus = false
 	): void {
 		if (displayed) {
 			const prev = this.returned.get(chatId);
 
 			this.returned.set(chatId, {
 				extras: [...(prev?.extras ?? []), ...extras],
-				message: prev ? mergeReturnedMessage(prev, message) : message
+				focus: focus || prev?.focus,
+				message: joinMessages(prev?.message ?? '', message)
 			});
 
 			return;
@@ -79,7 +83,7 @@ class DraftMessagesStore {
 		this.drafts.set(chatId, {
 			extras: [...extras, ...(draft.extras ?? [])],
 			files: draft.files,
-			message: mergeReturnedMessage({ extras, message }, draft.message)
+			message: joinMessages(message, draft.message)
 		});
 	}
 

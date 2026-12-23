@@ -40,6 +40,8 @@ export interface VoiceCaptureOptions {
 	stream?: MediaStream;
 	/** Raise quiet speech (gain.ts): the streamed chunks as they go, the clip as a whole */
 	boost?: boolean;
+	/** Cut the clip to its speech, without the silence before and after (trim.ts) */
+	trimSilence?: boolean;
 }
 
 /**
@@ -69,6 +71,12 @@ export interface TranscribeClipOptions {
 	signal?: AbortSignal;
 }
 
+export interface SynthesizeSpeechOptions {
+	/** Model id, required by a router server */
+	model?: string;
+	signal?: AbortSignal;
+}
+
 export interface RealtimeTranscriberOptions {
 	/** Model id, sent as `?model=` (the router routes on it) */
 	model?: string;
@@ -93,6 +101,16 @@ export interface VoiceSessionOptions {
 	capture?: VoiceCaptureOptions | VoiceCapture;
 	/** Try the realtime socket first (default true); off for servers behind a tunnel */
 	realtime?: boolean;
+	/**
+	 * Keep and stream nothing but a short lead-in until speech is heard, so a session left
+	 * waiting in silence holds no growing audio and sends none to the server
+	 */
+	startOnSpeech?: boolean;
+	/**
+	 * With startOnSpeech: while it returns true, speech does not start the recording, e.g. while the
+	 * page plays a sound the microphone hears. The lead-in kept meanwhile is shorter.
+	 */
+	holdStart?: () => boolean;
 	/** Where and with which model to transcribe; leave out to record only */
 	transcribe?: {
 		context: VoiceServerContext;

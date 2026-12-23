@@ -1,4 +1,4 @@
-import { draftMessagesStore, mergeReturnedMessage } from '#lib/stores/chat/drafts.svelte.ts';
+import { draftMessagesStore, joinMessages } from '#lib/stores/chat/drafts.svelte.ts';
 import type { DatabaseMessageExtra } from '#lib/types/index.ts';
 import { afterNavigate, beforeNavigate } from '$app/navigation';
 import { onMount, untrack } from 'svelte';
@@ -11,6 +11,8 @@ interface UseDraftMessagesOptions {
 	setMessage: (message: string) => void;
 	setFiles: (files: ChatUploadedFile[]) => void;
 	setAttachments: (attachments: DatabaseMessageExtra[]) => void;
+	/** Puts the caret in the input box, for a queued message that came back to be edited. */
+	focus?: () => void;
 }
 
 export function useDraftMessages(options: UseDraftMessagesOptions) {
@@ -57,8 +59,10 @@ export function useDraftMessages(options: UseDraftMessagesOptions) {
 
 			if (!returned) return;
 
-			options.setMessage(mergeReturnedMessage(returned, options.getMessage()));
+			options.setMessage(joinMessages(returned.message, options.getMessage()));
 			options.setAttachments([...returned.extras, ...options.getAttachments()]);
+
+			if (returned.focus) options.focus?.();
 		});
 	});
 

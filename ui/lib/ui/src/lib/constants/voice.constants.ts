@@ -1,3 +1,4 @@
+import type { ButtonVariant } from '../components/ui/button/index.js';
 import { VoiceWaveformSize } from '../enums/voice.enums.js';
 
 /** A peak under this share of the clip's loudest one counts as a pause, not speech. */
@@ -31,11 +32,21 @@ export const VOICE_INTERACTIVE_SELECTOR =
 /** Media query of a device without hover, where a tap opens the transcript. */
 export const VOICE_NO_HOVER_QUERY = '(hover: none)';
 
-/** Bar width and classes of a VoiceWaveform at each size. */
+/** Bar width, classes and play button variant of a VoiceWaveform at each size; `xs` sits in text, so its button is ghost, in the text's color. */
 export const VOICE_WAVEFORM_SIZES = {
+	[VoiceWaveformSize.XS]: {
+		barWidthPx: 2,
+		button: 'size-6 text-foreground',
+		buttonVariant: 'ghost',
+		gap: 'gap-2',
+		icon: 'size-3',
+		time: 'min-w-8',
+		track: 'h-4'
+	},
 	[VoiceWaveformSize.SM]: {
 		barWidthPx: 2,
 		button: 'size-7',
+		buttonVariant: 'default',
 		gap: 'gap-2',
 		icon: 'size-icon-sm',
 		time: 'min-w-8',
@@ -44,6 +55,7 @@ export const VOICE_WAVEFORM_SIZES = {
 	[VoiceWaveformSize.MD]: {
 		barWidthPx: 3,
 		button: 'size-8',
+		buttonVariant: 'default',
 		gap: 'gap-3',
 		icon: 'size-icon-md',
 		time: 'min-w-9',
@@ -51,7 +63,15 @@ export const VOICE_WAVEFORM_SIZES = {
 	}
 } as const satisfies Record<
 	VoiceWaveformSize,
-	{ barWidthPx: number; button: string; gap: string; icon: string; time: string; track: string }
+	{
+		barWidthPx: number;
+		button: string;
+		buttonVariant: ButtonVariant;
+		gap: string;
+		icon: string;
+		time: string;
+		track: string;
+	}
 >;
 
 /** What a VoiceWaveform is called when the app names it nothing else. */

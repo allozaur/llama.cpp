@@ -1,7 +1,7 @@
 import { STORAGE_APP_NAME } from './storage.constants';
 import { VOICE_WAVEFORM_DEFAULT_LABEL } from '@ggml-org/llama-ui/constants';
 import { VoiceRecordingBarStatus } from '@ggml-org/llama-ui/voice';
-import { VOICE_ERROR_MESSAGE } from '@ggml-org/llama-voice';
+import { VOICE_ERROR_MESSAGE, VOICE_SPEECH_START } from '@ggml-org/llama-voice';
 import { ChatFormVoiceState } from '#lib/enums/voice.enums.ts';
 
 /** What the chat form's microphone says it will do, or why it can't, on its button. */
@@ -58,9 +58,6 @@ export const VOICE_CLIP_EXTENSION = '.wav';
 
 /** Characters of a random id in a voice message's file name, after its time. */
 export const VOICE_CLIP_ID_LENGTH = 8;
-
-/** How often the recording's elapsed time is updated. */
-export const VOICE_ELAPSED_TICK_MS = 200;
 
 /**
  * How long the pointer or the focus rests on the microphone button before the microphone
@@ -123,7 +120,6 @@ export const VOICE_LANGUAGE_CODES = [
 
 /** What the microphone context menu says. */
 export const VOICE_MENU_TEXT = {
-	ALWAYS_DICTATE: 'Always dictate',
 	AUTO_LANGUAGE: 'Auto',
 	LANGUAGE: 'Language',
 	MICROPHONE: 'Microphone'
@@ -189,8 +185,58 @@ export const VOICE_MODEL_ROLE_DESCRIPTION = {
 		'Hears audio: as the chat model it gets your voice messages, and it can also transcribe dictation.'
 } as const;
 
-/** The quiet after speech that ends a voice message's turn and sends it. */
-export const VOICE_AUTO_SEND_PAUSE_MS = 1500;
+export const VOICE_DICTATION_CARD_DELAY_MS = 200;
+
+/** The quiet after speech that ends a voice mode turn and sends its voice message. */
+export const VOICE_AUTO_SEND_PAUSE_MS = VOICE_SPEECH_START.PAUSE_MS;
+
+/** The speech a voice mode turn needs before a pause ends it: a click or a cough alone does not. */
+export const VOICE_MODE_MIN_SPEECH_MS = VOICE_SPEECH_START.MIN_SPEECH_MS;
+
+/**
+ * The browser's call processing, which voice mode records with: echo cancellation keeps a reply said
+ * aloud out of the recording, noise suppression keeps music and a noisy room out, and automatic gain
+ * evens out the level, so the speech detector hears only the speaker. The system may lower other
+ * sound while it records, as on a call.
+ */
+export const VOICE_MODE_CONSTRAINTS: MediaTrackConstraints = {
+	autoGainControl: true,
+	echoCancellation: true,
+	noiseSuppression: true
+};
+
+/**
+ * How long a voice mode recording warms up before it shows as listening: the browser's automatic
+ * gain and noise suppression settle first, so the first words are not quiet. It records meanwhile.
+ */
+export const VOICE_MODE_WARMUP_MS = 800;
+
+/**
+ * How long voice mode goes on looking like it listens while a turn is sent and the microphone
+ * opens again; a restart that takes longer shows as such.
+ */
+export const VOICE_MODE_RESTART_SHOWN_AFTER_MS = 2000;
+
+/** How long voice mode waits for the reply to a sent message to start before it gives up on it. */
+export const VOICE_MODE_REPLY_WAIT_MS = 5000;
+
+/** What voice mode says: its button in place of send, the button that ends it, and the empty message box. */
+export const VOICE_MODE_TEXT = {
+	END: 'End',
+	END_LABEL: 'End voice mode',
+	ENTER: 'Voice mode',
+	ENTER_HINT: 'Talk with the model. Each message sends when you pause.',
+	LISTENING: 'Listening...',
+	MUTE: 'Mute microphone',
+	MUTED: 'Microphone muted',
+	UNMUTE: 'Unmute microphone'
+} as const;
+
+/** The read aloud action under a reply. */
+export const READ_ALOUD_TEXT = {
+	PLAY: 'Read aloud',
+	STOP: 'Stop reading'
+} as const;
 
 /** What the recording bar shows for each state of the chat form's recording. */
 export const VOICE_RECORDING_BAR_STATUS: Record<ChatFormVoiceState, VoiceRecordingBarStatus> = {

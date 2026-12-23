@@ -233,6 +233,7 @@
 		aria-label={paused ? `Play ${label.toLowerCase()}` : `Pause ${label.toLowerCase()}`}
 		disabled={!playable}
 		onclick={toggle}
+		variant={sized.buttonVariant}
 	>
 		{#if paused}
 			<Play

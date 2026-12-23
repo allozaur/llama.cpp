@@ -17,7 +17,7 @@ import { VoiceCaptureError } from './errors.js';
 import { normalizeSpeech, SpeechGain } from './gain.js';
 import { LevelHistory, rms, rmsToLevel } from './levels.js';
 import { microphoneRequest, stopStream } from './microphone.js';
-import { concatPcm16, createResampler, floatToPcm16, type Resampler } from './pcm.js';
+import { concatPcm16, createResampler, floatToPcm16, msToSamples, type Resampler } from './pcm.js';
 import { createPcmTap, type PcmTap } from './pcm-tap.js';
 import { computePeaks } from './peaks.js';
 import { describeMicrophoneError } from './support.js';
@@ -28,6 +28,7 @@ import type {
 	VoicePcmListener,
 	VoiceQuietListener
 } from './types.js';
+import { trimSilence } from './trim.js';
 import { encodeWav } from './wav.js';
 
 /** Graph and device handles of a running capture, released together. */
@@ -114,13 +115,23 @@ export class VoiceCapture {
 	constructor(options: VoiceCaptureOptions = {}) {
 		this.options = options;
 		this.sampleRate = options.sampleRate ?? VOICE_SAMPLE_RATE;
-		this.chunkSamples = Math.max(
-			1,
-			Math.round((this.sampleRate * (options.chunkMs ?? VOICE_CHUNK_MS)) / 1000)
-		);
+		this.chunkSamples = Math.max(1, msToSamples(this.sampleRate, options.chunkMs ?? VOICE_CHUNK_MS));
 		this.history = new LevelHistory(options.levelsLength ?? VOICE_LEVELS_LENGTH);
 		this.levelsIntervalMs = options.levelsIntervalMs ?? VOICE_LEVELS_INTERVAL_MS;
 		this.peaksCount = options.peaksCount ?? VOICE_PEAKS_COUNT;
+	}
+
+	/**
+	 * Drops all of the recording but its newest `ms`, e.g. the silence before anyone speaks, so a
+	 * capture left waiting holds no more than that. Chunks already streamed are not affected.
+	 */
+	keepLatest(ms: number): void {
+		let keep = msToSamples(this.sampleRate, ms);
+		let first = this.chunks.length;
+
+		while (first > 0 && keep > 0) keep -= this.chunks[--first].length;
+
+		for (const chunk of this.chunks.splice(0, first)) this.recordedSamples -= chunk.length;
 	}
 
 	/** Listens to the level history; returns the unsubscribe function. */
@@ -260,7 +271,8 @@ export class VoiceCapture {
 		this.flushPartial();
 		this.teardown();
 
-		const recorded = concatPcm16(this.chunks);
+		const whole = concatPcm16(this.chunks);
+		const recorded = this.options.trimSilence ? trimSilence(whole, this.sampleRate) : whole;
 		// the whole recording at once: its first words get the gain the later ones set
 		const samples = this.options.boost
 			? normalizeSpeech(recorded, this.sampleRate).samples

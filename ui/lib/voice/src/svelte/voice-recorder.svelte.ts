@@ -100,8 +100,10 @@ export class VoiceRecorder {
 		try {
 			return await session.stop();
 		} finally {
-			this.session = null;
-			this.status = VoiceRecorderStatus.IDLE;
+			if (this.session === session) {
+				this.session = null;
+				this.status = VoiceRecorderStatus.IDLE;
+			}
 		}
 	}
 }

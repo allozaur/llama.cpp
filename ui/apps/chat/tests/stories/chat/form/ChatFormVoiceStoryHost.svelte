@@ -30,4 +30,4 @@
 	);
 </script>
 
-<ChatForm bind:uploadedFiles bind:value class={className} voiceRecorder={recorder} />
+<ChatForm bind:uploadedFiles bind:value class={className} voiceMode voiceRecorder={recorder} />

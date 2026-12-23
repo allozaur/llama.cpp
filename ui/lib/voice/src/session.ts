@@ -1,11 +1,22 @@
 import { VoiceCapture } from './capture.js';
-import { VOICE_CLIP_FILENAME, VOICE_PIECE, VOICE_RETRANSCRIBE_MAX_MS } from './constants.js';
+import {
+	VOICE_CLIP_FILENAME,
+	VOICE_PIECE,
+	VOICE_RETRANSCRIBE_MAX_MS,
+	VOICE_SPEECH_START
+} from './constants.js';
 import { RealtimeUnsupportedError } from './errors.js';
 import { HttpPieceTranscriber } from './http-pieces.js';
 import { PauseDetector } from './pauses.js';
+import { msToSamples } from './pcm.js';
 import { RealtimeTranscriber } from './realtime.js';
 import { transcribeClip } from './transcribe.js';
-import type { VoiceSession, VoiceSessionOptions, VoiceSessionResult } from './types.js';
+import type {
+	VoicePcmListener,
+	VoiceSession,
+	VoiceSessionOptions,
+	VoiceSessionResult
+} from './types.js';
 
 /**
  * Starts capturing and, when asked to transcribe, tries the realtime socket at the
@@ -15,6 +26,7 @@ import type { VoiceSession, VoiceSessionOptions, VoiceSessionResult } from './ty
  * open, the pieces go over HTTP instead, one request each, so the text is live too.
  * Either way, a recording cut into pieces gets one more pass over the whole clip
  * at the end, punctuated by meaning rather than by the pauses.
+ * With startOnSpeech, the audio before speech is let go as it comes, all but a short lead-in.
  * @throws VoiceCaptureError when the microphone does not start
  */
 export async function startVoiceSession(options: VoiceSessionOptions = {}): Promise<VoiceSession> {
@@ -34,6 +46,10 @@ export async function startVoiceSession(options: VoiceSessionOptions = {}): Prom
 	}
 
 	const transcribe = options.transcribe;
+	const gate = gatePcmOnSpeech(capture, options.startOnSpeech === true, options.holdStart ?? (() => false));
+	const streamPcm = gate.streamPcm;
+
+	unsubscribers.push(gate.stop);
 
 	let transcriber: RealtimeTranscriber | null = null;
 	// speech heard since the last piece was committed; until pieces are cut, assume so
@@ -82,7 +98,7 @@ export async function startVoiceSession(options: VoiceSessionOptions = {}): Prom
 
 	let piecesOverHttp = false;
 
-	if (httpPieces) unsubscribers.push(capture.onPcm((chunk) => httpPieces.append(chunk)));
+	if (httpPieces) unsubscribers.push(streamPcm((chunk) => httpPieces.append(chunk)));
 
 	const startHttpPieces = () => {
 		if (!httpPieces || ended) return;
@@ -106,7 +122,7 @@ export async function startVoiceSession(options: VoiceSessionOptions = {}): Prom
 			onDelta: (_delta, text) => showText(text),
 			sampleRate: capture.sampleRate
 		});
-		const unsubscribePcm = capture.onPcm((chunk) => realtime.append(chunk));
+		const unsubscribePcm = streamPcm((chunk) => realtime.append(chunk));
 
 		transcriber = realtime;
 		unsubscribers.push(unsubscribePcm);
@@ -236,6 +252,83 @@ export async function startVoiceSession(options: VoiceSessionOptions = {}): Prom
 			}
 
 			return { clip, liveText: liveText?.trim() || null, transcript };
+		}
+	};
+}
+
+/**
+ * Where the session's transcribers take the PCM from. Gated, nothing goes out until speech is heard
+ * (counted as PauseDetector does, so the gaps between words do not start it over): until then only
+ * the newest lead-in is kept, then it goes out first.
+ */
+function gatePcmOnSpeech(
+	capture: VoiceCapture,
+	gated: boolean,
+	isHeld: () => boolean
+): { streamPcm: (listener: VoicePcmListener) => () => void; stop: () => void } {
+	if (!gated) return { streamPcm: (listener) => capture.onPcm(listener), stop: () => {} };
+
+	const listeners = new Set<VoicePcmListener>();
+	const leadIn: Int16Array[] = [];
+	const pauses = new PauseDetector({
+		intervalMs: capture.levelsIntervalMs,
+		maxSegmentMs: Infinity,
+		minSpeechMs: VOICE_SPEECH_START.MIN_SPEECH_MS,
+		pauseMs: VOICE_SPEECH_START.PAUSE_MS
+	});
+	const preRollMs = () => (isHeld() ? VOICE_SPEECH_START.HELD_PRE_ROLL_MS : VOICE_SPEECH_START.PRE_ROLL_MS);
+
+	let heldSamples = 0;
+	let isOpen = false;
+
+	const unsubscribers = [
+		capture.onPcm((chunk) => {
+			if (isOpen) {
+				for (const listener of listeners) listener(chunk);
+
+				return;
+			}
+
+			leadIn.push(chunk);
+			heldSamples += chunk.length;
+
+			const leadInSamples = msToSamples(capture.sampleRate, preRollMs());
+
+			while (heldSamples - leadIn[0].length >= leadInSamples) heldSamples -= leadIn.shift()!.length;
+		}),
+		capture.onLevels((levels) => {
+			if (isOpen) return;
+
+			// what plays is not the speaker: the detector does not learn it either
+			if (isHeld()) {
+				pauses.reset();
+				capture.keepLatest(VOICE_SPEECH_START.HELD_PRE_ROLL_MS);
+
+				return;
+			}
+
+			pauses.push(levels[levels.length - 1] ?? 0);
+
+			if (pauses.spokenMs < VOICE_SPEECH_START.MIN_SPEECH_MS) {
+				capture.keepLatest(VOICE_SPEECH_START.PRE_ROLL_MS);
+
+				return;
+			}
+
+			isOpen = true;
+
+			for (const chunk of leadIn.splice(0)) for (const listener of listeners) listener(chunk);
+		})
+	];
+
+	return {
+		streamPcm: (listener) => {
+			listeners.add(listener);
+
+			return () => listeners.delete(listener);
+		},
+		stop: () => {
+			for (const unsubscribe of unsubscribers) unsubscribe();
 		}
 	};
 }

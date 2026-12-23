@@ -67,7 +67,8 @@ export { permissionsStore } from './permissions.svelte';
 // TOOLS
 export { toolsStore } from './tools.svelte';
 
-// VOICE (which model does what, and transcripts of voice messages on their way)
+// VOICE (which model does what, replies said aloud, and transcripts of voice messages on their way)
+export { speechStore } from './speech.svelte';
 export { voiceStore } from './voice.svelte';
 export { voiceTranscriptsStore } from './voice-transcripts.svelte';
 

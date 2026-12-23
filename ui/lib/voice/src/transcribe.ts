@@ -4,6 +4,7 @@ import {
 	VOICE_CONTENT_TYPE_HEADER,
 	VOICE_ERROR_MESSAGE,
 	VOICE_HTML_BODY_PATTERN,
+	VOICE_POST_METHOD,
 	VOICE_TRANSCRIPTION_FORM,
 	VOICE_TRANSCRIPTION_RESPONSE_FORMAT
 } from './constants.js';
@@ -46,7 +47,7 @@ export async function transcribeClip(
 		{
 			body: form,
 			headers,
-			method: 'POST',
+			method: VOICE_POST_METHOD,
 			signal: options.signal
 		}
 	);

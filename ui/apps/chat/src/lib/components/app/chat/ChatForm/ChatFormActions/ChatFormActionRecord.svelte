@@ -8,6 +8,7 @@
 		RECORDING_DOT_CLASS,
 		RECORDING_MIC_CLASS,
 		RECORDING_STOP_CLASS,
+		VOICE_DICTATION_CARD_DELAY_MS,
 		VOICE_MODE_MESSAGE,
 		VOICE_SUGGESTION_TEXT
 	} from '#lib/constants/index.ts';
@@ -15,7 +16,7 @@
 	import { voiceStore } from '#lib/stores/voice.svelte.ts';
 
 	interface Props {
-		/** What a press does: send a voice message or dictate. */
+		/** Accessible label for dictation. */
 		action?: string;
 		class?: string;
 		disabled?: boolean;
@@ -40,7 +41,7 @@
 	}
 
 	let {
-		action = VOICE_MODE_MESSAGE.voiceMessage,
+		action = VOICE_MODE_MESSAGE.dictate,
 		class: className = '',
 		disabled = false,
 		hint = null,
@@ -59,30 +60,25 @@
 	const showWarning = $derived(!unavailableReason && !isRecording && !!micWarning);
 	// a mouse starts recording on press, not on release, so the first words are not lost;
 	// a touch or a key goes through the click, which is when the browser allows it
-	let pressedAt = -Infinity;
+	let startedOnPress = false;
 
 	function handlePointerDown(event: PointerEvent) {
 		if (isRecording || disabled || isLoading || unavailableReason) return;
 
 		if (event.pointerType !== PointerType.MOUSE || event.button !== MouseButton.PRIMARY) return;
 
-		pressedAt = performance.now();
+		startedOnPress = true;
 		onMicClick?.();
 	}
 
-	// a touch presses at once, so only a mouse, a pen or the keyboard come ahead of the press
-	function handlePointerEnter(event: PointerEvent) {
-		if (event.pointerType !== PointerType.TOUCH && !isRecording) onPrepare?.();
-	}
-
 	// the pointer still moving over the button is passing, so the wait for it to rest restarts
-	function handlePointerMove(event: PointerEvent) {
+	function prepareMicrophone(event: PointerEvent) {
 		if (event.pointerType !== PointerType.TOUCH && !isRecording) onPrepare?.();
 	}
 
 	// a press that leaves the button or is cancelled ends with no click on it
 	function handlePressEnd() {
-		pressedAt = -Infinity;
+		startedOnPress = false;
 	}
 
 	function handlePointerLeave(event: PointerEvent) {
@@ -94,8 +90,8 @@
 	function handleClick() {
 		// the click that ends the press that already started it, however long the press: the
 		// button stays while it records, so this click would stop it at once
-		if (pressedAt !== -Infinity) {
-			pressedAt = -Infinity;
+		if (startedOnPress) {
+			startedOnPress = false;
 
 			return;
 		}
@@ -105,9 +101,6 @@
 
 	// a model that could take the recording while none does
 	const suggestedModel = $derived(unavailableReason ? voiceStore.suggestedDictationModel : null);
-
-	/** How long the pointer rests on the microphone before its card opens. */
-	const HOVER_CARD_OPEN_DELAY_MS = 200;
 
 	const tooltip = $derived(
 		isRecording
@@ -120,7 +113,7 @@
 <div class="flex items-center gap-1 {className}">
 	<!-- no model takes a recording but one could: a card that offers it, not a tooltip -->
 	{#if suggestedModel && !isRecording}
-		<HoverCard.Root openDelay={HOVER_CARD_OPEN_DELAY_MS}>
+		<HoverCard.Root openDelay={VOICE_DICTATION_CARD_DELAY_MS}>
 			<!-- a span: the disabled button underneath gets no hover of its own -->
 			<HoverCard.Trigger>
 				{#snippet child({ props })}
@@ -173,9 +166,9 @@
 		onfocus={() => !isRecording && onPrepare?.()}
 		onpointercancel={handlePressEnd}
 		onpointerdown={handlePointerDown}
-		onpointerenter={handlePointerEnter}
+		onpointerenter={prepareMicrophone}
 		onpointerleave={handlePointerLeave}
-		onpointermove={handlePointerMove}
+		onpointermove={prepareMicrophone}
 		type="button"
 		variant={isRecording || showWarning ? 'ghost' : secondary ? 'tertiary' : 'default'}
 	>

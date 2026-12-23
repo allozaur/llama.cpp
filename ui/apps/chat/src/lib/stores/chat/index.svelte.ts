@@ -33,7 +33,7 @@ import { DatabaseService } from '#lib/services/database.service.ts';
 import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 import { agenticStore } from '#lib/stores/agentic/index.svelte.ts';
 import { chatActivityStore } from '#lib/stores/chat/activity.svelte.ts';
-import { draftMessagesStore } from '#lib/stores/chat/drafts.svelte.ts';
+import { draftMessagesStore, joinMessages } from '#lib/stores/chat/drafts.svelte.ts';
 import { type ChatFlowsHost, ChatMessageFlows } from '#lib/stores/chat/flows.svelte.ts';
 import { chatProcessingStore } from '#lib/stores/chat/processing.svelte.ts';
 import { type ChatStreamHost, ChatStreamManager } from '#lib/stores/chat/streams.svelte.ts';
@@ -402,6 +402,11 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 		return this.flows.editMessageWithBranching(messageId, newContent, newExtras);
 	}
 
+	/** Takes the queued messages back into the chat form to be edited; sending them queues them again. */
+	editQueuedMessages(convId: string): void {
+		this.returnQueuedMessages(convId, true);
+	}
+
 	async editUserMessagePreserveResponses(
 		messageId: string,
 		newContent: string,
@@ -749,7 +754,7 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 	 * failed). It is not sent on its own, but stays with the user to edit or
 	 * send again; a reply still streaming carries on.
 	 */
-	returnQueuedMessages(convId: string): void {
+	returnQueuedMessages(convId: string, focus = false): void {
 		const queued = [
 			agenticStore.consumePendingSteeringMessage(convId),
 			this.consumePendingMessage(convId)
@@ -759,9 +764,10 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 
 		draftMessagesStore.returnQueuedMessage(
 			convId,
-			queued.map((msg) => msg.content).join('\n\n'),
+			joinMessages(...queued.map((msg) => msg.content)),
 			queued.flatMap((msg) => msg.extras ?? []),
-			conversationsStore.activeConversation?.id === convId
+			conversationsStore.activeConversation?.id === convId,
+			focus
 		);
 	}
 
@@ -796,16 +802,37 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 		if (activeConv?.archived)
 			await conversationsStore.setConversationArchived(activeConv.id, false);
 
+		// a message already waiting gets this one after it
+		const after = (
+			waiting: string | null | undefined,
+			waitingExtras: DatabaseMessageExtra[] | undefined
+		): [string, DatabaseMessageExtra[]] => [
+			joinMessages(waiting ?? '', content),
+			[...(waitingExtras ?? []), ...(extras ?? [])]
+		];
+
 		// If agentic loop is running, inject as a steering message instead of starting a new flow
 		if (activeConv && agenticStore.isRunning(activeConv.id)) {
-			agenticStore.injectSteeringMessage(activeConv.id, content, extras);
+			agenticStore.injectSteeringMessage(
+				activeConv.id,
+				...after(
+					agenticStore.getPendingSteeringMessageContent(activeConv.id),
+					agenticStore.getPendingSteeringMessageExtras(activeConv.id)
+				)
+			);
 
 			return;
 		}
 
 		// If non-agentic streaming is active, queue as a pending message to send after completion
 		if (activeConv && this.isChatLoadingInternal(activeConv.id)) {
-			this.injectPendingMessage(activeConv.id, content, extras);
+			this.injectPendingMessage(
+				activeConv.id,
+				...after(
+					this.getPendingMessageContent(activeConv.id),
+					this.getPendingMessageExtras(activeConv.id)
+				)
+			);
 
 			return;
 		}

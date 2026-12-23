@@ -13,7 +13,7 @@ export interface PauseDetectorOptions {
 	intervalMs: number;
 	/** Silence after speech that makes a pause */
 	pauseMs?: number;
-	/** Speech needed before a pause counts */
+	/** Speech needed before a pause counts; less than this is let go at a pause, as a click or a cough */
 	minSpeechMs?: number;
 	/**
 	 * A piece longer than this is cut at its next quiet moment, pause or not; half as
@@ -36,6 +36,11 @@ export class PauseDetector {
 	/** Whether speech was heard since the last cut. */
 	get heardSpeech(): boolean {
 		return this.speechMs > 0;
+	}
+
+	/** Speech heard since the last cut, short gaps in it included. */
+	get spokenMs(): number {
+		return this.speechMs;
 	}
 
 	constructor(options: PauseDetectorOptions) {
@@ -69,6 +74,9 @@ export class PauseDetector {
 		if (loud || !this.detector.isQuiet(db)) return false;
 
 		this.quietMs += this.intervalMs;
+
+		// a short sound before a pause (a click, a cough) is no speech: it does not add up with the next
+		if (!spoke && this.quietMs >= this.pauseMs) this.speechMs = 0;
 
 		const cut = spoke && (this.quietMs >= this.pauseMs || this.segmentMs >= this.maxSegmentMs);
 

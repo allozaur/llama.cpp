@@ -23,6 +23,8 @@ export interface ModelOption {
 	/** Draft sidecars downloaded alongside the model, e.g. `mtp` or `dflash`. */
 	draftSidecars?: ModelSidecarBadge[];
 	modalities?: ModelModalities;
+	/** The model can speak: the server generates speech with it (/v1/audio/speech). */
+	speaks?: boolean;
 	details?: ApiModelDetails['details'];
 	meta?: ApiModelDataEntry['meta'];
 	parsedId?: ParsedModelId;
