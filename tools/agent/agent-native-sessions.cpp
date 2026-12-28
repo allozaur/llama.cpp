@@ -394,6 +394,15 @@ std::string checked_permission_mode(const json & params) {
     return mode;
 }
 
+// the context size of the model, in tokens, from a client: not every server reports it
+int64_t checked_context(const json & params) {
+    const auto & context = params.at("context");
+    if (!context.is_number_integer() || context.get<int64_t>() < 0 || context.get<int64_t>() > INT32_MAX) {
+        throw std::invalid_argument("invalid context size");
+    }
+    return context.get<int64_t>();
+}
+
 std::string checked_session_kind(const json & params, bool has_parent) {
     auto kind = params.value("kind", has_parent ? "subsession" : "session");
     if (kind != "session" && kind != "subsession" && kind != "subagent") {
@@ -1156,6 +1165,9 @@ struct agent_native_sessions::impl {
             if (parent.meta.contains("worktree")) {
                 conv.meta["worktree"] = parent.meta.at("worktree");
             }
+            if (parent.meta.contains("context")) {
+                conv.meta["context"] = parent.meta.at("context");
+            }
             fs::create_directory(conv.dir);
             write_file(conv.log(), "");
             if (live.has_update_session) {
@@ -1213,6 +1225,9 @@ struct agent_native_sessions::impl {
             {"permission_mode", permission_mode(parent_meta)},
             {"parent_id", parent_id}, {"kind", "subsession"}, {"hidden", false},
         };
+        if (parent_meta.contains("context")) {
+            conv.meta["context"] = parent_meta.at("context");
+        }
         std::string worktree;
         if (worktree_flag && !cwd.empty()) {
             guard.unlock();
@@ -1739,6 +1754,11 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
         if (params.contains("parent_tool_call_id") && params.at("parent_tool_call_id").is_string()) {
             conv.meta["parent_tool_call_id"] = params.at("parent_tool_call_id").get<std::string>();
         }
+        if (params.contains("context")) {
+            conv.meta["context"] = checked_context(params);
+        } else if (parent_meta && parent_meta->contains("context")) {
+            conv.meta["context"] = parent_meta->at("context");
+        }
         const auto & imported = params.contains("messages") ? params.at("messages") : json::array();
         const auto head = params.value("head", "");
         const auto updated = params.value("updated", int64_t(0));
@@ -1909,6 +1929,9 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
         if (meta.at("model") != s.meta.at("model")) {
             meta.erase("context");
         }
+        if (params.contains("context")) {
+            meta["context"] = checked_context(params);
+        }
         if (method == "session.update" && params.contains("cwd")) {
             meta["cwd"] = p->checked_cwd(params);
         }
@@ -1920,6 +1943,7 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
         }
         // the tools of a live session keep the folder they started in: unload it to change the folder
         if (method == "session.delete" || meta.at("head") != s.meta.at("head") || meta.at("model") != s.meta.at("model") ||
+                meta.value("context", 0) != s.meta.value("context", 0) ||
                 meta.value("cwd", "") != s.meta.value("cwd", "") ||
                 meta.value("compaction_prompt", "") != s.meta.value("compaction_prompt", "")) {
             if (method == "session.delete") {

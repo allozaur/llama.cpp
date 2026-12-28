@@ -227,8 +227,8 @@ All `session.` methods except `session.list`, `session.create` and `session.infe
 | Method | Parameters and behavior |
 |---|---|
 | `session.list` | Returns conversation metadata, including the current `head` and latest `seq`. |
-| `session.create` | Optional `title`, `model`, `system`, `auto_compact`, `compaction_prompt`, `cwd`, `worktree`, `group`, `pinned`, `archived` and `permission_mode`. To import a chat, pass `messages` in place of `system`: a list of `{id, parent, message, synthetic, timestamp, timings}`, each parent before its children, plus the `head` to open and the `updated` time. The session gets new IDs. Returns the new conversation's metadata. |
-| `session.update` | Change `title`, `summary`, `group`, `order`, `pinned`, `archived`, `permission_mode` or `auto_compact`. Changing the `model`, branch `head`, `compaction_prompt` or `cwd` requires an idle session. |
+| `session.create` | Optional `title`, `model`, `context`, `system`, `auto_compact`, `compaction_prompt`, `cwd`, `worktree`, `group`, `pinned`, `archived` and `permission_mode`. `context` is the context size of the model in tokens, for a server that does not report it. To import a chat, pass `messages` in place of `system`: a list of `{id, parent, message, synthetic, timestamp, timings}`, each parent before its children, plus the `head` to open and the `updated` time. The session gets new IDs. Returns the new conversation's metadata. |
+| `session.update` | Change `title`, `summary`, `group`, `order`, `pinned`, `archived`, `permission_mode` or `auto_compact`. Changing the `model`, `context`, branch `head`, `compaction_prompt` or `cwd` requires an idle session. |
 | `session.delete` | Delete an idle conversation and its files. |
 | `session.subscribe` | Replay messages after `since` (default `0`), then send a snapshot and live events. |
 | `session.unsubscribe` | Stop receiving events for this session on this connection. The run continues. |

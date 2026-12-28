@@ -207,6 +207,42 @@ static void test_inference_servers() {
     listener.join();
 }
 
+static void test_usage_compaction() {
+    test_dir dir;
+    httplib::Server model;
+    model.Post("/v1/chat/completions", [](const httplib::Request & req, httplib::Response & res) {
+        auto last = json::parse(req.body).at("messages").back();
+        json chunk = {{"choices", {{{"delta", {{"content", "short"}}}}}}, {"usage", {{"prompt_tokens", 800}, {"completion_tokens", 1}}}};
+        if (last.at("content") == "summarize now") {
+            chunk = {{"choices", {{{"delta", {{"content", "saved summary"}}}}}}};
+        }
+        res.set_content("data: " + chunk.dump() + "\n\n", "text/event-stream");
+    });
+    const int port = model.bind_to_any_port("127.0.0.1");
+    CHECK(port > 0);
+    std::thread listener([&] { model.listen_after_bind(); });
+    model.wait_until_ready();
+    {
+        agent_native_params params;
+        params.base_url = "http://127.0.0.1:" + std::to_string(port);
+        agent_native_sessions sessions(params, dir.sessions());
+        test_client a{sessions};
+        CHECK(fails([&] { a.call("session.create", {{"context", -1}}); }));
+        auto meta = a.call("session.create", {{"compaction_prompt", "summarize now"}, {"context", 1000}});
+        CHECK(meta["context"] == 1000);
+        auto id = meta.at("id");
+        a.call("session.subscribe", {{"session", id}});
+        a.call("session.send", {{"session", id}, {"content", std::string(1000, 'x')}});
+        a.next("done");
+        auto history = a.call("session.history", {{"session", id}});
+        CHECK(history.back()["message"]["content"] == "saved summary" && history.back()["message"].contains("compaction_kept"));
+        CHECK(a.call("session.update", {{"session", id}, {"context", 2000}})["context"] == 2000);
+        CHECK(!a.call("session.update", {{"session", id}, {"model", "other"}}).contains("context"));
+    }
+    model.stop();
+    listener.join();
+}
+
 static void test_update_after_done() {
     test_model model;
     test_dir dir;
@@ -392,6 +428,7 @@ int main() {
     test_depth();
     test_mcp_servers();
     test_inference_servers();
+    test_usage_compaction();
     test_update_after_done();
     test_settings();
     test_import();

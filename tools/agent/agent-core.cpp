@@ -628,6 +628,9 @@ void session::on_chunk(const json & chunk) {
         const auto & timings = chunk.at("timings");
         context_size = timings.value("n_ctx", context_size);
         used = timings.value("prompt_n", int64_t(0)) + timings.value("cache_n", int64_t(0)) + timings.value("predicted_n", int64_t(0));
+    } else if (chunk.contains("usage") && chunk.at("usage").is_object()) {
+        const auto & usage = chunk.at("usage");
+        used = usage.value("prompt_tokens", int64_t(0)) + usage.value("completion_tokens", int64_t(0));
     }
     if (chunk.contains("id") && chunk["id"].is_string() && chunk["id"] != out.completion_id) {
         out.completion_id = chunk["id"];
