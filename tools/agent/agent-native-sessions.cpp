@@ -425,8 +425,8 @@ std::string subagent_title(const json & args) {
 }
 
 static constexpr const char * AGENT_DEFAULT_SESSION_SYSTEM_PROMPT =
-    "After each round, call update_session to set a concise session title (if it is not set yet or the topic changed) "
-    "and update the one-line summary of what the session is about and where it stands now.";
+    "Call update_session to set a concise session title and a one-line summary of what the session is about "
+    "if you have not called it yet in this session, or when the topic drifts away from the title.";
 
 struct live_session {
     std::unique_ptr<agent_ctx, decltype(&agent_free)> ctx{agent_init(), agent_free};

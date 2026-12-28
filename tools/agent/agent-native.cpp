@@ -2880,8 +2880,8 @@ struct native_tool_update_session : native_tool {
         return {{"type", "function"}, {"function", {
             {"name", name},
             {"description",
-                "Set the title or the summary of this session in the user's sidebar. Required after each round: "
-                "set a concise title when the session is new or the topic changes, and update the one-line summary of "
+                "Set the title or the summary of this session in the user's sidebar. Call it if you have not called it yet in this session, "
+                "or when the topic drifts away from the title. The summary is one line on "
                 "what the session is about and where it stands now, in plain words, no markdown, in the user's language. "
                 "It is shown under the session's title. Give only the fields to change."},
             {"parameters", {

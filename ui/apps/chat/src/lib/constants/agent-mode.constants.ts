@@ -28,9 +28,9 @@ export const AGENT_SERVER_ICON = Globe;
 export const AGENT_MODE_TITLE = 'Environment';
 export const AGENT_MODE_DESCRIPTION = 'The computer, tools and working directory this session uses';
 
-/** Default system prompt instruction keeping session title and summary current after each round. */
+/** Default system prompt instruction setting the session title and summary once, then when the topic drifts. */
 export const AGENT_DEFAULT_SYSTEM_PROMPT =
-	'After each round, call update_session to set a concise session title (if it is not set yet or the topic changed) and update the one-line summary of what the session is about and where it stands now.';
+	'Call update_session to set a concise session title and a one-line summary of what the session is about if you have not called it yet in this session, or when the topic drifts away from the title.';
 
 /** What another computer adds, as the Add environment dialog draws it: where the agent and the model run. */
 export interface AgentAddKind {

@@ -17,8 +17,8 @@ export const UPDATE_SESSION_ID_MAX_CHARS = 200;
 /** A line break or a run of spaces, folded into one space: title and summary are one line. */
 export const UPDATE_SESSION_WHITESPACE_REGEX = /\s+/g;
 
-const DESCRIPTION = `Manage sessions in the user's sidebar. Required at the end of every turn: as your last tool call, set the current session's summary, one line on what it is about and where it stands now, in plain words, no markdown, in the user's language. It is shown under the session's title.
-It also changes a session's title, its group, and whether it is pinned or archived. Without conv_id the current session is changed; other sessions' conv_id are shown by search_chat. Give only the fields to change.
+const DESCRIPTION = `Manage sessions in the user's sidebar. Call it to set the current session's title and summary if you have not called it yet in this session, or when the topic drifts away from the title. The summary is one line on what the session is about and where it stands now, in plain words, no markdown, in the user's language. It is shown under the session's title.
+It also changes a session's group, and whether it is pinned or archived. Without conv_id the current session is changed; other sessions' conv_id are shown by search_chat. Give only the fields to change.
 A session and its forks share one group. A session that joins a group is no longer pinned or archived.`;
 
 export function buildUpdateSessionToolDefinition(): OpenAIToolDefinition {
