@@ -241,6 +241,8 @@ All `session.` methods except `session.list`, `session.create` and `session.infe
 | `session.permissions.reset` | Clear all remembered tool decisions for this conversation. |
 | `session.compact` | Summarize an idle conversation. |
 | `mcp.servers.list`, `mcp.servers.save`, `mcp.servers.remove` | List, add or remove the URL servers of the user's `mcp.json`. `save` takes `{name, url, headers}`, `remove` takes `name`. Entries that run a command cannot be changed. |
+| `inference.servers.list`, `inference.servers.save`, `inference.servers.remove` | List, add or remove the other inference servers of this agent, kept in `agent/inference.json`. `save` takes `{name, url, api_key}` and keeps the saved key without `api_key`, `remove` takes `name`. Each returns `[{name, url, has_key}]`: an API key never leaves the agent. |
+| `inference.models` | Return what `GET /v1/models` answers on the inference server `name`, or on this server without a name. |
 | `session.history` | Return every message of the conversation, e.g. to export it. |
 | `session.task_output` | Read a background task's output by its `id`, starting at the offset `from`. Returns the `output`, the `next` offset and the `skipped` bytes. |
 | `session.task_stop` | Stop a background task by its `id`. |

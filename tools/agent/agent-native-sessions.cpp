@@ -1631,6 +1631,24 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
         agent_native host(ctx.get(), std::move(config));
         return json::parse(host.tools_json());
     }
+    if (method == "inference.servers.list" || method == "inference.servers.save" || method == "inference.servers.remove" ||
+            method == "inference.models") {
+        const auto config = p->params;
+        guard.unlock();
+        if (method == "inference.models") {
+            return json::parse(agent_inference_models(config, params.value("name", "")));
+        }
+        if (config.inference_servers.empty()) {
+            throw std::invalid_argument("this agent keeps no inference servers");
+        }
+        if (method == "inference.servers.save") {
+            return json::parse(agent_inference_save_server(config.inference_servers, params.dump()));
+        }
+        if (method == "inference.servers.remove") {
+            return json::parse(agent_inference_remove_server(config.inference_servers, params.at("name").get<std::string>()));
+        }
+        return json::parse(agent_inference_servers(config.inference_servers));
+    }
     // the URL servers of the user's mcp.json: sessions loaded after a change run them
     if (method == "mcp.servers.list" || method == "mcp.servers.save" || method == "mcp.servers.remove") {
         const auto path = p->params.mcp_servers_user;

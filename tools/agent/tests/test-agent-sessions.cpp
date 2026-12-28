@@ -146,6 +146,67 @@ static void test_mcp_servers() {
     CHECK(json::parse(std::ifstream(file))["mcpServers"] == json({{"local", {{"command", "run"}}}}));
 }
 
+static void test_inference_servers() {
+    test_model model;
+    test_dir dir;
+    std::string seen_auth;
+    std::string seen_model;
+    httplib::Server studio;
+    studio.Post("/api/v1/chat/completions", [&](const httplib::Request & req, httplib::Response & res) {
+        seen_auth = req.get_header_value("Authorization");
+        seen_model = json::parse(req.body).at("model");
+        json chunk = {{"choices", {{{"delta", {{"content", "from studio"}}}}}}};
+        res.set_content("data: " + chunk.dump() + "\n\n", "text/event-stream");
+    });
+    studio.Get("/api/v1/models", [](const httplib::Request &, httplib::Response & res) {
+        res.set_content(json{{"data", {{{"id", "big"}}}}}.dump(), "application/json");
+    });
+    const int port = studio.bind_to_any_port("127.0.0.1");
+    CHECK(port > 0);
+    std::thread listener([&] { studio.listen_after_bind(); });
+    studio.wait_until_ready();
+    {
+        const auto url = "http://127.0.0.1:" + std::to_string(port) + "/api/";
+        const auto file = dir.path / "agent" / "inference.json";
+        auto params = model.params({});
+        {
+            agent_native_sessions sessions(params, dir.sessions());
+            test_client a{sessions};
+            CHECK(fails([&] { a.call("inference.servers.list"); }));
+        }
+        params.inference_servers = file.string();
+        agent_native_sessions sessions(params, dir.sessions());
+        test_client a{sessions};
+        CHECK(a.call("inference.servers.list").empty() && !fs::exists(file));
+        const json saved = json::array({{{"name", "studio"}, {"url", url}, {"has_key", true}}});
+        CHECK(a.call("inference.servers.save", {{"name", "studio"}, {"url", url}, {"api_key", "secret"}}) == saved);
+#ifndef _WIN32
+        CHECK(fs::status(file).permissions() == (fs::perms::owner_read | fs::perms::owner_write));
+#endif
+        CHECK(a.call("inference.servers.save", {{"name", "studio"}, {"url", url}}) == saved);
+        CHECK(fails([&] { a.call("inference.servers.save", {{"name", "a b"}, {"url", url}}); }));
+        CHECK(fails([&] { a.call("inference.servers.save", {{"name", "file"}, {"url", "file:///etc/passwd"}}); }));
+        CHECK(a.call("inference.models", {{"name", "studio"}})["data"][0]["id"] == "big");
+        CHECK(fails([&] { a.call("inference.models", {{"name", "nowhere"}}); }));
+
+        auto id = a.call("session.create", {{"model", "studio::big"}}).at("id");
+        a.call("session.subscribe", {{"session", id}});
+        a.call("session.send", {{"session", id}, {"content", "hi"}});
+        CHECK(a.next("message")["message"]["content"] == "hi");
+        CHECK(a.next("message")["message"]["content"] == "from studio");
+        CHECK(a.next("done")["reason"] == "complete");
+        CHECK(seen_auth == "Bearer secret" && seen_model == "big");
+
+        auto lost = a.call("session.create", {{"model", "nowhere::big"}}).at("id");
+        a.call("session.subscribe", {{"session", lost}});
+        a.call("session.send", {{"session", lost}, {"content", "hi"}});
+        CHECK(a.next("error")["message"] == "unknown inference server: nowhere");
+        CHECK(a.call("inference.servers.remove", {{"name", "studio"}}).empty());
+    }
+    studio.stop();
+    listener.join();
+}
+
 static void test_update_after_done() {
     test_model model;
     test_dir dir;
@@ -330,6 +391,7 @@ static void test_relay() {
 int main() {
     test_depth();
     test_mcp_servers();
+    test_inference_servers();
     test_update_after_done();
     test_settings();
     test_import();

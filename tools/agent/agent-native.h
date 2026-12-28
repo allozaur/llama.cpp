@@ -23,6 +23,7 @@ struct agent_native_params {
     std::string mcp_servers_config;
     std::string mcp_servers_json;
     std::string mcp_servers_user; // the user's mcp.json, read when it exists
+    std::string inference_servers; // JSON file of the other servers a session can ask, see agent_inference_servers
     std::function<std::string(const std::string &, const std::function<bool()> &)> search_chat;
     // sets the title and the summary of the session's own chat; throws on error
     std::function<void(const std::optional<std::string> & title, const std::optional<std::string> & summary)> update_session;
@@ -34,6 +35,16 @@ struct agent_native_params {
     // on_chunk gets each chunk of the answer as JSON text; returns an error message, empty when the answer ended
     std::function<std::string(int32_t sess, const std::string & request, const std::function<void(const std::string &)> & on_chunk, const std::atomic<bool> & stop)> relay_inference;
 };
+
+// the other inference servers of this agent, in a JSON file that clients edit: {"<name>": {"url", "api_key"}}
+// a session asks one with a model named "<name>::<model>": the agent calls <url>/v1/chat/completions itself
+// each returns the servers as a JSON array of {"name", "url", "has_key"}: an API key never leaves the agent
+std::string agent_inference_servers(const std::string & path);
+// adds or replaces one server from JSON {"name", "url", "api_key"}; without "api_key" the saved key stays; throws on an invalid server
+std::string agent_inference_save_server(const std::string & path, const std::string & server);
+std::string agent_inference_remove_server(const std::string & path, const std::string & name);
+// what GET /v1/models answers on a server; an empty name asks base_url
+std::string agent_inference_models(const agent_native_params & params, const std::string & name);
 
 struct agent_native {
     agent_native(agent_ctx * ctx, agent_native_params params);

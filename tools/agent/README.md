@@ -95,7 +95,7 @@ flowchart TB
 
 In router mode, **only the router runs the agent**. We can load and unload model instances without losing the agent session. The instances themselves can't enable agent mode or accept agent connections.
 
-With a single model, `llama-server` can run the agent directly. In both cases, the native host uses the server's own chat completions endpoint for inference.
+With a single model, `llama-server` can run the agent directly. In both cases, the native host uses the server's own chat completions endpoint for inference, or the one of another server when the session's model is named `<name>::<model>`.
 
 - [server-agent.cpp](../server/server-agent.cpp) handles pairing and `/agent/ws` on the same port as the UI. One WebSocket per tab is enough for all sessions.
 - [agent-native-sessions](agent-native-sessions.h) manages conversations without knowing anything about WebSockets. Each conversation has an append-only `history.jsonl`, `metadata.json` and optional attachments. We use parent IDs for branching and sequence numbers to replay missed messages.

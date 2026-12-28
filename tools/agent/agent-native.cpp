@@ -28,6 +28,7 @@
 #include <mutex>
 #include <random>
 #include <regex>
+#include <sstream>
 #include <stdexcept>
 #include <thread>
 #include <tuple>
@@ -3209,6 +3210,140 @@ struct tool_environment {
 
 }
 
+//
+// inference servers
+//
+
+static constexpr const char * INFERENCE_SERVER_SEPARATOR = "::";
+static constexpr int INFERENCE_MODELS_TIMEOUT_SECONDS = 10;
+
+static std::mutex inference_servers_mutex;
+
+static json inference_servers_read(const std::string & path) {
+    std::ifstream f(path);
+    if (!f) {
+        return json::object();
+    }
+    std::stringstream ss;
+    ss << f.rdbuf();
+    json file = json::parse_no_throw(ss.str());
+    if (!file.is_object()) {
+        throw std::runtime_error("invalid JSON in " + path);
+    }
+    return file;
+}
+
+static std::string inference_servers_list(const json & file) {
+    json servers = json::array();
+    for (const auto & [name, server] : file.items()) {
+        servers.push_back({{"name", name}, {"url", server.at("url")}, {"has_key", !server.value("api_key", std::string()).empty()}});
+    }
+    return servers.dump_safe();
+}
+
+std::string agent_inference_servers(const std::string & path) {
+    std::lock_guard<std::mutex> lock(inference_servers_mutex);
+    return inference_servers_list(inference_servers_read(path));
+}
+
+std::string agent_inference_save_server(const std::string & path, const std::string & server) {
+    const json request = json::parse(server);
+    const auto name = request.value("name", std::string());
+    const auto url = request.value("url", std::string());
+    if (name.empty() || name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != std::string::npos) {
+        throw std::invalid_argument("an inference server name has only letters, digits, '_' and '-'");
+    }
+    if (url.rfind("http://", 0) != 0 && url.rfind("https://", 0) != 0) {
+        throw std::invalid_argument("an inference server URL starts with http:// or https://");
+    }
+
+    std::lock_guard<std::mutex> lock(inference_servers_mutex);
+    auto file = inference_servers_read(path);
+    std::string api_key = file.contains(name) ? file.at(name).value("api_key", std::string()) : std::string();
+    if (request.contains("api_key")) {
+        api_key = request.at("api_key").get<std::string>();
+    }
+    json entry = {{"url", url}};
+    if (!api_key.empty()) {
+        entry["api_key"] = api_key;
+    }
+    file[name] = entry;
+    fs_write_atomic(path, file.dump(2) + "\n", true);
+    return inference_servers_list(file);
+}
+
+std::string agent_inference_remove_server(const std::string & path, const std::string & name) {
+    std::lock_guard<std::mutex> lock(inference_servers_mutex);
+    auto file = inference_servers_read(path);
+    if (file.contains(name)) {
+        file.erase(name);
+        fs_write_atomic(path, file.dump(2) + "\n", true);
+    }
+    return inference_servers_list(file);
+}
+
+struct inference_endpoint {
+    std::string origin; // scheme://host[:port], or the path of a unix socket
+    std::string prefix;
+    std::string api_key;
+    bool        socket = false;
+};
+
+// an empty name is the server of params
+static inference_endpoint inference_endpoint_of(const agent_native_params & params, const std::string & name) {
+    inference_endpoint endpoint;
+    // base = scheme://host[:port][/prefix]
+    std::string base = params.base_url;
+    endpoint.api_key = params.api_key;
+    if (!name.empty()) {
+        json file = json::object();
+        if (!params.inference_servers.empty()) {
+            std::lock_guard<std::mutex> lock(inference_servers_mutex);
+            file = inference_servers_read(params.inference_servers);
+        }
+        if (!file.contains(name)) {
+            throw std::invalid_argument("unknown inference server: " + name);
+        }
+        base = file.at(name).at("url").get<std::string>();
+        endpoint.api_key = file.at(name).value("api_key", std::string());
+    }
+    size_t scheme = base.find("://");
+    size_t slash  = base.find('/', scheme == std::string::npos ? 0 : scheme + 3);
+    endpoint.prefix = slash == std::string::npos ? "" : base.substr(slash);
+    while (!endpoint.prefix.empty() && endpoint.prefix.back() == '/') {
+        endpoint.prefix.pop_back();
+    }
+    endpoint.socket = name.empty() && !params.inference_socket.empty();
+    endpoint.origin = endpoint.socket ? params.inference_socket : base.substr(0, slash);
+    return endpoint;
+}
+
+std::string agent_inference_models(const agent_native_params & params, const std::string & name) {
+    const auto endpoint = inference_endpoint_of(params, name);
+    httplib::Client cli(endpoint.origin);
+    if (endpoint.socket) {
+        cli.set_address_family(AF_UNIX);
+    }
+    cli.set_connection_timeout(INFERENCE_MODELS_TIMEOUT_SECONDS);
+    cli.set_read_timeout(INFERENCE_MODELS_TIMEOUT_SECONDS);
+    httplib::Headers headers;
+    if (!endpoint.api_key.empty()) {
+        headers.emplace("Authorization", "Bearer " + endpoint.api_key);
+    }
+    auto res = cli.Get(endpoint.prefix + "/v1/models", headers);
+    if (!res) {
+        throw std::runtime_error("request failed: " + httplib::to_string(res.error()));
+    }
+    if (res->status != 200) {
+        throw std::runtime_error("HTTP " + std::to_string(res->status));
+    }
+    json models = json::parse_no_throw(res->body);
+    if (!models.is_object()) {
+        throw std::runtime_error("invalid answer to /v1/models");
+    }
+    return models.dump_safe();
+}
+
 struct agent_native::impl {
     agent_ctx *         ctx;
     agent_native_params params;
@@ -3418,23 +3553,32 @@ struct agent_native::impl {
                 return;
             }
         }
-        // base_url = scheme://host[:port][/prefix]
-        std::string base   = params.base_url;
-        size_t      scheme = base.find("://");
-        size_t      slash  = base.find('/', scheme == std::string::npos ? 0 : scheme + 3);
-        std::string prefix = slash == std::string::npos ? "" : base.substr(slash);
-        while (!prefix.empty() && prefix.back() == '/') {
-            prefix.pop_back();
+        inference_endpoint endpoint;
+        try {
+            std::string server;
+            json head = json::parse_no_throw(body);
+            const auto model = head.is_object() ? head.value("model", std::string()) : std::string();
+            const auto sep = model.find(INFERENCE_SERVER_SEPARATOR);
+            if (sep != std::string::npos) {
+                server = model.substr(0, sep);
+                head["model"] = model.substr(sep + strlen(INFERENCE_SERVER_SEPARATOR));
+                body = head.dump_safe();
+            }
+            endpoint = inference_endpoint_of(params, server);
+        } catch (const std::exception & e) {
+            json err = {{"message", e.what()}};
+            push_answer(AGENT_EV_INP_TYPE_INF_END, id, &err);
+            return;
         }
-        httplib::Client cli(params.inference_socket.empty() ? base.substr(0, slash) : params.inference_socket);
-        if (!params.inference_socket.empty()) {
+        httplib::Client cli(endpoint.origin);
+        if (endpoint.socket) {
             cli.set_address_family(AF_UNIX);
         }
         cli.set_read_timeout(600);
 
         httplib::Request req;
         req.method = "POST";
-        req.path   = prefix + "/v1/chat/completions";
+        req.path   = endpoint.prefix + "/v1/chat/completions";
         body.pop_back();
         body += ",\"messages\":[";
         req.content_length_ = body.size() + 2;
@@ -3461,8 +3605,8 @@ struct agent_native::impl {
             return sink.write("]}", 2);
         };
         req.set_header("Content-Type", "application/json");
-        if (!params.api_key.empty()) {
-            req.set_header("Authorization", "Bearer " + params.api_key);
+        if (!endpoint.api_key.empty()) {
+            req.set_header("Authorization", "Bearer " + endpoint.api_key);
         }
 
         int         status = 0;

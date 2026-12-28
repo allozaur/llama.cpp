@@ -647,6 +647,7 @@ struct server_agent {
         native.mcp_servers_config = params.mcp_servers_config;
         native.mcp_servers_json = params.mcp_servers_json;
         native.mcp_servers_user = (fs_get_config_directory() / "mcp.json").string();
+        native.inference_servers = (server_agent_dir() / "inference.json").string();
         sessions = std::make_unique<agent_native_sessions>(std::move(native), (server_agent_dir() / "sessions").string());
     }
 
