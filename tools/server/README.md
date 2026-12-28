@@ -416,7 +416,7 @@ Each paired browser gets a cookie valid for 366 days across server restarts. Use
 
 The agent enables all built-in tools by default. Use `--tools read_file,grep_search` to select tools or `--tools none` to disable all built-ins. `--tools-runtime` selects where they run. The MCP CORS proxy is a separate option (`--ui-mcp-proxy`).
 
-By default the agent asks this server for inference. It can also ask other OpenAI-compatible servers, e.g. a machine that only serves models. Clients add them with [`inference.servers.save`](./README-dev.md#agent-sessions), and a session asks one with a model named `<name>::<model>`. The agent keeps them with their API keys in `agent/inference.json` in llama's data directory and calls `/v1/chat/completions` on them itself, so the server that runs the agent needs no model.
+By default the agent asks this server for inference. It can also ask other OpenAI-compatible servers, e.g. a machine that only serves models. Clients add them with [`inference.servers.save`](./README-dev.md#agent-sessions), and a session asks one with a model named `<name>::<model>`. The agent keeps them with their API keys in `agent/inference.json` in llama's data directory and calls their chat completions endpoint itself, so the server that runs the agent needs no model.
 
 ### MCP servers
 

@@ -3284,7 +3284,7 @@ std::string agent_inference_remove_server(const std::string & path, const std::s
 
 struct inference_endpoint {
     std::string origin; // scheme://host[:port], or the path of a unix socket
-    std::string prefix;
+    std::string prefix; // path of the OpenAI API, e.g. /v1
     std::string api_key;
     bool        socket = false;
 };
@@ -3313,6 +3313,9 @@ static inference_endpoint inference_endpoint_of(const agent_native_params & para
     while (!endpoint.prefix.empty() && endpoint.prefix.back() == '/') {
         endpoint.prefix.pop_back();
     }
+    if (name.empty()) {
+        endpoint.prefix += "/v1";
+    }
     endpoint.socket = name.empty() && !params.inference_socket.empty();
     endpoint.origin = endpoint.socket ? params.inference_socket : base.substr(0, slash);
     return endpoint;
@@ -3330,7 +3333,7 @@ std::string agent_inference_models(const agent_native_params & params, const std
     if (!endpoint.api_key.empty()) {
         headers.emplace("Authorization", "Bearer " + endpoint.api_key);
     }
-    auto res = cli.Get(endpoint.prefix + "/v1/models", headers);
+    auto res = cli.Get(endpoint.prefix + "/models", headers);
     if (!res) {
         throw std::runtime_error("request failed: " + httplib::to_string(res.error()));
     }
@@ -3339,7 +3342,7 @@ std::string agent_inference_models(const agent_native_params & params, const std
     }
     json models = json::parse_no_throw(res->body);
     if (!models.is_object()) {
-        throw std::runtime_error("invalid answer to /v1/models");
+        throw std::runtime_error("invalid answer to " + endpoint.prefix + "/models");
     }
     return models.dump_safe();
 }
@@ -3578,7 +3581,7 @@ struct agent_native::impl {
 
         httplib::Request req;
         req.method = "POST";
-        req.path   = endpoint.prefix + "/v1/chat/completions";
+        req.path   = endpoint.prefix + "/chat/completions";
         body.pop_back();
         body += ",\"messages\":[";
         req.content_length_ = body.size() + 2;

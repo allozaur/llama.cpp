@@ -166,7 +166,7 @@ static void test_inference_servers() {
     std::thread listener([&] { studio.listen_after_bind(); });
     studio.wait_until_ready();
     {
-        const auto url = "http://127.0.0.1:" + std::to_string(port) + "/api/";
+        const auto url = "http://127.0.0.1:" + std::to_string(port) + "/api/v1/";
         const auto file = dir.path / "agent" / "inference.json";
         auto params = model.params({});
         {

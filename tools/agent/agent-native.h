@@ -37,13 +37,14 @@ struct agent_native_params {
 };
 
 // the other inference servers of this agent, in a JSON file that clients edit: {"<name>": {"url", "api_key"}}
-// a session asks one with a model named "<name>::<model>": the agent calls <url>/v1/chat/completions itself
+// url is the OpenAI base URL of the server, e.g. https://example.com/v1
+// a session asks one with a model named "<name>::<model>": the agent calls <url>/chat/completions itself
 // each returns the servers as a JSON array of {"name", "url", "has_key"}: an API key never leaves the agent
 std::string agent_inference_servers(const std::string & path);
 // adds or replaces one server from JSON {"name", "url", "api_key"}; without "api_key" the saved key stays; throws on an invalid server
 std::string agent_inference_save_server(const std::string & path, const std::string & server);
 std::string agent_inference_remove_server(const std::string & path, const std::string & name);
-// what GET /v1/models answers on a server; an empty name asks base_url
+// what GET <url>/models answers on a server; an empty name asks base_url
 std::string agent_inference_models(const agent_native_params & params, const std::string & name);
 
 struct agent_native {
