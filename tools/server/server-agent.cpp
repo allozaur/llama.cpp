@@ -1,4 +1,5 @@
 #include "server-agent.h"
+#include "server-qr.h"
 #include "server-common.h"
 #include "server-http.h"
 #include "agent-native-sessions.h"
@@ -16,6 +17,12 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <bcrypt.h>
+#elif !defined(__ANDROID__)
+#include <arpa/inet.h>
+#include <ifaddrs.h>
+#include <net/if.h>
+#include <netinet/in.h>
+#define AGENT_HAS_IFADDRS
 #endif
 
 std::string server_agent_generate_key() {
@@ -87,6 +94,49 @@ std::string header_value(const server_http_req & req, const std::string & name) 
     return {};
 }
 
+// IPv4 addresses of this machine that another device can reach: each one the server listens on, or all of them
+// TODO: Windows and Android list none for a wildcard, the page then offers its own address only
+std::vector<std::string> network_hosts(const std::vector<std::string> & hostnames) {
+    std::vector<std::string> hosts;
+    const bool wildcard = std::any_of(hostnames.begin(), hostnames.end(), [](const std::string & host) {
+        return host == "0.0.0.0" || host == "::" || host == "[::]";
+    });
+    if (!wildcard) {
+        // e.g. --host 127.0.0.1,100.64.1.2: loopback, names and sockets are of no use to another device
+        for (const auto & host : hostnames) {
+            unsigned a, b, c, d;
+            char rest;
+            const bool ipv4 = std::sscanf(host.c_str(), "%u.%u.%u.%u%c", &a, &b, &c, &d, &rest) == 4 && a < 256 && b < 256 && c < 256 && d < 256;
+            if (ipv4 && a != 127 && a != 0 && std::find(hosts.begin(), hosts.end(), host) == hosts.end()) {
+                hosts.push_back(host);
+            }
+        }
+        return hosts;
+    }
+#ifdef AGENT_HAS_IFADDRS
+    struct ifaddrs * list = nullptr;
+    if (getifaddrs(&list) != 0) {
+        return hosts;
+    }
+    for (auto ifa = list; ifa; ifa = ifa->ifa_next) {
+        if (!ifa->ifa_addr || ifa->ifa_addr->sa_family != AF_INET || !(ifa->ifa_flags & IFF_UP) || (ifa->ifa_flags & IFF_LOOPBACK)) {
+            continue;
+        }
+        char buf[INET_ADDRSTRLEN];
+        if (!inet_ntop(AF_INET, &reinterpret_cast<struct sockaddr_in *>(ifa->ifa_addr)->sin_addr, buf, sizeof(buf))) {
+            continue;
+        }
+        const std::string host = buf;
+        // 169.254.x.x is link-local, no other device is told to use it
+        if (!string_starts_with(host, "169.254.") && std::find(hosts.begin(), hosts.end(), host) == hosts.end()) {
+            hosts.push_back(host);
+        }
+    }
+    freeifaddrs(list);
+#endif
+    return hosts;
+}
+
 struct agent_auth {
     struct device {
         std::string id;
@@ -110,15 +160,19 @@ struct agent_auth {
     std::string name;
     std::string pairing_url;
     std::string path;
+    std::string prefix;
+    std::string scheme;
+    std::string tail;
     bool secure;
+    std::vector<std::string> hostnames;
     std::mutex mu;
-    bool paired = false;
+    bool paired = false; // status info only: a browser paired since the start
     const std::string startup = server_agent_generate_key().substr(0, 16);
     std::map<std::string, steady_clock::time_point> tokens;
 
     agent_auth(const common_params & params, const server_http_context & http) :
         key(params.agent_key), name("llama_agent_" + std::to_string(http.port)),
-        path(http.path_prefix + "/agent/"), secure(http.is_ssl) {
+        path(http.path_prefix + "/agent/"), prefix(http.path_prefix), secure(http.is_ssl), hostnames(params.hostnames) {
         if (!std::filesystem::exists(dir)) {
             return;
         }
@@ -161,28 +215,35 @@ struct agent_auth {
         fs_write_atomic(dir / (d.id + ".json"), data.dump(-1, ' ', false, message::error_handler_t::replace));
     }
 
+    // a device credential `<id>.<secret>` from /agent/auth, held as a cookie or sent as a bearer token
+    device_ptr find(const std::string & credential) {
+        const auto pos = credential.find('.');
+        if (pos == std::string::npos) {
+            return {};
+        }
+        auto it = devices.find(credential.substr(0, pos));
+        auto secret = credential.substr(pos + 1);
+        if (it == devices.end() || it->second->expires_at <= now() ||
+                !matches(it->second->token_hash, hash_sha256_hex(secret.data(), secret.size()))) {
+            return {};
+        }
+        touch(it->second, now());
+        return it->second;
+    }
+
     device_ptr lookup(const std::string & auth, const std::string & cookies) {
-        if (matches(auth, "Bearer " + key)) {
+        static const std::string bearer = "Bearer ";
+        if (matches(auth, bearer + key)) {
             return cli;
+        }
+        if (string_starts_with(auth, bearer)) {
+            return find(auth.substr(bearer.size()));
         }
         for (auto part : string_split<std::string>(cookies, ';')) {
             part = string_strip(part);
-            if (!string_starts_with(part, name + "=")) {
-                continue;
+            if (string_starts_with(part, name + "=")) {
+                return find(part.substr(name.size() + 1));
             }
-            auto cookie = part.substr(name.size() + 1);
-            const auto pos = cookie.find('.');
-            if (pos == std::string::npos) {
-                return {};
-            }
-            auto it = devices.find(cookie.substr(0, pos));
-            auto secret = cookie.substr(pos + 1);
-            if (it == devices.end() || it->second->expires_at <= now() ||
-                    !matches(it->second->token_hash, hash_sha256_hex(secret.data(), secret.size()))) {
-                return {};
-            }
-            touch(it->second, now());
-            return it->second;
         }
         return {};
     }
@@ -224,11 +285,9 @@ struct agent_auth {
         devices.erase(d->id);
     }
 
-    void mark_paired() {
-        if (!paired) {
-            tokens.clear();
-            paired = true;
-        }
+    // a page of another origin: it gets a token, as the browser keeps the cookie from it
+    static bool cross_origin(const server_http_req & req) {
+        return server_http_is_cross_origin(header_value(req, "origin"), header_value(req, "host"));
     }
 
     std::string issue() {
@@ -244,16 +303,32 @@ struct agent_auth {
         return code;
     }
 
-    void start(const std::string & url, int port, bool service) {
+    // where another device opens the agent: each network address the server listens on
+    std::vector<std::string> other_urls() const {
+        std::vector<std::string> urls;
+        for (const auto & host : network_hosts(hostnames)) {
+            urls.push_back(scheme + host + tail);
+        }
+        return urls;
+    }
+
+    // the link is scheme + host + tail: separate single-use tokens let this computer and another device both pair from one banner
+    void start(const std::string & scheme_, const std::string & host, const std::string & tail_, int port, bool service) {
         std::lock_guard<std::mutex> guard(mu);
         name = "llama_agent_" + std::to_string(port);
+        scheme = scheme_;
+        tail = tail_;
         if (service) {
-            pairing_url = url + "agent";
+            pairing_url = scheme + host + tail;
             return;
         }
         try {
-            const auto code = issue();
-            fprintf(stderr, "Agent pairing link (single use, expires in 5 minutes): %s#agent-pair=%s\n", url.c_str(), code.c_str());
+            const auto others = other_urls();
+            const auto local_fragment = "#agent-pair=" + issue();
+            const auto other_fragment = others.empty() ? std::string() : "#agent-pair=" + issue();
+            const auto text = server_agent_pairing_text(scheme + host + tail, others, local_fragment, other_fragment,
+                                                        "start with --host 0.0.0.0", common_is_tty(stderr));
+            fprintf(stderr, "%s", text.c_str());
         } catch (const std::exception & e) {
             SRV_ERR("pairing failed: %s\n", e.what());
         }
@@ -264,15 +339,16 @@ struct agent_auth {
         res->headers["Cache-Control"] = "no-store";
         std::lock_guard<std::mutex> lock(mu);
         message result;
-        auto current = service ? cli : lookup(action == "status" ? "" : header_value(req, "authorization"), header_value(req, "cookie"));
+        // a page of another origin authenticates with its token only
+        const bool cross = !service && cross_origin(req);
+        auto current = service ? cli : lookup(action == "status" && !cross ? "" : header_value(req, "authorization"),
+                                              cross ? "" : header_value(req, "cookie"));
         if (action != "status" && action != "auth" && !current) {
             res->status = 401;
             result = {{"error", "Agent pairing required"}};
         } else if (action == "status") {
             const bool authenticated = current != nullptr;
-            if (authenticated) {
-                mark_paired();
-            }
+            paired = paired || authenticated;
             result = {{"startup", startup}, {"paired", paired}, {"authenticated", authenticated}};
         } else if (action == "devices") {
             result = message::array();
@@ -312,7 +388,7 @@ struct agent_auth {
             if (token.empty()) {
                 res->status = 429;
             }
-            result = {{"token", token}};
+            result = {{"token", token}, {"urls", other_urls()}};
             if (service) {
                 result["url"] = pairing_url;
             }
@@ -332,11 +408,16 @@ struct agent_auth {
                 d->expires_at = d->created_at + lifetime;
                 save(*d);
                 devices.emplace(d->id, d);
-                res->headers["Set-Cookie"] = name + "=" + d->id + "." + secret + "; Path=" + path +
-                    "; Max-Age=" + std::to_string(lifetime) + "; HttpOnly; SameSite=Strict" + (secure ? "; Secure" : "");
-                tokens.erase(it);
-                mark_paired();
+                const auto credential = d->id + "." + secret;
                 result = {{"authenticated", true}};
+                if (cross) {
+                    result["token"] = credential;
+                } else {
+                    res->headers["Set-Cookie"] = name + "=" + credential + "; Path=" + path +
+                        "; Max-Age=" + std::to_string(lifetime) + "; HttpOnly; SameSite=Strict" + (secure ? "; Secure" : "");
+                }
+                tokens.erase(it);
+                paired = true;
             }
         }
         res->data = result.dump(-1, ' ', false, message::error_handler_t::replace);
@@ -379,7 +460,10 @@ struct server_agent {
     }
 
     void serve(const server_http_req & req, server_http_context::ws_conn & conn, agent_auth & auth) {
-        auto device = auth.authenticate(header_value(req, "authorization"), header_value(req, "cookie"));
+        const auto token = req.get_param("token");
+        const bool cookie = token.empty() && !agent_auth::cross_origin(req);
+        auto device = auth.authenticate(server_http_agent_bearer(header_value(req, "authorization"), token),
+                                        cookie ? header_value(req, "cookie") : "");
         auto peer = sessions->connect();
         std::string input;
         while (!req.should_stop() && auth.active(device)) {
@@ -418,6 +502,32 @@ struct server_agent {
 
 }
 
+std::string server_agent_pairing_text(const std::string & local, const std::vector<std::string> & others,
+                                      const std::string & local_fragment, const std::string & other_fragment,
+                                      const std::string & hint, bool qr) {
+    constexpr size_t WIDTH = 52;
+    const std::string rule = "  +" + std::string(WIDTH + 2, '-') + "+\n";
+    auto row = [&](const std::string & line) { return "  | " + line + std::string(WIDTH - line.size(), ' ') + " |\n"; };
+    std::string text = "\n" + rule + row("Agent pairing") + row("Each link is single use, expires in 5 minutes") + rule +
+        "\n  This computer\n    - " + local + local_fragment + "\n\n  Other devices\n";
+    if (others.empty()) {
+        return text + "    - none: " + hint + "\n\n";
+    }
+    const std::string & remote_fragment = other_fragment.empty() ? local_fragment : other_fragment;
+    for (const auto & url : others) {
+        text += "    - " + url + remote_fragment + "\n";
+    }
+    const auto lines = qr ? server_qr_lines(others.front() + remote_fragment) : std::vector<std::string>();
+    if (lines.empty()) {
+        return text + "\n";
+    }
+    text += "\n  Scan with your phone to open " + others.front() + "\n\n";
+    for (const auto & line : lines) {
+        text += "  " + line + "\n";
+    }
+    return text + "\n";
+}
+
 void server_agent_register(server_http_context & http, const common_params & params) {
     auto auth = std::make_shared<agent_auth>(params, http);
     http.register_agent_service = [auth](server_http_context & service) {
@@ -435,13 +545,13 @@ void server_agent_register(server_http_context & http, const common_params & par
             return;
         }
         auto host = *it;
-        if (host == "0.0.0.0") {
-            host = "127.0.0.1";
-        } else if (host == "::" || host == "[::]") {
-            host = "::1";
+        // a link for this machine reads localhost; other devices get the network addresses
+        if (host == "0.0.0.0" || host == "::" || host == "[::]" || host == "::1" || host == "[::1]" ||
+                (string_starts_with(host, "127.") && host.find_first_not_of("0123456789.") == std::string::npos)) {
+            host = "localhost";
         }
-        auth->start(std::string(http.is_ssl ? "https://" : "http://") + common_http_format_host(host) +
-                    ":" + std::to_string(http.port) + http.path_prefix + "/", http.port, !params.service_sock.empty());
+        auth->start(http.is_ssl ? "https://" : "http://", common_http_format_host(host),
+                    ":" + std::to_string(http.port) + http.path_prefix + "/agent", http.port, !params.service_sock.empty());
     };
     http.get("/agent/status", [auth](const server_http_req & req) { return auth->handle(req, "status"); });
     http.post("/agent/auth", [auth](const server_http_req & req) { return auth->handle(req, "auth"); });
