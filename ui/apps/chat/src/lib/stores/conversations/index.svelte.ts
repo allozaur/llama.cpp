@@ -449,7 +449,10 @@ class ConversationsStore implements ConversationsPreferencesHost {
 	/**
 	 * Creates a visible nested sub-session under an existing server session and navigates to it.
 	 */
-	async createSubsession(parentId: string, options: { title?: string } = {}): Promise<string | null> {
+	async createSubsession(
+		parentId: string,
+		options: { title?: string } = {}
+	): Promise<string | null> {
 		const sessionClient = environmentSessions.client(parentId);
 
 		if (!sessionClient) {
@@ -476,57 +479,6 @@ class ConversationsStore implements ConversationsPreferencesHost {
 			toast.error(errorText(error));
 
 			return null;
-		}
-	}
-
-	/**
-	 * Promotes a hidden subagent sub-session into a visible nested sub-session or a top-level session,
-	 * then navigates into it so the user can continue chatting directly.
-	 */
-	async promoteSubagent(
-		subSessionId: string,
-		mode: 'subsession' | 'session' = 'subsession'
-	): Promise<boolean> {
-		if (!agentMode.server) return false;
-
-		try {
-			const meta = await serverSessions.client.request<SessionMetadata>(SessionMethod.UPDATE, {
-				hidden: false,
-				kind: mode,
-				...(mode === 'session' ? { parent_id: '' } : {}),
-				session: subSessionId
-			});
-
-			serverSessions.update(meta);
-			await goto(RouterService.chat(meta.id));
-
-			return true;
-		} catch (error) {
-			toast.error(errorText(error));
-
-			return false;
-		}
-	}
-
-	/**
-	 * Detaches a nested sub-session from its parent so it becomes a top-level session in the sidebar.
-	 */
-	async detachSubsession(sessionId: string): Promise<boolean> {
-		const sessionClient = environmentSessions.client(sessionId);
-
-		if (!sessionClient) return false;
-
-		try {
-			await this.updateSession(sessionClient, sessionId, {
-				kind: 'session',
-				parent_id: ''
-			});
-
-			return true;
-		} catch (error) {
-			toast.error(errorText(error));
-
-			return false;
 		}
 	}
 
@@ -653,6 +605,28 @@ class ConversationsStore implements ConversationsPreferencesHost {
 			return true;
 		} catch (error) {
 			console.error('Failed to delete conversation:', error);
+
+			return false;
+		}
+	}
+
+	/**
+	 * Detaches a nested sub-session from its parent so it becomes a top-level session in the sidebar.
+	 */
+	async detachSubsession(sessionId: string): Promise<boolean> {
+		const sessionClient = environmentSessions.client(sessionId);
+
+		if (!sessionClient) return false;
+
+		try {
+			await this.updateSession(sessionClient, sessionId, {
+				kind: 'session',
+				parent_id: ''
+			});
+
+			return true;
+		} catch (error) {
+			toast.error(errorText(error));
 
 			return false;
 		}
@@ -1000,6 +974,35 @@ class ConversationsStore implements ConversationsPreferencesHost {
 			this.applyConversationUpdate(convId, { order });
 		} catch (error) {
 			console.error('Failed to reorder conversation:', error);
+		}
+	}
+
+	/**
+	 * Promotes a hidden subagent sub-session into a visible nested sub-session or a top-level session,
+	 * then navigates into it so the user can continue chatting directly.
+	 */
+	async promoteSubagent(
+		subSessionId: string,
+		mode: 'subsession' | 'session' = 'subsession'
+	): Promise<boolean> {
+		if (!agentMode.server) return false;
+
+		try {
+			const meta = await serverSessions.client.request<SessionMetadata>(SessionMethod.UPDATE, {
+				hidden: false,
+				kind: mode,
+				...(mode === 'session' ? { parent_id: '' } : {}),
+				session: subSessionId
+			});
+
+			serverSessions.update(meta);
+			await goto(RouterService.chat(meta.id));
+
+			return true;
+		} catch (error) {
+			toast.error(errorText(error));
+
+			return false;
 		}
 	}
 

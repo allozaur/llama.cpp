@@ -290,9 +290,9 @@ export class ServerSessions {
 	// what each record of the active session was sent as, to send it again on another branch
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	private contents = new Map<string, SessionContent>();
+	private deltaFrame: number | null = null;
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	private ids = $derived(new Set(this.conversations.map((c) => c.id)));
-	private deltaFrame: number | null = null;
 	private models = new SvelteMap<string, string>();
 	private nextRenderKey = 0;
 	private optimisticId: string | null = null;
@@ -304,11 +304,11 @@ export class ServerSessions {
 	private pendingTool: { content: string; id: string } | null = null;
 	private policies = loadToolPolicies();
 	private records = new SvelteMap<string, DatabaseMessage>();
+	private replaying = false;
 	/** Maps live/optimistic ids and their promoted server record ids to one stable Svelte each-key so rows never unmount when streaming finishes. */
-	private stableKeys = new Map<string, string>();
+	private stableKeys = new SvelteMap<string, string>();
 	/** Live and persisted subagent transcripts for the active session, keyed by parent tool_call_id. */
 	private subagents = new SvelteMap<string, SubagentLiveState>();
-	private replaying = false;
 	private switchTimer = $state<ReturnType<typeof setTimeout>>();
 
 	get delayingConnectionNotice(): boolean {
@@ -362,7 +362,9 @@ export class ServerSessions {
 
 	clear() {
 		this.cancelDeltaFlush();
+
 		if (this.optimisticRunning && this.active) chatActivityStore.localEnded(this.active.id);
+
 		void this.client.select('');
 		this.tasksListener?.('', []);
 		this.model = '';
@@ -410,46 +412,6 @@ export class ServerSessions {
 		}
 	}
 
-	/**
-	 * Immediately shows a sent user message and its pending reply row before the server echoes it
-	 * back over the socket, so the reply's min-height is present when the send glide runs.
-	 */
-	showOptimisticUserMessage(sessionId: string, content: string, extras?: DatabaseMessageExtra[]) {
-		const active = this.active;
-
-		if (
-			!active ||
-			active.id !== sessionId ||
-			this.replaying ||
-			this.partials > 0 ||
-			chatActivityStore.isLocal(sessionId)
-		) {
-			return;
-		}
-
-		this.clearOptimistic();
-		const id = `optimistic-${sessionId}`;
-
-		this.stableKeys.set(id, `live-key-${++this.nextRenderKey}`);
-		this.optimisticId = id;
-		this.optimisticInboxId = null;
-		this.optimisticRunning = true;
-		chatProcessingStore.setState(sessionId, null);
-		chatActivityStore.markLocal(sessionId);
-		this.messages.push({
-			children: [],
-			content,
-			convId: sessionId,
-			extra: extras && extras.length > 0 ? extras : undefined,
-			id,
-			parent: active.currNode,
-			role: MessageRole.USER,
-			timestamp: Date.now(),
-			type: MessageType.TEXT
-		});
-		this.stream(MessageRole.ASSISTANT);
-	}
-
 	/** What a record of the active session was sent as: its text, or its parts with the images. */
 	contentOf(id: string): SessionContent {
 		return this.contents.get(id);
@@ -491,7 +453,9 @@ export class ServerSessions {
 	disconnected() {
 		this.cancelDeltaFlush();
 		this.clearOptimistic();
+
 		if (this.active) chatProcessingStore.setState(this.active.id, null);
+
 		this.connected = false;
 		this.offline = true;
 		this.replaying = true;
@@ -526,8 +490,7 @@ export class ServerSessions {
 				if (partial.tool?.content)
 					this.stream(MessageRole.TOOL, this.toolId ?? undefined).content = partial.tool.content;
 
-				const activeSubagents =
-					partial.subagents ?? (partial.subagent ? [partial.subagent] : []);
+				const activeSubagents = partial.subagents ?? (partial.subagent ? [partial.subagent] : []);
 
 				for (const sub of activeSubagents) {
 					if (!sub?.tool_call_id) continue;
@@ -541,6 +504,7 @@ export class ServerSessions {
 				}
 
 				chatProcessingStore.setActiveConversation(active.id);
+
 				if (partial.timings || partial.progress) {
 					chatProcessingStore.applyStreamTimings(partial.timings, partial.progress, active.id);
 				} else if (metadata.status === SessionStatus.RUNNING) {
@@ -564,7 +528,11 @@ export class ServerSessions {
 
 				this.records.set(row.id, row);
 				this.contents.set(row.id, record.message.content);
-				if ((record.subagent?.length || record.subagent_session_id) && record.message.tool_call_id) {
+
+				if (
+					(record.subagent?.length || record.subagent_session_id) &&
+					record.message.tool_call_id
+				) {
 					const existing = this.subagents.get(record.message.tool_call_id);
 
 					this.subagents.set(record.message.tool_call_id, {
@@ -574,6 +542,7 @@ export class ServerSessions {
 						sessionId: record.subagent_session_id ?? existing?.sessionId
 					});
 				}
+
 				this.countStep(row);
 
 				if (this.replaying) break;
@@ -598,7 +567,9 @@ export class ServerSessions {
 				this.cancelDeltaFlush();
 				this.clearOptimistic(false);
 				this.discardPartial();
+
 				if (!this.permission?.subagent_call_id) this.permission = null;
+
 				this.toolId = null;
 				this.inbox = this.inbox.filter((item) => item.id !== record.inbox_id);
 
@@ -610,9 +581,11 @@ export class ServerSessions {
 					) as DatabaseMessage[];
 
 				active.currNode = row.id;
+
 				if (row.role === MessageRole.USER || row.role === MessageRole.TOOL) {
 					chatProcessingStore.setState(active.id, null);
 				}
+
 				this.showPendingReply();
 
 				break;
@@ -650,6 +623,7 @@ export class ServerSessions {
 				) {
 					this.permission = null;
 				}
+
 				this.pendingTool = {
 					content: event.data.content ?? '',
 					id: event.data.tool_call.id
@@ -828,6 +802,11 @@ export class ServerSessions {
 		if (this.active?.id === id) this.clear();
 	}
 
+	/** Stable render key for `{#each}` so an optimistic or streaming row is not unmounted when its server record arrives. */
+	renderKeyOf(id: string): string {
+		return this.stableKeys.get(id) ?? id;
+	}
+
 	/** Drops a server's state before the socket opens on another; its tools stay until the next server's replace them, so lists do not flash empty. */
 	reset() {
 		clearTimeout(this.switchTimer);
@@ -889,9 +868,58 @@ export class ServerSessions {
 		return true;
 	}
 
-	/** Stable render key for `{#each}` so an optimistic or streaming row is not unmounted when its server record arrives. */
-	renderKeyOf(id: string): string {
-		return this.stableKeys.get(id) ?? id;
+	/** Keeps the tools switched off in a session, or forgets them with `null`. */
+	setToolPolicy(id: string, policy: SessionToolPolicy | null) {
+		if (policy) this.policies[id] = { ...this.policies[id], ...policy };
+		else delete this.policies[id];
+
+		saveToolPolicies(this.policies);
+
+		if (!policy) return;
+
+		this.conversations = this.conversations.map((c) => (c.id === id ? { ...c, ...policy } : c));
+
+		if (this.active?.id === id) this.active = { ...this.active, ...policy };
+	}
+
+	/**
+	 * Immediately shows a sent user message and its pending reply row before the server echoes it
+	 * back over the socket, so the reply's min-height is present when the send glide runs.
+	 */
+	showOptimisticUserMessage(sessionId: string, content: string, extras?: DatabaseMessageExtra[]) {
+		const active = this.active;
+
+		if (
+			!active ||
+			active.id !== sessionId ||
+			this.replaying ||
+			this.partials > 0 ||
+			chatActivityStore.isLocal(sessionId)
+		) {
+			return;
+		}
+
+		this.clearOptimistic();
+		const id = `optimistic-${sessionId}`;
+
+		this.stableKeys.set(id, `live-key-${++this.nextRenderKey}`);
+		this.optimisticId = id;
+		this.optimisticInboxId = null;
+		this.optimisticRunning = true;
+		chatProcessingStore.setState(sessionId, null);
+		chatActivityStore.markLocal(sessionId);
+		this.messages.push({
+			children: [],
+			content,
+			convId: sessionId,
+			extra: extras && extras.length > 0 ? extras : undefined,
+			id,
+			parent: active.currNode,
+			role: MessageRole.USER,
+			timestamp: Date.now(),
+			type: MessageType.TEXT
+		});
+		this.stream(MessageRole.ASSISTANT);
 	}
 
 	/** Live or persisted child conversation of a `subagent` tool call, if known. */
@@ -907,20 +935,6 @@ export class ServerSessions {
 			running: state.running,
 			sessionId: state.sessionId
 		};
-	}
-
-	/** Keeps the tools switched off in a session, or forgets them with `null`. */
-	setToolPolicy(id: string, policy: SessionToolPolicy | null) {
-		if (policy) this.policies[id] = { ...this.policies[id], ...policy };
-		else delete this.policies[id];
-
-		saveToolPolicies(this.policies);
-
-		if (!policy) return;
-
-		this.conversations = this.conversations.map((c) => (c.id === id ? { ...c, ...policy } : c));
-
-		if (this.active?.id === id) this.active = { ...this.active, ...policy };
 	}
 
 	update(meta: SessionMetadata) {
@@ -994,6 +1008,7 @@ export class ServerSessions {
 					running: true,
 					sessionId
 				});
+
 				break;
 			case 'reasoning':
 				this.subagents.set(id, {
@@ -1002,6 +1017,7 @@ export class ServerSessions {
 					running: true,
 					sessionId
 				});
+
 				break;
 			case 'tool_call':
 				this.subagents.set(id, {
@@ -1010,6 +1026,7 @@ export class ServerSessions {
 					running: true,
 					sessionId
 				});
+
 				break;
 			case 'tool_update':
 				this.subagents.set(id, {
@@ -1021,6 +1038,7 @@ export class ServerSessions {
 					running: true,
 					sessionId
 				});
+
 				break;
 			case 'message':
 				this.subagents.set(id, {
@@ -1029,14 +1047,20 @@ export class ServerSessions {
 					running: true,
 					sessionId
 				});
+
 				break;
 		}
 	}
 
-	private stopRunningSubagents() {
-		for (const [id, state] of this.subagents) {
-			if (state.running) this.subagents.set(id, { ...state, partial: {}, running: false });
+	private cancelDeltaFlush() {
+		if (this.deltaFrame !== null && typeof cancelAnimationFrame === 'function') {
+			cancelAnimationFrame(this.deltaFrame);
 		}
+
+		this.deltaFrame = null;
+		this.pendingText = '';
+		this.pendingReasoning = '';
+		this.pendingTool = null;
 	}
 
 	/** Adds a turn step to the totals of the turn's first assistant message, which shows the statistics of the whole turn. */
@@ -1102,15 +1126,11 @@ export class ServerSessions {
 		if (shown) shown.timings = timings;
 	}
 
-	private cancelDeltaFlush() {
-		if (this.deltaFrame !== null && typeof cancelAnimationFrame === 'function') {
-			cancelAnimationFrame(this.deltaFrame);
+	private discardPartial() {
+		if (this.partials > 0) {
+			this.messages.splice(this.messages.length - this.partials, this.partials);
+			this.partials = 0;
 		}
-
-		this.deltaFrame = null;
-		this.pendingText = '';
-		this.pendingReasoning = '';
-		this.pendingTool = null;
 	}
 
 	private flushDeltas() {
@@ -1132,26 +1152,6 @@ export class ServerSessions {
 
 		if (tool) {
 			this.stream(MessageRole.TOOL, tool.id).content = tool.content;
-		}
-	}
-
-	private scheduleDeltaFlush() {
-		if (this.deltaFrame !== null) return;
-
-		if (typeof requestAnimationFrame === 'function') {
-			this.deltaFrame = requestAnimationFrame(() => {
-				this.deltaFrame = null;
-				this.flushDeltas();
-			});
-		} else {
-			this.flushDeltas();
-		}
-	}
-
-	private discardPartial() {
-		if (this.partials > 0) {
-			this.messages.splice(this.messages.length - this.partials, this.partials);
-			this.partials = 0;
 		}
 	}
 
@@ -1177,6 +1177,19 @@ export class ServerSessions {
 		this.partials = 0;
 	}
 
+	private scheduleDeltaFlush() {
+		if (this.deltaFrame !== null) return;
+
+		if (typeof requestAnimationFrame === 'function') {
+			this.deltaFrame = requestAnimationFrame(() => {
+				this.deltaFrame = null;
+				this.flushDeltas();
+			});
+		} else {
+			this.flushDeltas();
+		}
+	}
+
 	/** A running turn shows its reply row before the first token, so the model load and the prompt processing have a status. */
 	private showPendingReply() {
 		const active = this.active;
@@ -1188,6 +1201,12 @@ export class ServerSessions {
 		if (this.messages.at(-1)?.role !== MessageRole.USER) return;
 
 		this.stream(MessageRole.ASSISTANT);
+	}
+
+	private stopRunningSubagents() {
+		for (const [id, state] of this.subagents) {
+			if (state.running) this.subagents.set(id, { ...state, partial: {}, running: false });
+		}
 	}
 
 	private stream(role: MessageRole, toolCallId?: string) {
