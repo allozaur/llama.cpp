@@ -22,6 +22,9 @@ namespace fs = std::filesystem;
 using json = nlohmann::json;
 using namespace std::chrono;
 
+// how long a request waits for the worker of a session whose turn has ended
+const int TURN_END_TIMEOUT_MS = 1000;
+
 std::string make_id() {
     std::random_device rng;
     std::string id;
@@ -37,6 +40,11 @@ std::string make_id() {
 
 int64_t now_ms() {
     return duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count();
+}
+
+// what the model reads when its working directory changes; Llama Chat shows this text as a folder row
+std::string cwd_note(const std::string & cwd) {
+    return cwd.empty() ? "Working directory cleared" : "Set working directory to [file://" + cwd + "](" + cwd + ").";
 }
 
 void write_file(const fs::path & path, const std::string & data, bool append = false) {
@@ -84,10 +92,13 @@ struct conversation {
         }
     }
 
-    json append(json message, bool synthetic = false) {
+    json append(json message, bool synthetic = false, json timings = nullptr, int64_t timestamp = 0) {
         auto seq = meta.at("seq").get<uint64_t>() + 1;
         json record = {{"seq", seq}, {"id", make_id()}, {"parent", meta.at("head")},
-                       {"timestamp", now_ms()}, {"message", std::move(message)}, {"synthetic", synthetic}};
+                       {"timestamp", timestamp > 0 ? timestamp : now_ms()}, {"message", std::move(message)}, {"synthetic", synthetic}};
+        if (!timings.is_null()) {
+            record["timings"] = std::move(timings); // of the request that wrote the message, for clients to show
+        }
         attachments(record, true);
         write_file(log(), record.dump() + "\n", true);
         meta["bytes"] = fs::file_size(log());
@@ -131,10 +142,12 @@ struct conversation {
         return branch;
     }
 
-    void history(const std::string & head, std::vector<std::string> & pending, agent_native * host = nullptr, int sess = 0) const {
+    void history(const std::string & head, std::vector<std::string> & pending, agent_native * host = nullptr, int sess = 0,
+                 const std::string & default_system = "", std::string * user_system = nullptr) const {
         std::ifstream in(log(), std::ios::binary);
         const auto branch = branch_offsets(in, head);
         std::string line;
+        bool system_injected = !host || default_system.empty();
         for (auto it = branch.rbegin(); it != branch.rend(); ++it) {
             in.seekg(*it);
             std::getline(in, line);
@@ -154,8 +167,24 @@ struct conversation {
                 }
             }
             if (host) {
+                if (!system_injected) {
+                    if (message.at("role") == "system" && message.contains("content") && message.at("content").is_string()) {
+                        auto existing = message.at("content").get<std::string>();
+                        if (user_system) {
+                            *user_system = existing;
+                        }
+                        message["content"] = existing.empty() ? default_system : existing + "\n\n" + default_system;
+                        system_injected = true;
+                    } else {
+                        host->restore_message(sess, {{"role", "system"}, {"content", default_system}});
+                        system_injected = true;
+                    }
+                }
                 host->restore_message(sess, message);
             }
+        }
+        if (!system_injected && host) {
+            host->restore_message(sess, {{"role", "system"}, {"content", default_system}});
         }
     }
 
@@ -168,6 +197,9 @@ struct conversation {
         };
         const auto & title = meta.at("title").get_ref<const std::string &>();
         json result = {{"conv_id", meta.at("id")}, {"title", title.substr(0, 160)}, {"updated", meta.at("updated")}};
+        if (!meta.value("summary", "").empty()) {
+            result["summary"] = meta.at("summary");
+        }
         if (query.empty()) {
             return result;
         }
@@ -270,6 +302,69 @@ bool json_too_deep(const json & value, int depth = 0) {
     return false;
 }
 
+// writes the messages of another chat, e.g. an exported one, as the records of a new session
+// each item is {id, parent, message, synthetic?, timestamp?, timings?}, every parent before its children
+void import_messages(conversation & conv, const json & items, const std::string & head, int64_t updated) {
+    if (!items.is_array()) {
+        throw std::invalid_argument("expected a list of messages");
+    }
+    std::map<std::string, std::string> ids;
+    for (const auto & item : items) {
+        const auto & message = item.at("message");
+        if (!message.is_object() || !message.at("role").is_string()) {
+            throw std::invalid_argument("invalid message");
+        }
+        const auto & content = message.contains("content") ? message.at("content") : json();
+        if (content.is_array()) {
+            for (const auto & part : content) {
+                if (!part.is_object() || (part.contains("image_url") && !part.at("image_url").at("url").is_string())) {
+                    throw std::invalid_argument("invalid message part");
+                }
+            }
+        }
+        auto parent = item.value("parent", "");
+        auto found = ids.find(parent);
+        if (!parent.empty() && found == ids.end()) {
+            throw std::invalid_argument("message before its parent");
+        }
+        conv.meta["head"] = parent.empty() ? "" : found->second;
+        auto record = conv.append(message, item.value("synthetic", false), item.value("timings", json()), item.value("timestamp", int64_t(0)));
+        if (!ids.emplace(item.at("id").get<std::string>(), record.at("id").get<std::string>()).second) {
+            throw std::invalid_argument("duplicate message id");
+        }
+    }
+    auto it = ids.find(head);
+    if (!head.empty() && it == ids.end()) {
+        throw std::invalid_argument("unknown head");
+    }
+    // the branch the chat had open, else the last message
+    if (!head.empty()) {
+        conv.meta["head"] = it->second;
+    }
+    if (updated > 0) {
+        conv.meta["updated"] = updated;
+    }
+    conv.save();
+}
+
+// when a session asks before a tool that writes or runs commands:
+// "auto" asks unless the tool was always allowed or rejected, "ask" asks each time, "bypass" never asks
+std::string permission_mode(const json & meta) {
+    return meta.value("permission_mode", "auto");
+}
+
+std::string checked_permission_mode(const json & params) {
+    auto mode = params.value("permission_mode", "auto");
+    if (mode != "auto" && mode != "ask" && mode != "bypass") {
+        throw std::invalid_argument("invalid permission mode");
+    }
+    return mode;
+}
+
+static constexpr const char * AGENT_DEFAULT_SESSION_SYSTEM_PROMPT =
+    "After each round, call update_session to set a concise session title (if it is not set yet or the topic changed) "
+    "and update the one-line summary of what the session is about and where it stands now.";
+
 struct live_session {
     std::unique_ptr<agent_ctx, decltype(&agent_free)> ctx{agent_init(), agent_free};
     agent_native host;
@@ -277,10 +372,13 @@ struct live_session {
     bool wake = false;
     bool busy = false;
     json partial = json::object();
+    json timings; // of the model's request in flight
     json permission;
     int permission_request = 0;
     std::map<int, json> inbox;
     json tools;
+    bool has_update_session = false;
+    std::string user_system;
     int child = 0;
     int delegation = 0;
     std::string answer;
@@ -291,16 +389,28 @@ struct live_session {
         cfg["tools"] = selected;
         cfg["context"] = meta.value("context", 0);
         cfg["compaction"] = {{"enabled", meta.value("auto_compact", true)}, {"prompt", meta.value("compaction_prompt", "")}};
-        cfg["permissions"] = meta.value("permissions", json::object());
+        // the mode decides what was always allowed, see the UI request below
+        cfg["permissions"] = json::object();
+        if (!cfg.contains("params")) {
+            cfg["params"] = {{"return_progress", true}, {"timings_per_token", true}};
+        }
         auto body = json{{"config", std::move(cfg)}}.dump();
         return host.push({AGENT_EV_INP_TYPE_SESS_NEW, 0, 0, body.c_str(), nullptr, 0});
     }
 
     live_session(const agent_native_params & params, const conversation & conv) : host(ctx.get(), params) {
         tools = json::parse(host.tools_json());
+        for (const auto & tool : tools) {
+            if (tool.value("tool", "") == "update_session") {
+                has_update_session = true;
+                break;
+            }
+        }
         id = new_session(conv.meta, tools);
         std::vector<std::string> pending;
-        conv.history(conv.meta.at("head"), pending, &host, id);
+        conv.history(conv.meta.at("head"), pending, &host, id,
+                     has_update_session ? AGENT_DEFAULT_SESSION_SYSTEM_PROMPT : "",
+                     &user_system);
         if (!pending.empty()) {
             throw std::invalid_argument("branch ends inside a tool call");
         }
@@ -335,7 +445,7 @@ struct live_session {
         json selected = json::array();
         for (const auto & tool : tools) {
             const auto name = tool.at("tool").get<std::string>();
-            if (name == "subagent" || !enabled.count(name)) {
+            if (name == "subagent" || name == "update_session" || !enabled.count(name)) {
                 continue;
             }
             static const std::set<std::string> read_only = {
@@ -348,7 +458,12 @@ struct live_session {
         }
         child = new_session(meta, selected, {{"params", std::move(params)}, {"max_turns", 12}});
         answer.clear();
-        host.copy_system(id, child);
+        // the prompt for update_session is not for a subagent, which does not have the tool
+        if (!has_update_session) {
+            host.copy_system(id, child);
+        } else if (!user_system.empty()) {
+            host.restore_message(child, {{"role", "system"}, {"content", user_system}});
+        }
         host.restore_message(child, {{"role", "user"}, {"content", prompt}});
         host.push({AGENT_EV_INP_TYPE_SESS_RUN, child, 0, nullptr, nullptr, 0});
     }
@@ -428,6 +543,53 @@ struct agent_native_sessions::impl {
     std::map<std::string, session> sessions;
     std::vector<std::weak_ptr<client>> clients;
 
+    // runs read-only tools outside a session; no MCP servers, so it starts no process
+    struct tool_host {
+        std::unique_ptr<agent_ctx, decltype(&agent_free)> ctx{agent_init(), agent_free};
+        agent_native host;
+        explicit tool_host(agent_native_params params) : host(ctx.get(), std::move(params)) {
+            host.tools_json();
+        }
+    };
+    std::mutex tools_mu;
+    std::unique_ptr<tool_host> tools;
+
+    // the tools outside a session, e.g. to browse folders
+    agent_native & shared_tools() {
+        std::lock_guard<std::mutex> guard(tools_mu);
+        if (!tools) {
+            auto config = params;
+            config.mcp_servers_config.clear();
+            config.mcp_servers_json.clear();
+            config.mcp_servers_user.clear();
+            config.search_chat = nullptr;
+            config.update_session = nullptr;
+            tools = std::make_unique<tool_host>(std::move(config));
+        }
+        return tools->host;
+    }
+
+    json call_tool(const json & request) {
+        return json::parse(shared_tools().call_tool(request.at("tool").get<std::string>(),
+                                                    request.value("params", json::object()).dump(),
+                                                    request.value("cwd", "")));
+    }
+
+    // a session's working directory: empty = the server's own, else an absolute path to a folder
+    std::string checked_cwd(const json & request) const {
+        auto cwd = request.value("cwd", "");
+        if (cwd.empty()) {
+            return cwd;
+        }
+        if (cwd.front() != '/' && !fs::path(cwd).is_absolute()) {
+            throw std::invalid_argument("working directory must be an absolute path");
+        }
+        if (params.runtime.empty() && !fs::is_directory(fs::u8path(cwd))) {
+            throw std::invalid_argument("working directory not found: " + cwd);
+        }
+        return cwd;
+    }
+
     impl(agent_native_params params, const std::string & path, int timeout)
         : params(std::move(params)), root(path), idle(timeout) {
         fs::create_directories(root);
@@ -455,7 +617,40 @@ struct agent_native_sessions::impl {
         config.search_chat = [this, id](const std::string & query, const std::function<bool()> & stop) {
             return search_chat(id, query, stop);
         };
+        config.update_session = [this, id](const std::optional<std::string> & title, const std::optional<std::string> & summary) {
+            update_session(id, title, summary);
+        };
+        config.tasks_changed = [this, id](int32_t) {
+            std::lock_guard<std::mutex> guard(mu);
+            auto it = sessions.find(id);
+            if (it != sessions.end() && it->second.live) {
+                broadcast(event(id, "tasks", tasks(it->second)), id);
+            }
+        };
         return config;
+    }
+
+    // the background tasks of a session; one that runs no agent has none
+    static json tasks(const session & s) {
+        return s.live ? json::parse(s.live->host.tasks(s.live->id)) : json::array();
+    }
+
+    // the title and the summary a session's agent writes; the list keeps its order, so "updated" stays
+    void update_session(const std::string & id, const std::optional<std::string> & title, const std::optional<std::string> & summary) {
+        std::lock_guard<std::mutex> guard(mu);
+        auto it = sessions.find(id);
+        if (it == sessions.end()) {
+            throw std::invalid_argument("the chat is gone");
+        }
+        auto & s = it->second;
+        if (title) {
+            s.meta["title"] = *title;
+        }
+        if (summary) {
+            s.meta["summary"] = *summary;
+        }
+        s.save();
+        changed(s);
     }
 
     std::string search_chat(const std::string & current, const std::string & query, const std::function<bool()> & stop) {
@@ -541,9 +736,20 @@ struct agent_native_sessions::impl {
         auto send = [&](const char * name) { broadcast(event(id, name, data), id); };
         switch (out.type) {
             case AGENT_EV_OUT_TYPE_TIMINGS:
-                if (data.contains("timings") && data.at("timings").value("n_ctx", 0) > 0) {
-                    s.meta["context"] = data.at("timings").at("n_ctx");
+                if (data.contains("timings")) {
+                    live.timings = data.at("timings");
+                    live.partial["timings"] = live.timings;
+                    if (!data.contains("progress")) {
+                        live.partial.erase("progress");
+                    }
+                    if (live.timings.value("n_ctx", 0) > 0) {
+                        s.meta["context"] = live.timings.at("n_ctx");
+                    }
                 }
+                if (data.contains("progress")) {
+                    live.partial["progress"] = data.at("progress");
+                }
+                send("timings");
                 break;
             case AGENT_EV_OUT_TYPE_COMPACTED:
                 live.partial.clear();
@@ -572,7 +778,13 @@ struct agent_native_sessions::impl {
                     s.meta["status"] = "running";
                 }
                 live.partial.clear();
-                auto record = s.append(json::parse(live.host.last_message(live.id)), synthetic);
+                auto message = json::parse(live.host.last_message(live.id));
+                json timings;
+                if (message.value("role", "") == "assistant") {
+                    timings = std::move(live.timings);
+                }
+                live.timings = nullptr;
+                auto record = s.append(std::move(message), synthetic, std::move(timings));
                 if (out.id) {
                     record["inbox_id"] = out.id;
                 }
@@ -583,6 +795,7 @@ struct agent_native_sessions::impl {
             case AGENT_EV_OUT_TYPE_TEXT:
             case AGENT_EV_OUT_TYPE_REASONING: {
                 auto name = out.type == AGENT_EV_OUT_TYPE_TEXT ? "text" : "reasoning";
+                live.partial.erase("progress");
                 auto & value = live.partial[name];
                 if (value.is_null()) {
                     value = "";
@@ -609,10 +822,17 @@ struct agent_native_sessions::impl {
                 live.delegate(data.at("args"), s.meta);
                 break;
             case AGENT_EV_OUT_TYPE_UI_REQ: {
-                const auto name = data.at("tool_call").at("function").at("name").get<std::string>();
-                if (s.meta.contains("permissions") && s.meta.at("permissions").contains(name)) {
-                    live.push(AGENT_EV_INP_TYPE_UI_ANSWER, out.id, {{"outcome", "selected"},
-                              {"option_id", s.meta.at("permissions").at(name) ? "allow_once" : "reject_once"}});
+                auto mode = permission_mode(s.meta);
+                auto name = data.at("tool_call").at("function").at("name").get<std::string>();
+                auto remembered = s.meta.value("permissions", json::object());
+                std::string option;
+                if (mode == "bypass") {
+                    option = "allow_once";
+                } else if (mode == "auto" && remembered.contains(name)) {
+                    option = remembered.at(name).get<bool>() ? "allow_once" : "reject_once";
+                }
+                if (!option.empty()) {
+                    live.push(AGENT_EV_INP_TYPE_UI_ANSWER, out.id, {{"outcome", "selected"}, {"option_id", option}});
                     break;
                 }
                 live.permission_request = out.id;
@@ -659,6 +879,7 @@ struct agent_native_sessions::impl {
                     });
                     guard.lock();
                     live.busy = false;
+                    cv.notify_all();
                     continue;
                 }
                 auto ready = [&] { return stopping || s.evict || live.wake; };
@@ -774,23 +995,54 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
         }
         return json::parse(list.dump());
     }
+    if (method == "tools.call") {
+        guard.unlock();
+        return p->call_tool(params);
+    }
     if (method == "session.create") {
         auto id = make_id();
+        // an imported chat keeps its folder only where this computer has it
+        const bool missing = params.contains("messages") && !fs::is_directory(fs::u8path(params.value("cwd", "")));
+        auto cwd = missing ? std::string() : p->checked_cwd(params);
         conversation conv;
         conv.dir = p->root / id;
         auto system = params.value("system", "");
         conv.meta = {{"version", 1}, {"id", id}, {"head", ""}, {"seq", 0}, {"bytes", 0}, {"updated", now_ms()},
                      {"auto_compact", params.value("auto_compact", true)}, {"compaction_prompt", params.value("compaction_prompt", "")},
                      {"title", params.value("title", "New chat")}, {"model", params.value("model", "")},
-                     {"runtime", p->params.runtime}, {"archived", false}, {"status", "idle"}};
-        if (!fs::create_directory(conv.dir)) {
-            throw std::runtime_error("session directory already exists");
-        }
-        write_file(conv.log(), "");
-        if (!system.empty()) {
-            conv.append({{"role", "system"}, {"content", system}});
-        } else {
-            conv.save();
+                     {"runtime", p->params.runtime}, {"cwd", cwd}, {"archived", params.value("archived", false)},
+                     {"pinned", params.value("pinned", false)}, {"status", "idle"},
+                     {"group", params.value("group", "")}, {"permission_mode", checked_permission_mode(params)}};
+        const auto & imported = params.contains("messages") ? params.at("messages") : json::array();
+        const auto head = params.value("head", "");
+        const auto updated = params.value("updated", int64_t(0));
+        bool created = false;
+        try {
+            created = fs::create_directory(conv.dir);
+            if (!created) {
+                throw std::runtime_error("session directory already exists");
+            }
+            write_file(conv.log(), "");
+            if (!imported.empty()) {
+                import_messages(conv, imported, head, updated);
+            } else {
+                if (!system.empty()) {
+                    conv.append({{"role", "system"}, {"content", system}});
+                }
+                if (!cwd.empty()) {
+                    conv.append({{"role", "user"}, {"content", cwd_note(cwd)}}, true);
+                }
+                if (system.empty() && cwd.empty()) {
+                    conv.save();
+                }
+            }
+        } catch (...) {
+            // a half written session would be listed after a restart
+            if (created) {
+                std::error_code ec;
+                fs::remove_all(conv.dir, ec);
+            }
+            throw;
         }
         auto & s = p->sessions[id];
         static_cast<conversation &>(s) = std::move(conv);
@@ -798,11 +1050,46 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
         return s.meta;
     }
     auto id = params.at("session").get<std::string>();
+    // clients hear that a turn ended a moment before its worker stops: wait for it, not refuse the request
+    if (method == "session.delete" || method == "session.update" || method == "session.compact") {
+        p->cv.wait_for(guard, milliseconds(TURN_END_TIMEOUT_MS), [&] {
+            auto found = p->sessions.find(id);
+            return p->stopping || found == p->sessions.end() || !found->second.live || !found->second.live->busy ||
+                   found->second.meta.at("status") == "running";
+        });
+    }
     auto it = p->sessions.find(id);
     if (it == p->sessions.end()) {
         throw std::invalid_argument("unknown session");
     }
     auto & s = it->second;
+    if (method == "session.history") {
+        // every record of the session in one answer, as a subscription replays them, e.g. to export it
+        conversation conv = s;
+        guard.unlock();
+        std::ifstream in(conv.log(), std::ios::binary);
+        json records = json::array();
+        std::string line;
+        for (uint64_t seq = conv.meta.at("seq"); seq > 0; seq--) {
+            if (!std::getline(in, line)) {
+                throw std::runtime_error("could not read history");
+            }
+            auto record = json::parse(line);
+            conv.attachments(record, false);
+            records.push_back(std::move(record));
+        }
+        return records;
+    }
+    if (method == "session.task_output" || method == "session.task_stop") {
+        if (!s.live) {
+            throw std::invalid_argument("no such background task");
+        }
+        int task = params.at("id").get<int>();
+        if (method == "session.task_stop") {
+            return json::parse(s.live->host.stop_task(s.live->id, task));
+        }
+        return json::parse(s.live->host.task_output(s.live->id, task, params.value("from", size_t(0))));
+    }
     if (method == "session.subscribe") {
         if (peer.subscriptions.count(id)) {
             throw std::invalid_argument("already subscribed to this session");
@@ -815,7 +1102,7 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
         if (since < s.meta.at("seq").get<uint64_t>()) {
             peer.queue.push_back({nullptr, std::make_unique<replay>(s, since)});
         }
-        json snapshot = {{"metadata", s.meta}, {"inbox", json::array()}, {"partial", json::object()}, {"permission", nullptr}};
+        json snapshot = {{"metadata", s.meta}, {"inbox", json::array()}, {"partial", json::object()}, {"permission", nullptr}, {"tasks", impl::tasks(s)}};
         if (s.live) {
             snapshot["partial"] = s.live->partial;
             snapshot["permission"] = s.live->permission;
@@ -842,19 +1129,30 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
         throw std::runtime_error("session is changing state");
     }
     if (method == "session.delete" || method == "session.update") {
-        // TODO @ngxson : allow cwd changes on idle sessions without resetting tool permissions
         auto meta = s.meta;
-        for (auto key : {"title", "model", "head", "compaction_prompt"}) {
+        for (auto key : {"title", "model", "head", "compaction_prompt", "group", "summary"}) {
             if (params.contains(key)) {
                 meta[key] = params.at(key).get<std::string>();
             }
         }
+        if (params.contains("order")) {
+            meta["order"] = params.at("order").get<double>();
+        }
+        if (params.contains("permission_mode")) {
+            meta["permission_mode"] = checked_permission_mode(params);
+        }
         meta["archived"] = params.value("archived", meta.at("archived").get<bool>());
+        meta["pinned"] = params.value("pinned", meta.value("pinned", false));
         meta["auto_compact"] = params.value("auto_compact", meta.value("auto_compact", true));
         if (meta.at("model") != s.meta.at("model")) {
             meta.erase("context");
         }
+        if (method == "session.update" && params.contains("cwd")) {
+            meta["cwd"] = p->checked_cwd(params);
+        }
+        // the tools of a live session keep the folder they started in: unload it to change the folder
         if (method == "session.delete" || meta.at("head") != s.meta.at("head") || meta.at("model") != s.meta.at("model") ||
+                meta.value("cwd", "") != s.meta.value("cwd", "") ||
                 meta.value("compaction_prompt", "") != s.meta.value("compaction_prompt", "")) {
             if (s.live) {
                 if (s.live->busy || s.live->wake || !s.live->permission.is_null() || !s.live->inbox.empty()) {
@@ -878,10 +1176,24 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
             }
         }
         meta["updated"] = now_ms();
+        const bool moved = meta.value("cwd", "") != s.meta.value("cwd", "");
         s.meta = std::move(meta);
         s.save();
+        // the tool calls before ran in the old folder: tell the model on its next turn
+        if (moved) {
+            auto record = s.append({{"role", "user"}, {"content", cwd_note(s.meta.value("cwd", ""))}}, true);
+            p->broadcast(event(id, "message", record), id);
+        }
         if (s.live && params.contains("auto_compact")) {
             s.live->push(AGENT_EV_INP_TYPE_AUTO_COMPACT, 0, {{"enabled", s.meta.at("auto_compact")}});
+            p->cv.notify_all();
+        }
+        // a call that waits for an answer runs at once when the session stops asking
+        if (s.live && !s.live->permission.is_null() && permission_mode(s.meta) == "bypass") {
+            auto request = s.live->permission.at("id");
+            s.live->push(AGENT_EV_INP_TYPE_UI_ANSWER, s.live->permission_request, {{"outcome", "selected"}, {"option_id", "allow_once"}});
+            s.live->permission = nullptr;
+            p->broadcast(event(id, "permission_answered", {{"id", request}, {"option", "allow_once"}}), id);
             p->cv.notify_all();
         }
         p->changed(s);
@@ -938,7 +1250,9 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
             s.loading = true;
             guard.unlock();
             try {
-                auto live = std::make_unique<live_session>(p->session_params(id), s);
+                auto config = p->session_params(id);
+                config.cwd = s.meta.value("cwd", "");
+                auto live = std::make_unique<live_session>(std::move(config), s);
                 guard.lock();
                 if (p->stopping || peer.closed) {
                     throw std::runtime_error("session client disconnected");
@@ -1011,7 +1325,9 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
             s.save();
             p->changed(s);
         }
-        live.push(AGENT_EV_INP_TYPE_UI_ANSWER, live.permission_request, {{"outcome", "selected"}, {"option_id", option}});
+        // the session keeps what was always allowed, the core only hears the answer to this call
+        bool allow = option == "allow_once" || option == "allow_always";
+        live.push(AGENT_EV_INP_TYPE_UI_ANSWER, live.permission_request, {{"outcome", "selected"}, {"option_id", allow ? "allow_once" : "reject_once"}});
         live.permission = nullptr;
         p->broadcast(event(id, "permission_answered", {{"id", re}, {"option", option}}), id);
     } else if (method == "session.inbox.cancel" || method == "session.inbox.update") {

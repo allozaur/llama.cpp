@@ -1817,6 +1817,7 @@ static constexpr size_t NATIVE_TOOL_TASK_READ_MAX_BYTES   = 16 * 1024;  // tail 
 static constexpr size_t NATIVE_TOOL_TASKS_MAX_PER_CONV    = 8;          // detached tasks running in one conversation
 static constexpr size_t NATIVE_TOOL_TASKS_MAX             = 32;         // detached tasks kept, running and finished
 static constexpr int    NATIVE_TOOL_TASK_BACKGROUND_AFTER = 1;          // seconds a background command runs attached by default, so early errors show
+static constexpr int    NATIVE_TOOL_TASK_NOTIFY_MS        = 250;        // shortest time between two notices that a task printed
 
 enum tools_task_status {
     TOOLS_TASK_STATUS_RUNNING,
@@ -1930,6 +1931,7 @@ static tools_task_read tools_task_read_output(const tools_task & task, size_t of
     tools_task_read r;
     std::lock_guard<std::mutex> lock(task.output.mutex);
     r.next = task.output.total_size();
+    offset = std::min(offset, r.next);
     size_t start = std::max(offset, task.output.dropped);
     if (r.next > max_bytes) {
         start = std::max(start, r.next - max_bytes);
@@ -2833,6 +2835,87 @@ struct native_tool_search_chat : native_tool {
     }
 };
 
+//
+// update_session: the title and the one-line summary of a saved chat
+//
+
+static constexpr size_t NATIVE_TOOL_UPDATE_SESSION_MAX_BYTES = 200;
+
+// one line: runs of whitespace become one space, cut at a UTF-8 character boundary
+static std::string native_tool_one_line(const std::string & text, size_t max_bytes) {
+    std::string line;
+    for (unsigned char c : text) {
+        if (std::isspace(c)) {
+            if (!line.empty() && line.back() != ' ') {
+                line += ' ';
+            }
+        } else {
+            line += (char) c;
+        }
+    }
+    if (line.size() > max_bytes) {
+        size_t end = max_bytes;
+        while (end > 0 && ((unsigned char) line[end] & 0xC0) == 0x80) {
+            end--;
+        }
+        line.resize(end);
+    }
+    while (!line.empty() && line.back() == ' ') {
+        line.pop_back();
+    }
+    return line;
+}
+
+struct native_tool_update_session : native_tool {
+    decltype(agent_native_params::update_session) update;
+
+    explicit native_tool_update_session(const agent_native_params & params) : update(params.update_session) {
+        name = "update_session";
+        display_name = "Update session";
+    }
+
+    json get_definition() const override {
+        return {{"type", "function"}, {"function", {
+            {"name", name},
+            {"description",
+                "Set the title or the summary of this session in the user's sidebar. Required after each round: "
+                "set a concise title when the session is new or the topic changes, and update the one-line summary of "
+                "what the session is about and where it stands now, in plain words, no markdown, in the user's language. "
+                "It is shown under the session's title. Give only the fields to change."},
+            {"parameters", {
+                {"type", "object"},
+                {"properties", {
+                    {"summary", {{"type", "string"}, {"description", "What the session is about and where it stands, max 200 bytes; \"\" clears it"}}},
+                    {"title",   {{"type", "string"}, {"description", "Session title, max 200 bytes"}}},
+                }},
+            }},
+        }}};
+    }
+
+    json invoke(json args, stream *, const std::function<bool()> &) const override {
+        std::optional<std::string> title;
+        std::optional<std::string> summary;
+        if (args.contains("title")) {
+            title = native_tool_one_line(args.at("title").get<std::string>(), NATIVE_TOOL_UPDATE_SESSION_MAX_BYTES);
+            if (title->empty()) {
+                return {{"error", "title must not be empty"}};
+            }
+        }
+        if (args.contains("summary")) {
+            summary = native_tool_one_line(args.at("summary").get<std::string>(), NATIVE_TOOL_UPDATE_SESSION_MAX_BYTES);
+        }
+        if (!title && !summary) {
+            return {{"error", "give at least one of title, summary"}};
+        }
+        try {
+            update(title, summary);
+        } catch (const std::exception & e) {
+            return {{"error", e.what()}};
+        }
+        return {{"plain_text_response", "updated"}};
+    }
+};
+
 struct native_tool_get_info : native_tool {
     native_tool_get_info() {
         name = "get_info";
@@ -3002,6 +3085,9 @@ struct tool_environment {
             all_tools.push_back(std::make_unique<native_tool_get_datetime>());
             if (params.search_chat) {
                 all_tools.push_back(std::make_unique<native_tool_search_chat>(params));
+            }
+            if (params.update_session) {
+                all_tools.push_back(std::make_unique<native_tool_update_session>(params));
             }
 
             // collect all known tool names for validation
@@ -3369,16 +3455,33 @@ struct agent_native::impl {
             if (!task || task->attached) {
                 return;
             }
+            auto notify = [&] {
+                if (params.tasks_changed) {
+                    params.tasks_changed(sess);
+                }
+            };
+            notify();
             {
                 std::unique_lock<std::mutex> lock(task->output.mutex);
+                size_t seen = task->output.total_size();
+                int64_t notified = tools_task_now_ms();
                 while (!stop && !task->output.done) {
                     task->output.changed.wait_for(lock, std::chrono::milliseconds(100));
+                    if (task->output.total_size() != seen && tools_task_now_ms() - notified >= NATIVE_TOOL_TASK_NOTIFY_MS) {
+                        seen = task->output.total_size();
+                        notified = tools_task_now_ms();
+                        // the listener reads the task, so it runs without the lock of its output
+                        lock.unlock();
+                        notify();
+                        lock.lock();
+                    }
                 }
             }
             if (stop) {
                 env.jobs.stop(*task);
                 return;
             }
+            notify();
             if (task->notify == "none" || task->status == TOOLS_TASK_STATUS_STOPPED) {
                 return;
             }
@@ -3429,6 +3532,54 @@ int32_t agent_native::new_session(const std::string & config, const std::string 
 
 std::string agent_native::tools_json() const {
     return p->environment(0)->definitions().dump();
+}
+
+std::string agent_native::call_tool(const std::string & name, const std::string & args, const std::string & cwd) const {
+    auto env = p->environment(0);
+    for (const auto & tool : env->tools) {
+        if (tool->name != name) {
+            continue;
+        }
+        if (!tool->uses_cwd || tool->permission_write) {
+            break;
+        }
+        json params = json::parse(args);
+        if (!params.is_object()) {
+            throw std::invalid_argument("expected tool arguments as a JSON object");
+        }
+        params["runtime"] = env->runtime ? env->runtime->spec() : "";
+        params["cwd"] = cwd;
+        return tool->invoke(std::move(params)).dump_safe();
+    }
+    throw std::invalid_argument("tool cannot run outside a session: " + name);
+}
+
+std::string agent_native::tasks(int32_t sess) const {
+    return p->environment(sess)->jobs.list({std::to_string(sess)}).dump_safe();
+}
+
+std::string agent_native::task_output(int32_t sess, int id, size_t from) const {
+    auto env = p->environment(sess);
+    auto task = env->jobs.get(id, std::to_string(sess));
+    if (!task) {
+        throw std::invalid_argument("no such background task");
+    }
+    auto read = tools_task_read_output(*task, from, NATIVE_TOOL_TASK_OUTPUT_MAX_BYTES);
+    json result = env->jobs.to_json(*task);
+    result["output"]  = console_output_to_utf8(read.text);
+    result["next"]    = read.next;
+    result["skipped"] = read.skipped;
+    return result.dump_safe();
+}
+
+std::string agent_native::stop_task(int32_t sess, int id) const {
+    auto env = p->environment(sess);
+    auto task = env->jobs.get(id, std::to_string(sess));
+    if (!task) {
+        throw std::invalid_argument("no such background task");
+    }
+    env->jobs.stop(*task);
+    return env->jobs.to_json(*task).dump_safe();
 }
 
 void agent_native::set_history(int32_t sess, std::string messages) {
