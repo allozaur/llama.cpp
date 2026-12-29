@@ -102,9 +102,6 @@ export {
 	type GroupedModelOptions,
 	type ModelItem,
 	type ModelItemGroup,
-	modelServerSections,
-	type ModelServerSection,
-	modelsSpanServers,
 	type OrgGroup,
 	uniqueModelItemGroups
 } from './model-list';

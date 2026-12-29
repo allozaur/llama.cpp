@@ -485,7 +485,8 @@ bool server_http_context::init_listener(const common_params & params) {
             return httplib::Server::HandlerResponse::Handled; // skip further processing
         }
         const bool devices = req.path == path_prefix + "/agent/devices" || string_starts_with(req.path, path_prefix + "/agent/devices/");
-        const bool agent = agent_authorized && (devices || req.path == path_prefix + "/agent/ws" || req.path == path_prefix + "/agent/token" ||
+        const bool access = req.path == path_prefix + "/agent/session-access";
+        const bool agent = agent_authorized && (devices || access || req.path == path_prefix + "/agent/ws" || req.path == path_prefix + "/agent/token" ||
                                                req.path == path_prefix + "/agent/auth" || req.path == path_prefix + "/agent/status");
         // the agent and ui.json belong to the user of this machine: open CORS does not cover them
         const bool own_origin_only = (agent || req.path == path_prefix + "/storage/settings") &&
@@ -515,7 +516,7 @@ bool server_http_context::init_listener(const common_params & params) {
         }
         if (agent) {
             const auto route = req.path.substr(path_prefix.size());
-            if (devices || route == "/agent/ws" || route == "/agent/token") {
+            if (devices || access || route == "/agent/ws" || route == "/agent/token") {
                 const std::string bearer = server_http_agent_bearer(req.get_header_value("Authorization"),
                                                                     route == "/agent/ws" ? req.get_param_value("token") : "");
                 if (!agent_authorized(bearer, agent_by_token ? "" : req.get_header_value("Cookie"))) {
@@ -955,7 +956,8 @@ void server_http_context::post(const std::string & path, const server_http_conte
             build_query_string(req),
             body,
             std::move(files),
-            req.is_connection_closed
+            req.is_connection_closed,
+            addr_is_loopback(req.remote_addr) && (!req.has_header("X-Forwarded-For") || addr_is_loopback(req.get_header_value("X-Forwarded-For")))
         });
         server_http_res_ptr response = handler(*request);
         process_handler_response(std::move(request), response, res);
@@ -1011,7 +1013,8 @@ void server_http_context::ws(const std::string & path, const server_http_context
             build_query_string(req),
             req.body,
             {},
-            should_stop
+            should_stop,
+            addr_is_loopback(req.remote_addr) && (!req.has_header("X-Forwarded-For") || addr_is_loopback(req.get_header_value("X-Forwarded-For")))
         };
         handler(request, conn);
     };

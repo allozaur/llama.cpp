@@ -122,6 +122,8 @@
 	}
 
 	async function handleSubmit() {
+		if (conversationsStore.switchingMode) return;
+
 		if (isSystemMode) return handleSystemSubmit();
 
 		if (
@@ -275,7 +277,11 @@
 
 <svelte:window onkeydown={handleWindowKeydown} />
 
-<div bind:this={formWrapperEl} class="chat-screen-form-wrapper">
+<div
+	bind:this={formWrapperEl}
+	class="chat-screen-form-wrapper"
+	inert={conversationsStore.switchingMode}
+>
 	<ChatForm
 		bind:this={chatFormRef}
 		bind:uploadedFiles

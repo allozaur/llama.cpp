@@ -129,7 +129,7 @@ export { default as CollapsibleTerminalBlock } from './CollapsibleTerminalBlock.
 /**
  * **ShellPromptLine** - A shell command as a terminal prompt shows it
  *
- * The working directory (home abbreviated), a dim `$` and the command, optionally
+ * The session's machine, working directory, a dim `$` and the command, optionally
  * highlighted and with a typing cursor. Shared by the shell tool call and the
  * background tasks list so both read the same.
  */

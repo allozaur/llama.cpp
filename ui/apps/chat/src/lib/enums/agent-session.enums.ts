@@ -26,7 +26,8 @@ export enum SessionMethod {
 export enum SessionNotification {
 	DELETED = 'session.deleted',
 	EVENT = 'session.event',
-	UPDATED = 'session.updated'
+	UPDATED = 'session.updated',
+	VISIBILITY = 'session.visibility'
 }
 
 /** Where a session's turn stands, as its server says. */

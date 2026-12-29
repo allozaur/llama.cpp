@@ -20,16 +20,18 @@
 	const pairing = useAgentPairingLink();
 
 	onMount(() => {
-		if (!agentServers.isRemoteClient) void remoteControl.loadDevices();
+		if (!agentServers.homeIsRemote) void remoteControl.loadDevices();
 	});
 </script>
 
-{#if agentServers.isRemoteClient}
+{#if agentServers.homeIsRemote}
 	<RemoteClientPanel {onDisconnect} />
 {:else}
 	<div class="flex flex-col gap-6">
 		<div class="flex flex-col gap-3">
 			<h3 class="inset-list-title">{TEXT.PAIR_TITLE}</h3>
+
+			<p class="text-caption text-muted-foreground">{TEXT.WORKSPACE_HINT}</p>
 
 			<ServerPairingPanel
 				autoGenerate

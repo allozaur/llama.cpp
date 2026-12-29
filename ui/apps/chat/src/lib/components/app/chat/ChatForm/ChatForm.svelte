@@ -64,6 +64,7 @@
 		useChatFormVoice,
 		type VoiceRecorderLike
 	} from '#lib/hooks/use-chat-form-voice.svelte.ts';
+	import { canPickEnvironment } from '#lib/hooks/use-environments.svelte.ts';
 	import { useSmoothHeight } from '#lib/hooks/use-smooth-height.svelte.ts';
 	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import {
@@ -79,6 +80,7 @@
 		uiStore,
 		voiceTranscriptsStore
 	} from '#lib/stores/index.ts';
+	import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 	import type { FileMentionEntry } from '#lib/types/index.ts';
 	import {
 		buildMentionInsertion,
@@ -253,8 +255,9 @@
 				backgroundTasksStore.available &&
 				backgroundTasksStore.tasks.length > 0)
 	);
-	// in the browser the + menu picks the environment; a phone has its key at the top right
-	let showAgentMode = $derived(agentMode.server && !systemMode && !deviceStore.isMobile);
+	let showAgentMode = $derived(
+		agentMode.server && !systemMode && !deviceStore.isMobile && canPickEnvironment()
+	);
 	// a phone keeps nothing under the form: the model sheet has the permissions, the chat its system
 	// message; the row is just the form's gap from the bottom
 	let rowHeight = $derived(deviceStore.isMobile ? CHAT_FORM_PLAIN_GAP_PX : CHAT_FORM_ROW_HEIGHT_PX);
@@ -286,7 +289,6 @@
 		return {
 			// inside a group that fades itself: only stay until the group is gone
 			css: (t: number) => (held ? '' : `opacity: ${t * opacity}`),
-			// a late one (the folder waits for the server's tools) does not wait again
 			delay: leaving ? 0 : opensAt,
 			duration: CHAT_FORM_CONTROLS_FADE_MS,
 			easing: cubicInOut
@@ -295,7 +297,10 @@
 
 	// a system message is the same whichever model answers: its editor offers no selector
 	let isModelSelectorShown = $derived(showModelSelector && !systemMode);
-	let showWorkingDirectory = $derived(conversationsStore.preferences.hasEnabledCwdTools());
+	let showWorkingDirectory = $derived(
+		(agentMode.server && serverSessions.tools === undefined) ||
+			conversationsStore.preferences.hasEnabledCwdTools()
+	);
 	// On a desktop the folder shows under the form while its tools are on, set or not, and the
 	// + menu repeats it. A phone has no chip: a chat shows the folder in its header (see
 	// ChatScreenMobileHeader), and a new chat, which has no header yet, in the + menu

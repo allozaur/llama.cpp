@@ -6,6 +6,7 @@ import {
 	filterModelOptions,
 	groupModelOptions,
 	type ModelItem,
+	modelServerId,
 	optionsByRepo
 } from '#lib/utils/index.ts';
 import { nameOf, repoOf } from '#lib/utils/model-names.ts';
@@ -23,6 +24,10 @@ export interface UseModelsSelectorOptions {
 
 export interface UseModelsSelectorReturn {
 	readonly options: ModelOption[];
+	readonly servers: { id: string; label: string }[];
+	readonly serverId: string;
+	readonly hasDownloads: boolean;
+	setServerId(id: string): void;
 	readonly loading: boolean;
 	readonly updating: boolean;
 	readonly activeId: string | null;
@@ -32,6 +37,7 @@ export interface UseModelsSelectorReturn {
 	readonly serverModel: string | null;
 	readonly isHighlightedCurrentModelActive: boolean;
 	readonly isCurrentModelInCache: boolean;
+	readonly unavailableModel: string | null;
 	readonly favoriteItems: ModelItem[];
 	readonly loadedItems: ModelItem[];
 	readonly filteredOptions: ModelOption[];
@@ -56,6 +62,7 @@ export interface UseModelsSelectorReturn {
 export function useModelsSelector(opts: UseModelsSelectorOptions): UseModelsSelectorReturn {
 	let isLoadingModel = $state(false);
 	let searchTerm = $state('');
+	let pickedServer = $state<string>();
 
 	const options = $derived(
 		modelsStore.models.filter((option) => {
@@ -92,8 +99,37 @@ export function useModelsSelector(opts: UseModelsSelectorOptions): UseModelsSele
 				(deviceStore.isMobile || !modelsStore.status.isDownloadInProgress(option.model))
 		)
 	);
-	// one filter pass feeds the favorites, the loaded rows and the sections alike
-	const filteredOptions = $derived(filterModelOptions(visibleOptions, searchTerm));
+	// Keep every source in reach even when the search matches only one of them.
+	const downloading = $derived(
+		!deviceStore.isMobile &&
+			modelsStore.status.getDownloadEntries().some((entry) => !entry.isPaused)
+	);
+	const servers = $derived.by(() => {
+		if (!agentServers.list.length) return [];
+
+		const ids = new SvelteSet(visibleOptions.map((option) => modelServerId(option.model)));
+
+		if (downloading) ids.add('');
+
+		return [
+			{ id: '', label: agentServers.homeLabel },
+			...agentServers.list.map((server) => ({
+				id: agentServers.id(server),
+				label: agentServers.label(server)
+			}))
+		].filter((server) => ids.has(server.id));
+	});
+	const serverId = $derived.by(() => {
+		const preferred = pickedServer ?? modelServerId(currentModel ?? activeId);
+
+		return servers.some((server) => server.id === preferred) ? preferred : (servers[0]?.id ?? '');
+	});
+	const serverOptions = $derived(
+		servers.length > 1
+			? visibleOptions.filter((option) => modelServerId(option.model) === serverId)
+			: visibleOptions
+	);
+	const filteredOptions = $derived(filterModelOptions(serverOptions, searchTerm));
 	// a section takes a model with all the quants it has: one of them loaded, or a heart on any of
 	// them, places the whole family, so a model is never listed twice under two different heads
 	const repos = $derived(optionsByRepo(filteredOptions));
@@ -147,6 +183,8 @@ export function useModelsSelector(opts: UseModelsSelectorOptions): UseModelsSele
 		}
 
 		searchTerm = '';
+
+		if (open) pickedServer = undefined;
 
 		if (open && isRouter) {
 			modelsStore.props.fetchModalitiesForLoadedModels();
@@ -263,6 +301,10 @@ export function useModelsSelector(opts: UseModelsSelectorOptions): UseModelsSele
 
 		handleSelect,
 
+		get hasDownloads() {
+			return !serverId && downloading;
+		},
+
 		get isCurrentModelInCache() {
 			return isCurrentModelInCache;
 		},
@@ -307,12 +349,37 @@ export function useModelsSelector(opts: UseModelsSelectorOptions): UseModelsSele
 			return searchTerm;
 		},
 
+		get serverId() {
+			return serverId;
+		},
+
 		get serverModel() {
 			return serverModel;
 		},
 
+		get servers() {
+			return servers;
+		},
+
 		setSearchTerm(value: string) {
 			searchTerm = value;
+		},
+
+		setServerId(id: string) {
+			pickedServer = id;
+		},
+
+		get unavailableModel() {
+			if (
+				!currentModel ||
+				isCurrentModelInCache ||
+				(servers.length > 1 && modelServerId(currentModel) !== serverId)
+			)
+				return null;
+
+			return !deviceStore.isMobile && modelsStore.status.isDownloadInProgress(currentModel)
+				? null
+				: currentModel;
 		},
 
 		get updating() {

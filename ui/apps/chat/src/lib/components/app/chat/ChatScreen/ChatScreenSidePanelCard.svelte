@@ -45,7 +45,9 @@
 			<span class="shrink-0">{CHAT_SIDE_PANEL_TITLES[panel]}</span>
 
 			{#if panel === ChatSidePanel.CONTEXT}
-				<span class="ml-1 min-w-0 truncate font-normal"><ContextGaugeUsage /></span>
+				<span class="ml-1 flex h-5 min-w-0 items-center truncate font-normal"
+					><ContextGaugeUsage /></span
+				>
 			{/if}
 
 			<ChevronDown
@@ -88,8 +90,8 @@
 	<Collapsible.Content
 		class={[
 			'-mx-2 px-2',
-			CHAT_SIDE_PANEL_ROWS_END_MARKED_CLASS,
-			CHAT_SIDE_PANEL_ROW_ENDED_PANELS.has(panel) && CHAT_SIDE_PANEL_ROWS_END_CLASS
+			open && CHAT_SIDE_PANEL_ROWS_END_MARKED_CLASS,
+			open && CHAT_SIDE_PANEL_ROW_ENDED_PANELS.has(panel) && CHAT_SIDE_PANEL_ROWS_END_CLASS
 		]}
 	>
 		<div

@@ -177,14 +177,6 @@ export class ServerAgent {
 	private delay = 500;
 	private generation = 0;
 	private nextId = 0;
-	private pending = new Map<
-		number,
-		{ resolve: (value: unknown) => void; reject: (error: Error) => void }
-	>();
-	private retry?: ReturnType<typeof setTimeout>;
-	private seq = 0;
-	private wakeAttached = false;
-	private ws?: WebSocket;
 	private readonly onWake = () => {
 		if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
 
@@ -200,6 +192,14 @@ export class ServerAgent {
 		this.delay = 500;
 		void this.connect().catch(() => {});
 	};
+	private pending = new Map<
+		number,
+		{ resolve: (value: unknown) => void; reject: (error: Error) => void }
+	>();
+	private retry?: ReturnType<typeof setTimeout>;
+	private seq = 0;
+	private wakeAttached = false;
+	private ws?: WebSocket;
 
 	/** Sends a method by its full name; `request` is for the `session.` ones. */
 	async call<T = void>(method: string, params: Record<string, unknown> = {}): Promise<T> {
@@ -235,6 +235,7 @@ export class ServerAgent {
 		this.close();
 		this.attachWakeListeners();
 		const generation = this.generation;
+		const target = this.server ?? agentServers.active;
 
 		try {
 			// only the chats' own server asks the user to pair: another one just stays unreachable
@@ -247,17 +248,16 @@ export class ServerAgent {
 
 			return;
 		}
-		const path = this.server
-			? this.server.base
-				? `${this.server.base}${AGENT_SOCKET_PATH}`
-				: serverUrl(AGENT_SOCKET_PATH)
-			: agentServers.agentUrl(AGENT_SOCKET_PATH);
+		const base = target?.base;
+		// A shared session has no credential on this device. Never retry it directly or on the local agent.
+		const relay = base && !target.token;
+		const path = base && !relay ? base + AGENT_SOCKET_PATH : serverUrl(AGENT_SOCKET_PATH);
 		const url = new URL(path, window.location.href);
 
 		url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-		const token = this.server ? this.server.token : agentServers.active?.token;
 
-		if (token) url.searchParams.set(AGENT_TOKEN_PARAM, token);
+		if (relay) url.searchParams.set('environment', base);
+		else if (target?.token) url.searchParams.set(AGENT_TOKEN_PARAM, target.token);
 
 		const ws = new WebSocket(url);
 
@@ -281,7 +281,22 @@ export class ServerAgent {
 					if (msg.error) request.reject(new Error(msg.error.message));
 					else request.resolve(msg.result);
 				} else if (msg.method === AGENT_ERROR_METHOD) this.listener.failed?.(msg.params.message);
-				else if (msg.method === SessionNotification.UPDATED) this.listener.update(msg.params);
+				else if (msg.method === SessionNotification.VISIBILITY) {
+					void this.request<SessionMetadata[]>(SessionMethod.LIST)
+						.then((sessions) => {
+							if (this.ws !== ws) return;
+
+							this.listener.list(sessions);
+
+							if (this.active && !sessions.some((s) => s.id === this.active)) {
+								const id = this.active;
+
+								this.active = '';
+								this.listener.remove(id);
+							}
+						})
+						.catch(() => ws.close());
+				} else if (msg.method === SessionNotification.UPDATED) this.listener.update(msg.params);
 				else if (msg.method === SessionNotification.DELETED) {
 					if (this.active === msg.params.session) this.active = '';
 

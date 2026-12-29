@@ -492,10 +492,7 @@
 			bind:this={chatScreenForm}
 			bind:uploadedFiles={fileUpload.uploadedFiles}
 			class="pointer-events-auto conversation-chat-form"
-			disabled={hasPropsError ||
-				chatStore.isEditing() ||
-				conversationsStore.switchingMode ||
-				isReadOnly}
+			disabled={hasPropsError || chatStore.isEditing() || isReadOnly}
 			isAttaching={fileUpload.isReadingMention}
 			isLoading={isCurrentConversationLoading}
 			onFileMention={fileUpload.handleFileMention}

@@ -21,7 +21,6 @@
 		SidebarNavigationTitlebarToggle
 	} from '#lib/components/app/index.ts';
 	import {
-		AGENT_STATUS_TEXT,
 		ROUTES,
 		SIDEBAR_COLLAPSE_WIDTH,
 		SIDEBAR_COLLAPSED_WIDTH,
@@ -41,9 +40,7 @@
 	import { useKeyboardShortcuts } from '#lib/hooks/use-keyboard-shortcuts.svelte.ts';
 	import { useMarqueeSelection } from '#lib/hooks/use-marquee-selection.svelte.ts';
 	import { RouterService } from '#lib/services/router.service.ts';
-	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import { chatStore, conversationsStore, deviceStore, uiStore } from '#lib/stores/index.ts';
-	import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 	import type { SettingsTarget } from '#lib/types/index.ts';
 	import { buildConversationTree, hapticTap, remToPx } from '#lib/utils/index.ts';
 	import { goto } from '#lib/utils/navigation.ts';
@@ -693,14 +690,6 @@
 					: ''}"
 				inert={isStripHidden}
 			>
-				{#if agentMode.server && !serverSessions.connected && !isCollapsedRail}
-					<p class="px-3 text-body-sm break-words text-muted-foreground" role="status">
-						{serverSessions.failure
-							? AGENT_STATUS_TEXT.UNAVAILABLE(serverSessions.failure)
-							: AGENT_STATUS_TEXT.CONNECTING}
-					</p>
-				{/if}
-
 				<!-- a phone has New chat and Settings pinned under the conversations instead -->
 				{#if !isOnMobile}
 					<!-- under the logo by the step its own icons keep, in the open sidebar and on the rail alike -->

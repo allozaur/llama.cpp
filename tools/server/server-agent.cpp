@@ -7,6 +7,7 @@
 #include "http.h"
 #include "hash/hash.h"
 
+#include <cpp-httplib/httplib.h>
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -137,8 +138,65 @@ std::vector<std::string> network_hosts(const std::vector<std::string> & hostname
     return hosts;
 }
 
+// Sharing belongs to the desktop workspace, including sessions reached through its relay.
+struct session_access {
+    const std::filesystem::path path = server_agent_dir() / "session-access.json";
+    std::mutex mu;
+    message rules = message::object();
+    std::atomic<uint64_t> revision{0};
+
+    session_access() {
+        if (std::filesystem::exists(path)) {
+            rules = message::parse(std::ifstream(path));
+            if (!rules.is_object()) {
+                throw std::runtime_error("invalid session access settings");
+            }
+        }
+    }
+
+    bool allowed(const std::string & base, const std::string & id) {
+        if (id.empty()) {
+            return true;
+        }
+        std::lock_guard<std::mutex> guard(mu);
+        return lookup(base, id);
+    }
+
+    bool lookup(const std::string & base, const std::string & id) const {
+        auto it = rules.find(base);
+        return it == rules.end() || it->value(id, true);
+    }
+
+    bool update(const message & request) {
+        const auto base = request.at("environment").get<std::string>();
+        const auto id = request.at("session").get<std::string>();
+        if (base.size() > 4096 || id.size() != 32 || id.find_first_not_of("0123456789abcdef") != std::string::npos) {
+            throw std::invalid_argument("invalid session");
+        }
+        std::lock_guard<std::mutex> guard(mu);
+        if (request.contains("enabled")) {
+            auto next = rules;
+            next[base][id] = request.at("enabled").get<bool>();
+            fs_write_atomic(path, next.dump(), true);
+            rules.swap(next);
+            ++revision;
+        }
+        return lookup(base, id);
+    }
+};
+
 struct agent_auth {
+    session_access access;
+    struct environment {
+        std::string name;
+        std::string token;
+    };
+    using workspace = std::map<std::string, environment>;
+
     struct device {
+        // Only the owner id is persisted. The local app restores credentials in memory.
+        std::string workspace_owner;
+        workspace environments;
         std::string id;
         std::string user_agent;
         std::string token_hash;
@@ -168,7 +226,11 @@ struct agent_auth {
     std::mutex mu;
     bool paired = false; // status info only: a browser paired since the start
     const std::string startup = server_agent_generate_key().substr(0, 16);
-    std::map<std::string, steady_clock::time_point> tokens;
+    struct invitation {
+        steady_clock::time_point expires;
+        std::string owner;
+    };
+    std::map<std::string, invitation> tokens;
 
     agent_auth(const common_params & params, const server_http_context & http) :
         key(params.agent_key), name("llama_agent_" + std::to_string(http.port)),
@@ -184,6 +246,7 @@ struct agent_auth {
             try {
                 auto data = message::parse(std::ifstream(file));
                 auto d = std::make_shared<device>();
+                d->workspace_owner = data.value("workspace_owner", "");
                 d->id = data.at("id").get<std::string>();
                 if (d->id.size() != 32 || d->id.find_first_not_of("0123456789abcdef") != std::string::npos ||
                         file.stem() != d->id) {
@@ -211,6 +274,7 @@ struct agent_auth {
 
     void save(const device & d) {
         auto data = d.info();
+        data["workspace_owner"] = d.workspace_owner;
         data["token_hash"] = d.token_hash;
         fs_write_atomic(dir / (d.id + ".json"), data.dump(-1, ' ', false, message::error_handler_t::replace));
     }
@@ -290,16 +354,64 @@ struct agent_auth {
         return server_http_is_cross_origin(header_value(req, "origin"), header_value(req, "host"));
     }
 
-    std::string issue() {
+    device_ptr owner_of(const device_ptr & d) {
+        auto it = devices.find(d->workspace_owner);
+        return it != devices.end() && it->second->expires_at > now() ? it->second : nullptr;
+    }
+
+    bool resolve(const device_ptr & d, const std::string & base, std::string & token) {
+        std::lock_guard<std::mutex> lock(mu);
+        auto owner = owner_of(d);
+        if (!owner) {
+            return false;
+        }
+        auto it = owner->environments.find(base);
+        if (it == owner->environments.end()) {
+            return false;
+        }
+        token = it->second.token;
+        return true;
+    }
+
+    // Only the paired desktop can publish its own workspace. No arbitrary paths or headers.
+    static bool publish(const server_http_req & req, const device_ptr & d) {
+        if (!req.from_loopback || cross_origin(req) || d->id.empty() || !d->workspace_owner.empty() ||
+                req.body.size() > 65536 || !header_value(req, "authorization").empty()) {
+            return false;
+        }
+        const auto entries = message::parse(req.body, nullptr, false);
+        if (!entries.is_array() || entries.size() > 64) {
+            return false;
+        }
+        workspace next;
+        for (const auto & entry : entries) {
+            if (!entry.is_object() || !entry.contains("base") || !entry["base"].is_string() ||
+                    !entry.contains("token") || !entry["token"].is_string()) {
+                return false;
+            }
+            const auto base = entry["base"].get<std::string>();
+            const auto token = entry["token"].get<std::string>();
+            if ((!string_starts_with(base, "http://") && !string_starts_with(base, "https://")) ||
+                    base.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._:/[]") != std::string::npos ||
+                    token.size() != 97 || token[32] != '.' || token.find_first_not_of("abcdef0123456789.") != std::string::npos) {
+                return false;
+            }
+            next.emplace(base, environment{entry.value("name", ""), token});
+        }
+        d->environments = std::move(next);
+        return true;
+    }
+
+    std::string issue(const std::string & owner = {}) {
         const auto time = steady_clock::now();
         for (auto it = tokens.begin(); it != tokens.end();) {
-            it = it->second <= time ? tokens.erase(it) : std::next(it);
+            it = it->second.expires <= time ? tokens.erase(it) : std::next(it);
         }
         if (tokens.size() >= 32) {
             return {};
         }
         auto code = server_agent_generate_key().substr(0, 32);
-        tokens.emplace(code, time + minutes(5));
+        tokens.emplace(code, invitation{time + minutes(5), owner});
         return code;
     }
 
@@ -346,10 +458,28 @@ struct agent_auth {
         if (action != "status" && action != "auth" && !current) {
             res->status = 401;
             result = {{"error", "Agent pairing required"}};
+        } else if (action == "session-access") {
+            if (!req.from_loopback || cross || !current->workspace_owner.empty() || !header_value(req, "authorization").empty()) {
+                res->status = 403;
+                result = {{"error", "Change session access on the workspace host"}};
+            } else {
+                result = {{"enabled", access.update(message::parse(req.body))}};
+            }
         } else if (action == "status") {
             const bool authenticated = current != nullptr;
             paired = paired || authenticated;
             result = {{"startup", startup}, {"paired", paired}, {"authenticated", authenticated}};
+            if (authenticated && req.get_param("reach") == "1") {
+                result["remote_access"] = !other_urls().empty();
+            }
+            if (authenticated && !current->workspace_owner.empty()) {
+                result["workspace"] = message::array();
+                if (auto owner = owner_of(current)) {
+                    for (const auto & entry : owner->environments) {
+                        result["workspace"].push_back({{"base", entry.first}, {"name", entry.second.name}});
+                    }
+                }
+            }
         } else if (action == "devices") {
             result = message::array();
             for (auto it = devices.begin(); it != devices.end();) {
@@ -384,22 +514,31 @@ struct agent_auth {
                 result = {{"revoked", true}};
             }
         } else if (action == "token") {
-            auto token = issue();
-            if (token.empty()) {
-                res->status = 429;
-            }
-            result = {{"token", token}, {"urls", other_urls()}};
-            if (service) {
-                result["url"] = pairing_url;
+            const auto mode = service ? "" : req.get_param("workspace");
+            if (!mode.empty() && ((mode != "sync" && mode != "pair") || !publish(req, current))) {
+                res->status = 403;
+                result = {{"error", "Workspace requires a local paired app"}};
+            } else if (mode == "sync") {
+                result = {{"workspace", true}};
+            } else {
+                auto token = issue(mode == "pair" ? current->id : "");
+                if (token.empty()) {
+                    res->status = 429;
+                }
+                result = {{"token", token}, {"urls", other_urls()}, {"workspace", mode == "pair"}};
+                if (service) {
+                    result["url"] = pairing_url;
+                }
             }
         } else {
             auto it = tokens.find(req.body);
-            if (it == tokens.end() || it->second <= steady_clock::now()) {
+            if (it == tokens.end() || it->second.expires <= steady_clock::now()) {
                 res->status = 401;
                 result = {{"error", "Invalid or expired pairing code"}};
             } else {
                 constexpr int lifetime = 366 * 24 * 3600;
                 auto d = std::make_shared<device>();
+                d->workspace_owner = it->second.owner;
                 auto secret = server_agent_generate_key();
                 d->id = server_agent_generate_key().substr(0, 32);
                 d->user_agent = header_value(req, "user-agent");
@@ -428,6 +567,58 @@ struct agent_auth {
         res->status = 500;
         res->data = R"({"error":"Agent authentication failed"})";
         return res;
+    }
+};
+
+// Apply the same session policy to local replies and to messages relayed from another host.
+struct remote_sessions {
+    session_access & access;
+    const std::string base;
+    bool restricted;
+    uint64_t revision;
+    std::map<message, std::string> pending;
+
+    bool allowed(const std::string & id) const {
+        return !restricted || access.allowed(base, id);
+    }
+
+    bool refresh(server_http_context::ws_conn & conn) {
+        const auto current = access.revision.load();
+        if (!restricted || revision == current) {
+            return true;
+        }
+        revision = current;
+        return conn.send(R"({"method":"session.visibility","params":{}})");
+    }
+
+    void check(const message & cmd) {
+        const auto & params = cmd.value("params", message::object());
+        if (!allowed(params.value("session", "")) || !allowed(params.value("parent_id", ""))) {
+            throw std::invalid_argument("unknown session");
+        }
+    }
+
+    bool send(server_http_context::ws_conn & conn, message & msg) {
+        if (restricted && msg.contains("method")) {
+            const auto & params = msg.at("params");
+            const auto id = msg.at("method") == "session.updated" ? params.value("id", "") : params.value("session", "");
+            if (!allowed(id)) {
+                return true;
+            }
+        }
+        if (restricted && msg.contains("result") && msg["result"].is_array()) {
+            auto & items = msg["result"];
+            items.erase(std::remove_if(items.begin(), items.end(), [&](const message & item) {
+                if (!item.is_object()) {
+                    return false;
+                }
+                if (item.contains("session") && item["session"].is_string()) {
+                    return !allowed(item["session"]);
+                }
+                return item.contains("id") && item["id"].is_string() && !allowed(item["id"]);
+            }), items.end());
+        }
+        return conn.send(msg.dump(-1, ' ', false, message::error_handler_t::replace));
     }
 };
 
@@ -464,12 +655,83 @@ struct server_agent {
         const bool cookie = token.empty() && !agent_auth::cross_origin(req);
         auto device = auth.authenticate(server_http_agent_bearer(header_value(req, "authorization"), token),
                                         cookie ? header_value(req, "cookie") : "");
+        const auto base = req.get_param("environment");
+        if (!auth.active(device)) {
+            return;
+        }
+        remote_sessions view{auth.access, base, device != auth.cli && (!req.from_loopback || !device->workspace_owner.empty()), auth.access.revision.load(), {}};
+        if (!base.empty()) {
+            std::string credential;
+            if (!auth.active(device) || !auth.resolve(device, base, credential)) {
+                throw std::runtime_error("Environment is not shared with this device");
+            }
+            // Relay only the agent socket. Never forward the browser's cookie or its headers.
+            httplib::ws::WebSocketClient host("ws" + base.substr(4) + "/agent/ws", {{"Authorization", "Bearer " + credential}});
+            host.set_connection_timeout(5);
+            host.set_write_timeout(5);
+            host.set_read_timeout(5);
+            if (!host.connect()) {
+                throw std::runtime_error("Cannot connect to workspace environment");
+            }
+            host.set_read_timeout(std::chrono::milliseconds(2));
+            std::string text;
+            while (!req.should_stop() && auth.active(device)) {
+                std::string current;
+                if (!auth.resolve(device, base, current) || current != credential) {
+                    break;
+                }
+                if (!view.refresh(conn)) {
+                    break;
+                }
+                const int type = conn.read(text, 2);
+                if (type == 0 || type == 2) {
+                    break;
+                }
+                if (type == 1) {
+                    auto cmd = message::parse(text);
+                    const auto & id = cmd.at("id");
+                    try {
+                        view.check(cmd);
+                    } catch (const std::invalid_argument &) {
+                        if (!conn.send(message{{"id", id}, {"error", {{"message", "unknown session"}}}}.dump())) {
+                            break;
+                        }
+                        continue;
+                    }
+                    if (view.pending.size() >= 1024 || !view.pending.emplace(id, cmd.value("params", message::object()).value("session", "")).second || !host.send(text)) {
+                        break;
+                    }
+                }
+                const auto received = host.read(text);
+                if (received == httplib::ws::Fail || received == httplib::ws::Binary) {
+                    break;
+                }
+                if (received == httplib::ws::Text) {
+                    auto reply = message::parse(text);
+                    if (reply.contains("id")) {
+                        auto it = view.pending.find(reply.at("id"));
+                        if (it == view.pending.end()) {
+                            break;
+                        }
+                        if (!view.allowed(it->second)) {
+                            reply = {{"id", it->first}, {"error", {{"message", "unknown session"}}}};
+                        }
+                        view.pending.erase(it);
+                    }
+                    if (!view.send(conn, reply)) {
+                        break;
+                    }
+                }
+            }
+            conn.close();
+            return;
+        }
         auto peer = sessions->connect();
         std::string input;
-        while (!req.should_stop() && auth.active(device)) {
+        while (!req.should_stop() && auth.active(device) && view.refresh(conn)) {
             message event;
             for (int i = 0; i < 64 && sessions->receive(*peer, event, 0); ++i) {
-                if (!conn.send(event.dump(-1, ' ', false, message::error_handler_t::replace))) {
+                if (!view.send(conn, event)) {
                     sessions->disconnect(*peer);
                     return;
                 }
@@ -485,11 +747,14 @@ struct server_agent {
             try {
                 const auto cmd = message::parse(input);
                 reply["id"] = cmd.at("id");
+                view.check(cmd);
                 reply["result"] = sessions->request(*peer, cmd.at("method"), cmd.value("params", message::object()));
+                view.check(cmd);
             } catch (const std::exception & e) {
+                reply.erase("result");
                 reply["error"] = {{"message", e.what()}};
             }
-            if (!conn.send(reply.dump(-1, ' ', false, message::error_handler_t::replace))) {
+            if (!view.send(conn, reply)) {
                 break;
             }
         }
@@ -555,6 +820,7 @@ void server_agent_register(server_http_context & http, const common_params & par
     };
     http.get("/agent/status", [auth](const server_http_req & req) { return auth->handle(req, "status"); });
     http.post("/agent/auth", [auth](const server_http_req & req) { return auth->handle(req, "auth"); });
+    http.post("/agent/session-access", [auth](const server_http_req & req) { return auth->handle(req, "session-access"); });
     http.post("/agent/token", [auth](const server_http_req & req) { return auth->handle(req, "token"); });
     http.get("/agent/devices", [auth](const server_http_req & req) { return auth->handle(req, "devices"); });
     http.del("/agent/devices/:id", [auth](const server_http_req & req) { return auth->handle(req, "revoke"); });

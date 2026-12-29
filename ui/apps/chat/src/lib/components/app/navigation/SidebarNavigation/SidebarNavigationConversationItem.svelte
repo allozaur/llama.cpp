@@ -1,7 +1,14 @@
 <script lang="ts">
 	import { Checkbox } from '@ggml-org/llama-ui/ui/checkbox';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
-	import { CornerDownRight, GitBranch, Loader2, MoreHorizontal, Square } from '@lucide/svelte';
+	import {
+		CornerDownRight,
+		Folder,
+		GitBranch,
+		Loader2,
+		MoreHorizontal,
+		Square
+	} from '@lucide/svelte';
 	import {
 		ContextMenuActions,
 		ConversationActions,
@@ -9,6 +16,7 @@
 	} from '#lib/components/app/index.ts';
 	import { TruncatedText } from '#lib/components/app/index.ts';
 	import {
+		AGENT_SERVER_ICON,
 		AGENT_SESSION_ROW_LABEL,
 		AGENT_SESSION_UNREACHABLE_LABEL,
 		FORK_TREE_DEPTH_PADDING,
@@ -19,6 +27,7 @@
 		SUBSESSION_TREE_DEPTH_PADDING,
 		UI_DATA_ATTRS
 	} from '#lib/constants/index.ts';
+	import { homeMode } from '#lib/hooks/use-environments.svelte.ts';
 	import { useLongPress } from '#lib/hooks/use-long-press.svelte.ts';
 	import { RouterService } from '#lib/services/router.service.ts';
 	import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
@@ -73,16 +82,21 @@
 	const environment = $derived(
 		conversation.server ? (conversation.environment ?? LOCAL_ENVIRONMENT) : null
 	);
-	// only a session on another computer is named; this computer's sessions have no mark
-	const remoteName = $derived(
-		environment !== null && environment !== LOCAL_ENVIRONMENT
-			? agentServers.nameOf(environment)
-			: ''
+	const EnvironmentIcon = $derived(
+		environment === LOCAL_ENVIRONMENT ? homeMode().icon : AGENT_SERVER_ICON
+	);
+	const machine = $derived(
+		environment === LOCAL_ENVIRONMENT
+			? agentServers.homeName || agentServers.homeLabel
+			: agentServers.nameOf(environment ?? LOCAL_ENVIRONMENT)
 	);
 	const isUnreachable = $derived(
 		environment !== null && environmentSessions.isUnreachable(environment)
 	);
 
+	const machineLabel = $derived(
+		isUnreachable ? AGENT_SESSION_UNREACHABLE_LABEL(machine) : AGENT_SESSION_ROW_LABEL(machine)
+	);
 	let renderActionsDropdown = $state(false);
 	let dropdownOpen = $state(false);
 	let contextMenuOpen = $state(false);
@@ -282,10 +296,7 @@
 			onpointermove={longPress.handlePointerMove}
 			onpointerup={longPress.handlePointerEnd}
 		>
-			<div
-				style:padding-left="{indentPaddingPx}px"
-				class="flex min-w-0 flex-1 items-center gap-2"
-			>
+			<div style:padding-left="{indentPaddingPx}px" class="flex min-w-0 flex-1 items-center gap-2">
 				{#if isSelectionMode}
 					<div
 						aria-checked={isSelected}
@@ -357,41 +368,31 @@
 							</Tooltip.Root>
 						{/if}
 
-						{#if remoteName}
-							<Tooltip.Root>
-								<Tooltip.Trigger>
-									{#snippet child({ props })}
-										<span
-											{...props}
-											class="max-w-1/3 shrink-0 truncate rounded-sm bg-foreground/10 px-1 text-caption text-muted-foreground"
-										>
-											{remoteName}
-										</span>
-
-										<!-- the tooltip shows only on hover, so screen readers get the same text here -->
-										<span class="sr-only">
-											{isUnreachable
-												? AGENT_SESSION_UNREACHABLE_LABEL(remoteName)
-												: AGENT_SESSION_ROW_LABEL(remoteName)}
-										</span>
-									{/snippet}
-								</Tooltip.Trigger>
-
-								<Tooltip.Content>
-									<p>
-										{isUnreachable
-											? AGENT_SESSION_UNREACHABLE_LABEL(remoteName)
-											: AGENT_SESSION_ROW_LABEL(remoteName)}
-									</p>
-								</Tooltip.Content>
-							</Tooltip.Root>
-						{/if}
-
-						{#if folder}
+						{#if environment !== null || folder}
 							<span
-								class="max-w-2/5 shrink-0 truncate text-body-sm text-muted-foreground max-md:text-body"
+								class="flex max-w-2/5 shrink-0 items-center gap-1 text-body-sm text-muted-foreground max-md:text-body"
 							>
-								{folder}
+								{#if environment !== null}
+									<Tooltip.Root>
+										<Tooltip.Trigger>
+											{#snippet child({ props })}
+												<span {...props} class="flex shrink-0">
+													<EnvironmentIcon aria-hidden="true" class="size-3.5" />
+
+													<span class="sr-only">{machineLabel}</span>
+												</span>
+											{/snippet}
+										</Tooltip.Trigger>
+
+										<Tooltip.Content><p>{machineLabel}</p></Tooltip.Content>
+									</Tooltip.Root>
+								{:else}
+									<Folder aria-hidden="true" class="size-3.5 shrink-0" />
+								{/if}
+
+								{#if folder}
+									<span class="truncate">{folder}</span>
+								{/if}
 							</span>
 						{/if}
 

@@ -39,7 +39,7 @@ import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 class ToolsStore {
 	// every tool the server-side agent lists; a browser agent has none of the server's
 	private _serverToolInfos: ServerToolInfo[] = $derived(
-		agentMode.server ? serverSessions.tools : []
+		agentMode.server ? (serverSessions.tools ?? []) : []
 	);
 	/**
 	 * The tools the server-side agent runs, its MCP servers' in a group each: a server a provider
@@ -80,7 +80,7 @@ class ToolsStore {
 	private _disabledToolCategories = $state(new SvelteSet<ToolSource>());
 	private _disabledTools = $state(new SvelteSet<string>());
 
-	private _serverHome = $state<string | null | undefined>(undefined);
+	private _serverHome = $state<{ environment: string; path: string | null }>();
 
 	/** The home folder asked for, and the environment it is asked of: another's answer is dropped. */
 	private _serverHomeRequest: { environment: string; promise: Promise<string | null> } | null =
@@ -157,7 +157,9 @@ class ToolsStore {
 	}
 
 	get serverHome(): string | null {
-		return this._serverHome ?? null;
+		return this._serverHome?.environment === serverSessions.environment
+			? this._serverHome.path
+			: null;
 	}
 
 	/**
@@ -385,22 +387,14 @@ class ToolsStore {
 
 		// the home folder anchors the folder search, so it is asked for once the tools are listed
 		$effect.root(() => {
-			// the environment whose home folder is known
-			let homeOf: string | null = null;
-
 			$effect(() => {
 				const canSearch = this.hasServerTool(BuiltInTool.SERVER_FILE_GLOB_SEARCH);
-				const environment = agentMode.key;
 
 				// between two environments the tools listed are still the last one's
 				if (!serverSessions.connected) return;
 
-				// each environment has a home folder of its own
-				if (!canSearch || homeOf !== environment) this._serverHome = undefined;
-
-				homeOf = environment;
-
 				if (canSearch) void this.resolveServerHome();
+				else this._serverHome = undefined;
 			});
 		});
 
@@ -485,11 +479,13 @@ class ToolsStore {
 
 	/** The server's absolute home folder, from file_glob_search's `base` (the server expands `~`); null when it cannot be asked. */
 	resolveServerHome(): Promise<string | null> {
-		if (this._serverHome !== undefined) return Promise.resolve(this._serverHome);
+		// Shared environments use the same socket URL, but each has its own home folder.
+		const environment = serverSessions.environment;
+
+		if (this._serverHome?.environment === environment)
+			return Promise.resolve(this._serverHome.path);
 
 		if (!this.hasServerTool(BuiltInTool.SERVER_FILE_GLOB_SEARCH)) return Promise.resolve(null);
-
-		const environment = agentMode.key;
 
 		// callers at the same time share one request, of the environment the app is on
 		if (this._serverHomeRequest?.environment !== environment) {
@@ -610,15 +606,15 @@ class ToolsStore {
 			});
 
 			// the app moved to another environment meanwhile: this is not its home folder
-			if (agentMode.key !== environment) return null;
+			if (serverSessions.environment !== environment) return null;
 
-			this._serverHome = typeof res.base === 'string' ? res.base : null;
+			this._serverHome = { environment, path: typeof res.base === 'string' ? res.base : null };
 		} catch {
 			// left unresolved, so the next caller asks again; searches still work with a literal `~`
 			return null;
 		}
 
-		return this._serverHome;
+		return this._serverHome.path;
 	}
 }
 

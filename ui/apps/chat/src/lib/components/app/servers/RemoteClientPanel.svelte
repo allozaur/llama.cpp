@@ -5,12 +5,12 @@
 	import { DialogConfirmation } from '#lib/components/app/dialogs/index.ts';
 	import RemoteLinkVisual from '#lib/components/app/servers/RemoteLinkVisual.svelte';
 	import {
+		AGENT_SERVER_ICON,
 		ICON_CLASS_DEFAULT,
 		MS_PER_SECOND,
 		REMOTE_CLIENT_TEXT as CLIENT,
 		REMOTE_CONTROL_TEXT as TEXT
 	} from '#lib/constants/index.ts';
-	import { useEnvironments } from '#lib/hooks/use-environments.svelte.ts';
 	import { agentPairing } from '#lib/stores/agent-pairing.svelte.ts';
 	import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
 	import { deviceStore } from '#lib/stores/device.svelte.ts';
@@ -28,8 +28,6 @@
 
 	let { compact = false, onDisconnect }: Props = $props();
 
-	const environments = useEnvironments();
-
 	let confirmingDisconnect = $state(false);
 	let reconnecting = $state(false);
 
@@ -37,8 +35,8 @@
 		if (serverSessions.connected) void remoteControl.loadDevices();
 	});
 
-	const hostName = $derived(agentServers.activeHostName);
-	const hostAddress = $derived(agentServers.activeHostAddress);
+	const hostName = $derived(agentServers.homeLabel);
+	const hostAddress = $derived(location.host);
 	const networkAddress = $derived(hostAddress ? hostLabel(hostAddress) : '');
 	const connected = $derived(serverSessions.connected);
 	const currentDevice = $derived(remoteControl.currentDevice);
@@ -75,17 +73,9 @@
 	async function confirmDisconnect() {
 		confirmingDisconnect = false;
 
-		const active = agentServers.active;
-
-		if (active) {
-			await environments.remove(active.base);
-			onDisconnect?.();
-
-			return;
-		}
-
 		if (await remoteControl.disconnectCurrentDevice()) {
 			serverSessions.client.close();
+			agentServers.activate(null);
 			await agentPairing.check().catch(() => {});
 			onDisconnect?.();
 		}
@@ -98,6 +88,7 @@
 			computer={hostName}
 			device={TEXT.THIS_DEVICE}
 			{deviceKind}
+			hostIsExternal
 			status={connected ? 'connected' : 'offline'}
 		/>
 
@@ -124,29 +115,13 @@
 			{/if}
 		</div>
 
-		<p class="text-caption text-muted-foreground">{CLIENT.HOST_MANAGED_HINT(hostName)}</p>
+		{#if !connected}
+			<Button disabled={reconnecting} onclick={() => void reconnect()} size="sm" variant="outline">
+				<RefreshCw class={[ICON_CLASS_DEFAULT, reconnecting && 'animate-spin']} />
 
-		<div class="flex flex-wrap gap-2">
-			{#if !connected}
-				<Button disabled={reconnecting} onclick={() => void reconnect()} size="sm" variant="outline">
-					<RefreshCw class={[ICON_CLASS_DEFAULT, reconnecting && 'animate-spin']} />
-
-					{reconnecting ? CLIENT.RECONNECTING : CLIENT.RECONNECT}
-				</Button>
-			{/if}
-
-			<Button
-				class="text-destructive hover:text-destructive"
-				disabled={remoteControl.disconnecting}
-				onclick={() => (confirmingDisconnect = true)}
-				size="sm"
-				variant="ghost"
-			>
-				<Unplug class={ICON_CLASS_DEFAULT} />
-
-				{CLIENT.DISCONNECT}
+				{reconnecting ? CLIENT.RECONNECTING : CLIENT.RECONNECT}
 			</Button>
-		</div>
+		{/if}
 	</div>
 {:else}
 	<div class="flex flex-col gap-6">
@@ -154,11 +129,12 @@
 			computer={hostName}
 			device={thisDeviceName}
 			{deviceKind}
+			hostIsExternal
 			status={connected ? 'connected' : 'offline'}
 		/>
 
 		<InsetList caption={CLIENT.HOST_MANAGED_HINT(hostName)} title={CLIENT.TITLE}>
-			<InsetListRow as="div" bodyClass="gap-3" icon={Laptop}>
+			<InsetListRow as="div" bodyClass="gap-3" icon={AGENT_SERVER_ICON}>
 				<span class="flex min-w-0 flex-1 flex-col gap-0.5 py-3">
 					<span class="truncate">{hostName}</span>
 
@@ -202,11 +178,7 @@
 
 		<InsetList>
 			{#if !connected}
-				<InsetListRow
-					disabled={reconnecting}
-					icon={RefreshCw}
-					onclick={() => void reconnect()}
-				>
+				<InsetListRow disabled={reconnecting} icon={RefreshCw} onclick={() => void reconnect()}>
 					{reconnecting ? CLIENT.RECONNECTING : CLIENT.RECONNECT}
 				</InsetListRow>
 			{/if}

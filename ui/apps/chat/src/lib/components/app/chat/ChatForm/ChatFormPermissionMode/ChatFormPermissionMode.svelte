@@ -60,6 +60,17 @@
 	}
 </script>
 
+{#snippet optionText(option: ToolPermissionMode)}
+	{@const ui = TOOL_PERMISSION_MODE_UI[option]}
+	<span class="flex min-w-0 flex-1 flex-col">
+		<span>{ui.label}</span>
+
+		<span class={['text-caption', option !== ToolPermissionMode.BYPASS && 'text-muted-foreground']}>
+			{ui.description}
+		</span>
+	</span>
+{/snippet}
+
 <!-- the phone row, laid out as an InsetListRow: the icon outside the body, the mode at its end -->
 {#snippet listHeader()}
 	<ShieldCheck class="{ICON_CLASS_DEFAULT} shrink-0 text-muted-foreground" />
@@ -81,11 +92,10 @@
 	<InsetList data-slot="permission-mode">
 		<CollapsibleSection defaultOpen={false} trigger={listHeader} triggerClass="inset-list-row">
 			{#each TOOL_PERMISSION_MODES as option (option)}
-				{@const ui = TOOL_PERMISSION_MODE_UI[option]}
-
 				<InsetListRow
 					aria-pressed={option === mode}
 					bodyClass="border-t!"
+					class={option === ToolPermissionMode.BYPASS && 'text-destructive'}
 					{disabled}
 					onclick={() => select(option)}
 				>
@@ -93,17 +103,14 @@
 						<Check
 							class={[
 								ICON_CLASS_DEFAULT,
-								'shrink-0 text-(--action-primary)',
+								'shrink-0',
+								option !== ToolPermissionMode.BYPASS && 'text-(--action-primary)',
 								option !== mode && 'invisible'
 							]}
 						/>
 					{/snippet}
 
-					<span class="flex min-w-0 flex-1 flex-col">
-						<span>{ui.label}</span>
-
-						<span class="text-caption text-muted-foreground">{ui.description}</span>
-					</span>
+					{@render optionText(option)}
 				</InsetListRow>
 			{/each}
 		</CollapsibleSection>
@@ -136,17 +143,15 @@
 			sideOffset={formOffset}
 		>
 			{#each TOOL_PERMISSION_MODES as option (option)}
-				{@const ui = TOOL_PERMISSION_MODE_UI[option]}
-
-				<DropdownMenu.Item class="items-start rounded-md" onSelect={() => select(option)}>
+				<DropdownMenu.Item
+					class="items-start rounded-md"
+					onSelect={() => select(option)}
+					variant={option === ToolPermissionMode.BYPASS ? 'destructive' : 'default'}
+				>
 					<!-- left of the title, on its line; kept in place unchecked so the titles line up -->
 					<Check class={[ICON_CLASS_DEFAULT, 'mt-0.5 shrink-0', option !== mode && 'invisible']} />
 
-					<span class="flex min-w-0 flex-1 flex-col">
-						<span>{ui.label}</span>
-
-						<span class="text-caption text-muted-foreground">{ui.description}</span>
-					</span>
+					{@render optionText(option)}
 				</DropdownMenu.Item>
 			{/each}
 		</DropdownMenu.Content>

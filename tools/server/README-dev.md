@@ -198,6 +198,14 @@ See [tools/agent](../agent/README.md) for the architecture, why we share the loo
 | `DELETE /agent/devices/:id` | Revokes one browser and closes its WebSockets. Returns `{"revoked":true}` or 404 for an unknown ID. |
 | `DELETE /agent/devices` | Revokes all browsers including the caller and invalidates outstanding pairing codes. Returns `{"revoked":true}`. |
 
+A paired desktop on loopback can share its workspace with a new device. It posts the list of paired environments (base URL, display name and device credential) to `/agent/token?workspace=pair`. The app uses `?workspace=sync` to replace the list without issuing an invitation. The server stores only the desktop device ID with the new pairing. Environment credentials stay in memory and the desktop must restore them after a server restart.
+
+For workspace devices, `GET /agent/status` includes the shared environment names and addresses. The device connects to the desktop's `/agent/ws?environment=<encoded-base>` for a shared environment, or to `/agent/ws` for the desktop itself. The desktop checks the paired device and the owner's list before forwarding session messages. Removing an environment or revoking either device closes the relay. Workspace access includes shared sessions and agent tools in the paired environments, including ones the desktop adds later.
+
+A local paired browser can post `{"environment":"","session":"<id>"}` to `/agent/session-access` to read the session switch. Include `"enabled":false` or `"enabled":true` to change it. Use an empty environment for the desktop and the paired base URL for an external environment. Sessions are shared by default. The desktop saves exceptions in `session-access.json` in the agent data directory. On `session.visibility`, remote clients refresh the list and close any session no longer shared.
+
+This setting covers the workspace's agent session API. It does not erase previously received data, change access through a separate pairing directly with another host, or restrict file and shell tools available in other sessions.
+
 A page of another origin gets no cookie: `POST /agent/auth` returns the device credential as `token`, and the page sends it as `Authorization: Bearer <token>`, or as `?token=<token>` on `/agent/ws`. The server ignores cookies on cross-origin agent requests.
 
 Put the token in the UI URL fragment `/agent#agent-pair=<token>`. `llama agent` adds `&cwd=<folder>`, the folder it ran in, URL-encoded: the new chat the link opens works there. The UI removes the fragment before it exchanges the token. Don't put the agent key in the URL.

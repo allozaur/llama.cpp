@@ -19,8 +19,10 @@ export const WHITESPACE_REGEX = /\s+/;
 // Reading a repository's branch from its files, with the read-only file tool.
 export const GIT_DIR_NAME = '.git';
 export const GIT_HEAD_FILE = 'HEAD';
+export const GIT_PACKED_REFS_FILE = 'packed-refs';
+export const GIT_BRANCH_REF_PREFIX = 'refs/heads/';
 /** What HEAD holds on a branch: the ref it follows. */
-export const GIT_HEAD_BRANCH_PREFIX = 'ref: refs/heads/';
+export const GIT_HEAD_BRANCH_PREFIX = `ref: ${GIT_BRANCH_REF_PREFIX}`;
 /** What a linked worktree's `.git` file holds: where its own git directory is. */
 export const GIT_DIR_POINTER_PREFIX = 'gitdir: ';
 /** What HEAD holds detached: the commit itself. */

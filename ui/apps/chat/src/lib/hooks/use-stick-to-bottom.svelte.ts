@@ -303,6 +303,8 @@ export class StickToBottom {
 		if (!el) return;
 
 		el.scrollTo({ behavior, top: el.scrollHeight });
+		this.lastScrollHeight = el.scrollHeight;
+		this.lastScrollTop = el.scrollTop;
 		this.clearLanding();
 		this.stick = true;
 		this.atBottom = true;
@@ -356,6 +358,10 @@ export class StickToBottom {
 
 		// a running glide reads the new bottom on its next frame
 		if (this.glideFrame !== null) return;
+
+		// A resize can arrive before the scroll event that releases the pin.
+		if (this.stick && el.scrollTop < this.lastScrollTop && el.scrollHeight >= this.lastScrollHeight)
+			this.measure();
 
 		// shortly after a send, late layout is glided to as well
 		if (

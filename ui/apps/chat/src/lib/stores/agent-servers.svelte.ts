@@ -9,6 +9,8 @@ import {
 	AGENT_SERVER_PROPS_PATH,
 	AGENT_SERVER_TEXT as TEXT,
 	AGENT_SERVERS_LOCALSTORAGE_KEY,
+	AGENT_TOKEN_PATH,
+	AGENT_WORKSPACE_LOCALSTORAGE_KEY,
 	API_MODELS,
 	HEADERS,
 	HOME_COMPUTER_NAME_LOCALSTORAGE_KEY,
@@ -62,18 +64,40 @@ class AgentServers {
 	notice = $state('');
 	/** The address of the environment the user is asked to confirm the removal of. */
 	removing = $state<string | null>(null);
+
+	// Published by the paired desktop. Never put these in the local server or model lists.
+	shared = $state<AgentServer[]>([]);
+
 	states = $state<Record<string, AgentServerState>>({});
+
 	/** The app's own server, as `config.json` names it. */
 	private home = '';
 
+	private sharing = false;
+
 	/** The added server whose agent the chats run on; none for the app's own. */
 	get active(): AgentServer | undefined {
-		return this.list.find((server) => server.base === this.activeBase && server.token);
+		return this.environments.find((server) => server.base === this.activeBase);
+	}
+
+	/** Network address (host:port) of the active agent's host computer. */
+	get activeHostAddress(): string {
+		if (this.active) return this.host(this.active.base);
+
+		return typeof location !== 'undefined' ? location.host : '';
+	}
+
+	/** Human-readable name of the active agent's host computer. */
+	get activeHostName(): string {
+		return this.active ? this.label(this.active) : this.homeLabel;
 	}
 
 	/** The added servers that are paired: each one's agent is an environment. */
 	get environments(): AgentServer[] {
-		return this.list.filter((server) => server.token);
+		return [
+			...this.shared,
+			...this.list.filter((server) => server.token && !this.isShared(server.base))
+		];
 	}
 
 	/** What the app's own server is called: Local on its computer, else that computer's name. */
@@ -84,18 +108,6 @@ class AgentServers {
 	/** True when the active agent runs on another computer (opened over the network or switched to an added remote environment). */
 	get isRemoteClient(): boolean {
 		return this.homeIsRemote || !!this.active;
-	}
-
-	/** Human-readable name of the active agent's host computer. */
-	get activeHostName(): string {
-		return this.active ? this.label(this.active) : this.homeLabel;
-	}
-
-	/** Network address (host:port) of the active agent's host computer. */
-	get activeHostAddress(): string {
-		if (this.active) return this.host(this.active.base);
-
-		return typeof location !== 'undefined' ? location.host : '';
 	}
 
 	/** How a request reaches the agent: the app's own server knows its cookie, an added one takes the token. */
@@ -137,7 +149,7 @@ class AgentServers {
 	agentUrl(path: string): string {
 		const base = this.active?.base;
 
-		return base ? `${base}${path}` : serverUrl(path);
+		return base && !this.isShared(base) ? `${base}${path}` : serverUrl(path);
 	}
 
 	/** Runs once before the app starts, after `config.json` is read. */
@@ -156,7 +168,9 @@ class AgentServers {
 
 	/** The name of an environment's computer: the app's own server has no address. */
 	computerName(base: string): string {
-		return base ? (this.list.find((server) => server.base === base)?.name ?? '') : this.homeName;
+		return base
+			? (this.environments.find((server) => server.base === base)?.name ?? '')
+			: this.homeName;
 	}
 
 	host(base: string): string {
@@ -166,6 +180,10 @@ class AgentServers {
 	/** The id the models of a server carry in their names. */
 	id(server: AgentServer): string {
 		return serverIdOf(server.base);
+	}
+
+	isShared(base: string) {
+		return !!base && this.shared.some((entry) => entry.base === base);
 	}
 
 	/** Keeps the token of a new pairing with the active server. */
@@ -198,7 +216,7 @@ class AgentServers {
 
 	/** What the environment at an address is called; the app's own server has no address. */
 	nameOf(base: string): string {
-		const added = this.list.find((server) => server.base === base);
+		const added = this.environments.find((server) => server.base === base);
 
 		return added ? this.label(added) : this.homeLabel;
 	}
@@ -302,6 +320,47 @@ class AgentServers {
 		this.write();
 	}
 
+	async restoreWorkspace() {
+		if (this.homeIsRemote || !localStorage.getItem(AGENT_WORKSPACE_LOCALSTORAGE_KEY)) return;
+
+		try {
+			await this.workspace('sync');
+		} catch {
+			/* Older hosts only support individual sessions. */
+		}
+	}
+
+	async workspace(mode: 'pair' | 'sync') {
+		const endpoint = new URL(serverUrl(AGENT_TOKEN_PATH), location.href);
+
+		if (
+			this.homeIsRemote ||
+			!LOOPBACK_HOST_REGEX.test(endpoint.hostname) ||
+			endpoint.origin !== location.origin
+		)
+			throw new Error('Open Remote Access on the host computer.');
+
+		endpoint.searchParams.set('workspace', mode);
+		const response = await fetch(endpoint, {
+			body: JSON.stringify(this.list.filter((server) => server.token)),
+			credentials: 'same-origin',
+			method: 'POST',
+			redirect: 'error',
+			signal: AbortSignal.timeout(AGENT_REQUEST_TIMEOUT_MS)
+		});
+
+		if (!response.ok) throw new Error('Pair with the local agent before sharing its workspace.');
+
+		const data = await response.json();
+
+		if (!data.workspace) throw new Error('Update the local agent to share environments.');
+
+		this.sharing = true;
+		localStorage.setItem(AGENT_WORKSPACE_LOCALSTORAGE_KEY, '1');
+
+		return data;
+	}
+
 	private save(server: AgentServer) {
 		this.list = [...this.list.filter(({ base }) => base !== server.base), server];
 		this.write();
@@ -309,6 +368,8 @@ class AgentServers {
 
 	private write() {
 		localStorage.setItem(AGENT_SERVERS_LOCALSTORAGE_KEY, JSON.stringify(this.list));
+
+		if (this.sharing) void this.workspace('sync').catch(() => {});
 	}
 }
 

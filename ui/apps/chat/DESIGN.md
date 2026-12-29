@@ -1127,7 +1127,7 @@ screens. Status lamps, avatars and the round icon buttons in the chat form are f
 - **Chat header on phones:** a chat shows its title and, under it, its working directory
   centred between the menu key and the context gauge, on the top fade. The directory is the
   folder's name (the full path is its title) and tapping it opens the directory picker, which
-  on a phone is a drawer. A new chat has no header yet: it offers "Set working directory" in
+  on a phone is a drawer. A new chat has no header yet: it offers "Add folder" in
   the + menu instead, and no chip sits under the form on a phone. The header steps aside with
   the corner keys while the expanded chat form covers the screen.
 - **Dialog title bar:** a dialog that holds a page of its own, like Settings, MCP Servers,

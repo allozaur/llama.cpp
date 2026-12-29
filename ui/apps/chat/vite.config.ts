@@ -68,7 +68,8 @@ export default defineConfig(({ mode }) => {
 			proxy.on('proxyReqWs', (req) => req.removeHeader('origin'));
 		},
 		target: SERVER_ORIGIN,
-		ws
+		ws,
+		xfwd: true
 	});
 
 	return {

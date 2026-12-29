@@ -1,10 +1,16 @@
 <script lang="ts">
 	import { Check, Laptop, Smartphone, WifiOff } from '@lucide/svelte';
-	import { REMOTE_CLIENT_TEXT, REMOTE_CONTROL_TEXT } from '#lib/constants/index.ts';
+	import {
+		AGENT_SERVER_ICON,
+		REMOTE_CLIENT_TEXT,
+		REMOTE_CONTROL_TEXT
+	} from '#lib/constants/index.ts';
 
 	interface Props {
 		/** Host computer's name, or the address the link is for. */
 		computer: string;
+		/** The client is this device when the host is external. */
+		hostIsExternal?: boolean;
 		/** Client device label; undefined while waiting for a device to pair. */
 		device?: string;
 		/** Icon for the client device side. */
@@ -13,15 +19,21 @@
 		status?: 'waiting' | 'connected' | 'offline';
 	}
 
-	let { computer, device, deviceKind = 'mobile', status }: Props = $props();
+	let { computer, device, deviceKind = 'mobile', hostIsExternal = false, status }: Props = $props();
 
 	const resolvedStatus = $derived(status ?? (device ? 'connected' : 'waiting'));
 	const linked = $derived(resolvedStatus === 'connected');
 	const offline = $derived(resolvedStatus === 'offline');
 	const DeviceIcon = $derived(deviceKind === 'desktop' ? Laptop : Smartphone);
+	const LocalIcon = $derived(hostIsExternal ? DeviceIcon : Laptop);
+	const PeerIcon = $derived(hostIsExternal ? AGENT_SERVER_ICON : DeviceIcon);
+	const localName = $derived(
+		hostIsExternal ? (device ?? REMOTE_CONTROL_TEXT.THIS_DEVICE) : computer
+	);
+	const peerName = $derived(hostIsExternal ? computer : device);
 	const statusLabel = $derived(
 		linked
-			? `${REMOTE_CONTROL_TEXT.LINKED}: ${device ?? REMOTE_CONTROL_TEXT.THIS_DEVICE}`
+			? `${REMOTE_CONTROL_TEXT.LINKED}: ${peerName ?? REMOTE_CONTROL_TEXT.THIS_DEVICE}`
 			: offline
 				? REMOTE_CLIENT_TEXT.OFFLINE_FROM(computer)
 				: REMOTE_CONTROL_TEXT.WAITING
@@ -30,13 +42,13 @@
 </script>
 
 <div aria-label={statusLabel} class="flex items-center gap-2 py-1" role="status">
-	<div class="flex w-16 shrink-0 flex-col items-center gap-1">
+	<div class={['flex shrink-0 flex-col items-center gap-1', hostIsExternal ? 'w-20' : 'w-16']}>
 		<span class="grid size-9 place-items-center rounded-full bg-muted text-foreground">
-			<Laptop class="size-4" />
+			<LocalIcon class="size-4" />
 		</span>
 
-		<span class="w-full truncate text-center text-caption text-muted-foreground" title={computer}>
-			{computer}
+		<span class="w-full truncate text-center text-caption text-muted-foreground" title={localName}>
+			{localName}
 		</span>
 	</div>
 
@@ -60,7 +72,7 @@
 		{/if}
 	</div>
 
-	<div class="flex w-16 shrink-0 flex-col items-center gap-1">
+	<div class={['flex shrink-0 flex-col items-center gap-1', hostIsExternal ? 'w-20' : 'w-16']}>
 		<span
 			class={[
 				'relative grid size-9 place-items-center rounded-full transition-colors duration-300',
@@ -71,7 +83,7 @@
 						: 'device-waiting bg-muted text-muted-foreground'
 			]}
 		>
-			<DeviceIcon class="size-4" />
+			<PeerIcon class="size-4" />
 
 			{#if linked}
 				<span
@@ -93,9 +105,9 @@
 				'w-full truncate text-center text-caption',
 				linked ? 'text-foreground' : 'text-muted-foreground'
 			]}
-			title={device}
+			title={peerName}
 		>
-			{device ?? (offline ? REMOTE_CLIENT_TEXT.OFFLINE : REMOTE_CONTROL_TEXT.WAITING)}
+			{peerName ?? (offline ? REMOTE_CLIENT_TEXT.OFFLINE : REMOTE_CONTROL_TEXT.WAITING)}
 		</span>
 	</div>
 </div>

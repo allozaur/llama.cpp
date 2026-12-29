@@ -2,6 +2,9 @@ import {
 	AGENT_APP_BRIDGE,
 	AGENT_APP_UA_REGEX,
 	AGENT_DEVICES_PATH,
+	AGENT_REQUEST_TIMEOUT_MS,
+	AGENT_SESSION_ACCESS_PATH,
+	AGENT_STATUS_PATH,
 	HTTP_STATUS,
 	PAIRED_DEVICE_BROWSER_UA_PATTERNS,
 	PAIRED_DEVICE_OS_UA_PATTERNS,
@@ -12,8 +15,8 @@ import {
 	TAILSCALE_HOST_REGEX
 } from '#lib/constants/index.ts';
 import { RemoteReach } from '#lib/enums/index.ts';
-import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
 import { deviceStore } from '#lib/stores/device.svelte.ts';
+import { serverUrl } from '#lib/utils/server-config.ts';
 import { urlHostname } from '#lib/utils/url.ts';
 import { toast } from 'svelte-sonner';
 
@@ -102,6 +105,7 @@ class RemoteControl {
 	/** True while revoking this client's pairing with the host. */
 	disconnecting = $state(false);
 	reach = $state<RemoteReachState | null>(null);
+	private browserExposed = $state(false);
 
 	/** The Agent app can restart the server on other addresses; a browser or shared external service cannot. */
 	get canChangeReach(): boolean {
@@ -132,6 +136,8 @@ class RemoteControl {
 
 	/** True when the Agent app service is exposed beyond loopback. */
 	get isExposed(): boolean {
+		if (!this.hasAppBridge) return this.browserExposed;
+
 		const active = this.changing ?? this.reach?.reach;
 
 		return active === RemoteReach.TAILSCALE || active === RemoteReach.NETWORK;
@@ -156,8 +162,8 @@ class RemoteControl {
 			}
 
 			const response = await fetch(
-				agentServers.agentUrl(`${AGENT_DEVICES_PATH}/${encodeURIComponent(current.id)}`),
-				{ ...agentServers.requestInit, method: 'DELETE' }
+				serverUrl(`${AGENT_DEVICES_PATH}/${encodeURIComponent(current.id)}`),
+				{ credentials: 'include', method: 'DELETE' }
 			);
 
 			if (!response.ok && response.status !== HTTP_STATUS.UNAUTHORIZED) {
@@ -180,9 +186,9 @@ class RemoteControl {
 
 	async loadDevices(): Promise<boolean> {
 		try {
-			const response = await fetch(agentServers.agentUrl(AGENT_DEVICES_PATH), {
-				...agentServers.requestInit,
-				cache: 'no-store'
+			const response = await fetch(serverUrl(AGENT_DEVICES_PATH), {
+				cache: 'no-store',
+				credentials: 'include'
 			});
 
 			if (response.ok) {
@@ -199,7 +205,20 @@ class RemoteControl {
 
 	async loadReach() {
 		try {
-			this.reach = ((await bridge()?.postMessage({ action: 'reach' })) as RemoteReachState) ?? null;
+			const app = bridge();
+
+			if (!app) {
+				const response = await fetch(serverUrl(AGENT_STATUS_PATH) + '?reach=1', {
+					cache: 'no-store',
+					credentials: 'include'
+				});
+
+				this.browserExposed = response.ok && (await response.json()).remote_access === true;
+
+				return;
+			}
+
+			this.reach = ((await app.postMessage({ action: 'reach' })) as RemoteReachState) ?? null;
 
 			if (this.reach) savePreferredReach(this.reach.reach);
 		} catch {
@@ -209,10 +228,10 @@ class RemoteControl {
 
 	async removeDevice(id: string) {
 		try {
-			const response = await fetch(
-				agentServers.agentUrl(`${AGENT_DEVICES_PATH}/${encodeURIComponent(id)}`),
-				{ ...agentServers.requestInit, method: 'DELETE' }
-			);
+			const response = await fetch(serverUrl(`${AGENT_DEVICES_PATH}/${encodeURIComponent(id)}`), {
+				credentials: 'include',
+				method: 'DELETE'
+			});
 
 			if (!response.ok) throw new Error(`${response.status} ${response.statusText}`.trim());
 		} catch (error) {
@@ -222,6 +241,25 @@ class RemoteControl {
 		}
 
 		await this.loadDevices();
+	}
+
+	async sessionAccess(environment: string, session: string, enabled?: boolean): Promise<boolean> {
+		const response = await fetch(serverUrl(AGENT_SESSION_ACCESS_PATH), {
+			body: JSON.stringify({ enabled, environment, session }),
+			credentials: 'same-origin',
+			headers: { 'Content-Type': 'application/json' },
+			method: 'POST',
+			redirect: 'error',
+			signal: AbortSignal.timeout(AGENT_REQUEST_TIMEOUT_MS)
+		});
+
+		if (!response.ok) throw new Error('Session access unavailable');
+
+		const data = await response.json();
+
+		if (typeof data.enabled !== 'boolean') throw new Error('Invalid session access response');
+
+		return data.enabled;
 	}
 
 	/** Restarts the server for another reach. A pairing code issued before is gone with it. */

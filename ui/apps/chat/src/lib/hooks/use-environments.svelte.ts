@@ -7,7 +7,8 @@ import {
 import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
 import { environmentSessions } from '#lib/stores/environment-sessions.svelte.ts';
-import { conversationsStore } from '#lib/stores/index.ts';
+import { chatSidePanelStore, conversationsStore } from '#lib/stores/index.ts';
+import { hostLabel } from '#lib/stores/remote-control.svelte.ts';
 import type { Component } from 'svelte';
 
 /** One environment as the lists show it; the app's own server has an empty base. */
@@ -15,14 +16,14 @@ export interface EnvironmentEntry {
 	base: string;
 	description: string;
 	icon: Component;
-	/** Local or Remote */
+	/** Local or External */
 	kind: string;
 	/** The computer's name, empty until it has answered */
 	name: string;
 	removable: boolean;
 }
 
-/** The app's own server is Local, or Remote when the page comes from another computer, e.g. on a phone. */
+/** The app's own server is Local, or External when the page comes from another computer, e.g. on a phone. */
 export function homeMode(): AgentModeUi {
 	const mode = AGENT_MODES.find((entry) => entry.server)!;
 
@@ -31,13 +32,17 @@ export function homeMode(): AgentModeUi {
 		: mode;
 }
 
+export function canPickEnvironment(): boolean {
+	return !conversationsStore.activeConversation && chatSidePanelStore.conversationId === undefined;
+}
+
 /** The saved environments to pick from: the app's own server first, then the ones added by pairing link. */
 export function useEnvironments() {
 	const localModes = $derived(agentMode.home ? [homeMode()] : []);
 	const entries = $derived<EnvironmentEntry[]>([
 		...localModes.map((mode) => ({
 			base: '',
-			description: mode.description,
+			description: agentServers.homeIsRemote ? hostLabel(location.host) : mode.description,
 			icon: mode.icon,
 			kind: mode.label,
 			name: agentServers.homeName,
@@ -45,7 +50,7 @@ export function useEnvironments() {
 		})),
 		...agentServers.environments.map((server) => ({
 			base: server.base,
-			description: server.base,
+			description: agentServers.isShared(server.base) ? `Via ${agentServers.homeLabel} - ${hostLabel(agentServers.host(server.base))}` : hostLabel(agentServers.host(server.base)),
 			icon: AGENT_SERVER_ICON,
 			kind: REMOTE_ENVIRONMENT_LABEL,
 			name: agentServers.label(server),
@@ -59,7 +64,8 @@ export function useEnvironments() {
 	}
 
 	function pick(base: string) {
-		if (!isCurrent(base)) void conversationsStore.selectServer(base || null);
+		if (canPickEnvironment() && !isCurrent(base))
+			void conversationsStore.selectServer(base || null);
 	}
 
 	async function remove(base: string) {

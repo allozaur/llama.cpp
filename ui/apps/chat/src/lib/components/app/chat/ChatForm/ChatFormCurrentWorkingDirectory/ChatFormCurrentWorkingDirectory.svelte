@@ -5,7 +5,7 @@
 	import { buttonVariants } from '@ggml-org/llama-ui/ui/button';
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import * as Popover from '@ggml-org/llama-ui/ui/popover';
-	import { FolderOpen, X } from '@lucide/svelte';
+	import { FolderOpen, GitFork, X } from '@lucide/svelte';
 	import { ChatFormWorktreeToggle } from '#lib/components/app/chat/index.ts';
 	import {
 		CHAT_FORM_CHIP_SPLIT,
@@ -13,8 +13,10 @@
 		CHAT_FORM_CONTROL_TEXT_CLASS,
 		CHAT_FORM_PANEL_GAP_PX,
 		DEFAULT_MOBILE_BREAKPOINT,
+		ENVIRONMENT_WORKTREE_LABEL,
 		HOME_TILDE,
 		SEARCH,
+		SETTINGS_KEYS,
 		UI_DATA_ATTRS
 	} from '#lib/constants/index.ts';
 	import { BuiltInTool, KeyboardKey, ToolSource } from '#lib/enums/index.ts';
@@ -23,7 +25,8 @@
 	import { useScrollActiveRow } from '#lib/hooks/use-scroll-active-row.svelte.ts';
 	import { ToolsService } from '#lib/services/tools.service.ts';
 	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
-	import { conversationsStore, deviceStore, toolsStore } from '#lib/stores/index.ts';
+	import { conversationsStore, deviceStore, settingsStore, toolsStore } from '#lib/stores/index.ts';
+	import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 	import type { GlobSearchChildResult } from '#lib/types/glob.js';
 	import {
 		abbreviateHome,
@@ -36,6 +39,7 @@
 
 	// Microtask delay so the popover's focus scope tears down first.
 	const FOCUS_DELAY_MS = 0;
+	const RECENT_FOLDER_LIMIT = 5;
 
 	interface Props {
 		class?: string;
@@ -117,11 +121,33 @@
 	let searchError = $state<string | null>(null);
 	let listContainer = $state<HTMLDivElement | null>(null);
 
+	const recentFolders = $derived.by(() => {
+		if (inline || query.trim() || !agentMode.server) return [];
+
+		const folders: string[] = [];
+
+		for (const session of serverSessions.conversations) {
+			if (session.cwd && !folders.includes(session.cwd)) folders.push(session.cwd);
+
+			if (folders.length === RECENT_FOLDER_LIMIT) break;
+		}
+
+		return folders;
+	});
+	const results = $derived(query.trim() ? queryResults : recentFolders);
+
+	// Keep the checkmark and Clear row in place until the panel finishes closing.
+	let pickerDirectory = $state<string | null>(null);
+
+	$effect.pre(() => {
+		if (isOpen) pickerDirectory = directory;
+	});
+
 	const nav = usePickerNavigation({
-		count: () => queryResults.length,
+		count: () => results.length,
 		isOpen: () => isOpen,
 		onClose: closePicker,
-		onSelect: (index) => commit(queryResults[index])
+		onSelect: (index) => commit(results[index])
 	});
 
 	let homeBase = $derived(toolsStore.serverHome);
@@ -154,7 +180,7 @@
 	useScrollActiveRow({
 		dataAttr: UI_DATA_ATTRS.RESULT_INDEX,
 		getContainer: () => listContainer,
-		getCount: () => queryResults.length,
+		getCount: () => results.length,
 		getIndex: () => nav.hoveredIndex,
 		getTrigger: () => nav.scrollTrigger
 	});
@@ -285,8 +311,8 @@
 		if (event.key === KeyboardKey.ENTER && !event.shiftKey) {
 			event.preventDefault();
 
-			if (nav.hoveredIndex >= 0 && queryResults[nav.hoveredIndex]) {
-				commit(queryResults[nav.hoveredIndex]);
+			if (nav.hoveredIndex >= 0 && results[nav.hoveredIndex]) {
+				commit(results[nav.hoveredIndex]);
 			} else if (!fileSearchEnabled) {
 				handleSubmit();
 			}
@@ -296,7 +322,7 @@
 
 		if (
 			(event.key === KeyboardKey.ARROW_DOWN || event.key === KeyboardKey.ARROW_UP) &&
-			queryResults.length > 0
+			results.length > 0
 		) {
 			event.preventDefault();
 			nav.move(event.key === KeyboardKey.ARROW_DOWN ? 1 : -1);
@@ -402,7 +428,7 @@
 			!fileSearchEnabled ||
 			(!!query.trim() && (search.isSearching || queryResults.length > 0 || !!searchError)) ||
 			pickerSupported ||
-			!!directory
+			!!pickerDirectory
 	);
 
 	let innerWidth = $state(0);
@@ -427,6 +453,10 @@
 				{showTooltip}
 				{worktree}
 			/>
+
+			{#if showWorktreeToggle && directory && settingsStore.config[SETTINGS_KEYS.AGENTIC_USE_WORKTREE_FOR_CWD]}
+				<GitFork aria-label={ENVIRONMENT_WORKTREE_LABEL} class="size-icon-sm shrink-0" />
+			{/if}
 		</button>
 	</div>
 {/if}
@@ -444,28 +474,34 @@
 					bind:value={query}
 					class="min-w-0 flex-1"
 					onClose={closePicker}
-					placeholder="Choose working directory"
+					placeholder="Choose working folder"
 				/>
 			</div>
 		{/if}
 
-		{#if !fileSearchEnabled}
+		{#if !fileSearchEnabled && (!agentMode.server || serverSessions.tools !== undefined)}
 			<div class="px-2 py-1.5 text-body-sm text-muted-foreground">{searchUnavailableMessage}</div>
-		{:else if query.trim() && (search.isSearching || queryResults.length > 0 || searchError)}
+		{/if}
+
+		{#if recentFolders.length}
+			<div class="mt-2 px-2 text-caption text-muted-foreground">Recent folders</div>
+		{/if}
+
+		{#if recentFolders.length || (fileSearchEnabled && query.trim() && (search.isSearching || queryResults.length > 0 || searchError))}
 			<ChatFormCurrentWorkingDirectoryResultsList
 				bind:container={listContainer}
-				error={searchError}
+				error={query.trim() ? searchError : null}
 				hoveredIndex={nav.hoveredIndex}
 				isSearching={search.isSearching}
 				onCommit={commit}
 				onHover={(index) => nav.setHover(index)}
 				rawQuery={query}
-				results={queryResults}
+				{results}
+				selected={pickerDirectory}
 			/>
 		{/if}
 
-		<!-- a popover shows only its search field until something is typed; a phone's drawer keeps them -->
-		{#if pickerSupported && fileSearchEnabled && (inDrawer || !!query.trim())}
+		{#if pickerSupported && fileSearchEnabled && (inDrawer || !!query.trim() || (agentMode.server && !inline))}
 			<button
 				class={[
 					'flex cursor-pointer items-center outline-hidden select-none hover:bg-accent hover:text-accent-foreground',
@@ -482,7 +518,7 @@
 			</button>
 		{/if}
 
-		{#if directory && (inDrawer || !!query.trim())}
+		{#if pickerDirectory && (inDrawer || !!query.trim() || (agentMode.server && !inline))}
 			<button
 				class={[
 					'flex cursor-pointer items-center outline-hidden select-none hover:bg-accent hover:text-accent-foreground',

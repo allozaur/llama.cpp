@@ -10,6 +10,7 @@ import {
 	AGENT_TOKEN_PATH
 } from '#lib/constants/index.ts';
 import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
+import { serverUrl } from '#lib/utils/server-config.ts';
 
 /** The code of a pairing link or of the part after its hash, without the route that may follow it. */
 export function pairingCode(input: string): string {
@@ -25,6 +26,7 @@ class AgentPairing {
 	restarted = $state(false);
 	private code = '';
 	private cwd: string | null = null;
+	private workspaceTarget: string | null = null;
 
 	get hasCode() {
 		return !!this.code;
@@ -36,7 +38,9 @@ class AgentPairing {
 		const rest = location.hash.slice(AGENT_PAIR_HASH.length);
 		const at = rest.indexOf(AGENT_PAIR_ROUTE_SEPARATOR);
 		const params = at < 0 ? null : new URLSearchParams(rest.slice(at + 1));
+
 		// the page the link opens once paired, e.g. a session: one of the app's own routes only
+		this.workspaceTarget = params?.get('workspace') ?? null;
 		const to = params?.get(AGENT_PAIR_ROUTE_PARAM) ?? null;
 
 		// only a link to the new chat screen sets its folder
@@ -51,7 +55,10 @@ class AgentPairing {
 	}
 
 	async check() {
-		const response = await fetch(agentServers.agentUrl(AGENT_STATUS_PATH), {
+		const selected = agentServers.activeBase;
+		const home = !agentServers.active || agentServers.isShared(selected);
+		const endpoint = agentServers.agentUrl(AGENT_STATUS_PATH);
+		const response = await fetch(endpoint, {
 			...agentServers.requestInit,
 			cache: 'no-store',
 			redirect: 'error',
@@ -62,10 +69,18 @@ class AgentPairing {
 
 		const status = await response.json();
 
+		if (selected !== agentServers.activeBase) return false;
+
+		if (home) {
+			agentServers.shared = (status.workspace ?? []).map(
+				({ base, name }: { base: string; name: string }) => ({ base, name })
+			);
+		}
+
 		this.required = !status.authenticated;
 		this.paired = status.paired;
 		this.checked = true;
-		const key = `${AGENT_STARTUP_STORAGE_KEY_PREFIX}${new URL(agentServers.agentUrl(AGENT_STATUS_PATH), window.location.href).href}`;
+		const key = `${AGENT_STARTUP_STORAGE_KEY_PREFIX}${new URL(endpoint, window.location.href).href}`;
 		const previous = window.localStorage?.getItem(key);
 
 		this.restarted = this.required && !!previous && previous !== status.startup;
@@ -83,15 +98,23 @@ class AgentPairing {
 			const code = this.code;
 
 			this.code = '';
+
 			// an already-paired browser keeps its existing device instead of burning the code and adding a duplicate
-			if (await this.check().catch(() => false)) return;
+			if ((await this.check().catch(() => false)) && this.workspaceTarget === null) return;
+
 			await this.redeem(code);
 		}
 	}
 
 	async issue() {
-		const response = await fetch(agentServers.agentUrl(AGENT_TOKEN_PATH), {
-			...agentServers.requestInit,
+		if (agentServers.environments.length && !agentServers.homeIsRemote) {
+			const data = await agentServers.workspace('pair');
+
+			return { code: data.token as string, urls: data.urls as string[] };
+		}
+
+		const response = await fetch(serverUrl(AGENT_TOKEN_PATH), {
+			credentials: 'include',
 			method: 'POST',
 			redirect: 'error'
 		});
@@ -102,6 +125,25 @@ class AgentPairing {
 
 		// where another device opens the agent: the server's public address, then its network ones
 		return { code: token as string, urls: (urls ?? []) as string[] };
+	}
+
+	async loadWorkspace() {
+		if (!agentServers.homeIsRemote && this.workspaceTarget === null) {
+			await agentServers.restoreWorkspace();
+
+			return;
+		}
+
+		if (
+			!agentServers.active &&
+			(await this.check().catch(() => false)) &&
+			this.workspaceTarget &&
+			agentServers.isShared(this.workspaceTarget)
+		) {
+			agentServers.activate(this.workspaceTarget);
+		}
+
+		this.workspaceTarget = null;
 	}
 
 	async redeem(input: string) {

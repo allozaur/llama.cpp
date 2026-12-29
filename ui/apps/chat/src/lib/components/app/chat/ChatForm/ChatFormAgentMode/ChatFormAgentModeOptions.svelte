@@ -1,6 +1,6 @@
 <script lang="ts">
 	import * as DropdownMenu from '@ggml-org/llama-ui/ui/dropdown-menu';
-	import { Check, Plus, X } from '@lucide/svelte';
+	import { Check, Plus } from '@lucide/svelte';
 	import { AGENT_SERVER_TEXT as TEXT, ICON_CLASS_DEFAULT } from '#lib/constants/index.ts';
 	import { useEnvironments } from '#lib/hooks/use-environments.svelte.ts';
 	import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
@@ -8,44 +8,28 @@
 	const environments = useEnvironments();
 </script>
 
-<!-- Remove is a separate menu item, so the keyboard can reach it -->
 {#each environments.entries as entry (entry.base)}
-	<div class="group/environment flex items-start gap-1">
-		<DropdownMenu.Item
-			class="min-w-0 flex-1 items-start rounded-md"
-			onSelect={() => environments.pick(entry.base)}
-			title={entry.description}
-		>
-			<entry.icon class={[ICON_CLASS_DEFAULT, 'mt-0.5 shrink-0']} />
+	{@const local = !entry.removable && !agentServers.homeIsRemote}
 
-			<span class="flex min-w-0 flex-1 flex-col">
-				<span class="truncate">{entry.name || entry.kind}</span>
+	<DropdownMenu.Item
+		class="min-w-0 items-start rounded-md"
+		onSelect={() => environments.pick(entry.base)}
+		title={entry.name || entry.description}
+	>
+		<entry.icon class={[ICON_CLASS_DEFAULT, 'mt-0.5 shrink-0']} />
 
-				{#if !entry.removable}
-					<span class="text-caption text-muted-foreground">{entry.description}</span>
-				{/if}
-			</span>
+		<span class="flex min-w-0 flex-1 flex-col">
+			<span class="truncate">{local ? entry.kind : agentServers.nameOf(entry.base)}</span>
 
-			{#if environments.isCurrent(entry.base)}
-				<Check class={[ICON_CLASS_DEFAULT, 'mt-0.5 shrink-0']} />
-			{/if}
-		</DropdownMenu.Item>
-
-		{#if entry.removable}
-			<DropdownMenu.Item
-				aria-label={`${TEXT.REMOVE} ${entry.name}`}
-				class="shrink-0 rounded-md text-muted-foreground opacity-0 group-hover/environment:opacity-100 focus:opacity-100 pointer-coarse:opacity-100"
-				onSelect={() => (agentServers.removing = entry.base)}
-				title={TEXT.REMOVE}
+			<span class="text-caption break-words text-muted-foreground"
+				>{local ? entry.name : entry.description}</span
 			>
-				<X class="size-icon-sm" />
-			</DropdownMenu.Item>
-		{/if}
-	</div>
+		</span>
 
-	{#if !entry.removable}
-		<DropdownMenu.Separator />
-	{/if}
+		{#if environments.isCurrent(entry.base)}
+			<Check class={[ICON_CLASS_DEFAULT, 'mt-0.5 shrink-0']} />
+		{/if}
+	</DropdownMenu.Item>
 {/each}
 
 <DropdownMenu.Item class="rounded-md" onSelect={() => (agentServers.adding = true)}>

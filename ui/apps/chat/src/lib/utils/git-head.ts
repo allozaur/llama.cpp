@@ -14,6 +14,9 @@ export interface GitHead {
 	label: string;
 	/** The folder is a linked worktree of the repository, not its main checkout. */
 	isWorktree?: boolean;
+	root?: string;
+	repository?: string;
+	commit?: string;
 }
 
 /** Reads the contents of a `HEAD` file; null when it is neither a branch ref nor a commit. */

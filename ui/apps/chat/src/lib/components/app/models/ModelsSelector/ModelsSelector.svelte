@@ -1,7 +1,7 @@
 <script lang="ts">
 	import ModelContextFill from '../ModelContextFill.svelte';
 	import ModelLoadHighlight from '../ModelLoadHighlight.svelte';
-	import { buttonVariants } from '@ggml-org/llama-ui/ui/button';
+	import { Button, buttonVariants } from '@ggml-org/llama-ui/ui/button';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
 	import { Loader2 } from '@lucide/svelte';
 	import {
@@ -11,6 +11,7 @@
 		ModelsSelectorSheet
 	} from '#lib/components/app/index.ts';
 	import {
+		AGENT_SERVER_ICON,
 		CHAT_FORM_CONTROL_TEXT_CLASS,
 		CHAT_FORM_KEY_SURFACE_CLASS,
 		DROPDOWN_MENU_CONTENT_SEARCH_SELECTOR,
@@ -23,6 +24,7 @@
 	} from '#lib/constants/index.ts';
 	import { KeyboardKey, ModelNameStyle, ServerModelStatus } from '#lib/enums/index.ts';
 	import { useChatFormModel } from '#lib/hooks/use-chat-form-model.svelte.ts';
+	import { homeMode } from '#lib/hooks/use-environments.svelte.ts';
 	import { useModelsSelector } from '#lib/hooks/use-models-selector.svelte.ts';
 	import {
 		deviceStore,
@@ -141,11 +143,12 @@
 	});
 
 	const selectedOption = $derived(ms.getDisplayOption());
+	const home = homeMode();
 
 	// the models in reach on a phone: the chat's, the dictation's, the loaded ones, favorites,
 	// then the recently picked
-	let quickItems = $derived(
-		pickQuickModels({
+	const quickItems = $derived.by(() => {
+		const items = pickQuickModels({
 			activeId: ms.activeId,
 			dictationModel: voiceStore.dictationModel,
 			favoriteIds: modelsStore.favoriteRepoIds,
@@ -157,10 +160,14 @@
 					.filter((item) => modelsStore.isModelLoaded(item.option.model))
 					.map((item) => item.option.id)
 			),
-			options: ms.options.filter((option) => !modelsStore.isHidden(option.id)),
+			options: ms.filteredOptions,
 			recentIds: modelsStore.recentModelIds
-		})
-	);
+		});
+
+		if (items.length || ms.servers.length < 2) return items;
+
+		return ms.filteredOptions.slice(0, MODELS_SHEET_QUICK_COUNT).map((option) => ({ option }));
+	});
 	const triggerModel = $derived(selectedOption?.model ?? null);
 
 	let triggerStatus = $derived(
@@ -181,6 +188,7 @@
 
 	$effect(() => {
 		void ms.searchTerm;
+		void ms.serverId;
 		highlightedId = null;
 	});
 
@@ -188,9 +196,16 @@
 	let visualOrder = $derived.by(() => {
 		const order: string[] = [];
 
+		for (const item of ms.loadedItems) order.push(item.option.id);
 		for (const item of ms.favoriteItems) order.push(item.option.id);
 		for (const group of ms.groupedFilteredOptions.available) {
 			for (const item of group.items) order.push(item.option.id);
+		}
+
+		if (!isMobile && selectedOption) {
+			const index = order.indexOf(selectedOption.id);
+
+			if (index > 0) order.unshift(...order.splice(index, 1));
 		}
 
 		return order;
@@ -288,6 +303,32 @@
 	}
 </script>
 
+{#snippet serverChips(scrollEl: HTMLElement | null)}
+	<div aria-label="Model server" class="flex flex-wrap gap-1 pt-2.5 pb-1" role="group">
+		{#each ms.servers as server (server.id)}
+			{@const active = ms.serverId === server.id}
+			{@const Icon = server.id ? AGENT_SERVER_ICON : home.icon}
+
+			<Button
+				aria-pressed={active}
+				class={['max-w-full rounded-full', !active && 'text-muted-foreground']}
+				onclick={() => {
+					ms.setServerId(server.id);
+					scrollEl?.scrollTo({ top: 0 });
+				}}
+				onmousedown={(event) => event.preventDefault()}
+				size="xs"
+				title={server.label}
+				variant={active ? 'secondary' : 'ghost'}
+			>
+				<Icon class="size-icon-sm" />
+
+				<span class="max-w-48 truncate">{server.label}</span>
+			</Button>
+		{/each}
+	</div>
+{/snippet}
+
 {#snippet selectorTriggerInner()}
 	<!-- a phone's chat form has no dial: the trigger fills as the context does -->
 	{#if isMobile && showContext && !triggerLoading}
@@ -366,10 +407,11 @@
 			activeId={ms.activeId}
 			emptyMessage={ms.emptyMessage}
 			favoriteItems={ms.favoriteItems}
+			filters={ms.servers.length > 1 ? serverChips : undefined}
 			groups={ms.groupedFilteredOptions}
 			hideOrgName={!showOrgName}
 			{highlightedId}
-			isEmpty={ms.isEmpty && ms.isCurrentModelInCache}
+			isEmpty={ms.isEmpty && !ms.unavailableModel}
 			loadedItems={ms.loadedItems}
 			onOpenChange={ms.handleOpenChange}
 			onSearchChange={(v) => ms.setSearchTerm(v)}
@@ -379,13 +421,14 @@
 			searchTerm={ms.searchTerm}
 			{showContext}
 			{showPermissionMode}
-			unavailableModel={ms.isCurrentModelInCache ? null : displayModel}
+			unavailableModel={ms.unavailableModel}
 		/>
 	{:else}
 		<ModelsSelectorDropdown
 			bind:open={isOpen}
 			currentModel={displayModel}
 			disabled={disabled || isOffline}
+			filters={ms.servers.length > 1 ? serverChips : undefined}
 			{highlightedId}
 			{ms}
 			onHighlight={(id) => (highlightedId = id)}
@@ -418,10 +461,11 @@
 		activeId={ms.activeId}
 		emptyMessage={ms.emptyMessage}
 		favoriteItems={ms.favoriteItems}
+		filters={ms.servers.length > 1 ? serverChips : undefined}
 		groups={ms.groupedFilteredOptions}
 		hideOrgName={!showOrgName}
 		{highlightedId}
-		isEmpty={ms.isEmpty && ms.isCurrentModelInCache}
+		isEmpty={ms.isEmpty && !ms.unavailableModel}
 		loadedItems={ms.loadedItems}
 		onOpenChange={ms.handleOpenChange}
 		onSearchChange={(v) => ms.setSearchTerm(v)}
@@ -431,7 +475,7 @@
 		searchTerm={ms.searchTerm}
 		{showContext}
 		{showPermissionMode}
-		unavailableModel={ms.isCurrentModelInCache ? null : displayModel}
+		unavailableModel={ms.unavailableModel}
 	/>
 {:else}
 	<!-- a lone llama.cpp server has nothing to choose from: the trigger opens the

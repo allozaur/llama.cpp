@@ -1,26 +1,20 @@
 <script lang="ts">
+	import ChatScreenRemoteAccess from './ChatScreenRemoteAccess.svelte';
+	import { Badge } from '@ggml-org/llama-ui/ui/badge';
 	import * as Collapsible from '@ggml-org/llama-ui/ui/collapsible';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
-	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
 	import {
-		Check,
 		ChevronDown,
 		Folder,
+		FolderOpen,
 		GitBranch,
 		GitCommitHorizontal,
-		Laptop,
-		LoaderCircle,
-		Plus,
-		Radio,
-		Wrench,
-		X
+		Wrench
 	} from '@lucide/svelte';
 	import { ChatFormCurrentWorkingDirectory } from '#lib/components/app/chat/index.ts';
-	import { RemoteClientPanel, ServerPairingPanel } from '#lib/components/app/index.ts';
 	import {
 		AGENT_MODE_TITLE,
 		AGENT_SERVER_ICON,
-		AGENT_SERVER_TEXT,
 		CHAT_SIDE_PANEL_ROW_ACTION_CLASS,
 		CHAT_SIDE_PANEL_ROW_CLASS,
 		CHAT_SIDE_PANEL_ROWS_CLASS,
@@ -31,36 +25,21 @@
 		ENVIRONMENT_OFFLINE_LABEL,
 		ENVIRONMENT_TOOLS_LABEL,
 		ENVIRONMENT_WORKTREE_LABEL,
-		ENVIRONMENT_WORKTREE_TOOLTIP,
-		PHONE_LINK_TEXT,
-		REMOTE_CLIENT_TEXT,
-		REMOTE_CONTROL_TEXT,
 		REMOTE_ENVIRONMENT_LABEL,
 		SET_WORKING_DIRECTORY_LABEL,
 		SWITCH_SIZE,
-		TOOL_UI
+		TOOL_UI,
+		TRAILING_SLASHES_REGEX
 	} from '#lib/constants/index.ts';
-	import { BuiltInTool, RemoteReach } from '#lib/enums/index.ts';
-	import { useAgentPairingLink } from '#lib/hooks/use-agent-pairing-link.svelte.ts';
-	import { homeMode, useEnvironments } from '#lib/hooks/use-environments.svelte.ts';
+	import { BuiltInTool } from '#lib/enums/index.ts';
+	import { homeMode } from '#lib/hooks/use-environments.svelte.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
 	import { GitService } from '#lib/services/git.service.ts';
-	import { RouterService } from '#lib/services/router.service.ts';
-	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
 	import { chatStore, conversationsStore, deviceStore, toolsStore } from '#lib/stores/index.ts';
-	import { remoteControl } from '#lib/stores/remote-control.svelte.ts';
 	import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 	import type { GitHead } from '#lib/utils/git-head.ts';
-	import { abbreviateHome, abbreviateWorkingDir } from '#lib/utils/index.ts';
-	import { onMount, untrack } from 'svelte';
-
-	interface Props {
-		/** Called after a remote client disconnects from its host, e.g. to close the mobile drawer. */
-		onDisconnect?: () => void;
-	}
-
-	let { onDisconnect }: Props = $props();
+	import { abbreviateWorkingDir } from '#lib/utils/index.ts';
 
 	const ROW_CLASS = CHAT_SIDE_PANEL_ROW_CLASS;
 	const ROW_BUTTON_CLASS = [ROW_CLASS, CHAT_SIDE_PANEL_ROW_ACTION_CLASS];
@@ -74,19 +53,6 @@
 	const EnvironmentIcon = $derived(added ? AGENT_SERVER_ICON : local.icon);
 	const environmentLabel = $derived(added ? REMOTE_ENVIRONMENT_LABEL : local.label);
 	const computer = $derived(added ? agentServers.label(added) : agentServers.homeName);
-
-	const environments = useEnvironments();
-	let environmentsOpen = $state(false);
-
-	function pickEnvironment(base: string) {
-		environmentsOpen = false;
-		environments.pick(base);
-	}
-
-	function addEnvironment() {
-		environmentsOpen = false;
-		agentServers.adding = true;
-	}
 
 	// while the socket is down the card keeps its last state and marks it offline
 	let isOffline = $state(false);
@@ -129,48 +95,20 @@
 	const canReadFiles = $derived(toolsStore.hasServerTool(BuiltInTool.SERVER_READ_FILE));
 	const isBusy = $derived(conversationId !== null && chatStore.isChatLoading(conversationId));
 
-	// Remote Access settings & pairing on the host; remote clients show their connection status to the host instead
-	const isRemoteClient = $derived(agentServers.isRemoteClient);
-	const canManageRemoteAccess = $derived(
-		agentMode.server && !isRemoteClient && !deviceStore.isMobile
-	);
-	const showRemoteClientStatus = $derived(agentMode.server && isRemoteClient);
-	let remoteAccessOpen = $state(false);
-	let hostConnectionOpen = $state(false);
-
-	onMount(() => {
-		if (canManageRemoteAccess && remoteControl.hasAppBridge) void remoteControl.loadReach();
-	});
-
-	async function toggleRemoteAccess(next: boolean) {
-		if (remoteControl.reach?.canChange === false || remoteControl.changing) return;
-
-		const target = next ? remoteControl.defaultEnabledReach : RemoteReach.LOCAL;
-
-		if (await remoteControl.setReach(target)) {
-			if (next) {
-				remoteAccessOpen = true;
-			} else {
-				pairing.reset();
-				remoteAccessOpen = false;
-			}
-		}
-	}
-	const pairing = useAgentPairingLink(() =>
-		conversationId ? RouterService.chat(conversationId) : undefined
-	);
-	// clear any issued pairing code when Remote Access collapses or the active environment becomes remote
-	$effect(() => {
-		if (!remoteAccessOpen || !canManageRemoteAccess) {
-			untrack(pairing.reset);
-		}
-	});
-
 	let head = $state<GitHead | null>(null);
-	// the folder `head` was read in; not state, so the effect does not depend on it
-	let headFor: string | null = null;
+	// The same path on another computer can point to a different checkout.
+	let headFor: { directory: string; environment: string } | undefined;
 
 	let folderRow = $state<HTMLElement | null>(null);
+	let folderOpen = $state(false);
+	let gitOpen = $state(false);
+	const worktreePath = $derived(worktree ?? (head?.isWorktree ? head.root : undefined));
+	const repository = $derived(
+		head?.repository?.replace(TRAILING_SLASHES_REGEX, '') !==
+			directory?.replace(TRAILING_SLASHES_REGEX, '')
+			? head?.repository
+			: undefined
+	);
 	let pickerOpen = $state(false);
 	let pickerQuery = $state('');
 
@@ -180,17 +118,22 @@
 	}
 
 	$effect(() => {
-		if (!gitDirectory || !canReadFiles) {
-			head = null;
+		const environment = serverSessions.environment;
 
-			return;
+		if (
+			!canReadFiles ||
+			headFor?.directory !== gitDirectory ||
+			headFor?.environment !== environment
+		) {
+			head = null;
+			headFor = undefined;
 		}
 
 		// cannot read while the socket is down: keep the last branch
-		if (!serverSessions.connected) return;
+		if (!gitDirectory || !canReadFiles || !serverSessions.connected) return;
 
 		// during a run keep the branch already read for this folder and read again when it ends; read a new folder at once
-		if (isBusy && headFor === gitDirectory) return;
+		if (isBusy && headFor) return;
 
 		const controller = new AbortController();
 		const reading = gitDirectory;
@@ -199,7 +142,27 @@
 			if (controller.signal.aborted) return;
 
 			head = found;
-			headFor = reading;
+			headFor = { directory: reading, environment };
+		});
+
+		return () => controller.abort();
+	});
+
+	$effect(() => {
+		if (
+			!gitOpen ||
+			!head?.repository ||
+			head.isDetached ||
+			head.commit ||
+			!serverSessions.connected
+		)
+			return;
+
+		const controller = new AbortController();
+		const current = head;
+
+		void GitService.branchCommit(head.repository, head.label, controller.signal).then((commit) => {
+			if (!controller.signal.aborted && commit && current === head) current.commit = commit;
 		});
 
 		return () => controller.abort();
@@ -215,73 +178,30 @@
 	/>
 {/snippet}
 
+{#snippet environmentSummary()}
+	<EnvironmentIcon class={ICON_CLASS} />
+
+	<span class="sr-only">{AGENT_MODE_TITLE}:</span>
+
+	<span class="shrink-0">{environmentLabel}</span>
+
+	{#if computer}
+		<span class="min-w-0 flex-1 truncate text-left text-muted-foreground" title={computer}
+			>{computer}</span
+		>
+	{/if}
+
+	{#if isOffline}
+		<span class="shrink-0 text-muted-foreground" role="status">{ENVIRONMENT_OFFLINE_LABEL}</span>
+	{:else if agentServers.isRemoteClient && serverSessions.connected}
+		<span class="size-2 shrink-0 rounded-full bg-fill-success"></span>
+	{/if}
+{/snippet}
+
 <!-- the rows extend into the card padding, so their icons align with its title -->
 <ul class={[CHAT_SIDE_PANEL_ROWS_CLASS, SECTION_GAP_CLASS]}>
-	<li class={[SECTION_CLASS, environmentsOpen && SECTION_OPEN_CLASS]}>
-		<Collapsible.Root bind:open={environmentsOpen}>
-			<Collapsible.Trigger class={ROW_BUTTON_CLASS} disabled={conversationsStore.switchingMode}>
-				<EnvironmentIcon class={ICON_CLASS} />
-
-				<span class="sr-only">{AGENT_MODE_TITLE}:</span>
-
-				<span class="truncate">{environmentLabel}</span>
-
-				{#if isOffline}
-					<span class="min-w-0 flex-1 truncate text-muted-foreground" role="status">
-						{ENVIRONMENT_OFFLINE_LABEL}
-					</span>
-				{:else if computer}
-					<span class="min-w-0 flex-1 truncate text-muted-foreground">{computer}</span>
-				{/if}
-
-				{@render chevron(environmentsOpen)}
-			</Collapsible.Trigger>
-
-			<Collapsible.Content>
-				<ul class="flex flex-col">
-					{#each environments.entries as entry (entry.base)}
-						<li class={[ROW_BUTTON_CLASS, 'group/environment']}>
-							<button
-								class="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left"
-								onclick={() => pickEnvironment(entry.base)}
-								title={entry.description}
-								type="button"
-							>
-								<entry.icon class={ICON_CLASS} />
-
-								<span class="shrink-0">{entry.kind}</span>
-
-								<span class="min-w-0 flex-1 truncate text-muted-foreground">{entry.name}</span>
-							</button>
-
-							{#if entry.removable}
-								<button
-									aria-label={`${AGENT_SERVER_TEXT.REMOVE} ${entry.name}`}
-									class="shrink-0 rounded-sm text-muted-foreground opacity-0 group-hover/environment:opacity-100 hover:text-foreground focus-visible:opacity-100 pointer-coarse:opacity-100"
-									onclick={() => (agentServers.removing = entry.base)}
-									title={AGENT_SERVER_TEXT.REMOVE}
-									type="button"
-								>
-									<X class="size-icon-sm" />
-								</button>
-							{/if}
-
-							{#if environments.isCurrent(entry.base)}
-								<Check class={ICON_CLASS} />
-							{/if}
-						</li>
-					{/each}
-
-					<li>
-						<button class={ROW_BUTTON_CLASS} onclick={addEnvironment} type="button">
-							<Plus class={ICON_CLASS} />
-
-							<span class="min-w-0 flex-1 truncate text-left">{AGENT_SERVER_TEXT.ADD}</span>
-						</button>
-					</li>
-				</ul>
-			</Collapsible.Content>
-		</Collapsible.Root>
+	<li class={ROW_CLASS}>
+		{@render environmentSummary()}
 	</li>
 
 	{#if computerTools}
@@ -329,20 +249,50 @@
 		</li>
 	{/if}
 
-	{#if showFolder}
-		<li bind:this={folderRow} class="relative">
-			<button
-				aria-expanded={pickerOpen}
-				aria-haspopup="dialog"
-				class={[ROW_BUTTON_CLASS, !directory && 'text-muted-foreground']}
-				onclick={openPicker}
-				title={directory ?? undefined}
-				type="button"
-			>
-				<Folder class={ICON_CLASS} />
+	{#if showFolder || worktree}
+		<li bind:this={folderRow} class={['relative', SECTION_CLASS, folderOpen && SECTION_OPEN_CLASS]}>
+			<Collapsible.Root bind:open={folderOpen}>
+				{#if directory || worktree}
+					<Collapsible.Trigger class={ROW_BUTTON_CLASS}>
+						<Folder class={ICON_CLASS} />
 
-				<span class="min-w-0 truncate">{folderLabel}</span>
-			</button>
+						<span class="min-w-0 truncate" title={directory ?? worktree ?? undefined}
+							>{directory ? folderLabel : worktree}</span
+						>
+
+						{@render chevron(folderOpen)}
+					</Collapsible.Trigger>
+
+					<Collapsible.Content>
+						<button
+							aria-expanded={pickerOpen}
+							aria-haspopup="dialog"
+							aria-label={directory ? 'Change working directory' : SET_WORKING_DIRECTORY_LABEL}
+							class={[
+								CHAT_SIDE_PANEL_ROW_ACTION_CLASS,
+								'flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-caption'
+							]}
+							onclick={openPicker}
+							title={directory ?? undefined}
+							type="button"
+						>
+							<FolderOpen class={ICON_CLASS} />
+
+							<span class="min-w-0 break-all">{directory ?? SET_WORKING_DIRECTORY_LABEL}</span>
+						</button>
+					</Collapsible.Content>
+				{:else}
+					<button
+						aria-expanded={pickerOpen}
+						aria-haspopup="dialog"
+						class={[ROW_BUTTON_CLASS, 'text-muted-foreground']}
+						onclick={openPicker}
+						type="button"
+					>
+						<Folder class={ICON_CLASS} />{SET_WORKING_DIRECTORY_LABEL}
+					</button>
+				{/if}
+			</Collapsible.Root>
 
 			<ChatFormCurrentWorkingDirectory
 				bind:query={pickerQuery}
@@ -358,119 +308,69 @@
 		</li>
 	{/if}
 
-	{#if head}
-		<li class={ROW_CLASS} title={head.label}>
-			{#if head.isDetached}
-				<GitCommitHorizontal class={ICON_CLASS} />
-			{:else}
-				<GitBranch class={ICON_CLASS} />
-			{/if}
-
-			<span class={['min-w-0 flex-1 truncate', head.isDetached && 'font-mono']}>
-				{head.label}
-			</span>
-
-			<!-- the branch belongs to the worktree, not the main repository -->
-			{#if worktree || head.isWorktree}
-				<Tooltip.Root>
-					<Tooltip.Trigger class="shrink-0 cursor-default text-muted-foreground">
-						{ENVIRONMENT_WORKTREE_LABEL}
-					</Tooltip.Trigger>
-
-					<Tooltip.Content>
-						{ENVIRONMENT_WORKTREE_TOOLTIP(
-							abbreviateHome(gitDirectory ?? '', toolsStore.serverHome)
-						)}
-					</Tooltip.Content>
-				</Tooltip.Root>
-			{/if}
-		</li>
-	{/if}
-
-	{#if canManageRemoteAccess}
-		<li class={[SECTION_CLASS, remoteAccessOpen && SECTION_OPEN_CLASS]}>
-			<Collapsible.Root bind:open={remoteAccessOpen}>
-				<div class={ROW_BUTTON_CLASS}>
-					<Collapsible.Trigger
-						class="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left"
-					>
-						<Radio class={ICON_CLASS} />
-
-						<span class="min-w-0 flex-1 truncate">{PHONE_LINK_TEXT.SECTION_LABEL}</span>
-					</Collapsible.Trigger>
-
-					{#if remoteControl.hasAppBridge}
-						{#if remoteControl.changing}
-							<LoaderCircle class="size-3.5 shrink-0 animate-spin text-muted-foreground" />
-						{/if}
-
-						<Switch
-							aria-label={PHONE_LINK_TEXT.SECTION_LABEL}
-							bind:checked={() => remoteControl.isExposed, (next) => void toggleRemoteAccess(next)}
-							disabled={remoteControl.reach?.canChange === false || !!remoteControl.changing}
-							size={deviceStore.isMobile ? SWITCH_SIZE.TOUCH : SWITCH_SIZE.DENSE}
-						/>
+	{#if head || worktree}
+		<li class={[SECTION_CLASS, gitOpen && SECTION_OPEN_CLASS]}>
+			<Collapsible.Root bind:open={gitOpen}>
+				<Collapsible.Trigger class={ROW_BUTTON_CLASS}>
+					{#if head?.isDetached}
+						<GitCommitHorizontal class={ICON_CLASS} />
+					{:else}
+						<GitBranch class={ICON_CLASS} />
 					{/if}
 
-					<button
-						aria-expanded={remoteAccessOpen}
-						aria-label={PHONE_LINK_TEXT.SECTION_LABEL}
-						class="flex h-full shrink-0 cursor-pointer items-center text-muted-foreground"
-						onclick={() => (remoteAccessOpen = !remoteAccessOpen)}
-						type="button"
-					>
-						<ChevronDown
-							class={[
-								'size-icon-sm transition-[rotate] duration-200',
-								!remoteAccessOpen && '-rotate-90'
-							]}
-						/>
-					</button>
-				</div>
-
-				<Collapsible.Content>
-					<div class="px-2 pt-1 pb-3">
-						<ServerPairingPanel
-							autoGenerate={remoteAccessOpen}
-							compact
-							computer={computer || REMOTE_CONTROL_TEXT.THIS_COMPUTER}
-							hint={PHONE_LINK_TEXT.HINT}
-							pairLabel={PHONE_LINK_TEXT.LABEL}
-							{pairing}
-							showCode
-						/>
-					</div>
-				</Collapsible.Content>
-			</Collapsible.Root>
-		</li>
-	{:else if showRemoteClientStatus}
-		<li class={[SECTION_CLASS, hostConnectionOpen && SECTION_OPEN_CLASS]}>
-			<Collapsible.Root bind:open={hostConnectionOpen}>
-				<Collapsible.Trigger class={ROW_BUTTON_CLASS}>
-					<Laptop class={ICON_CLASS} />
-
-					<span class="min-w-0 flex-1 truncate text-left">
-						{isOffline
-							? REMOTE_CLIENT_TEXT.OFFLINE_FROM(agentServers.activeHostName)
-							: REMOTE_CLIENT_TEXT.CONNECTED_TO(agentServers.activeHostName)}
+					<span class="min-w-0 truncate" title={head?.label ?? worktree ?? undefined}>
+						{head?.label ?? ENVIRONMENT_WORKTREE_LABEL}
 					</span>
 
-					<span
-						class={[
-							'size-2 shrink-0 rounded-full',
-							isOffline ? 'bg-muted-foreground/50' : 'bg-fill-success'
-						]}
-					></span>
+					{#if head && worktreePath}
+						<Badge class="px-1.5 py-0 text-caption-sm font-normal" variant="secondary">
+							{ENVIRONMENT_WORKTREE_LABEL}
+						</Badge>
+					{/if}
 
-					{@render chevron(hostConnectionOpen)}
+					{@render chevron(gitOpen)}
 				</Collapsible.Trigger>
 
 				<Collapsible.Content>
-					<div class="px-2 pt-1 pb-3">
-						<RemoteClientPanel compact {onDisconnect} />
-					</div>
+					<dl class="flex flex-col gap-2 px-2 py-2 text-caption break-all">
+						{#if head && !head.isDetached}
+							<div>
+								<dt class="text-muted-foreground">Branch</dt>
+
+								<dd>{head.label}</dd>
+							</div>
+						{/if}
+
+						{#if head?.commit || head?.isDetached}
+							<div>
+								<dt class="text-muted-foreground">
+									{head.isDetached ? 'Detached HEAD' : 'Commit'}
+								</dt>
+
+								<dd class="font-mono">{head.commit ?? head.label}</dd>
+							</div>
+						{/if}
+
+						{#if worktreePath}
+							<div>
+								<dt class="text-muted-foreground">{ENVIRONMENT_WORKTREE_LABEL}</dt>
+
+								<dd>{worktreePath}</dd>
+							</div>
+						{/if}
+
+						{#if repository}
+							<div>
+								<dt class="text-muted-foreground">Repository</dt>
+
+								<dd>{repository}</dd>
+							</div>
+						{/if}
+					</dl>
 				</Collapsible.Content>
 			</Collapsible.Root>
 		</li>
 	{/if}
+
+	<ChatScreenRemoteAccess />
 </ul>

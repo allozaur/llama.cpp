@@ -390,7 +390,7 @@ export function useChatFormPickers(opts: UseChatFormPickersOptions) {
 	// the picker gives the message back as it was
 	function handleWorkingDirectoryClose() {
 		isWorkingDirectoryPickerOpen = false;
-		workingDirectoryQuery = '';
+		// Each open seeds the query. Keep the current results through the closing animation.
 		consumeCwdCommand();
 		opts.focusInput();
 	}

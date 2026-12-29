@@ -18,6 +18,7 @@ export const TOOL_PERMISSION_MODE_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.toolPe
 export const ALWAYS_ALLOWED_TOOLS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.alwaysAllowedTools`;
 
 /** The agent servers added by pairing link, each with the token it gave */
+export const AGENT_WORKSPACE_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.agentWorkspace`;
 export const AGENT_SERVERS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.agentServers`;
 /** The added agent server the app talks to; unset for the app's own server */
 export const ACTIVE_AGENT_SERVER_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.activeAgentServer`;

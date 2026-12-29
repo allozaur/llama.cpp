@@ -3,6 +3,7 @@ import { chatActivityStore } from './chat/activity.svelte.ts';
 import { chatProcessingStore } from './chat/processing.svelte.ts';
 import {
 	API_CHAT,
+	ENVIRONMENT_SWITCH_NOTICE_DELAY_MS,
 	LOCAL_ENVIRONMENT,
 	SERVER_SESSION_TOOLS_LOCALSTORAGE_KEY,
 	SESSION_RELAY_MODEL_PREFIX,
@@ -296,8 +297,8 @@ export class ServerSessions {
 	/** Told the open session's background tasks, each time the server sends them; none for no session. */
 	tasksListener: ((session: string, tasks: BackgroundTask[]) => void) | null = null;
 	toolId = $state<string | null>(null);
-	/** The tools the server's agent runs, as it lists them */
-	tools = $state<ServerToolInfo[]>([]);
+	/** Undefined until the first tool request settles. */
+	tools = $state<ServerToolInfo[]>();
 	// what each record of the active session was sent as, to send it again on another branch
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	private contents = new Map<string, SessionContent>();
@@ -323,6 +324,11 @@ export class ServerSessions {
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	private relays = new Map<string, AbortController>();
 	private replaying = false;
+	private switchTimer = $state<ReturnType<typeof setTimeout>>();
+
+	get delayingConnectionNotice(): boolean {
+		return this.switchTimer !== undefined;
+	}
 
 	/** The environment the sessions live in: the address of the chats' server, empty for the app's own. */
 	get environment(): string {
@@ -805,6 +811,8 @@ export class ServerSessions {
 	list(sessions: SessionMetadata[]) {
 		const visible = sessions.filter((s) => !s.hidden);
 
+		clearTimeout(this.switchTimer);
+		this.switchTimer = undefined;
 		this.connected = true;
 		this.failure = '';
 		this.offline = false;
@@ -841,6 +849,11 @@ export class ServerSessions {
 
 	/** Drops a server's state before the socket opens on another; its tools stay until the next server's replace them, so lists do not flash empty. */
 	reset() {
+		clearTimeout(this.switchTimer);
+		this.switchTimer = setTimeout(() => {
+			this.switchTimer = undefined;
+		}, ENVIRONMENT_SWITCH_NOTICE_DELAY_MS);
+
 		for (const relay of this.relays.values()) relay.abort();
 
 		this.client.close();

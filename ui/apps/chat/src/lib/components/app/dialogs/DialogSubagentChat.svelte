@@ -15,6 +15,7 @@
 	import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 	import type { DatabaseMessage } from '#lib/types/index.ts';
 	import { copyToClipboard, hasAgenticContent } from '#lib/utils/index.ts';
+	import { untrack } from 'svelte';
 
 	interface Props {
 		open?: boolean;
@@ -189,7 +190,8 @@
 		if (!open || !bodyEl || !contentEl) return;
 
 		stick.attach(bodyEl, contentEl, stickPin ?? undefined);
-		stick.scrollToBottom();
+		// Scrolling up releases the pin and must not run this opening effect again.
+		untrack(() => stick.scrollToBottom());
 
 		return () => stick.detach();
 	});

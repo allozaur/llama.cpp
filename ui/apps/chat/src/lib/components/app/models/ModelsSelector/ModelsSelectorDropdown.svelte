@@ -30,12 +30,14 @@
 		repoOf,
 		sideOffsetToChatFormBottom
 	} from '#lib/utils/index.ts';
+	import type { Snippet } from 'svelte';
 
 	interface Props {
 		/** The selector state this shell renders; the owner derives it once. */
 		ms: UseModelsSelectorReturn;
 		currentModel?: string | null;
 		disabled?: boolean;
+		filters?: Snippet<[HTMLElement | null]>;
 		/** Model id the list highlights from the keyboard; the owner tracks it. */
 		highlightedId?: string | null;
 		/** Bind the menu's open state, so the owner sees the close too. */
@@ -54,6 +56,7 @@
 	let {
 		currentModel = null,
 		disabled = false,
+		filters,
 		highlightedId = null,
 		ms,
 		onHighlight,
@@ -86,9 +89,6 @@
 	const cardAnchor = $derived(open ? chatFormCardAnchor(triggerRef) : null);
 
 	const selectedOption = $derived(ms.getDisplayOption());
-	const empty = $derived(
-		ms.isEmpty && !modelsStore.status.getDownloadEntries().some((entry) => !entry.isPaused)
-	);
 	const triggerModel = $derived(selectedOption?.model ?? null);
 
 	let triggerStatus = $derived(
@@ -238,9 +238,11 @@
 		sideOffset={cardAnchor ? CHAT_FORM_PANEL_GAP_PX : formOffset}
 	>
 		<DropdownMenuSearchable
+			contentClass={uiStore.isModelsManagerShown ? '' : 'pb-1.5'}
 			emptyMessage={ms.emptyMessage}
+			{filters}
 			footer={uiStore.isModelsManagerShown ? pickerFooter : undefined}
-			isEmpty={empty && ms.isCurrentModelInCache}
+			isEmpty={ms.isEmpty && !ms.hasDownloads && !ms.unavailableModel}
 			onSearchChange={(v) => ms.setSearchTerm(v)}
 			{onSearchKeyDown}
 			placeholder="Search models..."
@@ -269,7 +271,7 @@
 
 {#snippet pickerContent(listClass: string)}
 	<div class={['models-list', listClass]}>
-		{#if !ms.isCurrentModelInCache && currentModel && !modelsStore.status.isDownloadInProgress(currentModel)}
+		{#if ms.unavailableModel}
 			<!-- Show unavailable model as first option (disabled) -->
 			<button
 				aria-disabled="true"
@@ -283,15 +285,11 @@
 					class="flex-1"
 					hideOrgName={!showOrgName}
 					hideQuantization
-					modelId={currentModel}
+					modelId={ms.unavailableModel}
 				/>
 
 				<span class="ml-2 text-caption whitespace-nowrap opacity-70">(not available)</span>
 			</button>
-		{/if}
-
-		{#if empty}
-			<p class="px-4 py-3 text-body-sm text-muted-foreground">{ms.emptyMessage}</p>
 		{/if}
 
 		<ModelsSelectorList
@@ -302,6 +300,7 @@
 			loaded={ms.loadedItems}
 			onSelect={ms.handleSelect}
 			renderOption={modelOption}
+			serverId={ms.serverId}
 			{showOrgName}
 		/>
 	</div>

@@ -282,3 +282,66 @@ def test_agent_network_bind(server, monkeypatch):
     props = requests.get(server.make_url("/props", host="127.0.0.1"), timeout=5).json()
     assert props["agent_enabled"]
     assert requests.post(server.make_url("/agent/token", host="127.0.0.1"), timeout=5).status_code == 401
+
+
+def test_agent_workspace(server, tmp_path):
+    server.start()
+    studio = ServerPreset.router()
+    studio.server_port = server.server_port + 1
+    studio.llama_home = str(tmp_path / "studio")
+    studio.no_ui = True
+    studio.log_path = str(tmp_path / "studio.log")
+    studio.start()
+    try:
+        key = {"Authorization": "Bearer test-agent-key"}
+        url = server.make_url("/agent/")
+        base = studio.make_url("")
+        desktop = requests.Session()
+        phone = requests.Session()
+        code = requests.post(url + "token", headers=key, timeout=5).json()["token"]
+        assert desktop.post(url + "auth", data=code, timeout=5).ok
+        code = requests.post(base + "/agent/token", headers=key, timeout=5).json()["token"]
+        linked = requests.post(base + "/agent/auth", data=code, headers={"Origin": server.make_url("")}, timeout=5)
+        entry = {"base": base, "name": "Studio"}
+        workspace = [{**entry, "token": linked.json()["token"]}]
+        code = desktop.post(url + "token?workspace=pair", json=workspace, timeout=5).json()["token"]
+        assert phone.post(url + "auth", data=code, timeout=5).ok
+        assert phone.get(url + "status", timeout=5).json()["workspace"] == [entry]
+        assert "workspace" not in desktop.get(url + "status", timeout=5).json()
+        assert phone.post(url + "token?workspace=sync", json=[], timeout=5).status_code == 403
+        cookie = next(iter(phone.cookies))
+        headers = {"Cookie": f"{cookie.name}={cookie.value}"}
+        socket = url.replace("http://", "ws://") + "ws?environment="
+        with connect(socket + "unknown", additional_headers=headers, proxy=None) as blocked:
+            assert json.loads(blocked.recv(timeout=5))["method"] == "agent.error"
+        with connect(socket + base, additional_headers=headers, proxy=None) as client:
+            sid = call(client, "create", system="workspace")["id"]
+            with open_agent(studio) as remote, open_agent(server) as local:
+                assert call(remote, "list")[0]["id"] == sid
+                assert call(local, "list") == []
+            def verify_access(ws, environment, session):
+                endpoint = url + "session-access"
+                body = {"environment": environment, "session": session}
+                assert desktop.post(endpoint, json=body, timeout=5).json()["enabled"]
+                assert phone.post(endpoint, json={**body, "enabled": False}, timeout=5).status_code == 403
+                call(ws, "subscribe", session=session)
+                other = call(ws, "create", system="unaffected")["id"]
+                assert not desktop.post(endpoint, json={**body, "enabled": False}, timeout=5).json()["enabled"]
+                while json.loads(ws.recv(timeout=5))["method"] != "session.visibility":
+                    pass
+                assert [item["id"] for item in call(ws, "list")] == [other]
+                ws.send(json.dumps({"id": 2, "method": "session.history", "params": {"session": session}}))
+                assert "error" in json.loads(ws.recv(timeout=5))
+                assert desktop.post(endpoint, json={**body, "enabled": True}, timeout=5).json()["enabled"]
+                assert session in [item["id"] for item in call(ws, "list")]
+
+            verify_access(client, base, sid)
+            with open_agent(server, additional_headers=headers) as local:
+                local_id = call(local, "create", system="local")["id"]
+                verify_access(local, "", local_id)
+            assert desktop.post(url + "token?workspace=sync", json=[], timeout=5).ok
+            with pytest.raises(ConnectionClosed):
+                while client.recv(timeout=5):
+                    pass
+    finally:
+        studio.stop()

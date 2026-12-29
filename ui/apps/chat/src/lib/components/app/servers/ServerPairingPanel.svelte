@@ -25,18 +25,15 @@
 		computer: string;
 		/** Text over the QR code on the Phone tab. */
 		hint: string;
-		/** Fallback label for the button if auto-generation is off or failed. */
-		pairLabel?: string;
 		pairing: ReturnType<typeof useAgentPairingLink>;
 		showCode?: boolean;
 	}
 
 	let {
-		autoGenerate = false,
+		autoGenerate = true,
 		compact = false,
 		computer,
 		hint,
-		pairLabel = TEXT.PAIR,
 		pairing,
 		showCode = false
 	}: Props = $props();
@@ -53,7 +50,7 @@
 	const activeHint = $derived(target === 'computer' ? PHONE_LINK_TEXT.COMPUTER_HINT : hint);
 	const deviceKind = $derived(target === 'computer' ? 'desktop' : 'mobile');
 
-	let autoTried = false;
+	let autoTried = $state(false);
 
 	$effect(() => {
 		if (!autoGenerate || isLocalOnlyApp) {
@@ -63,7 +60,8 @@
 		}
 
 		// wait until the Agent app reports initial reach so we don't mint a code when Local only
-		if (remoteControl.hasAppBridge && !remoteControl.reach) return;
+		if (remoteControl.hasAppBridge && (!remoteControl.reach || remoteControl.changing)) return;
+
 		if (autoTried || pairing.code || pairing.expired || pairing.busy) return;
 
 		autoTried = true;
@@ -129,31 +127,19 @@
 
 				<ServerPairingLink onRefresh={refreshCode} {pairing} {showCode} {target} />
 			{/if}
-		{:else if pairing.expired}
-			<p class="text-caption text-muted-foreground">{AGENT_PAIRING_TEXT.EXPIRED}</p>
-
-			<Button
-				class="self-start"
-				disabled={pairing.busy}
-				onclick={refreshCode}
-				size="sm"
-				variant="outline">{AGENT_PAIRING_TEXT.NEW_CODE}</Button
-			>
+		{:else if pairing.busy || (!autoTried && !pairing.expired)}
+			<LoaderCircle
+				aria-label={TEXT.PAIR_TITLE}
+				class={[ICON_CLASS_DEFAULT, 'animate-spin']}
+				role="status"
+			/>
 		{:else}
-			<Button
-				class="self-start"
-				disabled={pairing.busy}
-				onclick={refreshCode}
-				size="sm"
-				variant="outline"
-			>
-				{#if pairing.busy}
-					<LoaderCircle class={[ICON_CLASS_DEFAULT, 'animate-spin']} />
-				{:else if compact}
-					<Smartphone class={ICON_CLASS_DEFAULT} />
-				{/if}
+			{#if pairing.expired}
+				<p class="text-caption text-muted-foreground">{AGENT_PAIRING_TEXT.EXPIRED}</p>
+			{/if}
 
-				{pairLabel}
+			<Button class="self-start" onclick={refreshCode} size="sm" variant="outline">
+				{AGENT_PAIRING_TEXT.NEW_CODE}
 			</Button>
 		{/if}
 	{/if}

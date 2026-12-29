@@ -49,7 +49,7 @@
 		groupModelFamilies,
 		type ModelItem
 	} from '#lib/utils/index.ts';
-	import { tick } from 'svelte';
+	import { type Snippet, tick } from 'svelte';
 
 	interface Props {
 		/** The chat's model, marked among the rows. */
@@ -57,6 +57,7 @@
 		emptyMessage?: string;
 		/** Favorite models, after the loaded ones on the All models page. */
 		favoriteItems?: ModelItem[];
+		filters?: Snippet<[HTMLElement | null]>;
 		/** The other models: grouped by family on the All models page, as the setting asks. */
 		groups?: GroupedModelOptions;
 		/** Hide the organization in the rows' model ids. */
@@ -87,6 +88,7 @@
 		activeId = null,
 		emptyMessage = MODELS_SHEET_TEXT.EMPTY,
 		favoriteItems = [],
+		filters,
 		groups = { available: [] },
 		hideOrgName = false,
 		highlightedId = null,
@@ -128,7 +130,13 @@
 		if (items.length === 0) return [];
 
 		if (!settingsStore.config[SETTINGS_KEYS.GROUP_MODELS_BY_FAMILY]) {
-			return [{ items, key: MODELS_SHEET_GROUP_KEYS.LOCAL, title: MODELS_SHEET_TEXT.LOCAL_MODELS }];
+			return [
+				{
+					items,
+					key: MODELS_SHEET_GROUP_KEYS.LOCAL,
+					title: filters ? undefined : MODELS_SHEET_TEXT.LOCAL_MODELS
+				}
+			];
 		}
 
 		return groupModelFamilies(items, (item) => item.option.model).map((family) => ({
@@ -380,6 +388,12 @@
 		/>
 
 		<Drawer.Description class="sr-only">{MODELS_SHEET_TEXT.DESCRIPTION}</Drawer.Description>
+
+		{#if filters}
+			<div class="px-4 pb-2">
+				{@render filters(scrollEl)}
+			</div>
+		{/if}
 
 		<!-- the first page's boxes and the search keep one gap (the foot's top
 		     padding), which is also the search's gap from the sheet's foot; the full list's titled

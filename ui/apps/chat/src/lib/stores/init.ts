@@ -52,10 +52,16 @@ export function initStores(): Promise<void> {
 
 			await serverStore.fetch();
 
+			if (agentMode.server) await agentPairing.loadWorkspace();
+
 			// an added environment that is gone or has no agent: back on the app's own, it stays in the list
 			const added = agentMode.server ? agentServers.active : undefined;
 
-			if (added && (!(await agentServers.refresh(added.base)) || !agentMode.available)) {
+			if (
+				added &&
+				!agentServers.isShared(added.base) &&
+				(!(await agentServers.refresh(added.base)) || !agentMode.available)
+			) {
 				agentServers.activate(null);
 				agentServers.notice = AGENT_SERVER_TEXT.UNAVAILABLE(agentServers.label(added));
 			}

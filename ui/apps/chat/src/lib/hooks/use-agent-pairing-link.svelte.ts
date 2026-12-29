@@ -7,6 +7,7 @@ import {
 	LOOPBACK_HOST_REGEX
 } from '#lib/constants/index.ts';
 import { agentPairing } from '#lib/stores/agent-pairing.svelte.ts';
+import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
 import { remoteControl } from '#lib/stores/remote-control.svelte.ts';
 import { appPath } from '#lib/utils/index.ts';
 import { urlHostname } from '#lib/utils/url.ts';
@@ -24,8 +25,14 @@ export function useAgentPairingLink(route: () => string | undefined = () => unde
 	let qrcode = $state.raw<QrCodeFactory | null>(null);
 	let busy = $state(false);
 	let expiry: ReturnType<typeof setTimeout> | undefined;
+	let generation = 0;
 
-	$effect(() => () => clearTimeout(expiry));
+	$effect(() => {
+		void agentServers.active?.base;
+		route();
+
+		return () => reset();
+	});
 
 	const isLoopback = LOOPBACK_HOST_REGEX.test(location.hostname);
 	// another device cannot open a loopback address, so there is no link without another one
@@ -37,8 +44,12 @@ export function useAgentPairingLink(route: () => string | undefined = () => unde
 		const opens = to
 			? `${AGENT_PAIR_ROUTE_SEPARATOR}${AGENT_PAIR_ROUTE_PARAM}=${encodeURIComponent(to)}`
 			: '';
+		const workspace =
+			!agentServers.homeIsRemote && agentServers.environments.length
+				? '&workspace=' + encodeURIComponent(agentServers.active?.base ?? '')
+				: '';
 
-		return base + AGENT_PAIR_HASH + code + opens;
+		return base + AGENT_PAIR_HASH + code + opens + workspace;
 	});
 	const qr = $derived.by(() => {
 		if (!link || !qrcode) return '';
@@ -52,13 +63,20 @@ export function useAgentPairingLink(route: () => string | undefined = () => unde
 	});
 
 	async function generate() {
+		const request = ++generation;
+		const external = agentServers.active?.base;
+
 		busy = true;
 		try {
 			const [module, issued] = await Promise.all([
 				import('qrcode-generator'),
 				agentPairing.issue(),
-				remoteControl.hasAppBridge ? remoteControl.loadReach() : undefined
+				!agentServers.homeIsRemote && remoteControl.hasAppBridge
+					? remoteControl.loadReach()
+					: undefined
 			]);
+
+			if (generation !== request || external !== agentServers.active?.base) return;
 
 			qrcode = module.default;
 
@@ -69,7 +87,7 @@ export function useAgentPairingLink(route: () => string | undefined = () => unde
 				(entry) => !LOOPBACK_HOST_REGEX.test(urlHostname(entry))
 			);
 
-			if (!urls.includes(url)) url = own ?? urls[0] ?? '';
+			if (!urls.includes(url)) url = own && urls.includes(own) ? own : (urls[0] ?? '');
 
 			code = issued.code;
 			expired = false;
@@ -79,13 +97,16 @@ export function useAgentPairingLink(route: () => string | undefined = () => unde
 				expired = true;
 			}, AGENT_PAIRING_CODE_TTL_MS);
 		} catch (error) {
-			toast.error(error instanceof Error ? error.message : String(error));
+			if (request === generation)
+				toast.error(error instanceof Error ? error.message : String(error));
 		} finally {
-			busy = false;
+			if (request === generation) busy = false;
 		}
 	}
 
 	function reset() {
+		generation++;
+		busy = false;
 		clearTimeout(expiry);
 		code = '';
 		expired = false;

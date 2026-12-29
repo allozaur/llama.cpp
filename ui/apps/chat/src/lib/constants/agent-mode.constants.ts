@@ -1,4 +1,4 @@
-import { Laptop, Network, Server } from '@lucide/svelte';
+import { Globe, Laptop, Server } from '@lucide/svelte';
 import { RemoteReach } from '#lib/enums/remote-control.enums.ts';
 import { AgentAddKindId } from '#lib/enums/ui.enums.ts';
 import type { Component } from 'svelte';
@@ -15,8 +15,7 @@ export interface AgentModeUi {
 /** What the app's own llama-server offers, as the menu of environments lists it. */
 export const AGENT_MODES: AgentModeUi[] = [
 	{
-		description:
-			'The computer that runs llama-server: its files and shell. Keeps going when this window closes.',
+		description: 'Run the agent on this computer using its tools and working directory.',
 		icon: Laptop,
 		label: 'Local',
 		server: true
@@ -24,10 +23,10 @@ export const AGENT_MODES: AgentModeUi[] = [
 ];
 
 /** An environment added by pairing link: another computer that runs llama-server, reached over the network. */
-export const AGENT_SERVER_ICON = Network;
+export const AGENT_SERVER_ICON = Globe;
 
 export const AGENT_MODE_TITLE = 'Environment';
-export const AGENT_MODE_DESCRIPTION = 'Where this chat runs and what it can use';
+export const AGENT_MODE_DESCRIPTION = 'The computer, tools and working directory this session uses';
 
 /** Default system prompt instruction keeping session title and summary current after each round. */
 export const AGENT_DEFAULT_SYSTEM_PROMPT =
@@ -45,13 +44,13 @@ export interface AgentAddKind {
 export const AGENT_ADD_KINDS: AgentAddKind[] = [
 	{
 		agentThere: false,
-		description: 'Paste its address. Your chats here can use its models.',
+		description: 'Only models are added. Your current environment stays selected.',
 		id: AgentAddKindId.MODELS,
 		label: 'Use its models'
 	},
 	{
 		agentThere: true,
-		description: 'Paste its pairing link. Your chats run there, on its files and shell.',
+		description: 'New sessions run on the other computer with access to its files and shell.',
 		id: AgentAddKindId.COMPUTER,
 		label: 'Work on it'
 	}
@@ -139,16 +138,21 @@ export const AGENT_PAIRING_DIALOG_TEXT = {
 	USE_CHAT_MODE: 'Use Chat mode'
 } as const;
 
-/** The Environment card's Remote Access section and its Phone / Computer pairing tabs. */
+/** The Remote Access row and its Phone / Computer pairing tabs. */
 export const PHONE_LINK_TEXT = {
 	COMPUTER_HINT:
-		'Open the link in another computer’s browser, or paste it in Environment → Add environment… to work on this computer from there.',
+		'Paste this link into Add environment on the other computer, or open it in a browser to control this workspace.',
 	COMPUTER_TAB: 'Computer',
+	DESCRIPTION: (host: string) => `Devices paired with ${host} can open and control this session.`,
+	FAILED: 'Could not change remote access for this session.',
 	HINT: 'Scan with your phone to use this agent there, starting with this chat. The code works once, for 5 minutes.',
 	LABEL: 'Open on your phone',
+	NETWORK_OFF: 'To connect another device, enable Remote Access in Settings.',
 	PHONE_TAB: 'Phone',
+	PRIVATE: 'This session is hidden from devices paired with this workspace.',
 	SECTION_LABEL: 'Remote Access',
-	TARGET_LABEL: 'Device to pair'
+	TARGET_LABEL: 'Device to pair',
+	UNAVAILABLE: 'Could not load session access. Check the workspace host.'
 } as const;
 
 /** The Environment card's switch that opens a session to paired devices on other computers. */
@@ -170,8 +174,8 @@ export const REMOTE_CONTROL_TEXT = {
 	LAST_SEEN: 'last seen',
 	LINKED: 'Linked',
 	LOCAL_NETWORK: 'Local network',
+	MANAGED: (computer: string) => `Change Remote Access on ${computer}.`,
 	OFF: 'Off',
-	PAIR: 'Pair a device',
 	PAIR_ANOTHER: 'Pair another device',
 	PAIR_HINT:
 		'Scan on the other device or paste this code into Llama Chat. It works once for 5 minutes.',
@@ -188,7 +192,9 @@ export const REMOTE_CONTROL_TEXT = {
 		'Tailscale is off, so devices cannot pair over it. Turn Tailscale on to see it here; the local network still works.',
 	THIS_COMPUTER: 'This computer',
 	THIS_DEVICE: 'This device',
-	WAITING: 'Waiting for a device'
+	WAITING: 'Waiting for a device',
+	WORKSPACE_HINT:
+		'Paired devices can control this workspace, including shared sessions, files and shell tools on this computer and its paired environments.'
 } as const;
 
 /** Shown on a device connected as a client of another computer's agent, instead of host pairing and management controls. */
@@ -203,7 +209,7 @@ export const REMOTE_CLIENT_TEXT = {
 	DISCONNECT_FAILED: 'Could not disconnect this device',
 	DISCONNECT_TITLE: 'Disconnect from host',
 	HOST: 'Host',
-	HOST_MANAGED_HINT: (host: string) => `Pairing and device management are available on ${host}.`,
+	HOST_MANAGED_HINT: (host: string) => `Manage paired devices on ${host}.`,
 	OFFLINE: 'Offline',
 	OFFLINE_FROM: (host: string) => `Offline — ${host}`,
 	RECONNECT: 'Reconnect',
@@ -274,6 +280,7 @@ export const AGENT_STATUS_PATH = '/agent/status';
 /** Trades a pairing code for a cookie, or for a token on another origin. */
 export const AGENT_AUTH_PATH = '/agent/auth';
 /** Issues a pairing code. */
+export const AGENT_SESSION_ACCESS_PATH = '/agent/session-access';
 export const AGENT_TOKEN_PATH = '/agent/token';
 /** The paired devices; `DELETE <path>/<id>` revokes one. */
 export const AGENT_DEVICES_PATH = '/agent/devices';
@@ -291,7 +298,9 @@ export const AGENT_ERROR_METHOD = 'agent.error';
 /** Runs a read-only tool of the server outside a session, e.g. to browse its folders. */
 export const TOOLS_CALL_METHOD = 'tools.call';
 
-/** The sidebar's line while the agent's socket is not up: the server's reason, when it gave one. */
+export const ENVIRONMENT_SWITCH_NOTICE_DELAY_MS = 3000;
+
+/** Connection status above the chat form. */
 export const AGENT_STATUS_TEXT = {
 	CONNECTING: 'Connecting to agent...',
 	UNAVAILABLE: (reason: string) => `The agent cannot start: ${reason}`
@@ -325,19 +334,18 @@ export const ADDED_MODEL_STATUS_POLLS = 600;
 export const LOCAL_SERVER_LABEL = 'Local';
 
 /** What an environment added by pairing link is, beside its name. */
-export const REMOTE_ENVIRONMENT_LABEL = 'Remote';
+export const REMOTE_ENVIRONMENT_LABEL = 'External';
 
 export const AGENT_SERVER_TEXT = {
 	ADD: 'Add environment...',
-	ADD_DESCRIPTION:
-		'Another computer that runs llama-server. Run llama agent on it for its pairing link.',
+	ADD_DESCRIPTION: 'Run this command on the other computer and copy a link from Other devices.',
 	ADD_SUBMIT: 'Connect',
 	ADD_TITLE: 'Add environment',
 	BACK_TO_LOCAL: 'Back to Local',
 	CANCEL: 'Cancel',
 	INVALID_CODE: 'Invalid or expired pairing code. Get a new link and try again.',
 	LINK_LABEL: 'Pairing link or address',
-	LINK_PLACEHOLDER: 'http://192.168.1.20:8080/agent#agent-pair=... or http://192.168.1.20:8080',
+	LINK_PLACEHOLDER: 'Paste a pairing link or server address',
 	NO_TOKEN: 'This llama-server is too old to be used as an environment from another app.',
 	NOT_A_LINK: 'Paste the whole pairing link, with the server address and the code.',
 	NOT_AN_ADDRESS: 'Enter the address of a llama-server, e.g. http://192.168.1.20:8080.',
@@ -346,6 +354,7 @@ export const AGENT_SERVER_TEXT = {
 	REMOVE_CONFIRM: 'Remove',
 	REMOVE_DESCRIPTION: (name: string) =>
 		`Remove ${name}? Its sessions stay on that computer, and it needs a new pairing link to be added again.`,
+	SWITCH: 'Switch environment',
 	THIS_SERVER: 'That is the Local environment.',
 	UNAVAILABLE: (host: string) => `Cannot reach the environment ${host}. Switched back.`,
 	UNREACHABLE:

@@ -3,10 +3,12 @@
 	import * as AlertDialog from '@ggml-org/llama-ui/ui/alert-dialog';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import { Input } from '@ggml-org/llama-ui/ui/input';
+	import { ActionIconCopyToClipboard } from '#lib/components/app/index.ts';
 	import {
 		AGENT_ADD_CONNECTED_MS,
 		AGENT_ADD_KINDS,
 		AGENT_PAIR_HASH,
+		AGENT_PAIRING_DIALOG_TEXT,
 		AGENT_SERVER_TEXT as TEXT
 	} from '#lib/constants/index.ts';
 	import { AgentAddKindId, AgentAddLinkState } from '#lib/enums/index.ts';
@@ -26,6 +28,8 @@
 				? AgentAddKindId.COMPUTER
 				: AgentAddKindId.MODELS
 	);
+
+	const selectedKind = $derived(AGENT_ADD_KINDS.find((kind) => kind.id === linkKind));
 
 	function handleOpenChange(open: boolean) {
 		// do not close while a link is made: the result needs an open dialog
@@ -74,59 +78,63 @@
 </script>
 
 <AlertDialog.Root onOpenChange={handleOpenChange} open={agentServers.adding}>
-	<AlertDialog.Content class="gap-0 p-2 sm:max-w-xl">
-		<ul class="grid gap-2 rounded-lg bg-muted/60 p-2 sm:grid-cols-2">
-			{#each AGENT_ADD_KINDS as kind (kind.id)}
-				{@const active = linkKind === kind.id}
+	<AlertDialog.Content class="max-h-[90dvh] gap-4 overflow-y-auto sm:max-w-md">
+		<AlertDialog.Header>
+			<AlertDialog.Title>{TEXT.ADD_TITLE}</AlertDialog.Title>
 
-				<li
-					class={[
-						'flex flex-col gap-2.5 rounded-md p-2 transition-opacity duration-300',
-						linkKind && !active && 'opacity-40'
-					]}
-				>
-					<DialogAgentServerAddDiagram
-						{active}
-						{kind}
-						state={active ? linkState : AgentAddLinkState.IDLE}
-					/>
+			<AlertDialog.Description>{TEXT.ADD_DESCRIPTION}</AlertDialog.Description>
+		</AlertDialog.Header>
 
-					<div class="flex flex-col gap-0.5">
-						<span class="text-label-sm">{kind.label}</span>
+		<div class="flex items-center justify-between rounded-lg bg-muted py-1 pr-1 pl-3">
+			<code class="text-body-sm text-foreground">{AGENT_PAIRING_DIALOG_TEXT.COMMAND}</code>
 
-						<span class="text-caption text-muted-foreground">{kind.description}</span>
-					</div>
-				</li>
-			{/each}
-		</ul>
-
-		<div class="flex flex-col gap-4 px-3 pt-6 pb-3 sm:px-6 sm:pb-6">
-			<AlertDialog.Header>
-				<AlertDialog.Title>{TEXT.ADD_TITLE}</AlertDialog.Title>
-
-				<AlertDialog.Description>{TEXT.ADD_DESCRIPTION}</AlertDialog.Description>
-			</AlertDialog.Header>
-
-			<form class="flex flex-col gap-3" onsubmit={connect}>
-				<Input
-					bind:value={link}
-					aria-label={TEXT.LINK_LABEL}
-					autocomplete="off"
-					autofocus
-					oninput={handleInput}
-					placeholder={TEXT.LINK_PLACEHOLDER}
-				/>
-
-				{#if error}
-					<p class="text-destructive" role="alert">{error}</p>
-				{/if}
-
-				<AlertDialog.Footer>
-					<AlertDialog.Cancel disabled={busy} type="button">{TEXT.CANCEL}</AlertDialog.Cancel>
-
-					<Button disabled={busy || !link.trim()} type="submit">{TEXT.ADD_SUBMIT}</Button>
-				</AlertDialog.Footer>
-			</form>
+			<ActionIconCopyToClipboard
+				ariaLabel="Copy command"
+				text={AGENT_PAIRING_DIALOG_TEXT.COMMAND}
+			/>
 		</div>
+
+		<p class="text-body-sm text-muted-foreground">
+			Or open <strong class="font-medium text-foreground">Settings &gt; Remote Control</strong> in
+			Agent.app on the other computer. Enable Remote Access, choose
+			<strong class="font-medium text-foreground">Pair a device &gt; Computer</strong> and copy the link.
+		</p>
+
+		<form class="flex flex-col gap-3" onsubmit={connect}>
+			<Input
+				bind:value={link}
+				aria-label={TEXT.LINK_LABEL}
+				autocomplete="off"
+				autofocus
+				oninput={handleInput}
+				placeholder={TEXT.LINK_PLACEHOLDER}
+			/>
+
+			{#if selectedKind}
+				<div
+					aria-label={selectedKind.label}
+					class="grid gap-2 rounded-lg bg-muted/60 p-3"
+					role="status"
+				>
+					<DialogAgentServerAddDiagram active kind={selectedKind} state={linkState} />
+
+					<span class="text-caption text-muted-foreground">{selectedKind.description}</span>
+				</div>
+			{:else}
+				<p class="text-caption text-muted-foreground">
+					Paste the full pairing link here, or the server address for models only.
+				</p>
+			{/if}
+
+			{#if error}
+				<p class="text-destructive" role="alert">{error}</p>
+			{/if}
+
+			<AlertDialog.Footer>
+				<AlertDialog.Cancel disabled={busy} type="button">{TEXT.CANCEL}</AlertDialog.Cancel>
+
+				<Button disabled={busy || !link.trim()} type="submit">{TEXT.ADD_SUBMIT}</Button>
+			</AlertDialog.Footer>
+		</form>
 	</AlertDialog.Content>
 </AlertDialog.Root>
