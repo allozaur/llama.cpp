@@ -22,6 +22,9 @@ namespace fs = std::filesystem;
 using json = nlohmann::json;
 using namespace std::chrono;
 
+// how often a relayed model request checks that it was not stopped
+const int RELAY_POLL_MS = 200;
+
 // how long a request waits for the worker of a session whose turn has ended
 const int TURN_END_TIMEOUT_MS = 1000;
 
@@ -496,6 +499,16 @@ struct live_session {
         return host.push({AGENT_EV_INP_TYPE_SESS_NEW, 0, 0, body.c_str(), nullptr, 0});
     }
 
+    // a model request that a client sends for the session, see agent_native_params::relay_inference
+    struct relay {
+        std::shared_ptr<const std::string> request;
+        const void * claimant = nullptr; // the client that sends it
+        std::deque<json> chunks;
+        bool done = false;
+        std::string error;
+    };
+    std::map<std::string, relay> relays;
+
     live_session(const agent_native_params & params, const conversation & conv) : host(ctx.get(), params) {
         tools = json::parse(host.tools_json());
         for (const auto & tool : tools) {
@@ -863,7 +876,80 @@ struct agent_native_sessions::impl {
                 broadcast(event(id, "tasks", tasks(it->second)), id);
             }
         };
+        config.relay_inference = [this, id](int32_t, const std::string & request, const std::function<void(const std::string &)> & on_chunk, const std::atomic<bool> & stop) {
+            return relay(id, request, on_chunk, stop);
+        };
         return config;
+    }
+
+    // offers a model request to every client, then waits for the answer the one that claims it sends back
+    // with no client there, the request waits for one
+    std::string relay(const std::string & id, const std::string & request, const std::function<void(const std::string &)> & on_chunk, const std::atomic<bool> & stop) {
+        std::unique_lock<std::mutex> guard(mu);
+        auto rid = make_id();
+        auto find = [&]() -> live_session::relay * {
+            auto it = sessions.find(id);
+            if (it == sessions.end() || !it->second.live) {
+                return nullptr;
+            }
+            auto found = it->second.live->relays.find(rid);
+            return found == it->second.live->relays.end() ? nullptr : &found->second;
+        };
+        {
+            auto it = sessions.find(id);
+            if (it == sessions.end() || !it->second.live) {
+                return "session is gone";
+            }
+            it->second.live->relays[rid].request = std::make_shared<const std::string>(request);
+        }
+        broadcast(event(id, "inference", {{"id", rid}}));
+        std::string error;
+        bool ended = false;
+        while (!stopping && !stop) {
+            auto * pending = find();
+            if (!pending) {
+                return "session is gone";
+            }
+            if (!pending->chunks.empty()) {
+                std::deque<json> chunks;
+                chunks.swap(pending->chunks);
+                guard.unlock();
+                for (const auto & chunk : chunks) {
+                    on_chunk(chunk.dump());
+                }
+                guard.lock();
+                continue;
+            }
+            if (pending->done) {
+                error = pending->error;
+                ended = true;
+                break;
+            }
+            if (pending->claimant && !connected(pending->claimant)) {
+                error = "the browser that sends the model request disconnected";
+                break;
+            }
+            cv.wait_for(guard, milliseconds(RELAY_POLL_MS));
+        }
+        if (!ended && error.empty() && stopping) {
+            error = "the server is stopping";
+        }
+        auto it = sessions.find(id);
+        if (it != sessions.end() && it->second.live) {
+            it->second.live->relays.erase(rid);
+        }
+        broadcast(event(id, "inference_closed", {{"id", rid}}));
+        return error;
+    }
+
+    bool connected(const void * peer) {
+        for (const auto & weak : clients) {
+            auto client = weak.lock();
+            if (client.get() == peer) {
+                return !client->closed;
+            }
+        }
+        return false;
     }
 
     // the background tasks of a session; one that runs no agent has none
@@ -1520,6 +1606,21 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
         std::sort(list.begin(), list.end(), [](const json & a, const json & b) { return a.at("updated") > b.at("updated"); });
         return list;
     }
+    if (method == "session.inferences") {
+        // the model requests no client sends yet, for one that connected after they were offered
+        json list = json::array();
+        for (const auto & pair : p->sessions) {
+            if (!pair.second.live) {
+                continue;
+            }
+            for (const auto & relay : pair.second.live->relays) {
+                if (!relay.second.claimant) {
+                    list.push_back({{"session", pair.first}, {"id", relay.first}});
+                }
+            }
+        }
+        return list;
+    }
     if (method == "session.tools" && !params.contains("session")) {
         auto config = p->session_params("");
         guard.unlock();
@@ -2053,6 +2154,32 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
         live.permission_sess = 0;
         p->broadcast(event(id, "permission_answered", {{"id", re}, {"option", option}}), id);
         p->promote_permission(s);
+    } else if (method == "session.inference_claim" || method == "session.inference_chunk" || method == "session.inference_end") {
+        auto found = live.relays.find(params.at("id").get<std::string>());
+        if (found == live.relays.end()) {
+            throw std::invalid_argument("unknown model request");
+        }
+        auto & relay = found->second;
+        if (method == "session.inference_claim") {
+            if (relay.claimant) {
+                return {{"request", nullptr}}; // another client sends it
+            }
+            relay.claimant = &peer;
+            auto request = relay.request;
+            guard.unlock();
+            return {{"request", json::parse(*request)}};
+        }
+        if (relay.claimant != &peer) {
+            throw std::invalid_argument("another client sends this model request");
+        }
+        if (method == "session.inference_chunk") {
+            for (const auto & chunk : params.at("chunks")) {
+                relay.chunks.push_back(chunk);
+            }
+        } else {
+            relay.done = true;
+            relay.error = params.value("error", std::string());
+        }
     } else if (method == "session.inbox.cancel" || method == "session.inbox.update") {
         int item = params.at("item").get<int>();
         if (method == "session.inbox.cancel") {

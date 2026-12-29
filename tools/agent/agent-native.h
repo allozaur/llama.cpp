@@ -6,6 +6,7 @@
 #include "agent-core.h"
 #include <nlohmann/json_fwd.hpp>
 
+#include <atomic>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -29,6 +30,9 @@ struct agent_native_params {
     std::function<std::string(const std::string & title, const std::optional<std::string> & prompt, const std::optional<std::string> & cwd, bool worktree)> create_subsession;
     // a background task of the session started, printed or ended; called from a worker thread
     std::function<void(int32_t sess)> tasks_changed;
+    // answers a request for a model named "relay::...": a client sends it to a server this machine may not reach; called from a worker thread
+    // on_chunk gets each chunk of the answer as JSON text; returns an error message, empty when the answer ended
+    std::function<std::string(int32_t sess, const std::string & request, const std::function<void(const std::string &)> & on_chunk, const std::atomic<bool> & stop)> relay_inference;
 };
 
 struct agent_native {

@@ -1435,7 +1435,7 @@ static constexpr const char * NATIVE_TOOL_FILE_SEARCH_TYPE_ALL  = "all";
 struct native_tool_file_glob_search : native_tool {
     native_tool_file_glob_search() {
         name = "file_glob_search";
-        display_name = "File search";
+        display_name = "Search files";
         uses_cwd = true;
         permission_write = false;
     }
@@ -1550,7 +1550,7 @@ static constexpr size_t NATIVE_TOOL_GREP_SEARCH_MAX_RESULTS = 100;
 struct native_tool_grep_search : native_tool {
     native_tool_grep_search() {
         name = "grep_search";
-        display_name = "Grep search";
+        display_name = "Search in files";
         uses_cwd = true;
         permission_write = false;
     }
@@ -1818,6 +1818,8 @@ static constexpr size_t NATIVE_TOOL_TASKS_MAX_PER_CONV    = 8;          // detac
 static constexpr size_t NATIVE_TOOL_TASKS_MAX             = 32;         // detached tasks kept, running and finished
 static constexpr int    NATIVE_TOOL_TASK_BACKGROUND_AFTER = 1;          // seconds a background command runs attached by default, so early errors show
 static constexpr int    NATIVE_TOOL_TASK_NOTIFY_MS        = 250;        // shortest time between two notices that a task printed
+// a model with this prefix is asked through agent_native_params::relay_inference
+static const char * const NATIVE_RELAY_MODEL_PREFIX = "relay::";
 
 enum tools_task_status {
     TOOLS_TASK_STATUS_RUNNING,
@@ -2203,7 +2205,7 @@ struct native_tool_exec_shell_command : native_tool {
 
     explicit native_tool_exec_shell_command(tools_tasks * tasks) : tasks(tasks) {
         name = "exec_shell_command";
-        display_name = "Execute shell command";
+        display_name = "Run command";
         uses_cwd = true;
         permission_write = true;
     }
@@ -2780,7 +2782,7 @@ static constexpr int    NATIVE_TOOL_GET_INFO_TIMEOUT    = 5; // seconds
 struct native_tool_get_datetime : native_tool {
     native_tool_get_datetime() {
         name = "get_datetime";
-        display_name = "Get Date and Time";
+        display_name = "Current time";
     }
 
     json get_definition() const override {
@@ -2812,16 +2814,16 @@ struct native_tool_search_chat : native_tool {
 
     explicit native_tool_search_chat(const agent_native_params & params) : search(params.search_chat) {
         name = "search_chat";
-        display_name = "Search Chats";
+        display_name = "Search sessions";
     }
 
     json get_definition() const override {
         return {{"type", "function"}, {"function", {
             {"name", name},
-            {"description", "Search other saved chats on this server. Return the 10 most recent matching chats with excerpts from the visible branch."},
+            {"description", "Search other saved sessions on this server. Return the 10 most recent matching sessions with excerpts from the visible branch."},
             {"parameters", {
                 {"type", "object"},
-                {"properties", {{"query", {{"type", "string"}, {"description", "Text to find in titles or messages. Omit to list recent chats."}}}}},
+                {"properties", {{"query", {{"type", "string"}, {"description", "Text to find in titles or messages. Omit to list recent sessions."}}}}},
             }},
         }}};
     }
@@ -2976,7 +2978,7 @@ struct native_tool_create_subsession : native_tool {
 struct native_tool_get_info : native_tool {
     native_tool_get_info() {
         name = "get_info";
-        display_name = "Get Runtime Info";
+        display_name = "Runtime info";
         uses_cwd = true;
         permission_write = false;
     }
@@ -3385,7 +3387,37 @@ struct agent_native::impl {
         }
     }
 
-    void inference(int id, std::string body, const history & messages, const std::atomic<bool> & stop) {
+    void inference(int id, int sess, std::string body, const history & messages, const std::atomic<bool> & stop) {
+        if (params.relay_inference) {
+            json head = json::parse_no_throw(body);
+            if (head.is_object() && head.value("model", std::string()).rfind(NATIVE_RELAY_MODEL_PREFIX, 0) == 0) {
+                body.pop_back();
+                body += ",\"messages\":[";
+                for (size_t i = 0; i < messages.size(); ++i) {
+                    if (i > 0) {
+                        body += ',';
+                    }
+                    body += *messages[i];
+                }
+                body += "]}";
+                std::string error = params.relay_inference(sess, body, [&](const std::string & text) {
+                    json chunk = json::parse_no_throw(text);
+                    if (!stop && !chunk.is_discarded()) {
+                        push_answer(AGENT_EV_INP_TYPE_INF_CHUNK, id, &chunk);
+                    }
+                }, stop);
+                if (stop) {
+                    return;
+                }
+                if (error.empty()) {
+                    push_answer(AGENT_EV_INP_TYPE_INF_END, id, nullptr);
+                } else {
+                    json err = {{"message", error}};
+                    push_answer(AGENT_EV_INP_TYPE_INF_END, id, &err);
+                }
+                return;
+            }
+        }
         // base_url = scheme://host[:port][/prefix]
         std::string base   = params.base_url;
         size_t      scheme = base.find("://");
@@ -3791,8 +3823,8 @@ void agent_native::run(const std::function<void(const agent_ev_out &)> & on_outp
                     } else {
                         history.request = body;
                     }
-                    p->start(o->id, [this, id = o->id, body = std::move(body), messages = std::move(messages)](const std::atomic<bool> & stop) mutable {
-                        p->inference(id, std::move(body), messages, stop);
+                    p->start(o->id, [this, id = o->id, sess = o->sess, body = std::move(body), messages = std::move(messages)](const std::atomic<bool> & stop) mutable {
+                        p->inference(id, sess, std::move(body), messages, stop);
                     });
                     break;
                 }
