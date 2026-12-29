@@ -5,6 +5,7 @@
 #include <condition_variable>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <mutex>
 #include <random>
@@ -39,7 +40,79 @@ struct test_client {
     }
 };
 
+// answers a model request by its last message: "write" and "run" call a tool, anything else gets text
+struct test_model {
+    httplib::Server server;
+    std::thread listener;
+    int port = 0;
+
+    test_model() {
+        server.Post("/v1/chat/completions", [](const httplib::Request & req, httplib::Response & res) {
+            auto last = json::parse(req.body).at("messages").back();
+            json delta = {{"content", "ok"}};
+            auto call = [&](const std::string & name, const json & args) {
+                delta = {{"tool_calls", {{{"index", 0}, {"id", "call1"}, {"type", "function"},
+                                          {"function", {{"name", name}, {"arguments", args.dump()}}}}}}};
+            };
+            if (last.at("role") == "user" && last.at("content") == "write") {
+                call("write_file", {{"path", "out.txt"}, {"content", "test"}});
+            } else if (last.at("role") == "user" && last.at("content") == "run") {
+                call("exec_shell_command", {{"description", "test"}, {"command", "echo ready; sleep 30"}, {"background", true}, {"notify", "none"}});
+            }
+            json chunk = {{"choices", {{{"delta", delta}}}}};
+            res.set_content("data: " + chunk.dump() + "\n\n", "text/event-stream");
+        });
+        port = server.bind_to_any_port("127.0.0.1");
+        CHECK(port > 0);
+        listener = std::thread([this] { server.listen_after_bind(); });
+        server.wait_until_ready();
+    }
+
+    ~test_model() {
+        server.stop();
+        listener.join();
+    }
+
+    agent_native_params params(const std::vector<std::string> & tools) const {
+        agent_native_params params;
+        params.base_url = "http://127.0.0.1:" + std::to_string(port);
+        params.tools = tools;
+        return params;
+    }
+};
+
+struct test_dir {
+    fs::path path = fs::canonical(fs::temp_directory_path()) / ("agent-sessions-" + std::to_string(std::random_device{}()));
+    test_dir() { fs::create_directories(path / "work"); }
+    ~test_dir() { fs::remove_all(path); }
+    std::string sessions() const { return (path / "sessions").string(); }
+    std::string work() const { return (path / "work").string(); }
+};
+
+static bool fails(const std::function<void()> & fn) {
+    try {
+        fn();
+    } catch (const std::exception &) {
+        return true;
+    }
+    return false;
+}
+
+static void test_depth() {
+    test_model model;
+    test_dir dir;
+    agent_native_sessions sessions(model.params({}), dir.sessions());
+    test_client a{sessions};
+    auto id = a.call("session.create").at("id");
+    json deep = "x";
+    for (int i = 0; i < 2000; i++) {
+        deep = json::array({std::move(deep)});
+    }
+    CHECK(fails([&] { a.call("session.send", {{"session", id}, {"content", {{{"type", "text"}, {"text", std::move(deep)}}}}}); }));
+}
+
 int main() {
+    test_depth();
     auto dir = fs::temp_directory_path() / ("agent-sessions-" + std::to_string(std::random_device{}()));
     httplib::Server inference;
     std::mutex mu;

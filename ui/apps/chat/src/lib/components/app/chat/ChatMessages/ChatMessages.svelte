@@ -138,9 +138,16 @@
 			return [];
 		}
 
-		const filteredMessages = currentConfig.showSystemMessage
-			? messages
-			: messages.filter((msg) => msg.type !== MessageRole.SYSTEM);
+		const filteredMessages = messages.filter((msg) => {
+			if (!currentConfig.showSystemMessage && msg.type === MessageRole.SYSTEM) return false;
+
+			// A background result feeds the agent without starting a new user turn.
+			return !(
+				msg.isSynthetic &&
+				msg.role === MessageRole.USER &&
+				msg.content.startsWith('<background-result ')
+			);
+		});
 		// Build display entries, grouping agentic sessions into single entries.
 		// An agentic session = assistant(with tool_calls) → tool → assistant → tool → ... → assistant(final)
 		const result: Array<{

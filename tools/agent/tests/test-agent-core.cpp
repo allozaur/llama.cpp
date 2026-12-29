@@ -402,6 +402,27 @@ static void test_context_overflow() {
     CHECK(h.last()["message"] == "too long");
 }
 
+static void test_cancel_before_delivery() {
+    fake_host h({});
+    h.sess = push_msg(h.c, AGENT_EV_INP_TYPE_SESS_NEW, 0, 0, {{"config", h.cfg}});
+    int id = h.add("first");
+    h.push(AGENT_EV_INP_TYPE_SESS_CANCEL, 0, NO_JSON);
+    h.drive();
+    CHECK(h.requests.empty());
+    CHECK(h.of_type("inbox_delivered").size() == 1);
+    CHECK(h.of_type("inbox_delivered").front()["id"] == id);
+    CHECK(h.last()["type"] == "done" && h.last()["reason"] == "aborted");
+
+    h.push(AGENT_EV_INP_TYPE_SESS_CANCEL, 0, NO_JSON);
+    h.drive();
+    CHECK(h.of_type("done").size() == 1);
+    h.responses.push_back({delta({{"content", "ok"}}, "stop")});
+    h.add("second");
+    h.drive();
+    const auto & messages = h.requests.at(0)["messages"];
+    CHECK(messages.size() == 2 && messages[0]["content"] == "first" && messages[1]["content"] == "second");
+}
+
 static void test_cancel() {
     fake_host h({});
     h.stall = true;
@@ -410,10 +431,16 @@ static void test_cancel() {
     CHECK(h.text() == "partial");
     CHECK(h.closed.empty());
 
+    int queued = h.add("follow-up", "queue");
     h.push(AGENT_EV_INP_TYPE_SESS_CANCEL, 0, NO_JSON);
     h.drive();
     CHECK(h.closed.size() == 1);
+    CHECK(h.of_type("inbox_delivered").empty());
     CHECK(h.last()["type"] == "done" && h.last()["reason"] == "aborted");
+
+    h.push(AGENT_EV_INP_TYPE_INBOX_CANCEL, queued, NO_JSON);
+    h.drive();
+    CHECK(h.last()["type"] == "inbox_cancelled");
 
     // the session can run again
     h.stall = false;
@@ -600,6 +627,7 @@ int main() {
     test_inbox();
     test_inbox_idle();
     test_context_overflow();
+    test_cancel_before_delivery();
     test_cancel();
     test_cancel_tool_history();
     test_remembered_permission();

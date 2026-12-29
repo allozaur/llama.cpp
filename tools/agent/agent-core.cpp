@@ -426,8 +426,9 @@ void session::stop() {
 }
 
 void session::cancel() {
-    wake = false;
-    if (!running()) {
+    // Stop can arrive before the idle tick delivers the prompt. Keep it in history without starting inference.
+    if (!running() && (!wake || !deliver(false))) {
+        wake = false;
         return;
     }
     stop();

@@ -139,7 +139,7 @@ export class ServerSessions {
 				this.replaying = false;
 				this.renderBranch();
 				this.permission = permission;
-				this.inbox = inbox;
+				this.inbox = inbox.filter((item) => !item.synthetic);
 				this.toolId = partial.tool?.tool_call.id ?? null;
 
 				if (partial.text || partial.reasoning) {
@@ -209,6 +209,8 @@ export class ServerSessions {
 
 				break;
 			case 'inbox_added':
+				if (event.data.synthetic) break;
+
 				this.inbox.push(event.data);
 
 				break;

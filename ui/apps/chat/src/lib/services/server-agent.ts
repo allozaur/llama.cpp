@@ -37,6 +37,7 @@ export interface SessionPermission {
 }
 
 export interface SessionInboxItem {
+	synthetic?: boolean;
 	id: number;
 	delivery: string;
 	message: SessionRecord['message'];
