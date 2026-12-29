@@ -1,6 +1,7 @@
 /**
  * SidebarDrag - Pointer-driven drag and drop in the sidebar: a whole section
- * by its heading, or a conversation row into another section.
+ * by its heading, or a conversation row into another section or to another
+ * place among the rows of its own.
  *
  * The browser's own drag and drop only moves a ghost picture, and the element
  * jumps from where it started once dropped. Here the real section follows the
@@ -17,6 +18,19 @@ export interface SidebarDropZone {
 	/** Whether the chat is in the section already; dropping it there would change nothing. */
 	holds: (convId: string) => boolean;
 	onDrop: (convId: string) => Promise<void> | void;
+	/** Keeps the chat where it was dropped among the section's rows: under the given chat, or first. */
+	onPlace: (convId: string, aboveId: string | null) => Promise<void> | void;
+}
+
+/** Where a dragged chat would land among the rows of a section. */
+interface Placement {
+	sectionId: string;
+	/** The chat it lands under, null for the top of the section. */
+	aboveId: string | null;
+	/** The line that marks the place, in the viewport. */
+	left: number;
+	top: number;
+	width: number;
 }
 
 /** Pointer travel before a press becomes a drag, so a click stays a click. */
@@ -31,6 +45,8 @@ const SETTLE_EASING = 'cubic-bezier(0.23, 1, 0.32, 1)';
 const SECTION_SLOT_ATTR = 'data-sidebar-slot';
 const SECTION_ATTR = 'data-sidebar-section';
 const CONVERSATION_ROW_ATTR = UI_DATA_ATTRS.CONVERSATION_ROW;
+/** Rows a chat is placed among: forks stay under their parent, so they are no place of their own. */
+const ROOT_ROW_SELECTOR = `[${CONVERSATION_ROW_ATTR}][${UI_DATA_ATTRS.CONVERSATION_DEPTH}="0"]`;
 
 interface Gesture {
 	kind: 'section' | 'conversation';
@@ -47,6 +63,11 @@ interface Gesture {
 	y: number;
 	active: boolean;
 	overlay: HTMLElement | null;
+	/** The line where the dragged chat would land. */
+	indicator: HTMLElement | null;
+	/** Where the dragged chat started; dropped back there, it keeps the order it had. */
+	origin: Pick<Placement, 'aboveId' | 'sectionId'> | null;
+	placement: Placement | null;
 }
 
 function findScroller(element: HTMLElement): HTMLElement | null {
@@ -184,6 +205,7 @@ class SidebarDragStore {
 			this.sectionOffset = 0;
 			this.sectionOrder = this.#slotIds(gesture);
 		} else {
+			gesture.origin = this.#originOf(gesture.element);
 			// the copy first: the row leaves its section as soon as the chat is dragged
 			gesture.overlay = this.#createOverlay(gesture.element, gesture.startRect);
 			this.convId = gesture.id;
@@ -233,6 +255,54 @@ class SidebarDragStore {
 		}
 	}
 
+	/** Where the row stands before it is dragged; a fork has no place of its own. */
+	#originOf(row: HTMLElement): Gesture['origin'] {
+		const section = row.closest<HTMLElement>(`[${SECTION_ATTR}]`);
+		const sectionId = section?.getAttribute(SECTION_ATTR);
+
+		if (!section || !sectionId || !row.matches(ROOT_ROW_SELECTOR)) return null;
+
+		const roots = [...section.querySelectorAll<HTMLElement>(ROOT_ROW_SELECTOR)];
+		const above = roots[roots.indexOf(row) - 1];
+
+		return { aboveId: above?.getAttribute(CONVERSATION_ROW_ATTR) ?? null, sectionId };
+	}
+
+	/** The place between two rows of the section that the pointer is nearest to. */
+	#placementAt(section: HTMLElement, sectionId: string, gesture: Gesture): Placement | null {
+		const isOther = (row: HTMLElement) => row.getAttribute(CONVERSATION_ROW_ATTR) !== gesture.id;
+		const rows = [...section.querySelectorAll<HTMLElement>(`[${CONVERSATION_ROW_ATTR}]`)].filter(
+			isOther
+		);
+		const roots = [...section.querySelectorAll<HTMLElement>(ROOT_ROW_SELECTOR)].filter(isOther);
+
+		// a folded or empty section shows no row to place the chat by
+		if (!gesture.origin || roots.length === 0) return null;
+
+		const index = roots.findIndex((row) => {
+			const rect = row.getBoundingClientRect();
+
+			return gesture.y < rect.top + rect.height / 2;
+		});
+		const below = index === -1 ? undefined : roots[index];
+		const above = index === -1 ? roots[roots.length - 1] : roots[index - 1];
+		const aboveId = above?.getAttribute(CONVERSATION_ROW_ATTR) ?? null;
+
+		if (sectionId === gesture.origin.sectionId && aboveId === gesture.origin.aboveId) return null;
+
+		// under the last row of all, which may be a fork of the chat above
+		const edge = below ?? rows[rows.length - 1];
+		const rect = edge.getBoundingClientRect();
+
+		return {
+			aboveId,
+			left: rect.left,
+			sectionId,
+			top: below ? rect.top : rect.bottom,
+			width: rect.width
+		};
+	}
+
 	#press(event: PointerEvent, kind: Gesture['kind'], id: string, element: HTMLElement): void {
 		// a mouse or a pen: a finger keeps scrolling the sidebar
 		if (event.button !== 0 || event.pointerType === 'touch' || this.#gesture) return;
@@ -243,8 +313,11 @@ class SidebarDragStore {
 			active: false,
 			element,
 			id,
+			indicator: null,
 			kind,
+			origin: null,
 			overlay: null,
+			placement: null,
 			scroller,
 			startOffsetTop: element.offsetTop,
 			startRect: element.getBoundingClientRect(),
@@ -270,10 +343,18 @@ class SidebarDragStore {
 		const overlay = gesture.overlay;
 		const targetId = this.targetSectionId;
 		const zone = drop && targetId ? this.#zones[targetId] : undefined;
+		const placement = drop ? gesture.placement : null;
+		const placeZone = placement ? this.#zones[placement.sectionId] : undefined;
 
 		this.targetSectionId = null;
+		gesture.indicator?.remove();
 
 		if (zone) await zone.onDrop(gesture.id);
+
+		// only in the section it is in by now: a section may not have taken it
+		if (placement && placeZone?.holds(gesture.id)) {
+			await placeZone.onPlace(gesture.id, placement.aboveId);
+		}
 
 		// the row slides into its new section, or back into its own, hidden
 		// until the copy has glided into it
@@ -326,6 +407,30 @@ class SidebarDragStore {
 		this.settling = false;
 	}
 
+	/** Draws the line where the dragged chat would land, or takes it away. */
+	#showPlacement(gesture: Gesture): void {
+		const placement = gesture.placement;
+
+		if (!placement) {
+			gesture.indicator?.remove();
+			gesture.indicator = null;
+
+			return;
+		}
+
+		if (!gesture.indicator) {
+			gesture.indicator = document.createElement('div');
+			gesture.indicator.className = 'sidebar-drag-indicator';
+			document.body.append(gesture.indicator);
+		}
+
+		Object.assign(gesture.indicator.style, {
+			left: `${placement.left}px`,
+			top: `${placement.top}px`,
+			width: `${placement.width}px`
+		});
+	}
+
 	#slotIds(gesture: Gesture): string[] {
 		const list = gesture.element.parentElement;
 
@@ -374,6 +479,9 @@ class SidebarDragStore {
 		const zone = sectionId ? this.#zones[sectionId] : undefined;
 
 		this.targetSectionId = zone && !zone.holds(gesture.id) ? sectionId : null;
+		gesture.placement =
+			section && sectionId && zone ? this.#placementAt(section, sectionId, gesture) : null;
+		this.#showPlacement(gesture);
 	}
 
 	async #updateSection(gesture: Gesture): Promise<void> {

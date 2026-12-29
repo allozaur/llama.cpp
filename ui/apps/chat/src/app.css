@@ -48,6 +48,8 @@
 	--corner-control-top: calc(1rem + var(--safe-area-top));
 	/* where a phone page's title starts: a row below the corner controls */
 	--page-top: calc(var(--corner-control-top) + 3.75rem);
+	/* gap between the chat side panel and the window edges, and between its cards */
+	--sidebar-inset: 0.625rem;
 	/* between the desktop sidebar's edge and its rows, in a section or not */
 	--sidebar-padding: 0.75rem;
 	/* around a section's rows, inside its surface, which starts that much before them */
@@ -65,6 +67,8 @@
 	--sidebar-action-height: 2.625rem;
 	/* expanded desktop sidebar width, overridden once the user drags its edge */
 	--sidebar-width: 20rem;
+	/* chat side panel width, overridden once the user drags its edge */
+	--chat-side-panel-width: 20rem;
 	/* phone sidebar width, which the page slides aside to reveal */
 	--sidebar-reveal: min(80dvw, 20rem);
 	/* the desktop sidebar's muted/60 over the page, made opaque so the slid page's corners can match it */
@@ -360,6 +364,17 @@
 		position: fixed;
 		z-index: 1000;
 		border-radius: 0.5rem;
+		pointer-events: none;
+	}
+
+	/* where a dragged chat will land, between two rows */
+	.sidebar-drag-indicator {
+		position: fixed;
+		z-index: 999;
+		height: 2px;
+		margin-top: -1px;
+		border-radius: 1px;
+		background: color-mix(in srgb, var(--fg-default) 55%, transparent);
 		pointer-events: none;
 	}
 

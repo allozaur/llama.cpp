@@ -96,6 +96,7 @@
 	highlighted={contextMenuOpen || dropdownOpen}
 	holds={(convId) => items.some(({ conversation }) => conversation.id === convId)}
 	onDrop={handleDrop}
+	onPlace={(convId, aboveId) => conversationsStore.placeConversation(convId, items, aboveId)}
 	{sectionId}
 >
 	{#snippet heading()}

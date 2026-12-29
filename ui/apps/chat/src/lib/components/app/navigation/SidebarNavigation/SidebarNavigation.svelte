@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Button } from '@ggml-org/llama-ui/ui/button';
-	import { HardDrive, Laptop, Settings, SquarePen } from '@lucide/svelte';
+	import { Settings, SquarePen } from '@lucide/svelte';
 	import {
 		ActionIcon,
 		DialogConversationArchive,
@@ -20,6 +20,7 @@
 		SidebarNavigationTitlebarToggle
 	} from '#lib/components/app/index.ts';
 	import {
+		AGENT_STATUS_TEXT,
 		ROUTES,
 		SIDEBAR_COLLAPSE_WIDTH,
 		SIDEBAR_COLLAPSED_WIDTH,
@@ -691,37 +692,11 @@
 					: ''}"
 				inert={isStripHidden}
 			>
-				{#if agentMode.available && !isCollapsedRail}
-					<div
-						aria-label="Conversation storage"
-						class="mx-2 flex w-fit gap-0.5 rounded-xl bg-muted p-1"
-						role="group"
-					>
-						{#each [true, false] as server (server)}
-							{@const Icon = server ? HardDrive : Laptop}
-							{@const label = server ? 'Server' : 'Browser'}
-							<button
-								aria-label={label}
-								aria-pressed={agentMode.server === server}
-								class={[
-									'flex h-7 w-9 items-center justify-center rounded-lg',
-									agentMode.server === server
-										? 'bg-background text-foreground'
-										: 'text-muted-foreground hover:text-foreground'
-								]}
-								onclick={() => void conversationsStore.selectMode(server)}
-								title={label}
-								type="button"
-							>
-								<Icon class="size-4" />
-							</button>
-						{/each}
-					</div>
-				{/if}
-
 				{#if agentMode.server && !serverSessions.connected && !isCollapsedRail}
-					<p class="px-3 text-body-sm text-muted-foreground" role="status">
-						Connecting to agent...
+					<p class="px-3 text-body-sm break-words text-muted-foreground" role="status">
+						{serverSessions.failure
+							? AGENT_STATUS_TEXT.UNAVAILABLE(serverSessions.failure)
+							: AGENT_STATUS_TEXT.CONNECTING}
 					</p>
 				{/if}
 

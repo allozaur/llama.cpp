@@ -24,7 +24,6 @@
 	import {
 		contextStatsStore,
 		conversationsStore,
-		deviceStore,
 		toolsStore
 	} from '#lib/stores/index.ts';
 	import { abbreviateWorkingDir } from '#lib/utils/index.ts';
@@ -149,6 +148,7 @@
 	);
 
 	const showContextGauge = useShowContextGauge();
+	let hasContext = $derived(showContextGauge.current || !!contextStatsStore.activeModelId);
 
 	setChatFormActionsContext({
 		get disabled() {
@@ -255,10 +255,10 @@
 				easing: cubicInOut
 			}}
 			out:fade={{ duration: CHAT_FORM_CONTROLS_FADE_MS, easing: cubicInOut }}
-			class={['flex items-center gap-0.5 md:gap-1.5', recording && 'max-md:hidden']}
+			class={['flex items-center gap-3 md:gap-1.5', recording && 'max-md:hidden']}
 		>
-			<!-- a phone shows the gauge pinned to the chat screen's top right instead -->
-			{#if (showContextGauge.current || contextStatsStore.activeModelId) && !deviceStore.isMobile}
+			<!-- on a phone it draws no dial: the model sheet shows the context -->
+			{#if hasContext}
 				<ChatFormContextGauge />
 			{/if}
 
@@ -269,6 +269,8 @@
 						bind:this={selectorModelRef}
 						{disabled}
 						forceForegroundText
+						showContext={hasContext}
+						showPermissionMode={conversationsStore.preferences.hasPermissionMode()}
 						showReasoning
 						useGlobalSelection
 					/>
@@ -338,7 +340,7 @@
 				class="size-icon-md fill-muted-foreground stroke-muted-foreground group-hover:fill-destructive group-hover:stroke-destructive hover:fill-destructive hover:stroke-destructive"
 			/>
 		</Button>
-	{:else}
+	{:else if canSend || isSendWaiting}
 		<ChatFormActionSubmit
 			canSend={canSend && (showModelSelector ? hasModelSelected && isSelectedModelInCache : true)}
 			{disabled}

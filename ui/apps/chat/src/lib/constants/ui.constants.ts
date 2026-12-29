@@ -110,6 +110,8 @@ export const UI_DATA_ATTRS = {
 	ATTACHMENT: 'data-attachment',
 	/** On <html> while the main chat form is expanded (a full-screen sheet on a phone). */
 	CHAT_FORM_SHEET: 'data-chat-form-sheet',
+	/** On a conversation row: how deep it is nested under the chats it was forked from. */
+	CONVERSATION_DEPTH: 'data-conversation-depth',
 	CONVERSATION_ROW: 'data-conversation-row',
 	/** On the mention and the attachment being pointed at, while `MENTION_FOCUS` is set. */
 	MENTION_ACTIVE: 'data-mention-active',
@@ -176,6 +178,13 @@ export const SIDEBAR_TOP_INSET: Record<TitlebarLayout, string> = {
 	[TitlebarLayout.CHROME_OVERLAY]: 'calc(var(--titlebar-area-height) + 0.5rem)',
 	[TitlebarLayout.NATIVE_OVERLAY]: '0.5rem',
 	[TitlebarLayout.NONE]: '0.5rem'
+};
+/** Mirrors the sidebar's top inset: under the title bar in a native window, below Chrome's title bar strip. */
+export const CHAT_SIDE_PANEL_TOP_INSET: Record<TitlebarLayout, string> = {
+	[TitlebarLayout.BROWSER]: 'var(--sidebar-inset)',
+	[TitlebarLayout.CHROME_OVERLAY]: 'calc(var(--titlebar-area-height) + var(--sidebar-inset))',
+	[TitlebarLayout.NATIVE_OVERLAY]: 'var(--sidebar-inset)',
+	[TitlebarLayout.NONE]: 'var(--sidebar-inset)'
 };
 /** How far past the title bar's sidebar toggle, in px, the pointer still shows it while the
  *  sidebar is closed: across from it and down below the title bar, around the window buttons. */

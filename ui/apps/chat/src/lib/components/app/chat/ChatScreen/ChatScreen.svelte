@@ -1,14 +1,15 @@
 <script lang="ts">
 	import ChatScreenActionScrollDown from './ChatScreenActionScrollDown.svelte';
 	import ChatScreenDialogsAndAlerts from './ChatScreenDialogsAndAlerts.svelte';
+	import ChatScreenEnvironmentKey from './ChatScreenEnvironmentKey.svelte';
 	import ChatScreenGreeting from './ChatScreenGreeting.svelte';
 	import ChatScreenMobileHeader from './ChatScreenMobileHeader.svelte';
 	import {
-		ChatFormContextGauge,
 		ChatMessages,
 		ChatScreenDeepLinkPrompt,
 		ChatScreenDragOverlay,
 		ChatScreenForm,
+		ChatScreenReadOnlyStatus,
 		ChatScreenServerError,
 		ChatScreenStreamResumeStatus
 	} from '#lib/components/app/index.ts';
@@ -30,9 +31,9 @@
 	import { useChatScreenActiveModel } from '#lib/hooks/use-chat-screen-active-model.svelte.ts';
 	import { useChatScreenDragAndDrop } from '#lib/hooks/use-chat-screen-drag-and-drop.svelte.ts';
 	import { useChatScreenFileUpload } from '#lib/hooks/use-chat-screen-file-upload.svelte.ts';
-	import { useShowContextGauge } from '#lib/hooks/use-context-gauge.svelte.ts';
 	import { useKeyboardShortcuts } from '#lib/hooks/use-keyboard-shortcuts.svelte.ts';
 	import { createStickToBottom } from '#lib/hooks/use-stick-to-bottom.svelte.ts';
+	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import {
 		chatStore,
 		conversationsStore,
@@ -41,6 +42,7 @@
 		settingsStore,
 		uiStore
 	} from '#lib/stores/index.ts';
+	import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 	import type { DatabaseMessageExtra } from '#lib/types/index.ts';
 	import { parseFilesToMessageExtras } from '#lib/utils/browser-only.ts';
 	import { disableScrollHandling, onNavigate } from '$app/navigation';
@@ -78,6 +80,8 @@
 	let chatScreenForm: ChatScreenForm | undefined = $state();
 	let activeErrorDialog = $derived(chatStore.errorDialogState);
 	let hasPropsError = $derived(!!serverStore.error && !serverStore.isConnecting);
+	// a session whose environment does not answer shows the last state this browser saw
+	let isReadOnly = $derived(agentMode.server && serverSessions.readOnly);
 	let isCurrentConversationLoading = $derived(chatStore.isLoading || chatStore.isStreaming());
 	let chatFormBottomPosition = $derived.by(() => {
 		if (!deviceStore.isMobile) return CHAT_FORM_BOTTOM_OFFSET.desktop;
@@ -95,7 +99,6 @@
 	// The page is the scroller: it follows new content while the reader sits at
 	// the bottom, and otherwise leaves their position alone.
 	const stick = createStickToBottom();
-	const showContextGauge = useShowContextGauge();
 	let stickPin: HTMLDivElement | undefined = $state();
 	const activeModel = useChatScreenActiveModel();
 	const fileUpload = useChatScreenFileUpload({
@@ -355,13 +358,12 @@
 	ondrop={dragAndDrop.dragHandlers.drop}
 	role="main"
 >
-	<!-- a phone pins the gauge to the top right, across from the menu toggle; like the toggle,
+	<!-- a phone pins the environment's key to the top right, across from the menu toggle; like the toggle,
 		     it steps aside while the expanded chat form covers the screen and its collapse key -->
-	{#if deviceStore.isMobile && showContextGauge.current && !uiStore.isComposerExpanded}
+	{#if deviceStore.isMobile && agentMode.server && !uiStore.isComposerExpanded}
 		<div transition:fade={{ duration: CHAT_FORM_CHROME_FADE_MS }}>
-			<ChatFormContextGauge
+			<ChatScreenEnvironmentKey
 				class="sidebar-reveal-pin-top fixed top-(--corner-control-top) right-4 z-20"
-				corner
 			/>
 		</div>
 	{/if}
@@ -430,6 +432,8 @@
 
 		{#if page.params.id}
 			<ChatScreenStreamResumeStatus />
+
+			<ChatScreenReadOnlyStatus />
 		{/if}
 
 		<div class="pointer-events-none flex flex-col gap-6 items-center w-full">
@@ -442,7 +446,10 @@
 			bind:this={chatScreenForm}
 			bind:uploadedFiles={fileUpload.uploadedFiles}
 			class="pointer-events-auto conversation-chat-form"
-			disabled={hasPropsError || chatStore.isEditing() || conversationsStore.switchingMode}
+			disabled={hasPropsError ||
+				chatStore.isEditing() ||
+				conversationsStore.switchingMode ||
+				isReadOnly}
 			isAttaching={fileUpload.isReadingMention}
 			isLoading={isCurrentConversationLoading}
 			onFileMention={fileUpload.handleFileMention}

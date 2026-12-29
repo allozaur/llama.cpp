@@ -12,15 +12,17 @@
 		MS_PER_SECOND,
 		TOOL_RUNTIME_SCROLL_AT_BOTTOM_THRESHOLD_PX
 	} from '#lib/constants/index.ts';
-	import { backgroundTasksStore } from '#lib/stores/index.ts';
+	import { backgroundTasksStore, toolsStore } from '#lib/stores/index.ts';
 	import type { BackgroundTask } from '#lib/types/index.ts';
-	import { formatRelativeTime } from '#lib/utils/index.ts';
+	import { abbreviateHome, formatRelativeTime } from '#lib/utils/index.ts';
 
 	interface Props {
+		/** Narrow layout for the side panel: the folder moves out of the title. */
+		compact?: boolean;
 		task: BackgroundTask;
 	}
 
-	let { task }: Props = $props();
+	let { compact = false, task }: Props = $props();
 
 	const log = $derived(backgroundTasksStore.log(task.id));
 
@@ -76,20 +78,21 @@
 
 		<Button
 			aria-label={BACKGROUND_TASK_STOP_ARIA_LABEL}
+			class="size-6 shrink-0 rounded-md"
 			disabled={stopping}
 			onclick={stop}
-			size="xs"
-			variant="danger-secondary"
+			size="icon-sm"
+			title={BACKGROUND_TASK_STOP_LABEL}
+			variant="danger-ghost"
 		>
-			<Square />
-
-			{BACKGROUND_TASK_STOP_LABEL}
+			<Square class="size-icon-sm fill-current" />
 		</Button>
 	</div>
 
 	<CollapsibleTerminalBlock bind:open>
 		{#snippet titleSnippet()}
-			<ShellPromptLine command={task.command} cwd={task.cwd} singleLine />
+			<!-- a narrow title has no room for the folder -->
+			<ShellPromptLine command={task.command} cwd={compact ? undefined : task.cwd} singleLine />
 		{/snippet}
 
 		<div class="grid gap-2">
@@ -97,6 +100,12 @@
 				task {task.id} · started
 				{formatRelativeTime(task.started_at * MS_PER_SECOND)}
 			</div>
+
+			{#if compact}
+				<div class="truncate font-mono text-caption text-muted-foreground" title={task.cwd}>
+					{abbreviateHome(task.cwd, toolsStore.serverHome)}
+				</div>
+			{/if}
 
 			{#if log.skipped > 0}
 				<div class="font-mono text-caption text-muted-foreground">

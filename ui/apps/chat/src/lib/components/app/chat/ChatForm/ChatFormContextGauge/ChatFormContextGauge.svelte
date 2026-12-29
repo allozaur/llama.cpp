@@ -1,11 +1,10 @@
 <script lang="ts">
 	import ContextGaugeDial from './ContextGaugeDial.svelte';
 	import ContextGaugePanel from './ContextGaugePanel.svelte';
-	import { gaugePopup, gaugePopupToggle } from './gauge-popup.svelte';
+	import { gaugePopup } from './gauge-popup.svelte';
 	import { buttonVariants } from '@ggml-org/llama-ui/ui/button';
 	import * as Popover from '@ggml-org/llama-ui/ui/popover';
 	import { cn } from '@ggml-org/llama-ui/utils';
-	import GlassKey from '#lib/components/app/actions/GlassKey.svelte';
 	import { CHAT_FORM_PANEL_GAP_PX } from '#lib/constants/index.ts';
 	import { useContextGauge } from '#lib/hooks/use-context-gauge.svelte.ts';
 	import { chatStore, conversationsStore, deviceStore } from '#lib/stores/index.ts';
@@ -15,11 +14,9 @@
 	interface Props {
 		/** Sizes and places the trigger. */
 		class?: string;
-		/** Draws the dial as the icon of a phone's corner key, matching the menu key's glyph. */
-		corner?: boolean;
 	}
 
-	let { class: className = '', corner = false }: Props = $props();
+	let { class: className = '' }: Props = $props();
 
 	const gauge = useContextGauge();
 
@@ -58,43 +55,8 @@
 	});
 </script>
 
-{#snippet dial(size: 'sm' | 'md' | 'key')}
-	<!-- the dial spins its own arc while the model loads: the popover shows its progress -->
-	<ContextGaugeDial
-		level={gauge.colorLevel}
-		loading={gauge.isActiveModelLoading}
-		percent={gauge.contextPercent}
-		{size}
-	/>
-{/snippet}
-
-<!-- a phone's tap opens the drawer the chat form renders; elsewhere a click opens the popover -->
-{#if deviceStore.isMobile}
-	{#if corner}
-		<!-- a phone's corner key, the same glass key as the menu key across from it -->
-		<GlassKey
-			aria-expanded={gaugePopup.open}
-			aria-haspopup="dialog"
-			class={className}
-			label="Context usage"
-			onclick={gaugePopupToggle}
-		>
-			{@render dial('key')}
-		</GlassKey>
-	{:else}
-		<button
-			aria-expanded={gaugePopup.open}
-			aria-haspopup="dialog"
-			aria-label="Context usage"
-			class={['flex size-6 items-center justify-center rounded-full', className]}
-			onclick={gaugePopupToggle}
-			type="button"
-		>
-			<!-- a phone gets the larger dial: the trigger is a touch target there -->
-			{@render dial('md')}
-		</button>
-	{/if}
-{:else}
+<!-- a phone shows the context in the model sheet; the effects above still keep it current -->
+{#if !deviceStore.isMobile}
 	<Popover.Root bind:open={gaugePopup.open}>
 		<Popover.Trigger
 			bind:ref={triggerRef}
@@ -105,7 +67,12 @@
 				className
 			)}
 		>
-			{@render dial('sm')}
+			<!-- the dial spins its own arc while the model loads: the popover shows its progress -->
+			<ContextGaugeDial
+				level={gauge.colorLevel}
+				loading={gauge.isActiveModelLoading}
+				percent={gauge.contextPercent}
+			/>
 		</Popover.Trigger>
 
 		<!-- under the dial, and above it where the form sits at the screen's bottom, as the model and

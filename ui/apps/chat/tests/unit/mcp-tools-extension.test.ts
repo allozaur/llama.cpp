@@ -71,6 +71,15 @@ afterEach(() => {
 });
 
 describe('MCP tool provider', () => {
+	it("lists an agent's MCP server under the server added here with its name in mcp.json", () => {
+		vi.spyOn(mcpStore, 'getServers').mockReturnValue([{ ...SERVERS[0], configName: 'docs' }]);
+
+		const { provider } = contributed();
+
+		expect(provider.agentGroup?.('docs')).toEqual({ id: 'srv-1', label: 'Docs' });
+		expect(provider.agentGroup?.('other')).toBeUndefined();
+	});
+
 	it('contributes one provider for the MCP category and one flow hook', () => {
 		const { hook, provider } = contributed();
 

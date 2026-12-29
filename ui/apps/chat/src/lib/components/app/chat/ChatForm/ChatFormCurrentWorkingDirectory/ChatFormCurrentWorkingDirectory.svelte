@@ -6,6 +6,7 @@
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import * as Popover from '@ggml-org/llama-ui/ui/popover';
 	import { FolderOpen, X } from '@lucide/svelte';
+	import { ChatFormWorktreeToggle } from '#lib/components/app/chat/index.ts';
 	import {
 		CHAT_FORM_CHIP_SPLIT,
 		CHAT_FORM_CHIP_TRANSITION_MS,
@@ -21,6 +22,7 @@
 	import { usePickerNavigation } from '#lib/hooks/use-picker-navigation.svelte.ts';
 	import { useScrollActiveRow } from '#lib/hooks/use-scroll-active-row.svelte.ts';
 	import { ToolsService } from '#lib/services/tools.service.ts';
+	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import { conversationsStore, deviceStore, toolsStore } from '#lib/stores/index.ts';
 	import type { GlobSearchChildResult } from '#lib/types/glob.js';
 	import {
@@ -39,6 +41,8 @@
 		class?: string;
 		disabled?: boolean;
 		directory?: string | null;
+		/** The session's worktree, shown in the chip's tooltip. */
+		worktree?: string | null;
 		/** Controlled open state; the host owns it so the chip, the + menu and the
 		 * `/cwd` slash command open the picker through the same path. */
 		isOpen: boolean;
@@ -58,6 +62,9 @@
 		showChip?: boolean;
 		/** Draws the picker in place, as a page of the host's own sheet: no drawer or popover. */
 		embedded?: boolean;
+		side?: 'top' | 'bottom';
+		/** Only a chat that has not started can still choose a worktree. */
+		showWorktreeToggle?: boolean;
 	}
 
 	let {
@@ -72,7 +79,10 @@
 		onClose,
 		onOpen,
 		query = $bindable(''),
-		showChip = true
+		showChip = true,
+		showWorktreeToggle = false,
+		side = 'top',
+		worktree = null
 	}: Props = $props();
 
 	// File System Access API is opt-in (Chrome / Edge / Opera): the popover
@@ -84,15 +94,19 @@
 	// it, the picker still opens for manual entry but explains why search is
 	// unavailable instead of firing searches that would only fail. Browse is
 	// hidden too: it resolves the picked folder name through the same tool.
+	// the server-side agent has no per-chat tool switches: served means on
+	const fileSearchServed = $derived(toolsStore.hasServerTool(BuiltInTool.SERVER_FILE_GLOB_SEARCH));
 	const fileSearchKey = $derived(toolsStore.getPermissionKey(BuiltInTool.SERVER_FILE_GLOB_SEARCH));
 	// effective policy: the active conversation's tool policy, or global defaults
 	const fileSearchEnabled = $derived(
-		fileSearchKey !== null &&
-			conversationsStore.preferences.isToolEnabled(fileSearchKey) &&
-			conversationsStore.preferences.isCategoryEnabled(ToolSource.SERVER)
+		agentMode.server
+			? fileSearchServed
+			: fileSearchKey !== null &&
+					conversationsStore.preferences.isToolEnabled(fileSearchKey) &&
+					conversationsStore.preferences.isCategoryEnabled(ToolSource.SERVER)
 	);
 	const searchUnavailableMessage = $derived(
-		fileSearchKey === null
+		(agentMode.server ? !fileSearchServed : fileSearchKey === null)
 			? 'File search is unavailable on this server - type a full path and press Enter'
 			: 'File search is disabled - type a full path and press Enter, or enable "Search files" in Settings > Tools'
 	);
@@ -411,6 +425,7 @@
 				directory={showChip ? directory : chipDirectory}
 				{homeBase}
 				{showTooltip}
+				{worktree}
 			/>
 		</button>
 	</div>
@@ -484,8 +499,8 @@
 			</button>
 		{/if}
 
-		<!-- the footer: where it searches -->
-		{#if showsScope}
+		<!-- the footer: where it searches, and the Worktree switch -->
+		{#if showsScope || showWorktreeToggle}
 			<!-- a line only under something: an inline `/cwd` with nothing typed shows the footer alone -->
 			<!-- with the rows' gap, it stands as far under the last row as the rows are from the sides -->
 			{#if hasRowsAbove}
@@ -495,18 +510,26 @@
 				></div>
 			{/if}
 
-			<span
-				class={[
-					'min-w-0 truncate px-2 font-mono',
-					inDrawer ? 'py-2 text-caption' : 'py-1.5 text-caption-sm'
-				]}
-			>
-				Searching in:
+			<div class={['flex min-w-0 items-center gap-3 px-2', inDrawer ? 'py-2' : 'py-1.5']}>
+				{#if showsScope}
+					<span
+						class={['min-w-0 truncate font-mono', inDrawer ? 'text-caption' : 'text-caption-sm']}
+					>
+						Searching in:
 
-				<span class="text-muted-foreground/70" title={searchScope}
-					>{abbreviateHome(searchScope, homeBase)}</span
-				>
-			</span>
+						<span class="text-muted-foreground/70" title={searchScope}
+							>{abbreviateHome(searchScope, homeBase)}</span
+						>
+					</span>
+				{/if}
+
+				{#if showWorktreeToggle}
+					<ChatFormWorktreeToggle
+						class={['ml-auto shrink-0', inDrawer ? 'text-body' : 'text-body-sm']}
+						{disabled}
+					/>
+				{/if}
+			</div>
 		{/if}
 	</div>
 {/snippet}
@@ -556,7 +579,7 @@
 			onOpenAutoFocus={(event) => event.preventDefault()}
 			onkeydown={handlePickerKeydown}
 			preventScroll={false}
-			side="top"
+			{side}
 			sideOffset={CHAT_FORM_PANEL_GAP_PX}
 			trapFocus={!inline}
 		>

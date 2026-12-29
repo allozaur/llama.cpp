@@ -9,14 +9,19 @@
 	} from '#lib/components/app/index.ts';
 	import { TruncatedText } from '#lib/components/app/index.ts';
 	import {
+		AGENT_SESSION_ROW_LABEL,
+		AGENT_SESSION_UNREACHABLE_LABEL,
 		FORK_TREE_DEPTH_PADDING,
 		ICON_CLASS_DEFAULT,
+		LOCAL_ENVIRONMENT,
 		ROW_LONG_PRESS_MS,
 		SIDEBAR_ROW_HOVER_CLASS,
 		UI_DATA_ATTRS
 	} from '#lib/constants/index.ts';
 	import { useLongPress } from '#lib/hooks/use-long-press.svelte.ts';
 	import { RouterService } from '#lib/services/router.service.ts';
+	import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
+	import { environmentSessions } from '#lib/stores/environment-sessions.svelte.ts';
 	import {
 		chatStore,
 		deviceStore,
@@ -33,6 +38,8 @@
 		isActive?: boolean;
 		depth?: number;
 		conversation: DatabaseConversation;
+		/** Name of the folder the chat works in. */
+		folder?: string;
 		isSelectionMode?: boolean;
 		isSelected?: boolean;
 		onSelect?: (id: string) => void;
@@ -41,11 +48,14 @@
 		onEnterSelectionMode?: (id: string) => void;
 		onSelectionClick?: (id: string, options: { shiftKey: boolean }) => void;
 		onRowMouseDown?: (id: string, event: MouseEvent) => void;
+		/** What the chat is about, as its agent last wrote it. */
+		summary?: string;
 	}
 
 	let {
 		conversation,
 		depth = 0,
+		folder,
 		isActive = false,
 		isSelected = false,
 		isSelectionMode = false,
@@ -54,8 +64,23 @@
 		onSelect,
 		onSelectionClick,
 		onStop,
-		onToggleSelect
+		onToggleSelect,
+		summary
 	}: Props = $props();
+
+	// a session with no environment runs on the app's own server
+	const environment = $derived(
+		conversation.server ? (conversation.environment ?? LOCAL_ENVIRONMENT) : null
+	);
+	// only a session on another computer is named; this computer's sessions have no mark
+	const remoteName = $derived(
+		environment !== null && environment !== LOCAL_ENVIRONMENT
+			? agentServers.nameOf(environment)
+			: ''
+	);
+	const isUnreachable = $derived(
+		environment !== null && environmentSessions.isUnreachable(environment)
+	);
 
 	let renderActionsDropdown = $state(false);
 	let dropdownOpen = $state(false);
@@ -210,8 +235,11 @@
 				// the highlight follows the pointer at once, however fast it moves: only a held row eases
 				'group flex min-h-9 w-full cursor-pointer items-center justify-between space-x-3 rounded-lg px-2 py-1.5 text-left select-none [-webkit-touch-callout:none] transition-[scale] hover:text-foreground max-md:min-h-12 max-md:rounded-2xl max-md:px-3.5 max-md:py-3 md:min-h-8 md:px-(--sidebar-row-padding)',
 				SIDEBAR_ROW_HOVER_CLASS,
+				summary && 'md:py-2',
 				isLanding && 'invisible',
 				isActive ? 'selected-row-surface text-accent-foreground' : 'text-foreground/75',
+				// a session whose environment does not answer is read only
+				isUnreachable && 'opacity-50',
 				contextMenuOpen && 'bg-foreground/10',
 				isSelected && 'bg-primary/10 hover:bg-primary/15',
 				isSelectionMode && 'is-selection-mode',
@@ -219,7 +247,10 @@
 				longPress.isPressing && 'scale-97 bg-foreground/10 duration-(--row-hold-ms) ease-out',
 				deviceStore.isMobile && dropdownOpen && 'bg-foreground/10'
 			]}
-			{...{ [UI_DATA_ATTRS.CONVERSATION_ROW]: conversation.id }}
+			{...{
+				[UI_DATA_ATTRS.CONVERSATION_DEPTH]: depth,
+				[UI_DATA_ATTRS.CONVERSATION_ROW]: conversation.id
+			}}
 			onauxclick={handleAuxClick}
 			onclick={(e) => handleSelect(e)}
 			onclickcapture={longPress.handleClickCapture}
@@ -268,69 +299,120 @@
 					</div>
 				{/if}
 
-				{#if depth > 0}
-					<Tooltip.Root>
-						<Tooltip.Trigger>
-							<!-- prevent another nested button element -->
-							{#snippet child({ props })}
-								<a
-									{...props}
-									class="flex shrink-0 items-center text-muted-foreground transition-colors hover:text-foreground"
-									href={RouterService.chat(conversation.forkedFromConversationId)}
-								>
-									<GitBranch class="h-3.5 w-3.5" />
-								</a>
-							{/snippet}
-						</Tooltip.Trigger>
+				<div class="flex min-w-0 flex-1 flex-col gap-1">
+					<div class="flex min-w-0 items-center gap-2">
+						{#if depth > 0}
+							<Tooltip.Root>
+								<Tooltip.Trigger>
+									<!-- prevent another nested button element -->
+									{#snippet child({ props })}
+										<a
+											{...props}
+											class="flex shrink-0 items-center text-muted-foreground transition-colors hover:text-foreground"
+											href={RouterService.chat(conversation.forkedFromConversationId)}
+										>
+											<GitBranch class="h-3.5 w-3.5" />
+										</a>
+									{/snippet}
+								</Tooltip.Trigger>
 
-						<Tooltip.Content>
-							<p>See parent conversation</p>
-						</Tooltip.Content>
-					</Tooltip.Root>
-				{/if}
+								<Tooltip.Content>
+									<p>See parent conversation</p>
+								</Tooltip.Content>
+							</Tooltip.Root>
+						{/if}
 
-				{#if isLoading}
-					<Tooltip.Root>
-						<Tooltip.Trigger>
-							<div
-								aria-label="Stop generation"
-								class="stop-button flex {ICON_CLASS_DEFAULT} shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground"
-								onclick={handleStop}
-								onkeydown={(e) => e.key === 'Enter' && handleStop(e)}
-								role="button"
-								tabindex="0"
+						{#if isLoading}
+							<Tooltip.Root>
+								<Tooltip.Trigger>
+									<div
+										aria-label="Stop generation"
+										class="stop-button flex {ICON_CLASS_DEFAULT} shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground"
+										onclick={handleStop}
+										onkeydown={(e) => e.key === 'Enter' && handleStop(e)}
+										role="button"
+										tabindex="0"
+									>
+										<Loader2 class="loading-icon h-3.5 w-3.5 animate-spin" />
+
+										<Square class="stop-icon hidden h-3 w-3 fill-current text-destructive" />
+									</div>
+								</Tooltip.Trigger>
+
+								<Tooltip.Content>
+									<p>Stop generation</p>
+								</Tooltip.Content>
+							</Tooltip.Root>
+						{/if}
+
+						{#if remoteName}
+							<Tooltip.Root>
+								<Tooltip.Trigger>
+									{#snippet child({ props })}
+										<span
+											{...props}
+											class="max-w-1/3 shrink-0 truncate rounded-sm bg-foreground/10 px-1 text-caption text-muted-foreground"
+										>
+											{remoteName}
+										</span>
+
+										<!-- the tooltip shows only on hover, so screen readers get the same text here -->
+										<span class="sr-only">
+											{isUnreachable
+												? AGENT_SESSION_UNREACHABLE_LABEL(remoteName)
+												: AGENT_SESSION_ROW_LABEL(remoteName)}
+										</span>
+									{/snippet}
+								</Tooltip.Trigger>
+
+								<Tooltip.Content>
+									<p>
+										{isUnreachable
+											? AGENT_SESSION_UNREACHABLE_LABEL(remoteName)
+											: AGENT_SESSION_ROW_LABEL(remoteName)}
+									</p>
+								</Tooltip.Content>
+							</Tooltip.Root>
+						{/if}
+
+						{#if folder}
+							<span
+								class="max-w-2/5 shrink-0 truncate text-body-sm text-muted-foreground max-md:text-body"
 							>
-								<Loader2 class="loading-icon h-3.5 w-3.5 animate-spin" />
+								{folder}
+							</span>
+						{/if}
 
-								<Square class="stop-icon hidden h-3 w-3 fill-current text-destructive" />
+						<TruncatedText
+							class="text-body-sm max-md:text-body"
+							showTooltip={false}
+							text={conversation.name}
+						/>
+
+						{#if !isSelectionMode && renderActionsDropdown}
+							<!-- on the title's line, so the line under it keeps its whole width. A phone opens the menu by holding the row, so it shows no trigger. The trigger is taller than the row's line of text: the negative margin keeps the row's height when it mounts -->
+							<div
+								class="actions -my-0.5 ml-auto flex shrink-0 items-center"
+								hidden={deviceStore.isMobile}
+							>
+								<DropdownMenuActions
+									bind:open={dropdownOpen}
+									{actions}
+									anchor={deviceStore.isMobile ? rowElement : null}
+									triggerIcon={MoreHorizontal}
+									triggerTooltip="More actions"
+								/>
 							</div>
-						</Tooltip.Trigger>
+						{/if}
+					</div>
 
-						<Tooltip.Content>
-							<p>Stop generation</p>
-						</Tooltip.Content>
-					</Tooltip.Root>
-				{/if}
-
-				<TruncatedText
-					class="text-body-sm max-md:text-body"
-					showTooltip={false}
-					text={conversation.name}
-				/>
-			</div>
-
-			{#if !isSelectionMode && renderActionsDropdown}
-				<!-- a phone opens the menu by holding the row, so it shows no trigger. The trigger is taller than the row's line of text: the negative margin keeps the row's height when it mounts -->
-				<div class="actions -my-0.5 flex items-center" hidden={deviceStore.isMobile}>
-					<DropdownMenuActions
-						bind:open={dropdownOpen}
-						{actions}
-						anchor={deviceStore.isMobile ? rowElement : null}
-						triggerIcon={MoreHorizontal}
-						triggerTooltip="More actions"
-					/>
+					{#if summary}
+						<span class="min-h-4 min-w-0 truncate text-caption leading-4 text-muted-foreground">
+							{summary}
+						</span>
+					{/if}
 				</div>
-			{/if}
+			</div>
 		</button>
 	</ContextMenuActions>
 {/snippet}

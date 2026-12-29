@@ -27,7 +27,7 @@ export function getToolDisplay(entry: ToolEntry): {
 			? getToolUi(name)
 			: null;
 
-	return { icon: ui?.icon ?? null, label: ui?.label ?? name };
+	return { icon: ui?.icon ?? null, label: ui?.label ?? entry.label ?? name };
 }
 
 /** The names of the arguments a tool takes. */

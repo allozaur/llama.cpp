@@ -212,9 +212,25 @@
 		chatFormRef?.openWorkingDirectoryPicker();
 	}
 
+	// on a move to another environment, focus only after the controls settle, so the focus ring does not flash under them
+	let focusWhenSettled = $state(false);
+
+	$effect(() => {
+		if (!focusWhenSettled || conversationsStore.switchingMode) return;
+
+		focusWhenSettled = false;
+		focusFormUnlessCaptured();
+	});
+
 	// Auto-focus must not steal focus already claimed elsewhere (e.g. the system
 	// message editor opened just before a navigation)
 	function focusFormUnlessCaptured() {
+		if (conversationsStore.switchingMode) {
+			focusWhenSettled = true;
+
+			return;
+		}
+
 		const active = document.activeElement;
 
 		if (active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement) return;
