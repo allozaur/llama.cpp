@@ -64,6 +64,10 @@ struct conversation {
 
     fs::path log() const { return dir / "history.jsonl"; }
 
+    std::string effective_cwd() const {
+        return meta.value("worktree", meta.value("cwd", ""));
+    }
+
     void save() {
         write_file(dir / "metadata.tmp", meta.dump(2) + "\n");
         fs::rename(dir / "metadata.tmp", dir / "metadata.json");
@@ -1245,7 +1249,7 @@ struct agent_native_sessions::impl {
             }
             write_file(conv.log(), "");
             if (!cwd.empty()) {
-                conv.append({{"role", "user"}, {"content", cwd_note(cwd)}}, true);
+                conv.append({{"role", "user"}, {"content", cwd_note(conv.effective_cwd())}}, true);
             } else {
                 conv.save();
             }
@@ -1267,7 +1271,7 @@ struct agent_native_sessions::impl {
                 guard.unlock();
                 try {
                     auto config = session_params(id);
-                    config.cwd = child.meta.value("worktree", child.meta.value("cwd", ""));
+                    config.cwd = child.effective_cwd();
                     auto live = std::make_unique<live_session>(std::move(config), child);
                     guard.lock();
                     if (!stopping) {
@@ -1787,7 +1791,7 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
                     conv.append({{"role", "system"}, {"content", system}});
                 }
                 if (!cwd.empty()) {
-                    conv.append({{"role", "user"}, {"content", cwd_note(cwd)}}, true);
+                    conv.append({{"role", "user"}, {"content", cwd_note(conv.effective_cwd())}}, true);
                 }
                 if (system.empty() && cwd.empty()) {
                     conv.save();
@@ -2030,7 +2034,7 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
         s.save();
         // the tool calls before ran in the old folder: tell the model on its next turn
         if (moved) {
-            auto record = s.append({{"role", "user"}, {"content", cwd_note(s.meta.value("cwd", ""))}}, true);
+            auto record = s.append({{"role", "user"}, {"content", cwd_note(s.effective_cwd())}}, true);
             p->broadcast(event(id, "message", record), id);
         }
         if (s.live && params.contains("auto_compact")) {
@@ -2114,7 +2118,7 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
             guard.unlock();
             try {
                 auto config = p->session_params(id);
-                config.cwd = s.meta.value("worktree", s.meta.value("cwd", ""));
+                config.cwd = s.effective_cwd();
                 auto live = std::make_unique<live_session>(std::move(config), s);
                 guard.lock();
                 if (p->stopping || peer.closed) {

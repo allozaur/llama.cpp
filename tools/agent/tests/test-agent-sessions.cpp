@@ -373,6 +373,8 @@ static void test_worktrees() {
     const fs::path clean_path = clean.at("worktree").get<std::string>();
     const fs::path dirty_path = dirty.at("worktree").get<std::string>();
     CHECK(clean["cwd"] == dir.work() && fs::exists(clean_path) && fs::exists(dirty_path) && clean_path != dirty_path);
+    auto history = a.call("session.history", {{"session", dirty.at("id")}});
+    CHECK(history.at(0).at("message").at("content").get<std::string>().find(dirty_path.string()) != std::string::npos);
 
     // the tools write in the worktree, not in the folder the user picked
     a.call("session.subscribe", {{"session", dirty.at("id")}});
