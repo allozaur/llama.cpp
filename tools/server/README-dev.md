@@ -229,9 +229,10 @@ All `session.` methods except `session.list`, `session.create` and `session.infe
 | `session.list` | Returns conversation metadata, including the current `head` and latest `seq`. |
 | `session.create` | Optional `title`, `model`, `context`, `system`, `auto_compact`, `compaction_prompt`, `cwd`, `worktree`, `group`, `pinned`, `archived` and `permission_mode`. `context` is the context size of the model in tokens, for a server that does not report it. To import a chat, pass `messages` in place of `system`: a list of `{id, parent, message, synthetic, timestamp, timings}`, each parent before its children, plus the `head` to open and the `updated` time. The session gets new IDs. Returns the new conversation's metadata. |
 | `session.update` | Change `title`, `summary`, `group`, `order`, `pinned`, `archived`, `permission_mode` or `auto_compact`. Changing the `model`, `context`, branch `head`, `compaction_prompt` or `cwd` requires an idle session. |
-| `session.delete` | Delete an idle conversation and its files. |
+| `session.delete` | Delete an idle conversation and its sub-sessions. A workspace device must have access to the entire tree. |
+| `session.delete_checked` | Used between agents to enforce workspace exclusions. The owning agent checks every target against the IDs in the `protected_sessions` object before removing anything. |
 | `session.subscribe` | Replay messages after `since` (default `0`), then send a snapshot and live events. |
-| `session.unsubscribe` | Stop receiving events for this session on this connection. The run continues. |
+| `session.unsubscribe` | Stop receiving events for this session on this connection, even after access is revoked. The run continues. |
 | `session.tools` | List the session's tool definitions. Omit `session` to discover the configured tools, including stdio MCP tools, without creating a conversation. |
 | `session.send` | Send `content` (a string or an array of message parts). Returns `item`, the inbox ID. Optional `delivery`, `sampling` and `tools` are described below. |
 | `session.inbox.update` | Change a pending `item`'s `delivery` to `steer` or `queue`. |

@@ -1073,7 +1073,7 @@ struct agent_native_sessions::impl {
             }
             cur = found->second.meta.value("parent_id", std::string());
         }
-        return true;
+        return !cur.empty();
     }
 
     std::vector<std::string> collect_descendants(const std::string & root_id) const {
@@ -1812,8 +1812,20 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
         return s.meta;
     }
     auto id = params.at("session").get<std::string>();
+    if (method == "session.unsubscribe") {
+        peer.subscriptions.erase(id);
+        auto & queue = peer.queue;
+        queue.erase(std::remove_if(queue.begin(), queue.end(), [&](const client::item & item) {
+            if (item.history) {
+                return item.history->conv.meta.at("id") == id;
+            }
+            return item.value->at("method") == "session.event" && item.value->at("params").at("session") == id;
+        }), queue.end());
+        return {};
+    }
+    const bool deleting = method == "session.delete" || method == "session.delete_checked";
     // clients hear that a turn ended a moment before its worker stops: wait for it, not refuse the request
-    if (method == "session.delete" || method == "session.update" || method == "session.compact") {
+    if (deleting || method == "session.update" || method == "session.compact") {
         p->cv.wait_for(guard, milliseconds(TURN_END_TIMEOUT_MS), [&] {
             auto found = p->sessions.find(id);
             return p->stopping || found == p->sessions.end() || !found->second.live || !found->second.live->busy ||
@@ -1878,21 +1890,10 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
         p->cv.notify_all();
         return s.meta;
     }
-    if (method == "session.unsubscribe") {
-        peer.subscriptions.erase(id);
-        auto & queue = peer.queue;
-        queue.erase(std::remove_if(queue.begin(), queue.end(), [&](const client::item & item) {
-            if (item.history) {
-                return item.history->conv.meta.at("id") == id;
-            }
-            return item.value->at("method") == "session.event" && item.value->at("params").at("session") == id;
-        }), queue.end());
-        return {};
-    }
     if (s.loading || s.evict) {
         throw std::runtime_error("session is changing state");
     }
-    if (method == "session.delete" || method == "session.update") {
+    if (deleting || method == "session.update") {
         const bool was_hidden = s.meta.value("hidden", false);
         auto meta = s.meta;
         for (auto key : {"title", "model", "head", "compaction_prompt", "group", "summary"}) {
@@ -1946,17 +1947,25 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
             meta.erase("worktree");
         }
         // the tools of a live session keep the folder they started in: unload it to change the folder
-        if (method == "session.delete" || meta.at("head") != s.meta.at("head") || meta.at("model") != s.meta.at("model") ||
+        if (deleting || meta.at("head") != s.meta.at("head") || meta.at("model") != s.meta.at("model") ||
                 meta.value("context", 0) != s.meta.value("context", 0) ||
                 meta.value("cwd", "") != s.meta.value("cwd", "") ||
                 meta.value("compaction_prompt", "") != s.meta.value("compaction_prompt", "")) {
-            if (method == "session.delete") {
+            if (deleting) {
                 if (p->find_running_child(id)) {
                     throw std::runtime_error("session is active");
                 }
                 auto descendants = p->collect_descendants(id);
                 std::vector<std::string> targets = descendants;
                 targets.push_back(id);
+                if (method == "session.delete_checked") {
+                    const auto & excluded = params.at("protected_sessions");
+                    if (!excluded.is_object() || std::any_of(targets.begin(), targets.end(), [&](const std::string & tid) {
+                        return excluded.contains(tid);
+                    })) {
+                        throw std::invalid_argument("cannot delete a session with private sub-sessions");
+                    }
+                }
                 for (const auto & tid : targets) {
                     auto tit = p->sessions.find(tid);
                     if (tit == p->sessions.end()) {

@@ -27,12 +27,15 @@ def open_agent(server, **kwargs):
     return connect(url, open_timeout=5, close_timeout=2, proxy=None, **kwargs)
 
 
-def call(ws, method, **params):
+def call(ws, method, *, expect_error=False, **params):
     ws.send(json.dumps({"id": 1, "method": "session." + method, "params": params}))
     while True:
         msg = json.loads(ws.recv(timeout=5))
         if "id" in msg:
-            assert msg["id"] == 1 and "error" not in msg, msg
+            assert msg["id"] == 1, msg
+            if expect_error:
+                return msg["error"]["message"]
+            assert "error" not in msg, msg
             return msg["result"]
 
 
@@ -326,14 +329,27 @@ def test_agent_workspace(server, tmp_path):
                 assert phone.post(endpoint, json={**body, "enabled": False}, timeout=5).status_code == 403
                 call(ws, "subscribe", session=session)
                 other = call(ws, "create", system="unaffected")["id"]
+                parent = call(ws, "create", system="parent")["id"]
+                child = call(ws, "create", parent_id=parent)["id"]
+                assert call(ws, "update", session=session, parent_id=child)["parent_id"] == child
+                assert "descendant" in call(ws, "update", session=parent, parent_id=session, expect_error=True)
                 assert not desktop.post(endpoint, json={**body, "enabled": False}, timeout=5).json()["enabled"]
                 while json.loads(ws.recv(timeout=5))["method"] != "session.visibility":
                     pass
-                assert [item["id"] for item in call(ws, "list")] == [other]
-                ws.send(json.dumps({"id": 2, "method": "session.history", "params": {"session": session}}))
-                assert "error" in json.loads(ws.recv(timeout=5))
+                call(ws, "unsubscribe", session=session)
+                assert {item["id"] for item in call(ws, "list")} == {other, parent, child}
+                assert call(ws, "history", session=session, expect_error=True) == "unknown session"
+                assert "private" in call(ws, "delete", session=parent, expect_error=True)
+                assert "private" in call(ws, "delete_checked", session=parent, protected_sessions={}, expect_error=True)
+                call(ws, "delete", session=other)
+                assert {item["id"] for item in call(ws, "list")} == {parent, child}
                 assert desktop.post(endpoint, json={**body, "enabled": True}, timeout=5).json()["enabled"]
-                assert session in [item["id"] for item in call(ws, "list")]
+                assert {item["id"] for item in call(ws, "list")} == {parent, child, session}
+                call(ws, "subscribe", session=session)
+                replay = json.loads(ws.recv(timeout=5))["params"]
+                assert replay["session"] == session and replay["type"] == "message"
+                call(ws, "delete", session=parent)
+                assert call(ws, "list") == []
 
             verify_access(client, base, sid)
             with open_agent(server, additional_headers=headers) as local:

@@ -592,9 +592,32 @@ struct remote_sessions {
     }
 
     void check(const message & cmd) {
+        // A client can always drop its own subscription after access is revoked.
+        if (cmd.at("method") == "session.unsubscribe") {
+            return;
+        }
         const auto & params = cmd.value("params", message::object());
         if (!allowed(params.value("session", "")) || !allowed(params.value("parent_id", ""))) {
             throw std::invalid_argument("unknown session");
+        }
+    }
+
+    void prepare(message & cmd) {
+        check(cmd);
+        if (!restricted || (cmd.at("method") != "session.delete" && cmd.at("method") != "session.delete_checked")) {
+            return;
+        }
+        // The owning agent checks the entire subtree under its session lock.
+        // Use a distinct method so older agents cannot ignore the restrictions.
+        std::lock_guard<std::mutex> guard(access.mu);
+        auto rules = access.rules.find(base);
+        if (rules != access.rules.end()) {
+            for (auto it = rules->begin(); it != rules->end(); ++it) {
+                if (it.value() == false) {
+                    cmd["method"] = "session.delete_checked";
+                    cmd["params"]["protected_sessions"][it.key()] = true;
+                }
+            }
         }
     }
 
@@ -692,14 +715,18 @@ struct server_agent {
                     auto cmd = message::parse(text);
                     const auto & id = cmd.at("id");
                     try {
-                        view.check(cmd);
-                    } catch (const std::invalid_argument &) {
+                        view.prepare(cmd);
+                    } catch (const std::exception &) {
                         if (!conn.send(message{{"id", id}, {"error", {{"message", "unknown session"}}}}.dump())) {
                             break;
                         }
                         continue;
                     }
-                    if (view.pending.size() >= 1024 || !view.pending.emplace(id, cmd.value("params", message::object()).value("session", "")).second || !host.send(text)) {
+                    if (cmd.at("method") == "session.delete_checked") {
+                        text = cmd.dump();
+                    }
+                    const auto session = cmd.at("method") == "session.unsubscribe" ? "" : cmd.value("params", message::object()).value("session", "");
+                    if (view.pending.size() >= 1024 || !view.pending.emplace(id, session).second || !host.send(text)) {
                         break;
                     }
                 }
@@ -746,9 +773,9 @@ struct server_agent {
             }
             message reply = {{"id", nullptr}};
             try {
-                const auto cmd = message::parse(input);
+                auto cmd = message::parse(input);
                 reply["id"] = cmd.at("id");
-                view.check(cmd);
+                view.prepare(cmd);
                 reply["result"] = sessions->request(*peer, cmd.at("method"), cmd.value("params", message::object()));
                 view.check(cmd);
             } catch (const std::exception & e) {

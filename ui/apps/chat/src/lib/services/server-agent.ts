@@ -291,7 +291,7 @@ export class ServerAgent {
 							if (this.active && !sessions.some((s) => s.id === this.active)) {
 								const id = this.active;
 
-								this.active = '';
+								void this.select('');
 								this.listener.remove(id);
 							}
 						})

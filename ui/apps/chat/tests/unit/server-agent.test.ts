@@ -117,6 +117,49 @@ it('resumes after the last stored record and replaces partial text with the snap
 	store.client.close();
 });
 
+it('drops the subscription on revocation and reopens the session on the same socket', async () => {
+	vi.useFakeTimers();
+	vi.stubGlobal('window', { location: { href: 'https://example.org/' } });
+	vi.stubGlobal('WebSocket', Socket);
+	vi.stubGlobal('fetch', async () => ({ json: async () => ({ authenticated: true }), ok: true }));
+	const store = new ServerSessions();
+	const meta = { id: 'a', model: 'test', status: 'idle', title: 'Shared', updated: 1 };
+	const connection = store.client.connect();
+
+	await vi.advanceTimersByTimeAsync(0);
+	const socket = Socket.current;
+
+	socket.onopen?.();
+	await Promise.resolve();
+	socket.reply([meta]);
+	await connection;
+	const selection = store.select('a');
+
+	socket.reply(meta);
+	await selection;
+	socket.receive({ method: 'session.visibility' });
+	socket.reply([]);
+	await vi.advanceTimersByTimeAsync(0);
+	expect(store.active).toBeNull();
+	expect(socket.sent.at(-1)).toMatchObject({
+		method: 'session.unsubscribe',
+		params: { session: 'a' }
+	});
+	socket.reply(null);
+	socket.receive({ method: 'session.visibility' });
+	socket.reply([meta]);
+	await vi.advanceTimersByTimeAsync(0);
+	const reopen = store.select('a');
+
+	expect(socket.sent.at(-1)).toMatchObject({
+		method: 'session.subscribe',
+		params: { session: 'a', since: 0 }
+	});
+	socket.reply(meta);
+	expect(await reopen).toBe(true);
+	store.client.close();
+});
+
 it('skips redeeming a pairing code when the browser is already paired', async () => {
 	const calls: string[] = [];
 	const loc = {
