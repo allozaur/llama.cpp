@@ -3582,6 +3582,81 @@ std::string agent_native::stop_task(int32_t sess, int id) const {
     return env->jobs.to_json(*task).dump_safe();
 }
 
+static constexpr int    NATIVE_WORKTREE_GIT_TIMEOUT    = 60;
+static constexpr size_t NATIVE_WORKTREE_GIT_MAX_OUTPUT = 1024 * 1024;
+static const char * const NATIVE_WORKTREE_FOLDER        = "/.llama/worktrees";
+static const char * const NATIVE_WORKTREE_BRANCH_PREFIX = "llama/";
+static const char * const NATIVE_WORKTREE_GIT_DIR       = "/.git";
+
+// runs git in dir; false when git fails, out gets what it printed
+static bool worktree_git(const std::string & runtime, const std::string & dir, std::vector<std::string> args, std::string & out) {
+    args.insert(args.begin(), "git");
+    auto io = make_tools_io({{"runtime", runtime}, {"cwd", dir}});
+    auto res = io->run(args, NATIVE_WORKTREE_GIT_MAX_OUTPUT, NATIVE_WORKTREE_GIT_TIMEOUT);
+    out = string_strip(res.output);
+    return res.exit_code == 0 && !res.timed_out;
+}
+
+// true when git lists path as a worktree of the repository at root
+static bool worktree_listed(const std::string & runtime, const std::string & root, const std::string & path) {
+    std::string list;
+    if (!worktree_git(runtime, root, {"worktree", "list", "--porcelain"}, list)) {
+        return false;
+    }
+    return ("\n" + list + "\n").find("\nworktree " + path + "\n") != std::string::npos;
+}
+
+std::string agent_native::add_worktree(const std::string & cwd, const std::string & name) const {
+    auto env = p->environment(0);
+    std::string runtime = env->runtime ? env->runtime->spec() : "";
+    std::string root;
+    if (!worktree_git(runtime, cwd, {"rev-parse", "--show-toplevel"}, root) || root.empty()) {
+        return "";
+    }
+    std::string folder = root + NATIVE_WORKTREE_FOLDER;
+    std::string path   = folder + "/" + name;
+    std::string branch = NATIVE_WORKTREE_BRANCH_PREFIX + name;
+    if (worktree_listed(runtime, root, path)) {
+        return path;
+    }
+    // the repository must not see the worktrees as new files
+    if (!make_tools_io({{"runtime", runtime}})->write_file(folder + "/.gitignore", "*\n")) {
+        throw std::runtime_error("cannot write " + folder + "/.gitignore");
+    }
+    std::string out;
+    // the branch can be left from an earlier worktree with this name
+    if (!worktree_git(runtime, root, {"worktree", "add", "-q", path, "-b", branch, "HEAD"}, out) &&
+            !worktree_git(runtime, root, {"worktree", "add", "-q", path, branch}, out)) {
+        throw std::runtime_error("cannot create a git worktree: " + out);
+    }
+    return path;
+}
+
+std::string agent_native::remove_worktree(const std::string & path) const {
+    auto env = p->environment(0);
+    std::string runtime = env->runtime ? env->runtime->spec() : "";
+    std::string common;
+    std::string git_dir = NATIVE_WORKTREE_GIT_DIR;
+    if (!worktree_git(runtime, path, {"rev-parse", "--path-format=absolute", "--git-common-dir"}, common) ||
+            common.size() <= git_dir.size() || common.compare(common.size() - git_dir.size(), git_dir.size(), git_dir) != 0) {
+        return "failed";
+    }
+    std::string root = common.substr(0, common.size() - git_dir.size());
+    // only a worktree git knows is removed, never a folder that is merely in its place
+    if (!worktree_listed(runtime, root, path)) {
+        return "failed";
+    }
+    std::string changes;
+    if (!worktree_git(runtime, path, {"status", "--porcelain"}, changes)) {
+        return "failed";
+    }
+    if (!changes.empty()) {
+        return "kept";
+    }
+    std::string out;
+    return worktree_git(runtime, root, {"worktree", "remove", path}, out) ? "removed" : "failed";
+}
+
 void agent_native::set_history(int32_t sess, std::string messages) {
     auto items = nlohmann::json::parse(messages);
     if (!items.is_array()) {

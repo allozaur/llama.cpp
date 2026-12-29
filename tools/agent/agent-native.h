@@ -50,6 +50,14 @@ struct agent_native {
     // stop a background task and everything it started, then return it; throws when the session has no such task
     std::string stop_task(int32_t sess, int id) const;
 
+    // make a git worktree for a session in the repository that holds cwd: <repository>/.llama/worktrees/<name> on the branch llama/<name>
+    // returns its path; empty when cwd is in no repository, throws when git fails
+    std::string add_worktree(const std::string & cwd, const std::string & name) const;
+
+    // remove a worktree that has no changes; its branch stays
+    // returns "removed", "kept" (it has changes) or "failed"
+    std::string remove_worktree(const std::string & path) const;
+
     // create a session with its own runtime and MCP processes on the run() thread
     int32_t new_session(const std::string & config, const std::string & runtime, const std::string & cwd = "");
 

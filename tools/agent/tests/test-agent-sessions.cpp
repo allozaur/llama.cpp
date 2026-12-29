@@ -259,6 +259,40 @@ static void test_background_tasks() {
 }
 #endif
 
+#ifndef _WIN32
+static void test_worktrees() {
+    test_model model;
+    test_dir dir;
+    auto git = [&](const std::string & args) { return std::system(("git -C '" + dir.work() + "' " + args + " >/dev/null 2>&1").c_str()) == 0; };
+    if (!git("init") || !git("-c user.name=test -c user.email=test@example.com commit --allow-empty -m init")) {
+        std::cerr << "git is not available, skipping the worktree test" << std::endl;
+        return;
+    }
+    agent_native_sessions sessions(model.params({"write_file"}), dir.sessions());
+    test_client a{sessions};
+    json create = {{"cwd", dir.work()}, {"worktree", true}, {"permission_mode", "bypass"}};
+    auto clean = a.call("session.create", create);
+    auto dirty = a.call("session.create", create);
+    const fs::path clean_path = clean.at("worktree").get<std::string>();
+    const fs::path dirty_path = dirty.at("worktree").get<std::string>();
+    CHECK(clean["cwd"] == dir.work() && fs::exists(clean_path) && fs::exists(dirty_path) && clean_path != dirty_path);
+
+    // the tools write in the worktree, not in the folder the user picked
+    a.call("session.subscribe", {{"session", dirty.at("id")}});
+    a.call("session.send", {{"session", dirty.at("id")}, {"content", "write"}});
+    a.next("done");
+    CHECK(fs::exists(dirty_path / "out.txt") && !fs::exists(dir.path / "work" / "out.txt"));
+
+    // changes are never thrown away
+    CHECK(a.call("session.delete", {{"session", clean.at("id")}})["worktree"]["state"] == "removed" && !fs::exists(clean_path));
+    CHECK(a.call("session.delete", {{"session", dirty.at("id")}})["worktree"]["state"] == "kept" && fs::exists(dirty_path / "out.txt"));
+
+    // a folder outside a repository gets none
+    create["cwd"] = dir.path.string();
+    CHECK(!a.call("session.create", create).contains("worktree"));
+}
+#endif
+
 int main() {
     test_depth();
     test_mcp_servers();
@@ -267,6 +301,9 @@ int main() {
     test_import();
 #ifndef _WIN32
     test_background_tasks();
+#endif
+#ifndef _WIN32
+    test_worktrees();
 #endif
     auto dir = fs::temp_directory_path() / ("agent-sessions-" + std::to_string(std::random_device{}()));
     httplib::Server inference;

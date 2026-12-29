@@ -554,7 +554,7 @@ struct agent_native_sessions::impl {
     std::mutex tools_mu;
     std::unique_ptr<tool_host> tools;
 
-    // the tools outside a session, e.g. to browse folders
+    // the tools outside a session, e.g. to browse folders or to run git for a session's worktree
     agent_native & shared_tools() {
         std::lock_guard<std::mutex> guard(tools_mu);
         if (!tools) {
@@ -573,6 +573,24 @@ struct agent_native_sessions::impl {
         return json::parse(shared_tools().call_tool(request.at("tool").get<std::string>(),
                                                     request.value("params", json::object()).dump(),
                                                     request.value("cwd", "")));
+    }
+
+    bool worktree_in_use(const std::string & path) const {
+        for (const auto & pair : sessions) {
+            if (pair.second.meta.value("worktree", "") == path) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // what happened to a worktree its session left: {"path", "state"}; git runs without the lock
+    json release_worktree(const std::string & path, std::unique_lock<std::mutex> & guard) {
+        if (path.empty() || worktree_in_use(path)) {
+            return nullptr;
+        }
+        guard.unlock();
+        return {{"path", path}, {"state", shared_tools().remove_worktree(path)}};
     }
 
     // a session's working directory: empty = the server's own, else an absolute path to a folder
@@ -1016,6 +1034,17 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
         const auto & imported = params.contains("messages") ? params.at("messages") : json::array();
         const auto head = params.value("head", "");
         const auto updated = params.value("updated", int64_t(0));
+        std::string worktree;
+        if (params.value("worktree", false) && !cwd.empty()) {
+            // git can take long in a big repository
+            guard.unlock();
+            worktree = p->shared_tools().add_worktree(cwd, id);
+            guard.lock();
+            // the tools work in the worktree, "cwd" stays the folder the user picked
+            if (!worktree.empty()) {
+                conv.meta["worktree"] = worktree;
+            }
+        }
         bool created = false;
         try {
             created = fs::create_directory(conv.dir);
@@ -1042,6 +1071,7 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
                 std::error_code ec;
                 fs::remove_all(conv.dir, ec);
             }
+            p->release_worktree(worktree, guard);
             throw;
         }
         auto & s = p->sessions[id];
@@ -1150,6 +1180,12 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
         if (method == "session.update" && params.contains("cwd")) {
             meta["cwd"] = p->checked_cwd(params);
         }
+        // a session that moves to another folder leaves its worktree
+        std::string left;
+        if (meta.value("cwd", "") != s.meta.value("cwd", "")) {
+            left = meta.value("worktree", "");
+            meta.erase("worktree");
+        }
         // the tools of a live session keep the folder they started in: unload it to change the folder
         if (method == "session.delete" || meta.at("head") != s.meta.at("head") || meta.at("model") != s.meta.at("model") ||
                 meta.value("cwd", "") != s.meta.value("cwd", "") ||
@@ -1164,10 +1200,12 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
                 s.evict = false;
             }
             if (method == "session.delete") {
+                auto worktree = s.meta.value("worktree", "");
                 fs::remove_all(s.dir);
                 p->sessions.erase(it);
                 p->broadcast({{"method", "session.deleted"}, {"params", {{"session", id}}}});
-                return {};
+                auto released = p->release_worktree(worktree, guard);
+                return released.is_null() ? json() : json{{"worktree", released}};
             }
             std::vector<std::string> pending;
             s.history(meta.at("head"), pending);
@@ -1197,7 +1235,9 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
             p->cv.notify_all();
         }
         p->changed(s);
-        return s.meta;
+        auto result = s.meta;
+        p->release_worktree(left, guard);
+        return result;
     }
     if (method == "session.permissions.reset") {
         s.meta.erase("permissions");
@@ -1251,7 +1291,7 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
             guard.unlock();
             try {
                 auto config = p->session_params(id);
-                config.cwd = s.meta.value("cwd", "");
+                config.cwd = s.meta.value("worktree", s.meta.value("cwd", ""));
                 auto live = std::make_unique<live_session>(std::move(config), s);
                 guard.lock();
                 if (p->stopping || peer.closed) {
