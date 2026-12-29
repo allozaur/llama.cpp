@@ -171,7 +171,7 @@ def test_agent_pair(server, tmp_path, monkeypatch):
     cookie = next(iter(browser.cookies))
     assert cookie.path == "/agent/" and cookie.has_nonstandard_attr("HttpOnly")
     device_id, secret = cookie.value.split(".")
-    file = tmp_path / "config" / "llama" / "devices" / f"{device_id}.json"
+    file = tmp_path / "agent" / "devices" / f"{device_id}.json"
     record = json.loads(file.read_text())
     assert record["token_hash"] == hashlib.sha256(secret.encode()).hexdigest()
     assert secret not in file.read_text()
@@ -230,7 +230,7 @@ def test_agent_devices(server, tmp_path):
     assert not b.cookies
     assert requests.post(url + "auth", data=token, timeout=5).status_code == 401
     assert requests.get(devices, headers=key, timeout=5).json() == []
-    assert not list((tmp_path / "config" / "llama" / "devices").glob("*.json"))
+    assert not list((tmp_path / "agent" / "devices").glob("*.json"))
 
 
 def test_agent_network_bind(server, monkeypatch):
