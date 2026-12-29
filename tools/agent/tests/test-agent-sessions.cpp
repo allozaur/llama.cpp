@@ -310,6 +310,7 @@ int main() {
     std::mutex mu;
     std::condition_variable cv;
     bool finish = false;
+    int parallel_arrived = 0;
     inference.Post("/v1/chat/completions", [&](const httplib::Request & req, httplib::Response & res) {
         auto body = json::parse(req.body);
         auto msgs = body.at("messages");
@@ -319,7 +320,37 @@ int main() {
             json chunk = {{"choices", {{{"delta", {{"tool_calls", {tool}}}}, {"finish_reason", "tool_calls"}}}}};
             res.set_content("data: " + chunk.dump() + "\n\n", "text/event-stream");
         };
-        if (msgs.back()["content"] == "delegate" || msgs.back()["content"] == "edit") {
+        if (msgs.back()["content"] == "parallel") {
+            json calls = json::array({
+                {{"index", 0}, {"id", "par1"}, {"type", "function"},
+                 {"function", {{"name", "subagent"}, {"arguments", R"({"type":"explore","prompt":"par_a"})"}}}},
+                {{"index", 1}, {"id", "par2"}, {"type", "function"},
+                 {"function", {{"name", "subagent"}, {"arguments", R"({"type":"explore","prompt":"par_b"})"}}}},
+            });
+            json chunk = {{"choices", {{{"delta", {{"tool_calls", calls}}}, {"finish_reason", "tool_calls"}}}}};
+            res.set_content("data: " + chunk.dump() + "\n\n", "text/event-stream");
+        } else if (msgs.back()["content"] == "par_a" || msgs.back()["content"] == "par_b") {
+            {
+                std::unique_lock<std::mutex> guard(mu);
+                parallel_arrived++;
+                cv.notify_all();
+                CHECK(cv.wait_for(guard, std::chrono::seconds(5), [&] { return parallel_arrived >= 2; }));
+            }
+            const std::string reply = msgs.back()["content"] == "par_a" ? "answer_a" : "answer_b";
+            res.set_content("data: {\"choices\":[{\"delta\":{\"content\":\"" + reply + "\"}}]}\n\n", "text/event-stream");
+        } else if (msgs.back()["role"] == "tool" && msgs.back()["tool_call_id"] == "par2") {
+            CHECK(msgs.size() >= 2 && msgs.at(msgs.size() - 2)["tool_call_id"] == "par1");
+            CHECK(msgs.at(msgs.size() - 2)["content"] == "answer_a" && msgs.back()["content"] == "answer_b");
+            res.set_content("data: {\"choices\":[{\"delta\":{\"content\":\"both parallel answers\"}}]}\n\n", "text/event-stream");
+        } else if (msgs.back()["content"].is_string() && msgs.back()["content"].get<std::string>().rfind("resume:", 0) == 0) {
+            auto rid = msgs.back()["content"].get<std::string>().substr(7);
+            call("subagent", {{"type", "explore"}, {"prompt", "follow up"}, {"resume_id", rid}});
+        } else if (msgs.back()["content"] == "follow up") {
+            CHECK(msgs.size() >= 5 && msgs.at(1)["content"] == "inspect");
+            res.set_content("data: {\"choices\":[{\"delta\":{\"content\":\"resumed child answer\"}}]}\n\n", "text/event-stream");
+        } else if (msgs.back()["role"] == "tool" && msgs.back()["tool_call_id"] == "task" && msgs.back()["content"] == "resumed child answer") {
+            res.set_content("data: {\"choices\":[{\"delta\":{\"content\":\"resumed parent answer\"}}]}\n\n", "text/event-stream");
+        } else if (msgs.back()["content"] == "delegate" || msgs.back()["content"] == "edit") {
             const bool explore = msgs.back()["content"] == "delegate";
             call("subagent", {{"type", explore ? "explore" : "general"}, {"prompt", explore ? "inspect" : "change"}});
         } else if (msgs.back()["content"] == "inspect" || msgs.back()["content"] == "change") {
@@ -338,7 +369,7 @@ int main() {
                 res.set_content("data: {\"choices\":[{\"delta\":{\"content\":\"child answer\"}}]}\n\n", "text/event-stream");
             } else {
                 CHECK(msgs.at(1)["content"] == "delegate" && result == "child answer");
-                CHECK(msgs.size() == 4 || (msgs.size() == 8 && msgs.at(5)["content"] == "edit"));
+                CHECK(msgs.size() == 4 || (msgs.size() == 12 && msgs.at(9)["content"] == "edit"));
                 res.set_content("data: {\"choices\":[{\"delta\":{\"content\":\"parent answer\"}}]}\n\n", "text/event-stream");
             }
         } else if (msgs.back().at("content") == "summarize now") {
@@ -537,13 +568,40 @@ int main() {
         a.call("session.send", send);
         CHECK(a.next("message")["message"]["content"] == "delegate");
         CHECK(a.next("message")["message"]["tool_calls"][0]["function"]["name"] == "subagent");
-        CHECK(a.next("message")["message"]["content"] == "child answer");
+        auto started = a.next("subagent");
+        CHECK(started["event"] == "start" && started["tool_call_id"] == "task" && started["message"]["content"] == "inspect");
+        CHECK(started.contains("session_id") && !started["session_id"].get<std::string>().empty());
+        const auto sub_id = started["session_id"].get<std::string>();
+        auto tool_msg = a.next("message");
+        CHECK(tool_msg["message"]["content"] == "child answer");
+        CHECK(tool_msg.value("subagent_session_id", "") == sub_id);
+        CHECK(tool_msg.contains("subagent") && tool_msg["subagent"].is_array() && tool_msg["subagent"].size() >= 2);
+        CHECK(tool_msg["subagent"][0]["role"] == "user" && tool_msg["subagent"][0]["content"] == "inspect");
         CHECK(a.next("message")["message"]["content"] == "parent answer");
+        CHECK(a.next("done")["reason"] == "complete");
+        // hidden subagent sub-session is excluded from default session.list, but visible with include_hidden + parent_id
+        for (const auto & item : a.call("session.list")) {
+            CHECK(item.at("id") != sub_id);
+        }
+        auto hidden_children = a.call("session.list", {{"parent_id", task}, {"include_hidden", true}});
+        CHECK(hidden_children.size() == 1 && hidden_children[0]["id"] == sub_id);
+        CHECK(hidden_children[0]["hidden"] == true && hidden_children[0]["kind"] == "subagent");
+        auto sub_history = a.call("session.history", {{"session", sub_id}});
+        CHECK(sub_history.size() >= 4);
+        // resume the hidden subagent sub-session via resume_id
+        send["content"] = "resume:" + sub_id;
+        a.call("session.send", send);
+        CHECK(a.next("message")["message"]["content"] == "resume:" + sub_id);
+        CHECK(a.next("message")["message"]["tool_calls"][0]["function"]["name"] == "subagent");
+        auto resumed_tool = a.next("message");
+        CHECK(resumed_tool["message"]["content"] == "resumed child answer");
+        CHECK(resumed_tool.value("subagent_session_id", "") == sub_id);
+        CHECK(a.next("message")["message"]["content"] == "resumed parent answer");
         CHECK(a.next("done")["reason"] == "complete");
         send["content"] = "edit";
         a.call("session.send", send);
         auto permission = a.next("permission");
-        CHECK(permission["args"]["path"] == "forbidden");
+        CHECK(permission["args"]["path"] == "forbidden" && permission["subagent_call_id"] == "task");
         a.call("session.permission", {{"session", task}, {"id", permission.at("id")}, {"option", "reject_once"}});
         CHECK(a.next("done")["reason"] == "complete");
         a.call("session.send", send);
@@ -551,6 +609,41 @@ int main() {
         a.call("session.cancel", {{"session", task}});
         CHECK(a.next("done")["reason"] == "aborted");
         CHECK(!fs::exists(dir / "forbidden"));
+        auto parallel = a.call("session.create", {{"system", "system rules"}, {"model", "test-model"}}).at("id");
+        a.call("session.subscribe", {{"session", parallel}});
+        a.next("snapshot");
+        a.call("session.send", {{"session", parallel}, {"content", "parallel"}, {"tools", {"subagent", "get_datetime"}}});
+        CHECK(a.next("message")["message"]["content"] == "parallel");
+        auto parent_calls = a.next("message");
+        CHECK(parent_calls["message"]["tool_calls"].size() == 2);
+        auto par1_msg = a.next("message");
+        CHECK(par1_msg["message"]["tool_call_id"] == "par1" && par1_msg["message"]["content"] == "answer_a");
+        CHECK(par1_msg.contains("subagent") && par1_msg["subagent"][0]["content"] == "par_a");
+        const auto par1_sub = par1_msg.value("subagent_session_id", "");
+        CHECK(!par1_sub.empty());
+        auto par2_msg = a.next("message");
+        CHECK(par2_msg["message"]["tool_call_id"] == "par2" && par2_msg["message"]["content"] == "answer_b");
+        CHECK(par2_msg.contains("subagent") && par2_msg["subagent"][0]["content"] == "par_b");
+        const auto par2_sub = par2_msg.value("subagent_session_id", "");
+        CHECK(!par2_sub.empty() && par2_sub != par1_sub);
+        CHECK(a.next("message")["message"]["content"] == "both parallel answers");
+        CHECK(a.next("done")["reason"] == "complete");
+        // create visible nested sub-session inheriting parent model
+        auto nested = a.call("session.create", {{"parent_id", parallel}, {"title", "Nested child"}});
+        const auto nested_id = nested.at("id").get<std::string>();
+        CHECK(nested["parent_id"] == parallel && nested["kind"] == "subsession" && nested["hidden"] == false);
+        CHECK(nested["model"] == "test-model");
+        // promote hidden subagent to visible sub-session, then detach to top-level
+        auto promoted = a.call("session.update", {{"session", par1_sub}, {"hidden", false}, {"kind", "subsession"}});
+        CHECK(promoted["hidden"] == false && promoted["kind"] == "subsession" && promoted["parent_id"] == parallel);
+        auto detached = a.call("session.update", {{"session", par1_sub}, {"parent_id", ""}});
+        CHECK(detached["parent_id"] == "" && detached["kind"] == "session");
+        // deleting parent cascade-deletes owned visible and hidden sub-sessions, leaving detached sessions intact
+        a.call("session.delete", {{"session", parallel}});
+        CHECK(!fs::exists(dir / parallel));
+        CHECK(!fs::exists(dir / nested_id));
+        CHECK(!fs::exists(dir / par2_sub));
+        CHECK(fs::exists(dir / par1_sub));
     }
     inference.stop();
     listener.join();

@@ -264,6 +264,12 @@ The session's `permission_mode` decides when it asks: `auto` (default) asks unle
 
 Automatic compaction is on by default. An empty `compaction_prompt` selects the core's default prompt. The summary is a synthetic message with `compaction_kept`, the number of recent steps retained after it. The original messages stay in history.
 
+#### Subagents
+
+Each `subagent` call runs in a hidden session of its own, with the caller's ID as `parent_id`. Calls next to each other in one model answer run in parallel. Subscribers of the caller get `subagent` events with the live output, and the tool result's record names the hidden session as `subagent_session_id`. `session.list` leaves hidden sessions out unless `include_hidden` is set; `parent_id` filters by parent.
+
+A session created with a `parent_id` is a visible sub-session. Set `hidden` to `false` with `session.update` to turn a subagent's session into one, or `parent_id` to `""` to detach it. Deleting a session deletes its sub-sessions.
+
 ### Router mode: how child <--> router communicates
 
 Upon spawning a new child process using `subprocess`, both child and router listen to the stdout/stderr (combined)

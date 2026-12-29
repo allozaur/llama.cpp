@@ -542,6 +542,9 @@ std::vector<agent_mcp_tool_def> agent_mcp_transport::list_tools(const std::funct
             if (t.contains("inputSchema")) {
                 def.input_schema = t.at("inputSchema");
             }
+            if (t.contains("annotations") && t.at("annotations").is_object()) {
+                def.read_only = t.at("annotations").value("readOnlyHint", false);
+            }
             if (!def.name.empty()) {
                 discovered.push_back(std::move(def));
             }
