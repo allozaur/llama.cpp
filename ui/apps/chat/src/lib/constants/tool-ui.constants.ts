@@ -38,7 +38,7 @@ export const TOOL_UI: Readonly<Record<BuiltInTool, ToolUiEntry>> = {
 	},
 	[BuiltInTool.BROWSER_SEARCH_CHATS]: {
 		icon: MessagesSquare,
-		label: 'Search chats',
+		label: 'Search sessions',
 		source: ToolSource.BROWSER
 	},
 	[BuiltInTool.BROWSER_UPDATE_SESSION]: {

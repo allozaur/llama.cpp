@@ -18,6 +18,7 @@
  * handled in-app via `onSectionChange` rather than URL navigation.
  */
 export { default as DialogSettingsChat } from './DialogSettingsChat.svelte';
+export { default as DialogSubagentChat } from './DialogSubagentChat.svelte';
 
 /**
  *

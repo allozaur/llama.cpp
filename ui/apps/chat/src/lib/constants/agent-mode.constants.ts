@@ -29,6 +29,10 @@ export const AGENT_SERVER_ICON = Network;
 export const AGENT_MODE_TITLE = 'Environment';
 export const AGENT_MODE_DESCRIPTION = 'Where this chat runs and what it can use';
 
+/** Default system prompt instruction keeping session title and summary current after each round. */
+export const AGENT_DEFAULT_SYSTEM_PROMPT =
+	'After each round, call update_session to set a concise session title (if it is not set yet or the topic changed) and update the one-line summary of what the session is about and where it stands now.';
+
 /** What another computer adds, as the Add environment dialog draws it: where the agent and the model run. */
 export interface AgentAddKind {
 	/** The agent works on the other computer, with its files and shell. */

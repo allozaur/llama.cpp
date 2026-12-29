@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SidebarNavigationSelectionBar from './SidebarNavigationSelectionBar.svelte';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import { Settings, SquarePen } from '@lucide/svelte';
 	import {
@@ -722,32 +723,39 @@
 					inert={isCollapsedRail}
 				>
 					<SidebarNavigationConversationList
-						{allSelectedArePinned}
-						allVisibleSelected={visibleSelectionStats.visibleCount > 0 &&
-							visibleSelectionStats.selectedVisibleCount === visibleSelectionStats.visibleCount}
 						class="max-md:px-2"
 						conversations={conversationsStore.conversations}
 						{currentChatId}
 						{isSelectionMode}
+						onEnterSelectionMode={enterSelectionMode}
+						onRowMouseDown={handleRowMouseDown}
+						onSelect={selectConversation}
+						onSelectionClick={handleSelectionClick}
+						onStop={handleStopGeneration}
+						onToggleSelect={toggleSelected}
+						{selectedIds}
+					/>
+				</div>
+
+				{#if isSelectionMode && !isCollapsedRail}
+					<SidebarNavigationSelectionBar
+						allVisibleSelected={visibleSelectionStats.visibleCount > 0 &&
+							visibleSelectionStats.selectedVisibleCount === visibleSelectionStats.visibleCount}
+						class="mx-2 mb-2 shrink-0"
 						onBulkArchive={handleBulkArchive}
 						onBulkDelete={handleBulkDelete}
 						onBulkExport={handleBulkExport}
 						onBulkPinToggle={handleBulkPinToggle}
-						onCloseSelection={exitSelectionMode}
-						onEnterSelectionMode={enterSelectionMode}
-						onRowMouseDown={handleRowMouseDown}
-						onSelect={selectConversation}
+						onClose={exitSelectionMode}
 						onSelectAllToggle={toggleSelectAllVisible}
-						onSelectionClick={handleSelectionClick}
-						onStop={handleStopGeneration}
-						onToggleSelect={toggleSelected}
 						{pinStateIsMixed}
-						{selectedIds}
+						selectedCount={selectedIds.size}
+						someSelectedPinned={allSelectedArePinned}
 						someVisibleSelected={visibleSelectionStats.selectedVisibleCount > 0 &&
 							visibleSelectionStats.selectedVisibleCount < visibleSelectionStats.visibleCount}
 						visibleCount={visibleSelectionStats.visibleCount}
 					/>
-				</div>
+				{/if}
 
 				<!-- a phone keeps its own keys pinned under the conversations: Settings to the left
 				     corner, New chat to the right; on a wider screen those actions sit at the top of the

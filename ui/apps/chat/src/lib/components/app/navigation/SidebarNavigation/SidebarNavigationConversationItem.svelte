@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Checkbox } from '@ggml-org/llama-ui/ui/checkbox';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
-	import { GitBranch, Loader2, MoreHorizontal, Square } from '@lucide/svelte';
+	import { CornerDownRight, GitBranch, Loader2, MoreHorizontal, Square } from '@lucide/svelte';
 	import {
 		ContextMenuActions,
 		ConversationActions,
@@ -16,6 +16,7 @@
 		LOCAL_ENVIRONMENT,
 		ROW_LONG_PRESS_MS,
 		SIDEBAR_ROW_HOVER_CLASS,
+		SUBSESSION_TREE_DEPTH_PADDING,
 		UI_DATA_ATTRS
 	} from '#lib/constants/index.ts';
 	import { useLongPress } from '#lib/hooks/use-long-press.svelte.ts';
@@ -102,6 +103,13 @@
 
 	let isLoading = $derived(chatStore.getAllLoadingChats().includes(conversation.id));
 	let isLanding = $derived(sidebarDragStore.landingConvId === conversation.id);
+	let isSubsession = $derived(Boolean(conversation.parentSessionId));
+	let parentConversationId = $derived(
+		conversation.parentSessionId ?? conversation.forkedFromConversationId
+	);
+	let indentPaddingPx = $derived(
+		Math.min(depth, 4) * (isSubsession ? SUBSESSION_TREE_DEPTH_PADDING : FORK_TREE_DEPTH_PADDING)
+	);
 
 	// the row's own controls (the fork link, stop, its menu) keep their press
 	function handlePointerDown(event: PointerEvent) {
@@ -275,7 +283,7 @@
 			onpointerup={longPress.handlePointerEnd}
 		>
 			<div
-				style:padding-left="{depth * FORK_TREE_DEPTH_PADDING}px"
+				style:padding-left="{indentPaddingPx}px"
 				class="flex min-w-0 flex-1 items-center gap-2"
 			>
 				{#if isSelectionMode}
@@ -301,7 +309,7 @@
 
 				<div class="flex min-w-0 flex-1 flex-col gap-1">
 					<div class="flex min-w-0 items-center gap-2">
-						{#if depth > 0}
+						{#if depth > 0 && parentConversationId}
 							<Tooltip.Root>
 								<Tooltip.Trigger>
 									<!-- prevent another nested button element -->
@@ -309,15 +317,19 @@
 										<a
 											{...props}
 											class="flex shrink-0 items-center text-muted-foreground transition-colors hover:text-foreground"
-											href={RouterService.chat(conversation.forkedFromConversationId)}
+											href={RouterService.chat(parentConversationId)}
 										>
-											<GitBranch class="h-3.5 w-3.5" />
+											{#if isSubsession}
+												<CornerDownRight class="h-3.5 w-3.5" />
+											{:else}
+												<GitBranch class="h-3.5 w-3.5" />
+											{/if}
 										</a>
 									{/snippet}
 								</Tooltip.Trigger>
 
 								<Tooltip.Content>
-									<p>See parent conversation</p>
+									<p>{isSubsession ? 'Go to parent session' : 'See parent conversation'}</p>
 								</Tooltip.Content>
 							</Tooltip.Root>
 						{/if}

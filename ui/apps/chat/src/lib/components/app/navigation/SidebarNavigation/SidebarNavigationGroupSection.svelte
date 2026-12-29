@@ -56,8 +56,7 @@
 	});
 
 	async function startChat() {
-		await conversationsStore.openNewChat({ inNewTab: true });
-		await conversationsStore.assignActiveConversationGroup(group.id);
+		await conversationsStore.openNewChat({ groupId: group.id, inNewTab: true });
 	}
 
 	async function handleDelete() {

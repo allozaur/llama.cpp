@@ -377,10 +377,17 @@ export class StickToBottom {
 		// it could not, e.g. once it went offscreen during an interaction grace
 		if (this.enabled && this.stick && !pressedRecently && !(this.native && atBottom)) {
 			el.scrollTop = el.scrollHeight;
+			this.lastScrollHeight = el.scrollHeight;
+			this.lastScrollTop = el.scrollTop;
 			this.atBottom = true;
 			this.farFromBottom = false;
 
 			return;
+		}
+
+		if (el.scrollHeight < this.lastScrollHeight) {
+			this.lastScrollHeight = el.scrollHeight;
+			this.lastScrollTop = el.scrollTop;
 		}
 
 		this.atBottom = atBottom;

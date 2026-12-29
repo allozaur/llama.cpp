@@ -100,6 +100,7 @@ export const SIDEBAR_SECTION_IDS = {
 } as const;
 
 export const FORK_TREE_DEPTH_PADDING = 8;
+export const SUBSESSION_TREE_DEPTH_PADDING = 16;
 export const SYSTEM_MESSAGE_PLACEHOLDER = 'System message';
 
 /** Data attributes for app-level DOM contracts. */

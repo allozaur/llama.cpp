@@ -1,3 +1,4 @@
+import { AGENT_DEFAULT_SYSTEM_PROMPT } from './agent-mode.constants';
 import { DEFAULT_AGENTIC_CONFIG } from './agentic.constants';
 import { CLI_FLAGS } from './cli-flags.constants';
 import { COMPACTION } from './compaction.constants';
@@ -146,8 +147,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				isEssential: true,
 				key: SETTINGS_KEYS.SYSTEM_MESSAGE,
 				label: 'System message',
-				placeholder:
-					'You are a helpful assistant. Answer briefly and ask when something is unclear.',
+				placeholder: AGENT_DEFAULT_SYSTEM_PROMPT,
 				type: SettingsFieldType.TEXTAREA
 			},
 			{

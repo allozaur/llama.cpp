@@ -3,6 +3,8 @@
 	import {
 		Archive,
 		ArchiveRestore,
+		ArrowUpLeft,
+		CornerDownRight,
 		Download,
 		FolderInput,
 		ListChecks,
@@ -85,11 +87,29 @@
 					}
 				]
 			: []),
+		...(conversation.server
+			? [
+					{
+						icon: CornerDownRight,
+						label: 'New sub-session',
+						onclick: run(() => void conversationsStore.createSubsession(conversation.id))
+					}
+				]
+			: []),
+		...(conversation.parentSessionId
+			? [
+					{
+						icon: ArrowUpLeft,
+						label: 'Move to top level',
+						onclick: run(() => void conversationsStore.detachSubsession(conversation.id))
+					}
+				]
+			: []),
 		{
 			icon: conversation.pinned ? PinOff : Pin,
 			label: conversation.pinned ? 'Unpin' : 'Pin',
 			onclick: run(() => void conversationsStore.toggleConversationPin(conversation.id)),
-			separator: canOpenInNewTab
+			separator: canOpenInNewTab || Boolean(conversation.server)
 		},
 		// a filed-away chat rests out of the sidebar's sections; its menu, and the
 		// search dialog that finds it, are how it comes back

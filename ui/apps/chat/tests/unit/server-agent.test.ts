@@ -131,6 +131,7 @@ it('skips redeeming a pairing code when the browser is already paired', async ()
 	vi.stubGlobal('history', { replaceState: vi.fn(), state: null });
 	vi.stubGlobal('fetch', async (url: string) => {
 		calls.push(String(url));
+
 		return {
 			json: async () => ({ authenticated: true, paired: true, startup: 'abc' }),
 			ok: true
@@ -147,7 +148,9 @@ it('skips redeeming a pairing code when the browser is already paired', async ()
 it('batches streaming deltas in requestAnimationFrame, keeps tool and assistant partials separate, and cancels cleanly', async () => {
 	vi.useFakeTimers();
 	const frames = new Map<number, FrameRequestCallback>();
+
 	let nextFrame = 1;
+
 	const cancelSpy = vi.fn((id: number) => {
 		frames.delete(id);
 	});
@@ -184,7 +187,6 @@ it('batches streaming deltas in requestAnimationFrame, keeps tool and assistant 
 		title: 'Chat',
 		updated: 1
 	};
-
 	const connectPromise = store.client.connect();
 
 	await vi.advanceTimersByTimeAsync(0);
@@ -205,7 +207,10 @@ it('batches streaming deltas in requestAnimationFrame, keeps tool and assistant 
 			metadata: meta,
 			partial: {
 				text: 'Thinking...',
-				tool: { content: 'tool out', tool_call: { function: { arguments: '{}', name: 'bash' }, id: 't1', type: 'function' } }
+				tool: {
+					content: 'tool out',
+					tool_call: { function: { arguments: '{}', name: 'bash' }, id: 't1', type: 'function' }
+				}
 			},
 			permission: null
 		},
@@ -240,7 +245,10 @@ it('batches streaming deltas in requestAnimationFrame, keeps tool and assistant 
 
 	// Closing the client removes wake listeners cleanly.
 	store.client.close();
-	expect(document.removeEventListener).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
+	expect(document.removeEventListener).toHaveBeenCalledWith(
+		'visibilitychange',
+		expect.any(Function)
+	);
 	expect(window.removeEventListener).toHaveBeenCalledWith('online', expect.any(Function));
 });
 
@@ -261,7 +269,6 @@ it('shows optimistic user messages immediately and reconciles without duplicates
 		title: 'Chat',
 		updated: 1
 	};
-
 	const connectPromise = store.client.connect();
 
 	await vi.advanceTimersByTimeAsync(0);
@@ -281,9 +288,12 @@ it('shows optimistic user messages immediately and reconciles without duplicates
 		type: 'snapshot'
 	});
 
+	// the pending reply shows with the sent message, before the server answers
 	store.showOptimisticUserMessage('s2', 'hello phone');
-	expect(store.messages).toHaveLength(1);
-	expect(store.messages[0].content).toBe('hello phone');
+	expect(store.messages.map((m) => [m.role, m.content])).toEqual([
+		[MessageRole.USER, 'hello phone'],
+		[MessageRole.ASSISTANT, '']
+	]);
 
 	// Server echoes the real user message -> replaces optimistic row cleanly with no duplicate.
 	store.event({
@@ -297,8 +307,12 @@ it('shows optimistic user messages immediately and reconciles without duplicates
 		},
 		type: 'message'
 	});
-	expect(store.messages).toHaveLength(1);
+	expect(store.messages.map((m) => m.role)).toEqual([MessageRole.USER, MessageRole.ASSISTANT]);
 	expect(store.messages[0].id).toBe('real-1');
+
+	// a turn that ends without a reply leaves no pending row
+	store.event({ data: { reason: 'aborted' }, type: 'done' });
+	expect(store.messages.map((m) => m.id)).toEqual(['real-1']);
 	store.client.close();
 });
 
@@ -339,8 +353,20 @@ it('detects remote client state and disconnects only the current paired device',
 		if (method === 'GET') {
 			return {
 				json: async () => [
-					{ created_at: 1, current: false, id: 'host-app', last_seen: 2, user_agent: 'LlamaAgent/1.0' },
-					{ created_at: 3, current: true, id: 'phone-1', last_seen: 4, user_agent: 'iPhone Safari/' }
+					{
+						created_at: 1,
+						current: false,
+						id: 'host-app',
+						last_seen: 2,
+						user_agent: 'LlamaAgent/1.0'
+					},
+					{
+						created_at: 3,
+						current: true,
+						id: 'phone-1',
+						last_seen: 4,
+						user_agent: 'iPhone Safari/'
+					}
 				],
 				ok: true,
 				status: 200
