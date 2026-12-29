@@ -21,9 +21,11 @@
 	import { SHEET_CONTENT_CLASS } from '@ggml-org/llama-ui/constants';
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import { Check, Info, Loader2, Mic, MicOff, MoreHorizontal, PowerOff } from '@lucide/svelte';
+	import ContextGaugePanel from '#lib/components/app/chat/ChatForm/ChatFormContextGauge/ContextGaugePanel.svelte';
 	import { DialogConfirmDictationUnlink } from '#lib/components/app/dialogs/index.ts';
 	import DropdownMenuActions from '#lib/components/app/navigation/DropdownMenuActions.svelte';
 	import {
+		CONTEXT_PANEL_TITLE,
 		MODELS_SHEET_GROUP_KEYS,
 		MODELS_SHEET_TEXT,
 		ROW_LONG_PRESS_MS,
@@ -72,6 +74,8 @@
 		/** The few models the sheet opens with: the chat's, the dictation's, and those in reach. */
 		quickItems?: ModelItem[];
 		searchTerm?: string;
+		/** Shows the context usage under the models: a phone has no dial in the chat form. */
+		showContext?: boolean;
 		/** The chat's model when the server no longer lists it, shown as not available. */
 		unavailableModel?: string | null;
 	}
@@ -92,6 +96,7 @@
 		open = $bindable(false),
 		quickItems = [],
 		searchTerm = '',
+		showContext = false,
 		unavailableModel = null
 	}: Props = $props();
 
@@ -414,6 +419,12 @@
 						<span class="flex-1">{MODELS_SHEET_TEXT.ALL_MODELS}</span>
 					</InsetListRow>
 				</InsetList>
+
+				{#if showContext}
+					<InsetList class="pt-4" title={CONTEXT_PANEL_TITLE}>
+						<ContextGaugePanel inDrawer />
+					</InsetList>
+				{/if}
 			{/if}
 		</SheetPages>
 

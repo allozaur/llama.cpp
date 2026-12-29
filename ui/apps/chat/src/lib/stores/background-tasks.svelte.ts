@@ -1,29 +1,36 @@
 /**
- * backgroundTasksStore - The commands the agent left running in this conversation
+ * backgroundTasksStore - The commands the agent left running in this session
  *
  * llama-server runs every `exec_shell_command` as a task, and a task moved to the background
- * belongs to the conversation that started it. This store follows the running tasks of the
- * conversation the chat is on over the server's event stream, reads what they print, moves a
- * command that is still running to the background, and stops one. The chat form lists them; a
- * command still attached to its call is detached from its own row in the trace.
+ * belongs to the session that started it. This store keeps the running tasks of the open
+ * session as its socket sends them, reads what they print, and stops one. The side panel lists
+ * them, and the chat form where the panel has no room.
  *
- * The server owns the list and the processes: this only reads the stream, and a conversation
- * keeps its tasks when the user goes back to it.
+ * The server owns the list and the processes: this only reads them, and a session keeps its
+ * tasks when the user goes back to it.
  */
 
 import {
 	BACKGROUND_TASK_DETACH_FAILED,
-	BACKGROUND_TASK_STOP_FAILED,
-	BACKGROUND_TASKS_RETRY_MAX_MS,
-	BACKGROUND_TASKS_RETRY_MS
+	BACKGROUND_TASK_STOP_FAILED
 } from '#lib/constants/index.ts';
-import { BackgroundTasksServerEvent, BackgroundTaskStatus, BuiltInTool } from '#lib/enums/index.ts';
+import {
+	BackgroundTasksServerEvent,
+	BackgroundTaskStatus,
+	ChatSidePanel,
+	SessionMethod
+} from '#lib/enums/index.ts';
 import { BackgroundTasksService } from '#lib/services/background-tasks.service.ts';
 import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
-import { toolsStore } from '#lib/stores/tools.svelte.ts';
-import type { BackgroundTask, BackgroundTaskLog, BackgroundTasksEvent } from '#lib/types/index.ts';
-import { appendTaskOutput, emptyTaskLog, sleep } from '#lib/utils/index.ts';
-import { untrack } from 'svelte';
+import { chatSidePanelStore } from '#lib/stores/chat-side-panel.svelte.ts';
+import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
+import type {
+	BackgroundTask,
+	BackgroundTaskLog,
+	BackgroundTaskOutput,
+	BackgroundTasksEvent
+} from '#lib/types/index.ts';
+import { appendTaskOutput, emptyTaskLog } from '#lib/utils/index.ts';
 import { toast } from 'svelte-sonner';
 
 class BackgroundTasksStore {
@@ -35,7 +42,7 @@ class BackgroundTasksStore {
 	// the running tasks of the followed conversation, by id
 	private byId = $state<Record<number, BackgroundTask>>({});
 
-	// the conversation whose tasks are kept, empty until the chat is on one
+	// the session whose tasks are kept, empty until the chat is on one
 	private followed = '';
 
 	// what has been read of each task's output
@@ -47,12 +54,15 @@ class BackgroundTasksStore {
 	// a read of a task in flight, so two events do not read it twice
 	private reading = new Set<number>();
 
+	// task ids each session has listed, so only a task that starts later docks the card again
+	private seen: Record<string, number[]> = {};
+
 	// tasks that printed again while a read was in flight: read once more when it lands
 	private stale = new Set<number>();
 
-	/** The server runs commands, and keeps the ones that outlive their call */
+	/** A session's commands run on its computer, which keeps the ones that outlive their call */
 	get available(): boolean {
-		return agentMode.enabled && toolsStore.hasServerTool(BuiltInTool.SERVER_BACKGROUND_TASK);
+		return agentMode.server;
 	}
 
 	/** The conversation's running tasks, the newest first */
@@ -63,6 +73,15 @@ class BackgroundTasksStore {
 	/** A call whose command is running and can still be moved to the background */
 	attach(conversationId: string, toolCallId: string, execId: number): void {
 		this.attached[toolCallId] = { conversationId, execId };
+	}
+
+	constructor() {
+		// a new session starts empty; the same session sent again (the socket came back) keeps what was read
+		serverSessions.tasksListener = (session, tasks) => {
+			if (session !== this.followed) this.reset(session);
+
+			this.apply(session, { event: BackgroundTasksServerEvent.SNAPSHOT, tasks });
+		};
 	}
 
 	/**
@@ -78,6 +97,7 @@ class BackgroundTasksStore {
 			const task = await BackgroundTasksService.detach(call.conversationId, call.execId);
 
 			this.forget(toolCallId);
+			this.notice(call.conversationId, [task]);
 			this.keep(call.conversationId, task);
 		} catch (error) {
 			// a command that ended on its own a moment before has left `attached`: nothing to say
@@ -111,7 +131,13 @@ class BackgroundTasksStore {
 		if (!this.byId[taskId]) return;
 
 		try {
-			this.keep(conversationId, await BackgroundTasksService.stop(conversationId, taskId));
+			this.keep(
+				conversationId,
+				await serverSessions.client.request<BackgroundTask>(SessionMethod.TASK_STOP, {
+					id: taskId,
+					session: conversationId
+				})
+			);
 		} catch (error) {
 			// a task that ended on its own a moment before has left the list: nothing to say
 			if (conversationId === this.followed && this.byId[taskId]) {
@@ -124,25 +150,6 @@ class BackgroundTasksStore {
 
 	async stopAll(): Promise<void> {
 		await Promise.all(this.tasks.map((task) => this.stop(task.id)));
-	}
-
-	/**
-	 * Keeps the tasks of a conversation, and reads their event stream while `follow` is set;
-	 * call it from an `$effect` and hand the effect the return value. The list starts empty
-	 * when the chat moves to another conversation; a stream that stops and starts again on the
-	 * same one (the tab was hidden, the server went away) keeps what was read.
-	 */
-	watch(conversationId: string, follow: boolean): void | (() => void) {
-		if (conversationId !== this.followed) this.reset(conversationId);
-
-		if (!conversationId || !follow) return;
-
-		const controller = new AbortController();
-
-		// the request reads settings for its headers: none of that is this effect's business
-		untrack(() => void this.follow(conversationId, controller.signal));
-
-		return () => controller.abort();
 	}
 
 	/**
@@ -160,16 +167,22 @@ class BackgroundTasksStore {
 	private apply(conversationId: string, event: BackgroundTasksEvent): void {
 		switch (event.event) {
 			case BackgroundTasksServerEvent.SNAPSHOT:
+				this.notice(conversationId, event.tasks);
 				this.byId = {};
 
 				for (const task of event.tasks) this.keep(conversationId, task);
 
-				// the stream may have missed what the open rows printed while it was away
+				for (const taskId of Object.keys(this.logs)) {
+					if (!this.byId[Number(taskId)]) delete this.logs[Number(taskId)];
+				}
+
+				// the list comes again when a task printed: the open rows read what is new
 				for (const taskId of this.open) void this.read(taskId);
 
 				break;
 			case BackgroundTasksServerEvent.TASK_STARTED:
 			case BackgroundTasksServerEvent.TASK_EXITED:
+				this.notice(conversationId, [event.task]);
 				this.keep(conversationId, event.task);
 
 				break;
@@ -177,29 +190,6 @@ class BackgroundTasksStore {
 				if (this.open.has(event.id)) void this.read(event.id);
 
 				break;
-		}
-	}
-
-	// Reads the task stream of a conversation, again when it goes away, until it is aborted.
-	private async follow(conversationId: string, signal: AbortSignal): Promise<void> {
-		let delay = BACKGROUND_TASKS_RETRY_MS;
-
-		while (!signal.aborted) {
-			try {
-				for await (const event of BackgroundTasksService.events(conversationId, signal)) {
-					if (signal.aborted) return;
-
-					delay = BACKGROUND_TASKS_RETRY_MS;
-					this.apply(conversationId, event);
-				}
-			} catch {
-				// the server went away: read again below
-			}
-
-			if (signal.aborted) return;
-
-			await sleep(delay);
-			delay = Math.min(delay * 2, BACKGROUND_TASKS_RETRY_MAX_MS);
 		}
 	}
 
@@ -214,6 +204,18 @@ class BackgroundTasksStore {
 			delete this.byId[task.id];
 			delete this.logs[task.id];
 		}
+	}
+
+	// The first list of a session only records its tasks: a card the user put away stays away
+	private notice(conversationId: string, tasks: BackgroundTask[]): void {
+		const known = this.seen[conversationId];
+		const started = tasks
+			.filter((task) => task.status === BackgroundTaskStatus.RUNNING && !known?.includes(task.id))
+			.map((task) => task.id);
+
+		if (known && started.length > 0) chatSidePanelStore.dock(ChatSidePanel.BACKGROUND_TASKS);
+
+		this.seen[conversationId] = [...(known ?? []), ...started];
 	}
 
 	// What a running task printed since the last read
@@ -231,10 +233,9 @@ class BackgroundTasksStore {
 		this.reading.add(taskId);
 
 		try {
-			const read = await BackgroundTasksService.output(
-				conversationId,
-				taskId,
-				this.logs[taskId]?.offset ?? 0
+			const read = await serverSessions.client.request<BackgroundTaskOutput>(
+				SessionMethod.TASK_OUTPUT,
+				{ from: this.logs[taskId]?.offset ?? 0, id: taskId, session: conversationId }
 			);
 
 			if (conversationId === this.followed) {

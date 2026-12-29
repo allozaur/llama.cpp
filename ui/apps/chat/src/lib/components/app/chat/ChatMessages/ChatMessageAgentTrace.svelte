@@ -28,7 +28,8 @@
 	import {
 		deriveAgenticSections,
 		isSectionExpandedByDefault,
-		showsReplyStatus
+		showsReplyStatus,
+		toolCwdOf
 	} from '#lib/utils/index.ts';
 
 	interface Props {
@@ -130,7 +131,7 @@
 	// block shows it until the result message persists the real one.
 	const conversationCwd = $derived(
 		conversationsStore.activeConversation?.id === message.convId
-			? conversationsStore.activeConversation?.cwd
+			? toolCwdOf(conversationsStore.activeConversation)
 			: undefined
 	);
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import SettingsAgentPairing from './SettingsAgentPairing.svelte';
+	import SettingsRemoteControlTab from './SettingsRemoteControlTab.svelte';
 	import { DIVIDER_CLASS } from '@ggml-org/llama-ui/constants';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import { ChevronRight, RefreshCw } from '@lucide/svelte';
@@ -24,6 +24,7 @@
 		SETTINGS_CHAT_SECTIONS,
 		SETTINGS_ESSENTIAL_FIELDS,
 		SETTINGS_KEYS,
+		SETTINGS_REMOTE_CONTROL_SECTION,
 		SETTINGS_SEARCH_TEXT,
 		SETTINGS_SECTION_SLUGS,
 		SETTINGS_SHEET_TEXT,
@@ -33,7 +34,6 @@
 	import { useSettingsForm } from '#lib/hooks/use-settings-form.svelte.ts';
 	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import { deviceStore, modelsStore, serverStore, settingsStore } from '#lib/stores/index.ts';
-	import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 	import { settingsReverts } from '#lib/stores/settings-reverts.svelte.ts';
 	import type { SettingsSection, SettingsSectionTitle } from '#lib/types/index.ts';
 	import { isSettingShownOn, revealSetting } from '#lib/utils/index.ts';
@@ -115,6 +115,7 @@
 	// them while the switch in General is on
 	const menuSections = $derived<SettingsSection[]>([
 		...registrySections(SETTINGS_SECTION_SLUGS.GENERAL),
+		...(agentMode.home ? [SETTINGS_REMOTE_CONTROL_SECTION] : []),
 		...(showAdvanced ? advancedSections : [])
 	]);
 
@@ -449,10 +450,6 @@
 			{#if activeSection.slug === SETTINGS_SECTION_SLUGS.GENERAL}
 				{@render essentials(displayFields)}
 
-				{#if agentMode.server && serverSessions.connected}
-					<SettingsAgentPairing />
-				{/if}
-
 				{#if form.apiKeyRequired}
 					<SettingsChatFields
 						fields={SETTINGS_API_KEY_FIELDS}
@@ -479,6 +476,8 @@
 						{@render groups(activeGroups, section)}
 					{/snippet}
 				</SettingsChatMcpServersTab>
+			{:else if activeSection.slug === SETTINGS_SECTION_SLUGS.REMOTE_CONTROL}
+				<SettingsRemoteControlTab />
 			{:else}
 				{@render groups(activeGroups, activeSection)}
 

@@ -13,6 +13,8 @@
 	import { ConversationSelectionMode, DataExportScope } from '#lib/enums/index.ts';
 	import { ConversationTransferService } from '#lib/services/index.ts';
 	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
+	import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
+	import { environmentSessions } from '#lib/stores/environment-sessions.svelte.ts';
 	import { conversationsStore, settingsStore } from '#lib/stores/index.ts';
 	import { createMessageCountMap } from '#lib/utils/index.ts';
 	import { fade } from 'svelte/transition';
@@ -32,9 +34,16 @@
 	const TEXT = {
 		DELETE: 'Delete',
 		DELETE_ALL: 'Delete all conversations',
+		DELETE_ALL_CONFIRM:
+			'Are you sure you want to delete all conversations? This action cannot be undone and will permanently remove all your conversations and messages.',
 		DELETE_ALL_NOTE:
 			'Permanently delete all conversations and their messages. This action cannot be undone. Consider exporting your conversations first if you want to keep a backup.',
 		DELETE_ALL_TITLE: 'Delete All',
+		DELETE_SESSIONS: 'Delete all sessions',
+		DELETE_SESSIONS_CONFIRM: (environment: string) =>
+			`Are you sure you want to delete every session on ${environment}? This action cannot be undone.`,
+		DELETE_SESSIONS_NOTE: (environment: string) =>
+			`Permanently delete every session on ${environment}. Sessions on other environments stay. This action cannot be undone.`,
 		EXPORT: 'Export',
 		IMPORT: 'Import',
 		IMPORT_NOTE_SHORT:
@@ -44,6 +53,27 @@
 			'The file will hold your credentials: share it with no one you do not trust.',
 		SENSITIVE_LEFT_OUT: 'Left out by default to keep your credentials safe.'
 	} as const;
+
+	// in Agent mode, delete only the sessions of the environment in use
+	const deleteAll = $derived.by(() => {
+		if (!agentMode.server) {
+			return {
+				confirm: TEXT.DELETE_ALL_CONFIRM,
+				label: TEXT.DELETE_ALL,
+				note: TEXT.DELETE_ALL_NOTE
+			};
+		}
+
+		const environment = agentServers.active
+			? agentServers.label(agentServers.active)
+			: agentServers.homeLabel;
+
+		return {
+			confirm: TEXT.DELETE_SESSIONS_CONFIRM(environment),
+			label: TEXT.DELETE_SESSIONS,
+			note: TEXT.DELETE_SESSIONS_NOTE(environment)
+		};
+	});
 
 	const EXPORT_OPTIONS = [
 		{
@@ -110,11 +140,14 @@
 			return;
 		}
 
+		// a session's messages are on its server until the export reads them
 		const conversationsWithMessages = await Promise.all(
-			allConversations.map(async (conv: DatabaseConversation) => ({
-				conv,
-				messages: await conversationsStore.getConversationMessages(conv.id)
-			}))
+			allConversations
+				.filter((conv) => !environmentSessions.has(conv.id))
+				.map(async (conv: DatabaseConversation) => ({
+					conv,
+					messages: await conversationsStore.getConversationMessages(conv.id)
+				}))
 		);
 
 		messageCountMap = createMessageCountMap(conversationsWithMessages);
@@ -171,9 +204,7 @@
 	{includeSensitiveData ? TEXT.SENSITIVE_INCLUDED : TEXT.SENSITIVE_LEFT_OUT}
 {/snippet}
 
-{#if agentMode.server}
-	<p class="text-body-sm text-muted-foreground">Switch to Browser to manage local data.</p>
-{:else if inset}
+{#if inset}
 	<div in:fade={{ duration: FADE_MS }} class="flex flex-col gap-8">
 		<!-- the drop zone is its own surface, so it takes a group's title and caption, not its box -->
 		{#if parts.includes('import')}
@@ -239,9 +270,9 @@
 			<InsetList title={TEXT.DELETE}>
 				<SettingsChatImportExportSection
 					IconComponent={Trash2}
-					buttonText={TEXT.DELETE_ALL}
+					buttonText={deleteAll.label}
 					buttonVariant="destructive"
-					description={TEXT.DELETE_ALL_NOTE}
+					description={deleteAll.note}
 					inset
 					onclick={handleDeleteAllClick}
 					title={TEXT.DELETE_ALL_TITLE}
@@ -324,9 +355,9 @@
 				<SettingsChatImportExportSection
 					IconComponent={Trash2}
 					buttonClass="justify-start justify-self-start md:w-auto"
-					buttonText={TEXT.DELETE_ALL}
+					buttonText={deleteAll.label}
 					buttonVariant="destructive"
-					description={TEXT.DELETE_ALL_NOTE}
+					description={deleteAll.note}
 					onclick={handleDeleteAllClick}
 				/>
 			</SettingsGroup>
@@ -350,10 +381,10 @@
 		bind:open={showDeleteDialog}
 		cancelText="Cancel"
 		confirmText="Delete All"
-		description="Are you sure you want to delete all conversations? This action cannot be undone and will permanently remove all your conversations and messages."
+		description={deleteAll.confirm}
 		onCancel={handleDeleteAllCancel}
 		onConfirm={handleDeleteAllConfirm}
-		title={TEXT.DELETE_ALL}
+		title={deleteAll.label}
 		variant="destructive"
 	/>
 {/if}

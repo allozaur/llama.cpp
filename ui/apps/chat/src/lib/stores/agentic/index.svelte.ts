@@ -48,6 +48,7 @@ import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 import { AgenticGates } from '#lib/stores/agentic/gates.svelte.ts';
 import { chatActivityStore } from '#lib/stores/chat/activity.svelte.ts';
 import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
+import { environmentSessions } from '#lib/stores/environment-sessions.svelte.ts';
 import { modelsStore } from '#lib/stores/models/index.svelte.ts';
 import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
@@ -300,7 +301,7 @@ class AgenticStore {
 	}
 
 	isRunning(conversationId: string): boolean {
-		if (agentMode.server) return chatActivityStore.isLocal(conversationId);
+		if (environmentSessions.has(conversationId)) return chatActivityStore.isLocal(conversationId);
 
 		return this.sessions.get(conversationId)?.isRunning ?? false;
 	}

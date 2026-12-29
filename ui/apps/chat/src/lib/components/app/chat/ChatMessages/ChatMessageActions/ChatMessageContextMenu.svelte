@@ -23,7 +23,7 @@
 	// the same actions as the message's action icons
 	let actions = $derived<MenuAction[]>([
 		{ icon: Copy, label: 'Copy', onclick: messageActions.copy },
-		{ icon: Edit, label: 'Edit', onclick: editCtx.startEdit },
+		...(editCtx.startEdit ? [{ icon: Edit, label: 'Edit', onclick: editCtx.startEdit }] : []),
 		...(role === MessageRole.ASSISTANT && onRegenerate
 			? [{ icon: RefreshCw, label: 'Regenerate', onclick: () => onRegenerate() }]
 			: []),
@@ -40,13 +40,17 @@
 				]
 			: []),
 		...(messageActions.share ? [{ ...SHARE_ACTION, onclick: messageActions.share }] : []),
-		{
-			icon: Trash2,
-			label: 'Delete',
-			onclick: messageActions.requestDelete,
-			separator: true,
-			variant: 'destructive'
-		}
+		...(messageActions.requestDelete
+			? [
+					{
+						icon: Trash2,
+						label: 'Delete',
+						onclick: messageActions.requestDelete,
+						separator: true,
+						variant: 'destructive' as const
+					}
+				]
+			: [])
 	]);
 
 	// Selected text, links, media, code and fields keep the browser's menu: the

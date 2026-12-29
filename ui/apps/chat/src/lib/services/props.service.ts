@@ -6,7 +6,7 @@
  * the model props manager.
  */
 
-import { apiFetchWithParams } from '#lib/utils/index.ts';
+import { apiFetchWithParams, bareModel } from '#lib/utils/index.ts';
 
 export class PropsService {
 	/**
@@ -38,12 +38,15 @@ export class PropsService {
 	 * @throws {Error} If the request fails, model not found, or model not loaded
 	 */
 	static async fetchForModel(modelId: string, autoload = false): Promise<ApiLlamaCppServerProps> {
-		const params: Record<string, string> = { model: modelId };
+		const params: Record<string, string> = { model: bareModel(modelId) };
 
 		if (!autoload) {
 			params.autoload = 'false';
 		}
 
-		return apiFetchWithParams<ApiLlamaCppServerProps>('./props', params, { authOnly: true });
+		return apiFetchWithParams<ApiLlamaCppServerProps>('./props', params, {
+			authOnly: true,
+			model: modelId
+		});
 	}
 }

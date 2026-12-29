@@ -60,3 +60,15 @@ export { default as ServerStatus } from './ServerStatus.svelte';
  * ```
  */
 export { default as ServerErrorSplash } from './ServerErrorSplash.svelte';
+
+/** Pairing link for another device, as a QR code; takes the state of `useAgentPairingLink`. */
+export { default as ServerPairingLink } from './ServerPairingLink.svelte';
+
+/** Remote Control pairing: who can connect, the link visual and the QR code. */
+export { default as ServerPairingPanel } from './ServerPairingPanel.svelte';
+
+/** Who can connect to this computer's agent. */
+export { default as RemoteReachPicker } from './RemoteReachPicker.svelte';
+
+/** This computer and the device that a pairing code waits for, with a link between them. */
+export { default as RemoteLinkVisual } from './RemoteLinkVisual.svelte';

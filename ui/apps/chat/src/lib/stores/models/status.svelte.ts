@@ -6,6 +6,8 @@
  */
 
 import {
+	ADDED_MODEL_STATUS_POLL_MS,
+	ADDED_MODEL_STATUS_POLLS,
 	CLI_FLAGS,
 	HF_UD_QUANT_PREFIX_REGEX,
 	MODEL_ID,
@@ -21,6 +23,7 @@ import {
 import { HuggingFaceService } from '#lib/services/huggingface.service.ts';
 import { ModelsService } from '#lib/services/models.service.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
+import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
 import { serverStore } from '#lib/stores/llama-server.svelte.ts';
 import type { ModelPropsManager } from '#lib/stores/models/props.svelte.ts';
 // explicit type imports: the app.d.ts globals resolve to `any`, so import the real types
@@ -32,6 +35,7 @@ import type {
 } from '#lib/types/index.ts';
 import type { ModelSidecarBadge } from '#lib/types/models.js';
 import { repoOf } from '#lib/utils/model-names.ts';
+import { modelServerBase, modelServerId } from '#lib/utils/model-server.ts';
 import { isAuxSidecar, isDraftSidecar, sidecarFromFileToken } from '#lib/utils/sidecars.ts';
 import { browser } from '$app/env';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
@@ -215,7 +219,7 @@ export class ModelStatusManager {
 	 * removes the model along with the partial files of its download.
 	 */
 	async cancelDownload(repoWithTag: string): Promise<boolean> {
-		if (!serverStore.isRouterMode) {
+		if (!serverStore.isHomeRouter) {
 			toast.error('Model downloads are only available in router mode');
 
 			return false;
@@ -267,7 +271,7 @@ export class ModelStatusManager {
 	 * settled status, so no waiter is registered here.
 	 */
 	async cancelLoad(modelId: string): Promise<void> {
-		if (!serverStore.isRouterMode) return;
+		if (!serverStore.isHomeRouter) return;
 
 		this.subscribe();
 
@@ -299,7 +303,7 @@ export class ModelStatusManager {
 	 * on disk and adds the rest; re-posting a paused model resumes it.
 	 */
 	async downloadModel(repoWithTag: string, extraSidecars: ModelSidecar[] = []): Promise<void> {
-		if (!serverStore.isRouterMode) {
+		if (!serverStore.isHomeRouter) {
 			toast.error('Model downloads are only available in router mode');
 
 			return;
@@ -380,6 +384,8 @@ export class ModelStatusManager {
 	/** Resolves once the model is loaded: waits on a load in progress, or starts one. */
 	async ensureLoaded(modelId: string): Promise<void> {
 		if (this.host.isModelLoaded(modelId)) return;
+
+		if (modelServerId(modelId)) return this.load(modelId);
 
 		const status = this.host.routerModels.find((m) => m.id === modelId)?.status?.value;
 
@@ -510,6 +516,8 @@ export class ModelStatusManager {
 		this.loadingStates.set(modelId, true);
 		this.host.error = null;
 
+		if (modelServerId(modelId)) return this.changeAdded(modelId, true);
+
 		// the feed drives completion, so it must be live before the request
 		this.subscribe();
 
@@ -545,7 +553,7 @@ export class ModelStatusManager {
 	 * before the request: an unconfirmed pause would leave the chip spinning.
 	 */
 	async pauseDownload(repoWithTag: string): Promise<void> {
-		if (!serverStore.isRouterMode) {
+		if (!serverStore.isHomeRouter) {
 			toast.error('Model downloads are only available in router mode');
 
 			return;
@@ -584,7 +592,7 @@ export class ModelStatusManager {
 	subscribe(): void {
 		if (this.statusReaderActive) return;
 
-		if (!serverStore.isRouterMode) return;
+		if (!serverStore.isHomeRouter) return;
 
 		this.statusReaderActive = true;
 		this.statusAbort = new AbortController();
@@ -628,6 +636,8 @@ export class ModelStatusManager {
 
 		this.loadingStates.set(modelId, true);
 		this.host.error = null;
+
+		if (modelServerId(modelId)) return this.changeAdded(modelId, false);
 
 		this.subscribe();
 
@@ -825,6 +835,37 @@ export class ModelStatusManager {
 				this.applyDownloadFinished(event);
 
 				break;
+		}
+	}
+
+	/** An added server's status feed is not read here, so its list is polled until it shows the change. */
+	private async changeAdded(modelId: string, load: boolean): Promise<void> {
+		const base = modelServerBase(modelId);
+		const name = this.host.toDisplayName(modelId);
+
+		try {
+			if (load) await ModelsService.load(modelId);
+			else await ModelsService.unload(modelId);
+
+			for (let poll = 0; poll < ADDED_MODEL_STATUS_POLLS; poll++) {
+				await agentServers.refresh(base);
+
+				if (this.host.isModelLoaded(modelId) === load) break;
+
+				await new Promise((resolve) => setTimeout(resolve, ADDED_MODEL_STATUS_POLL_MS));
+			}
+
+			if (this.host.isModelLoaded(modelId) !== load) throw new Error('The model did not change.');
+
+			if (load) toast.success(`Model loaded: ${name}`);
+			else toast.info(`Model unloaded: ${name}`);
+		} catch (error) {
+			this.host.error = error instanceof Error ? error.message : String(error);
+			toast.error(`Failed to ${load ? 'load' : 'unload'} model: ${name}`);
+
+			throw error;
+		} finally {
+			this.loadingStates.set(modelId, false);
 		}
 	}
 

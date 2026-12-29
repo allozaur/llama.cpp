@@ -123,3 +123,12 @@ export function urlWithoutScheme(raw: string): string {
 		return trimmed;
 	}
 }
+
+/** The host name of an address, without its port; the input as it is when it is no URL. */
+export function urlHostname(raw: string): string {
+	try {
+		return new URL(raw).hostname;
+	} catch {
+		return raw;
+	}
+}

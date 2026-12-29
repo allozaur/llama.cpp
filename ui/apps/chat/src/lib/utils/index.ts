@@ -11,7 +11,17 @@
 export { getAuthHeaders, getJsonHeaders } from './api-headers';
 export { ApiError, apiDelete, apiFetch, apiFetchWithParams, apiPost } from './api-fetch';
 export { withBase } from './base-path';
+export { appPath, appRootPath, isAgentPath, rootUrl } from './app-path';
 export { getServerBase, loadServerConfig, serverUrl, setServerBase } from './server-config';
+export {
+	bareModel,
+	modelServerBase,
+	modelServerId,
+	modelUrl,
+	qualifyModel,
+	serverIdOf,
+	setModelServerResolver
+} from './model-server';
 export { validateApiKey } from './api-key-validation';
 
 // Attachment utilities
@@ -92,7 +102,11 @@ export {
 	type GroupedModelOptions,
 	type ModelItem,
 	type ModelItemGroup,
-	type OrgGroup
+	modelServerSections,
+	type ModelServerSection,
+	modelsSpanServers,
+	type OrgGroup,
+	uniqueModelItemGroups
 } from './model-list';
 
 // Progress helpers
@@ -103,7 +117,9 @@ export {
 	createMessageCountMap,
 	getConversationModel,
 	buildConversationTree,
+	conversationOrderBetween,
 	collectForkFamily,
+	toolCwdOf,
 	type ConversationTreeItem
 } from './conversation-utils';
 
@@ -425,6 +441,7 @@ export {
 
 // Svelte actions
 export { nearViewport } from './near-viewport';
+export { smoothHeight } from './smooth-height';
 
 // Voice: what a recording becomes for the conversation's model
 export {
@@ -437,3 +454,10 @@ export {
 	voiceModelRole,
 	type VoiceModeResolution
 } from './voice-mode';
+
+// update_session parameters
+export {
+	parseUpdateSessionParams,
+	UpdateSessionError,
+	type UpdateSessionParams
+} from './update-session';

@@ -93,6 +93,9 @@ export {
 } from './settings.enums';
 
 export {
+	AgentAddKindId,
+	AgentAddLinkState,
+	ChatSidePanel,
 	ColorLevel,
 	ColorMode,
 	HtmlInputType,
@@ -124,7 +127,8 @@ export {
 	ToolSource,
 	ToolPermissionDecision,
 	ToolPermissionMode,
-	ToolResponseField
+	ToolResponseField,
+	WorktreeRemoval
 } from './tools.enums';
 
 export { SplashOrientation } from './splash.enums';
@@ -132,3 +136,7 @@ export { SplashOrientation } from './splash.enums';
 export { ChatFormVoiceState, VoiceInputMode, VoiceMode, VoiceModelRole } from './voice.enums';
 
 export { AddSheetPage, ModelsSheetPage, SettingsSheetPage } from './sheet.enums';
+
+export { RemoteReach } from './remote-control.enums';
+
+export { SessionMethod, SessionNotification, SessionStatus } from './agent-session.enums';

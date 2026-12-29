@@ -1,16 +1,20 @@
 import {
 	buildGetDatetimeToolDefinition,
 	buildSearchChatsToolDefinition,
+	buildUpdateSessionToolDefinition,
+	SETTINGS_KEYS,
 	TOOL_SERVER_LABELS
 } from '#lib/constants/index.ts';
 import { BuiltInTool, ToolSource } from '#lib/enums/index.ts';
 import { parseToolArguments } from '#lib/extensions/built-in-tools/arguments.ts';
 import type { ToolProvider } from '#lib/extensions/points/tools.ts';
-import { SandboxService, SearchChatsService } from '#lib/services/index.ts';
+import { SandboxService, SearchChatsService, UpdateSessionService } from '#lib/services/index.ts';
 import { settingsStore } from '#lib/stores/index.ts';
 import { buildSandboxToolDefinition, executeGetDatetimeTool } from '#lib/utils/index.ts';
 
 export const browserToolProvider: ToolProvider = {
+	// in Chat mode a plain chat gives the model no tools: the browser's come with Enable MCP
+	enabled: () => settingsStore.config[SETTINGS_KEYS.ENABLE_MCP] !== false,
 	entries: () => [
 		{
 			definition: {
@@ -33,6 +37,7 @@ export const browserToolProvider: ToolProvider = {
 		},
 		{ definition: buildGetDatetimeToolDefinition() },
 		{ definition: buildSearchChatsToolDefinition() },
+		{ definition: buildUpdateSessionToolDefinition() },
 		{ definition: buildSandboxToolDefinition(!!settingsStore.config.symbolicMathEnabled) }
 	],
 
@@ -44,6 +49,8 @@ export const browserToolProvider: ToolProvider = {
 				return executeGetDatetimeTool();
 			case BuiltInTool.BROWSER_SEARCH_CHATS:
 				return SearchChatsService.executeTool(args, conversationId);
+			case BuiltInTool.BROWSER_UPDATE_SESSION:
+				return UpdateSessionService.executeTool(args, conversationId);
 			default:
 				return SandboxService.executeTool(call.name, args, signal);
 		}

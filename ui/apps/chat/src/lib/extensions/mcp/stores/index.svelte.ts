@@ -113,7 +113,7 @@ class MCPStore implements McpHealthHost {
 	 * server chose them. While not, none is connected and a chat has no MCP server's tools.
 	 */
 	get isFeatureEnabled(): boolean {
-		if (!agentMode.enabled) return false;
+		if (!agentMode.mcp) return false;
 
 		return this.serverRunsMcp || settingsStore.config[SETTINGS_KEYS.ENABLE_MCP] !== false;
 	}
@@ -846,7 +846,7 @@ class MCPStore implements McpHealthHost {
 	}
 
 	getServers(): MCPServerSettingsEntry[] {
-		if (!agentMode.enabled) return [];
+		if (!agentMode.mcp) return [];
 
 		const raw = settingsStore.config.mcpServers;
 
@@ -1228,7 +1228,7 @@ class MCPStore implements McpHealthHost {
 	 * Builds MCP client configuration from settings.
 	 */
 	private buildMcpClientConfig(cfg: SettingsConfigType): MCPClientConfig | undefined {
-		if (!agentMode.enabled) return undefined;
+		if (!agentMode.mcp) return undefined;
 
 		if (cfg[SETTINGS_KEYS.ENABLE_MCP] === false && !this.serverRunsMcp) return undefined;
 

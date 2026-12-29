@@ -10,7 +10,11 @@
  * track live media query changes.
  */
 
-import { DEFAULT_MOBILE_BREAKPOINT, MEDIA_QUERIES } from '#lib/constants/index.ts';
+import {
+	AGENT_APP_UA_REGEX,
+	DEFAULT_MOBILE_BREAKPOINT,
+	MEDIA_QUERIES
+} from '#lib/constants/index.ts';
 import { TitlebarLayout } from '#lib/enums/index.ts';
 import { browser } from '$app/env';
 import { MediaQuery } from 'svelte/reactivity';
@@ -25,6 +29,7 @@ import { MediaQuery } from 'svelte/reactivity';
  * of the trailing 'Safari/' the Safari app keeps.
  */
 const UA_PATTERNS = {
+	AGENT_APP: AGENT_APP_UA_REGEX,
 	ANDROID: /Android/,
 	/** Chromium-based browsers (Chrome, Edge, Opera, Brave); iOS ones say CriOS/EdgiOS instead. */
 	CHROMIUM: /Chrome\//,
@@ -37,6 +42,8 @@ const UA_PATTERNS = {
 } as const;
 
 class DeviceStore {
+	/** The Agent app's window: the agent is always on there. */
+	readonly isAgentApp: boolean = false;
 	/** macOS, iOS or iPadOS, where shortcuts take Cmd instead of Ctrl. */
 	readonly isApplePlatform: boolean = false;
 	/** A native app's web view, such as the Llama app's chat window: WebKit with no browser's 'Safari/' token in its UA. */
@@ -123,6 +130,7 @@ class DeviceStore {
 		this.isAppWindow =
 			!!(window as Window & { webkit?: { messageHandlers?: unknown } }).webkit?.messageHandlers &&
 			!UA_PATTERNS.SAFARI.test(ua);
+		this.isAgentApp = this.isAppWindow && UA_PATTERNS.AGENT_APP.test(ua);
 		this.isDesktopChromium =
 			!this.isIOSDevice && !UA_PATTERNS.ANDROID.test(ua) && UA_PATTERNS.CHROMIUM.test(ua);
 		// navigator.standalone is the legacy iOS-only flag (deprecated but still

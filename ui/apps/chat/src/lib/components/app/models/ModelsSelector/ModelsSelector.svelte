@@ -42,6 +42,8 @@
 		onModelChange?: (modelId: string, modelName: string) => Promise<boolean> | boolean | void;
 		/** The chat's reasoning effort beside the selector. */
 		showReasoning?: boolean;
+		/** Shows the context usage under the models in a phone's sheet. */
+		showContext?: boolean;
 		/** The trigger's look: clear under the chat form, a secondary button beside a message. */
 		triggerVariant?: 'ghost' | 'secondary';
 		useGlobalSelection?: boolean;
@@ -52,6 +54,7 @@
 		disabled = false,
 		forceForegroundText = false,
 		onModelChange,
+		showContext = false,
 		showReasoning = false,
 		triggerVariant = 'ghost',
 		useGlobalSelection = false
@@ -365,6 +368,7 @@
 			onSelect={ms.handleSelect}
 			{quickItems}
 			searchTerm={ms.searchTerm}
+			{showContext}
 			unavailableModel={ms.isCurrentModelInCache ? null : displayModel}
 		/>
 	{:else}
@@ -415,6 +419,7 @@
 		onSelect={ms.handleSelect}
 		{quickItems}
 		searchTerm={ms.searchTerm}
+		{showContext}
 		unavailableModel={ms.isCurrentModelInCache ? null : displayModel}
 	/>
 {:else}

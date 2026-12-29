@@ -7,7 +7,6 @@
  */
 
 import { DatabaseService } from './database.service';
-import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 import type { DatabaseConversation } from '#lib/types/database.js';
 import {
 	type ConversationSearchSnippet,
@@ -40,7 +39,7 @@ export class ConversationSearchService {
 	): Promise<ConversationContentMatch[]> {
 		const needle = query.trim().toLowerCase();
 
-		if (!needle || limit <= 0 || agentMode.server) return [];
+		if (!needle || limit <= 0) return [];
 
 		return DatabaseService.readOnly(async ({ messages }) => {
 			const found: ConversationContentMatch[] = [];

@@ -17,6 +17,23 @@ export const DB_APP_NAME_DEPRECATED = 'LlamacppWebui';
 export const TOOL_PERMISSION_MODE_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.toolPermissionMode`;
 export const ALWAYS_ALLOWED_TOOLS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.alwaysAllowedTools`;
 
+/** The agent servers added by pairing link, each with the token it gave */
+export const AGENT_SERVERS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.agentServers`;
+/** The added agent server the app talks to; unset for the app's own server */
+export const ACTIVE_AGENT_SERVER_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.activeAgentServer`;
+/** The name of the app's own server's computer, as it last gave it */
+export const HOME_COMPUTER_NAME_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.homeComputerName`;
+export const AGENT_INTRO_SEEN_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.agentIntroSeen`;
+
+/** The cards of the new-chat screen's side panel. */
+export const CHAT_SIDE_PANEL_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.chatSidePanel`;
+export const CHAT_SIDE_PANEL_WIDTH_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.chatSidePanelWidth`;
+/** The side panel's cards of each conversation, by its id. */
+export const CHAT_SIDE_PANEL_LAYOUTS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.chatSidePanelLayouts`;
+/** The conversations whose side panel is closed, its cards kept for when it opens again. */
+export const CHAT_SIDE_PANEL_CLOSED_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.chatSidePanelClosed`;
+export const CHAT_SIDE_PANEL_COLLAPSED_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.chatSidePanelCollapsed`;
+
 export const CONFIG_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.config`;
 export const DISABLED_TOOLS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.disabledTools`;
 
@@ -44,6 +61,8 @@ export const REASONING_EFFORT_DEFAULT_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.re
 export const SIDEBAR_SECTION_ORDER_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.sidebarSectionOrder`;
 export const SIDEBAR_COLLAPSED_SECTIONS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.sidebarCollapsedSections`;
 export const CONVERSATION_TABS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.conversationTabs`;
+/** The agent UI's tabs: kept apart from the chat UI's, as each prunes them against its own list. */
+export const SESSION_TABS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.sessionTabs`;
 export const SIDEBAR_EXPANDED_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.sidebarExpanded`;
 export const SIDEBAR_WIDTH_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.sidebarWidth`;
 export const USER_OVERRIDES_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.userOverrides`;
@@ -76,3 +95,10 @@ export const NEW_TO_DEPRECATED_MAP: Record<string, string> = {
 
 /** How long after a setting changes llama-server's ui.json is written, so a slider's drag is one write */
 export const SETTINGS_FILE_DEBOUNCE_MS = 500;
+/** The tools switched off in each session of a server-side agent: the server keeps no such choice. */
+export const SERVER_SESSION_TOOLS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.serverSessionTools`;
+/** The sessions each environment last listed, by its address: they show while it does not answer. */
+export const ENVIRONMENT_SESSIONS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.environmentSessions`;
+/** The database of the sessions' messages as this browser last showed them. */
+export const SESSION_TRANSCRIPTS_IDXDB_NAME = `${STORAGE_APP_NAME}SessionTranscripts`;
+export const SESSION_TRANSCRIPTS_IDXDB_STORES = { transcripts: 'id' };

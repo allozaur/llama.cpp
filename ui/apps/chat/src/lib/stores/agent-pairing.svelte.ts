@@ -1,29 +1,61 @@
-import { serverUrl } from '#lib/utils/server-config.ts';
+import {
+	AGENT_AUTH_PATH,
+	AGENT_PAIR_CWD_PARAM,
+	AGENT_PAIR_HASH,
+	AGENT_PAIR_ROUTE_PARAM,
+	AGENT_PAIR_ROUTE_SEPARATOR,
+	AGENT_REQUEST_TIMEOUT_MS,
+	AGENT_STARTUP_STORAGE_KEY_PREFIX,
+	AGENT_STATUS_PATH,
+	AGENT_TOKEN_PATH
+} from '#lib/constants/index.ts';
+import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
+
+/** The code of a pairing link or of the part after its hash, without the route that may follow it. */
+export function pairingCode(input: string): string {
+	return (input.trim().split(AGENT_PAIR_HASH).at(-1) ?? '').split(AGENT_PAIR_ROUTE_SEPARATOR)[0];
+}
 
 class AgentPairing {
+	/** The server has said whether this browser is paired. */
+	checked = $state(false);
 	error = $state('');
 	paired = $state(false);
 	required = $state(false);
 	restarted = $state(false);
 	private code = '';
+	private cwd: string | null = null;
 
 	get hasCode() {
 		return !!this.code;
 	}
 
 	capture() {
-		if (!location.hash.startsWith('#agent-pair=')) return;
+		if (!location.hash.startsWith(AGENT_PAIR_HASH)) return;
 
-		this.code = location.hash.slice('#agent-pair='.length);
-		history.replaceState(history.state, '', location.pathname + location.search + '#/');
+		const rest = location.hash.slice(AGENT_PAIR_HASH.length);
+		const at = rest.indexOf(AGENT_PAIR_ROUTE_SEPARATOR);
+		const params = at < 0 ? null : new URLSearchParams(rest.slice(at + 1));
+		// the page the link opens once paired, e.g. a session: one of the app's own routes only
+		const to = params?.get(AGENT_PAIR_ROUTE_PARAM) ?? null;
+
+		// only a link to the new chat screen sets its folder
+		this.cwd = to ? null : (params?.get(AGENT_PAIR_CWD_PARAM) ?? null);
+
+		this.code = pairingCode(rest);
+		history.replaceState(
+			history.state,
+			'',
+			location.pathname + location.search + (to?.startsWith('#/') ? to : '#/')
+		);
 	}
 
 	async check() {
-		const response = await fetch(serverUrl('/agent/status'), {
+		const response = await fetch(agentServers.agentUrl(AGENT_STATUS_PATH), {
+			...agentServers.requestInit,
 			cache: 'no-store',
-			credentials: 'include',
 			redirect: 'error',
-			signal: AbortSignal.timeout(10000)
+			signal: AbortSignal.timeout(AGENT_REQUEST_TIMEOUT_MS)
 		});
 
 		if (!response.ok) throw new Error('Cannot check agent authentication');
@@ -32,7 +64,8 @@ class AgentPairing {
 
 		this.required = !status.authenticated;
 		this.paired = status.paired;
-		const key = `agent-startup:${new URL(serverUrl('/agent/status'), window.location.href).href}`;
+		this.checked = true;
+		const key = `${AGENT_STARTUP_STORAGE_KEY_PREFIX}${new URL(agentServers.agentUrl(AGENT_STATUS_PATH), window.location.href).href}`;
 		const previous = window.localStorage?.getItem(key);
 
 		this.restarted = this.required && !!previous && previous !== status.startup;
@@ -55,33 +88,39 @@ class AgentPairing {
 	}
 
 	async issue() {
-		const response = await fetch(serverUrl('/agent/token'), {
-			credentials: 'include',
+		const response = await fetch(agentServers.agentUrl(AGENT_TOKEN_PATH), {
+			...agentServers.requestInit,
 			method: 'POST',
 			redirect: 'error'
 		});
 
 		if (!response.ok) throw new Error('Cannot generate a pairing code');
 
-		const { token } = await response.json();
+		const { token, urls } = await response.json();
 
-		return token as string;
+		// where another device opens the agent: the server's public address, then its network ones
+		return { code: token as string, urls: (urls ?? []) as string[] };
 	}
 
 	async redeem(input: string) {
-		const code = input.trim().split('#agent-pair=').at(-1) ?? '';
+		const code = pairingCode(input);
 
 		this.error = '';
 		try {
-			const response = await fetch(serverUrl('/agent/auth'), {
+			const response = await fetch(agentServers.agentUrl(AGENT_AUTH_PATH), {
 				body: code,
-				credentials: 'include',
+				credentials: agentServers.requestInit.credentials,
 				method: 'POST',
 				redirect: 'error',
-				signal: AbortSignal.timeout(10000)
+				signal: AbortSignal.timeout(AGENT_REQUEST_TIMEOUT_MS)
 			});
 
-			if (response.ok) return true;
+			if (response.ok) {
+				// an added server answers with a token, the app's own with a cookie
+				agentServers.keep((await response.json()).token);
+
+				return true;
+			}
 
 			this.error = 'Invalid or expired pairing code. Get a new code and try again.';
 		} catch {
@@ -89,6 +128,15 @@ class AgentPairing {
 		}
 
 		return false;
+	}
+
+	/** The folder the link asked the new chat to work in, given once. */
+	takeCwd(): string | null {
+		const cwd = this.cwd;
+
+		this.cwd = null;
+
+		return cwd;
 	}
 }
 

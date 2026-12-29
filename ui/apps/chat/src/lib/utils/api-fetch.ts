@@ -1,5 +1,5 @@
 import { getAuthHeaders, getJsonHeaders } from './api-headers';
-import { getServerBase, serverUrl } from './server-config';
+import { modelUrl } from './model-server';
 import {
 	API_ABSOLUTE_URL_PROTOCOLS,
 	ERROR_MESSAGES,
@@ -40,6 +40,8 @@ export interface ApiFetchOptions extends Omit<RequestInit, 'headers'> {
 	 * Additional headers to merge with default headers.
 	 */
 	headers?: Record<string, string>;
+	/** The model the request is about: it goes to the server that has the model. */
+	model?: string | null;
 }
 
 /**
@@ -63,11 +65,13 @@ export interface ApiFetchOptions extends Omit<RequestInit, 'headers'> {
  * ```
  */
 export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
-	const { authOnly = false, headers: customHeaders, ...fetchOptions } = options;
-	const baseHeaders = authOnly ? getAuthHeaders() : getJsonHeaders();
+	const { authOnly = false, headers: customHeaders, model, ...fetchOptions } = options;
+	const baseHeaders = authOnly ? getAuthHeaders(model) : getJsonHeaders(model);
 	const headers = { ...baseHeaders, ...customHeaders };
 	// absolute URLs with an allowed protocol pass through untouched; relative paths go to the server
-	const url = API_ABSOLUTE_URL_PROTOCOLS.some((p) => path.startsWith(p)) ? path : serverUrl(path);
+	const url = API_ABSOLUTE_URL_PROTOCOLS.some((p) => path.startsWith(p))
+		? path
+		: modelUrl(path, model);
 
 	let response;
 
@@ -110,8 +114,7 @@ export async function apiFetchWithParams<T>(
 	params: Record<string, string>,
 	options: ApiFetchOptions = {}
 ): Promise<T> {
-	// on the configured server when there is one, else relative to the page as before
-	const url = new URL(getServerBase() ? serverUrl(basePath) : basePath, window.location.href);
+	const url = new URL(modelUrl(basePath, options.model), window.location.href);
 
 	for (const [key, value] of Object.entries(params)) {
 		if (value !== undefined && value !== null) {

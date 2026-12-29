@@ -22,7 +22,8 @@
 		SettingsChatFieldsInset,
 		SettingsChatImportExportTab,
 		SettingsChatMcpServersTab,
-		SettingsChatVoiceTab
+		SettingsChatVoiceTab,
+		SettingsRemoteControlTab
 	} from '#lib/components/app/settings/index.ts';
 	import {
 		NUMERIC_FIELDS,
@@ -31,6 +32,7 @@
 		SETTINGS_CHAT_SECTIONS,
 		SETTINGS_ESSENTIAL_FIELDS,
 		SETTINGS_KEYS,
+		SETTINGS_REMOTE_CONTROL_SECTION,
 		SETTINGS_SEARCH_TEXT,
 		SETTINGS_SECTION_SLUGS,
 		SETTINGS_SHEET_TEXT,
@@ -102,7 +104,12 @@
 	let showResetDialog = $state(false);
 
 	let slug = $derived(page.id === SettingsSheetPage.SECTION ? page.slug : undefined);
-	let section = $derived(advancedSections.find((entry) => entry.slug === slug));
+	let section = $derived(
+		advancedSections.find((entry) => entry.slug === slug) ??
+			(slug === SETTINGS_REMOTE_CONTROL_SECTION.slug
+				? { ...SETTINGS_REMOTE_CONTROL_SECTION, groups: [] }
+				: undefined)
+	);
 
 	const title = $derived.by(() => {
 		switch (page.id) {
@@ -423,6 +430,10 @@
 		/>
 	{/if}
 
+	{#if agentMode.home}
+		{@render sectionRows([SETTINGS_REMOTE_CONTROL_SECTION])}
+	{/if}
+
 	<InsetList caption={SETTINGS_SHEET_TEXT.SAVED_NOTE}>
 		<InsetListRow
 			chevron
@@ -467,6 +478,8 @@
 {#snippet sectionPage(slug: string)}
 	{#if slug === SETTINGS_SECTION_SLUGS.IMPORT_EXPORT}
 		<SettingsChatImportExportTab inset />
+	{:else if slug === SETTINGS_SECTION_SLUGS.REMOTE_CONTROL}
+		<SettingsRemoteControlTab />
 	{:else if slug === SETTINGS_SECTION_SLUGS.VOICE}
 		<SettingsChatVoiceTab
 			fields={section?.fields ?? []}
