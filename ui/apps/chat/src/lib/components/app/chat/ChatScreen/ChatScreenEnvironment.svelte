@@ -8,13 +8,15 @@
 		Folder,
 		GitBranch,
 		GitCommitHorizontal,
+		Laptop,
+		LoaderCircle,
 		Plus,
-		Smartphone,
+		Radio,
 		Wrench,
 		X
 	} from '@lucide/svelte';
 	import { ChatFormCurrentWorkingDirectory } from '#lib/components/app/chat/index.ts';
-	import { ServerPairingPanel } from '#lib/components/app/index.ts';
+	import { RemoteClientPanel, ServerPairingPanel } from '#lib/components/app/index.ts';
 	import {
 		AGENT_MODE_TITLE,
 		AGENT_SERVER_ICON,
@@ -31,13 +33,14 @@
 		ENVIRONMENT_WORKTREE_LABEL,
 		ENVIRONMENT_WORKTREE_TOOLTIP,
 		PHONE_LINK_TEXT,
+		REMOTE_CLIENT_TEXT,
 		REMOTE_CONTROL_TEXT,
 		REMOTE_ENVIRONMENT_LABEL,
 		SET_WORKING_DIRECTORY_LABEL,
 		SWITCH_SIZE,
 		TOOL_UI
 	} from '#lib/constants/index.ts';
-	import { BuiltInTool } from '#lib/enums/index.ts';
+	import { BuiltInTool, RemoteReach } from '#lib/enums/index.ts';
 	import { useAgentPairingLink } from '#lib/hooks/use-agent-pairing-link.svelte.ts';
 	import { homeMode, useEnvironments } from '#lib/hooks/use-environments.svelte.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
@@ -46,10 +49,18 @@
 	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
 	import { chatStore, conversationsStore, deviceStore, toolsStore } from '#lib/stores/index.ts';
+	import { remoteControl } from '#lib/stores/remote-control.svelte.ts';
 	import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 	import type { GitHead } from '#lib/utils/git-head.ts';
 	import { abbreviateHome, abbreviateWorkingDir } from '#lib/utils/index.ts';
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
+
+	interface Props {
+		/** Called after a remote client disconnects from its host, e.g. to close the mobile drawer. */
+		onDisconnect?: () => void;
+	}
+
+	let { onDisconnect }: Props = $props();
 
 	const ROW_CLASS = CHAT_SIDE_PANEL_ROW_CLASS;
 	const ROW_BUTTON_CLASS = [ROW_CLASS, CHAT_SIDE_PANEL_ROW_ACTION_CLASS];
@@ -118,24 +129,41 @@
 	const canReadFiles = $derived(toolsStore.hasServerTool(BuiltInTool.SERVER_READ_FILE));
 	const isBusy = $derived(conversationId !== null && chatStore.isChatLoading(conversationId));
 
-	// a pairing QR code that opens this chat on a phone, in this server's agent
-	const canOpenOnPhone = $derived(
-		agentMode.server && !agentServers.active && !deviceStore.isMobile
+	// Remote Access settings & pairing on the host; remote clients show their connection status to the host instead
+	const isRemoteClient = $derived(agentServers.isRemoteClient);
+	const canManageRemoteAccess = $derived(
+		agentMode.server && !isRemoteClient && !deviceStore.isMobile
 	);
-	let phoneOpen = $state(false);
+	const showRemoteClientStatus = $derived(agentMode.server && isRemoteClient);
+	let remoteAccessOpen = $state(false);
+	let hostConnectionOpen = $state(false);
+
+	onMount(() => {
+		if (canManageRemoteAccess && remoteControl.hasAppBridge) void remoteControl.loadReach();
+	});
+
+	async function toggleRemoteAccess(next: boolean) {
+		if (remoteControl.reach?.canChange === false || remoteControl.changing) return;
+
+		const target = next ? remoteControl.defaultEnabledReach : RemoteReach.LOCAL;
+
+		if (await remoteControl.setReach(target)) {
+			if (next) {
+				remoteAccessOpen = true;
+			} else {
+				pairing.reset();
+				remoteAccessOpen = false;
+			}
+		}
+	}
 	const pairing = useAgentPairingLink(() =>
 		conversationId ? RouterService.chat(conversationId) : undefined
 	);
-	// a new code each time the row opens, for the chat open at that time
+	// clear any issued pairing code when Remote Access collapses or the active environment becomes remote
 	$effect(() => {
-		if (!phoneOpen) return;
-
-		untrack(() => {
-			pairing.reset();
-			void pairing.generate();
-		});
-
-		return () => untrack(pairing.reset);
+		if (!remoteAccessOpen || !canManageRemoteAccess) {
+			untrack(pairing.reset);
+		}
 	});
 
 	let head = $state<GitHead | null>(null);
@@ -359,25 +387,87 @@
 		</li>
 	{/if}
 
-	{#if canOpenOnPhone}
-		<li class={[SECTION_CLASS, phoneOpen && SECTION_OPEN_CLASS]}>
-			<Collapsible.Root bind:open={phoneOpen}>
-				<Collapsible.Trigger class={ROW_BUTTON_CLASS}>
-					<Smartphone class={ICON_CLASS} />
+	{#if canManageRemoteAccess}
+		<li class={[SECTION_CLASS, remoteAccessOpen && SECTION_OPEN_CLASS]}>
+			<Collapsible.Root bind:open={remoteAccessOpen}>
+				<div class={ROW_BUTTON_CLASS}>
+					<Collapsible.Trigger
+						class="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left"
+					>
+						<Radio class={ICON_CLASS} />
 
-					<span class="truncate">{PHONE_LINK_TEXT.LABEL}</span>
+						<span class="min-w-0 flex-1 truncate">{PHONE_LINK_TEXT.SECTION_LABEL}</span>
+					</Collapsible.Trigger>
 
-					{@render chevron(phoneOpen)}
-				</Collapsible.Trigger>
+					{#if remoteControl.hasAppBridge}
+						{#if remoteControl.changing}
+							<LoaderCircle class="size-3.5 shrink-0 animate-spin text-muted-foreground" />
+						{/if}
+
+						<Switch
+							aria-label={PHONE_LINK_TEXT.SECTION_LABEL}
+							bind:checked={() => remoteControl.isExposed, (next) => void toggleRemoteAccess(next)}
+							disabled={remoteControl.reach?.canChange === false || !!remoteControl.changing}
+							size={deviceStore.isMobile ? SWITCH_SIZE.TOUCH : SWITCH_SIZE.DENSE}
+						/>
+					{/if}
+
+					<button
+						aria-expanded={remoteAccessOpen}
+						aria-label={PHONE_LINK_TEXT.SECTION_LABEL}
+						class="flex h-full shrink-0 cursor-pointer items-center text-muted-foreground"
+						onclick={() => (remoteAccessOpen = !remoteAccessOpen)}
+						type="button"
+					>
+						<ChevronDown
+							class={[
+								'size-icon-sm transition-[rotate] duration-200',
+								!remoteAccessOpen && '-rotate-90'
+							]}
+						/>
+					</button>
+				</div>
 
 				<Collapsible.Content>
 					<div class="px-2 pt-1 pb-3">
 						<ServerPairingPanel
+							autoGenerate={remoteAccessOpen}
 							compact
 							computer={computer || REMOTE_CONTROL_TEXT.THIS_COMPUTER}
 							hint={PHONE_LINK_TEXT.HINT}
+							pairLabel={PHONE_LINK_TEXT.LABEL}
 							{pairing}
+							showCode
 						/>
+					</div>
+				</Collapsible.Content>
+			</Collapsible.Root>
+		</li>
+	{:else if showRemoteClientStatus}
+		<li class={[SECTION_CLASS, hostConnectionOpen && SECTION_OPEN_CLASS]}>
+			<Collapsible.Root bind:open={hostConnectionOpen}>
+				<Collapsible.Trigger class={ROW_BUTTON_CLASS}>
+					<Laptop class={ICON_CLASS} />
+
+					<span class="min-w-0 flex-1 truncate text-left">
+						{isOffline
+							? REMOTE_CLIENT_TEXT.OFFLINE_FROM(agentServers.activeHostName)
+							: REMOTE_CLIENT_TEXT.CONNECTED_TO(agentServers.activeHostName)}
+					</span>
+
+					<span
+						class={[
+							'size-2 shrink-0 rounded-full',
+							isOffline ? 'bg-muted-foreground/50' : 'bg-fill-success'
+						]}
+					></span>
+
+					{@render chevron(hostConnectionOpen)}
+				</Collapsible.Trigger>
+
+				<Collapsible.Content>
+					<div class="px-2 pt-1 pb-3">
+						<RemoteClientPanel compact {onDisconnect} />
 					</div>
 				</Collapsible.Content>
 			</Collapsible.Root>

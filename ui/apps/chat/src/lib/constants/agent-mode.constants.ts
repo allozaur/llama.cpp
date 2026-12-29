@@ -73,6 +73,8 @@ export const AGENT_INTRO_TEXT = {
 	CONTINUE: 'Get started',
 	FILES: 'Files',
 	LEAD: 'Here, the model reads files and runs commands on this computer. It asks before it runs a tool.',
+	LEAD_REMOTE: (host: string) =>
+		`Here, the model reads files and runs commands on ${host}. It asks before it runs a tool.`,
 	NOTE: 'To work on another computer, or with its models, add it from Environment under the message box.',
 	SHELL: 'Shell',
 	THIS_COMPUTER: 'This computer',
@@ -100,14 +102,17 @@ export const AGENT_PAIRING_QR = { CELL_PX: 5, ERROR_CORRECTION: 'M', TYPE_AUTO: 
 
 export const AGENT_PAIRING_TEXT = {
 	ADDRESS_LABEL: 'Address of this computer',
+	CODE_COPIED: 'Code copied',
+	CODE_LABEL: 'Code',
 	COPIED: 'Link copied',
+	COPY_CODE: 'Copy code',
 	COPY_FAILED: 'Could not copy link',
 	COPY_LINK: 'Copy link',
 	EXPIRED: 'The code has expired.',
+	LINK_LABEL: 'Link',
 	LOCAL_ONLY:
 		'The agent listens on this computer only. Start the service with --host 127.0.0.1,<Tailscale address> or --host 0.0.0.0 to pair another device.',
-	LOCAL_ONLY_PICK:
-		'The agent listens on this computer only. Pick Tailscale or All networks to pair another device.',
+	LOCAL_ONLY_PICK: 'Remote access is off. Enable Remote Access to pair another device.',
 	NEW_CODE: 'New code',
 	QR_ALT: 'Agent pairing QR code'
 } as const;
@@ -130,10 +135,16 @@ export const AGENT_PAIRING_DIALOG_TEXT = {
 	USE_CHAT_MODE: 'Use Chat mode'
 } as const;
 
-/** The Environment card's row that opens the agent on a phone: a QR code of a pairing link to this chat. */
+/** The Environment card's Remote Access section and its Phone / Computer pairing tabs. */
 export const PHONE_LINK_TEXT = {
+	COMPUTER_HINT:
+		'Open the link in another computer’s browser, or paste it in Environment → Add environment… to work on this computer from there.',
+	COMPUTER_TAB: 'Computer',
 	HINT: 'Scan with your phone to use this agent there, starting with this chat. The code works once, for 5 minutes.',
-	LABEL: 'Open on your phone'
+	LABEL: 'Open on your phone',
+	PHONE_TAB: 'Phone',
+	SECTION_LABEL: 'Remote Access',
+	TARGET_LABEL: 'Device to pair'
 } as const;
 
 /** The Environment card's switch that opens a session to paired devices on other computers. */
@@ -142,11 +153,20 @@ export const REMOTE_CONTROL_TEXT = {
 		'To pair a device over Tailscale, start the service with --host 127.0.0.1,<Tailscale address>, or with --host 0.0.0.0 for every network.',
 	DEVICES_EMPTY: 'No device is paired yet.',
 	DEVICES_TITLE: 'Paired devices',
+	ENABLE_DESCRIPTION_OFF: 'Only this computer can open the agent.',
+	ENABLE_DESCRIPTION_ON: 'Paired devices can connect over the selected network.',
+	ENABLE_LABEL: 'Remote Access',
 	HINT: 'Scan on your phone or another computer to open this session there. The code works once for 5 minutes.',
 	LABEL: 'Remote Control',
+	LAN_ONLY_DESCRIPTION:
+		'Devices on your local network can pair. Others on the network can reach the models.',
+	LAN_ONLY_LABEL: 'Local network',
+	LAN_SHORT: 'LAN',
+	LAN_TAILSCALE_SHORT: 'LAN & TS',
 	LAST_SEEN: 'last seen',
 	LINKED: 'Linked',
 	LOCAL_NETWORK: 'Local network',
+	OFF: 'Off',
 	PAIR: 'Pair a device',
 	PAIR_ANOTHER: 'Pair another device',
 	PAIR_HINT:
@@ -157,10 +177,34 @@ export const REMOTE_CONTROL_TEXT = {
 	REMOVE: 'Remove',
 	REMOVE_FAILED: 'Could not remove the device',
 	RESTARTING: 'Restarting the service on the new addresses...',
+	SHARED_SERVICE_HINT:
+		'Another app runs this llama service, so Agent cannot restart it. Change who can connect where it is started, e.g. its --host option.',
 	TAILSCALE: 'Tailscale',
+	TAILSCALE_OFF:
+		'Tailscale is off, so devices cannot pair over it. Turn Tailscale on to see it here; the local network still works.',
 	THIS_COMPUTER: 'This computer',
 	THIS_DEVICE: 'This device',
 	WAITING: 'Waiting for a device'
+} as const;
+
+/** Shown on a device connected as a client of another computer's agent, instead of host pairing and management controls. */
+export const REMOTE_CLIENT_TEXT = {
+	ADDRESS: 'Address',
+	CONNECTED: 'Connected',
+	CONNECTED_TO: (host: string) => `Connected to ${host}`,
+	DISCONNECT: 'Disconnect',
+	DISCONNECT_CONFIRM: 'Disconnect',
+	DISCONNECT_DESCRIPTION: (host: string) =>
+		`Disconnect this device from ${host}? You will need a new pairing link or code from ${host} to connect again.`,
+	DISCONNECT_FAILED: 'Could not disconnect this device',
+	DISCONNECT_TITLE: 'Disconnect from host',
+	HOST: 'Host',
+	HOST_MANAGED_HINT: (host: string) => `Pairing and device management are available on ${host}.`,
+	OFFLINE: 'Offline',
+	OFFLINE_FROM: (host: string) => `Offline — ${host}`,
+	RECONNECT: 'Reconnect',
+	RECONNECTING: 'Reconnecting...',
+	TITLE: 'Host connection'
 } as const;
 
 /** The Agent app's bridge to the page: `webkit.messageHandlers.agentApp`. */
@@ -200,14 +244,8 @@ export const TAILSCALE_HOST_REGEX = /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./;
 /** How often the paired devices are read while a pairing code waits for one. */
 export const REMOTE_DEVICES_POLL_MS = 2000;
 
-/** The choices of who can connect, as the Agent app offers them. */
+/** The network exposure choices offered when Remote Access is enabled in the Agent app. */
 export const REMOTE_REACH_OPTIONS = [
-	{
-		description: 'Only this computer can open the agent.',
-		label: 'This computer only',
-		short: 'Local only',
-		value: RemoteReach.LOCAL
-	},
 	{
 		description: 'Your devices on Tailscale can pair, wherever they are.',
 		label: 'Tailscale',
@@ -217,8 +255,8 @@ export const REMOTE_REACH_OPTIONS = [
 	{
 		description:
 			'Devices on your local network and on Tailscale can pair. Others on the network can reach the models.',
-		label: 'Local network and Tailscale',
-		short: 'All networks',
+		label: 'LAN & Tailscale',
+		short: 'LAN & Tailscale',
 		value: RemoteReach.NETWORK
 	}
 ] as const;

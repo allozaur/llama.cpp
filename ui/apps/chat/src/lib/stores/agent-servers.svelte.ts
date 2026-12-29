@@ -81,6 +81,23 @@ class AgentServers {
 		return this.homeIsRemote ? this.homeName || location.hostname : LOCAL_SERVER_LABEL;
 	}
 
+	/** True when the active agent runs on another computer (opened over the network or switched to an added remote environment). */
+	get isRemoteClient(): boolean {
+		return this.homeIsRemote || !!this.active;
+	}
+
+	/** Human-readable name of the active agent's host computer. */
+	get activeHostName(): string {
+		return this.active ? this.label(this.active) : this.homeLabel;
+	}
+
+	/** Network address (host:port) of the active agent's host computer. */
+	get activeHostAddress(): string {
+		if (this.active) return this.host(this.active.base);
+
+		return typeof location !== 'undefined' ? location.host : '';
+	}
+
 	/** How a request reaches the agent: the app's own server knows its cookie, an added one takes the token. */
 	get requestInit(): RequestInit {
 		const token = this.active?.token;

@@ -6,6 +6,7 @@
 	import { AGENT_INTRO_TEXT as TEXT } from '#lib/constants/index.ts';
 	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import { agentPairing } from '#lib/stores/agent-pairing.svelte.ts';
+	import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
 </script>
 
 <AlertDialog.Root
@@ -24,7 +25,9 @@
 				<AlertDialog.Title class="text-heading tracking-tight">{TEXT.TITLE}</AlertDialog.Title>
 
 				<AlertDialog.Description class="text-body-sm text-balance">
-					{TEXT.LEAD}
+					{agentServers.isRemoteClient
+						? TEXT.LEAD_REMOTE(agentServers.activeHostName)
+						: TEXT.LEAD}
 				</AlertDialog.Description>
 			</AlertDialog.Header>
 

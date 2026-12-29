@@ -24,7 +24,6 @@
 		SETTINGS_CHAT_SECTIONS,
 		SETTINGS_ESSENTIAL_FIELDS,
 		SETTINGS_KEYS,
-		SETTINGS_REMOTE_CONTROL_SECTION,
 		SETTINGS_SEARCH_TEXT,
 		SETTINGS_SECTION_SLUGS,
 		SETTINGS_SHEET_TEXT,
@@ -49,6 +48,8 @@
 		initialKey?: string;
 		/** Where the phone's section tabs pin, see SettingsChatMobileHeader */
 		mobileHeaderClass?: string;
+		/** Closes the host settings dialog when an action requires leaving settings (e.g. disconnecting a remote client). */
+		onClose?: () => void;
 		/** Reports whether the section menu is on offer, so the dialog sizes itself around it. */
 		onMenuVisibilityChange?: (shown: boolean) => void;
 		onSectionChange?: (section: SettingsSectionTitle) => void;
@@ -58,6 +59,7 @@
 		initialKey,
 		initialSection,
 		mobileHeaderClass,
+		onClose,
 		onMenuVisibilityChange,
 		onSectionChange
 	}: Props = $props();
@@ -105,7 +107,7 @@
 	// every other setting, in sections by topic with a menu beside them; the agent's only on a
 	// server that runs agents
 	const advancedSections = $derived(
-		settingsAdvancedSections(agentMode.fromServer).map((section) => ({
+		settingsAdvancedSections(agentMode.fromServer, agentMode.home).map((section) => ({
 			...section,
 			groups: section.groups.map(form.shownOnThisDevice).filter(hasFields)
 		}))
@@ -115,7 +117,6 @@
 	// them while the switch in General is on
 	const menuSections = $derived<SettingsSection[]>([
 		...registrySections(SETTINGS_SECTION_SLUGS.GENERAL),
-		...(agentMode.home ? [SETTINGS_REMOTE_CONTROL_SECTION] : []),
 		...(showAdvanced ? advancedSections : [])
 	]);
 
@@ -477,7 +478,7 @@
 					{/snippet}
 				</SettingsChatMcpServersTab>
 			{:else if activeSection.slug === SETTINGS_SECTION_SLUGS.REMOTE_CONTROL}
-				<SettingsRemoteControlTab />
+				<SettingsRemoteControlTab onDisconnect={onClose} />
 			{:else}
 				{@render groups(activeGroups, activeSection)}
 

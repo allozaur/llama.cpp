@@ -157,6 +157,11 @@ describe('agent mode', { timeout: 30_000 }, () => {
 		expect(slugs(true)).not.toContain(TOOLS);
 		expect(slugs(false)).not.toContain(TOOLS);
 		expect(slugs(true)).toContain(AGENTIC);
+		// Remote Control lives in Advanced settings and only appears on the server's own agent UI
+		expect(slugs(true)).not.toContain(c.SETTINGS_SECTION_SLUGS.REMOTE_CONTROL);
+		expect(c.settingsAdvancedSections(true, true).map((section) => section.slug)).toContain(
+			c.SETTINGS_SECTION_SLUGS.REMOTE_CONTROL
+		);
 		// a plain chat has no agent to set up
 		expect(slugs(false)).not.toContain(AGENTIC);
 		expect(keys(false)).not.toContain(c.SETTINGS_KEYS.AGENTIC_MAX_TURNS);
@@ -172,11 +177,12 @@ describe('agent mode', { timeout: 30_000 }, () => {
 
 	it('leaves the Agent and MCP settings out of a chat-only build', async () => {
 		const c = await loadConstants('false');
-		const sections = c.settingsAdvancedSections(true);
+		const sections = c.settingsAdvancedSections(true, true);
 		const slugs = sections.map((section) => section.slug);
 		const keys = sections.flatMap((section) => (section.fields ?? []).map((field) => field.key));
 
 		expect(slugs).not.toContain(c.SETTINGS_SECTION_SLUGS.AGENTIC);
+		expect(slugs).not.toContain(c.SETTINGS_SECTION_SLUGS.REMOTE_CONTROL);
 		expect(slugs).not.toContain(c.SETTINGS_SECTION_SLUGS.EXTENSIONS);
 		expect(keys).not.toContain(c.SETTINGS_KEYS.ENABLE_MCP);
 	});

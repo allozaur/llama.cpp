@@ -1,25 +1,35 @@
 <script lang="ts">
-	import { Check, Laptop, Smartphone } from '@lucide/svelte';
-	import { REMOTE_CONTROL_TEXT } from '#lib/constants/index.ts';
+	import { Check, Laptop, Smartphone, WifiOff } from '@lucide/svelte';
+	import { REMOTE_CLIENT_TEXT, REMOTE_CONTROL_TEXT } from '#lib/constants/index.ts';
 
 	interface Props {
-		/** This computer's host name, or the address the link is for. */
+		/** Host computer's name, or the address the link is for. */
 		computer: string;
-		/** Undefined while the code waits for a device. */
+		/** Client device label; undefined while waiting for a device to pair. */
 		device?: string;
+		/** Icon for the client device side. */
+		deviceKind?: 'mobile' | 'desktop';
+		/** Link state; defaults to connected when `device` is set, otherwise waiting. */
+		status?: 'waiting' | 'connected' | 'offline';
 	}
 
-	let { computer, device }: Props = $props();
+	let { computer, device, deviceKind = 'mobile', status }: Props = $props();
 
-	const linked = $derived(!!device);
+	const resolvedStatus = $derived(status ?? (device ? 'connected' : 'waiting'));
+	const linked = $derived(resolvedStatus === 'connected');
+	const offline = $derived(resolvedStatus === 'offline');
+	const DeviceIcon = $derived(deviceKind === 'desktop' ? Laptop : Smartphone);
+	const statusLabel = $derived(
+		linked
+			? `${REMOTE_CONTROL_TEXT.LINKED}: ${device ?? REMOTE_CONTROL_TEXT.THIS_DEVICE}`
+			: offline
+				? REMOTE_CLIENT_TEXT.OFFLINE_FROM(computer)
+				: REMOTE_CONTROL_TEXT.WAITING
+	);
 	const DOTS = [0, 1, 2];
 </script>
 
-<div
-	aria-label={linked ? `${REMOTE_CONTROL_TEXT.LINKED}: ${device}` : REMOTE_CONTROL_TEXT.WAITING}
-	class="flex items-center gap-2 py-1"
-	role="status"
->
+<div aria-label={statusLabel} class="flex items-center gap-2 py-1" role="status">
 	<div class="flex w-16 shrink-0 flex-col items-center gap-1">
 		<span class="grid size-9 place-items-center rounded-full bg-muted text-foreground">
 			<Laptop class="size-4" />
@@ -35,7 +45,7 @@
 
 		{#if linked}
 			<span class="link-fill absolute inset-0 rounded-full bg-(--action-primary)"></span>
-		{:else}
+		{:else if !offline}
 			{#each DOTS as dot (dot)}
 				<!-- one dot width shorter than the line, so the dot stops at the end -->
 				<span
@@ -56,16 +66,24 @@
 				'relative grid size-9 place-items-center rounded-full transition-colors duration-300',
 				linked
 					? 'bg-(--action-primary) text-(--fg-on-action)'
-					: 'device-waiting bg-muted text-muted-foreground'
+					: offline
+						? 'bg-muted text-muted-foreground'
+						: 'device-waiting bg-muted text-muted-foreground'
 			]}
 		>
-			<Smartphone class="size-4" />
+			<DeviceIcon class="size-4" />
 
 			{#if linked}
 				<span
 					class="check-pop absolute -right-0.5 -bottom-0.5 grid size-4 place-items-center rounded-full bg-background text-(--action-primary) ring-2 ring-background"
 				>
 					<Check class="size-3" strokeWidth={3} />
+				</span>
+			{:else if offline}
+				<span
+					class="absolute -right-0.5 -bottom-0.5 grid size-4 place-items-center rounded-full bg-background text-muted-foreground ring-2 ring-background"
+				>
+					<WifiOff class="size-2.5" strokeWidth={2.5} />
 				</span>
 			{/if}
 		</span>
@@ -77,7 +95,7 @@
 			]}
 			title={device}
 		>
-			{device ?? REMOTE_CONTROL_TEXT.WAITING}
+			{device ?? (offline ? REMOTE_CLIENT_TEXT.OFFLINE : REMOTE_CONTROL_TEXT.WAITING)}
 		</span>
 	</div>
 </div>
