@@ -111,8 +111,44 @@ static void test_depth() {
     CHECK(fails([&] { a.call("session.send", {{"session", id}, {"content", {{{"type", "text"}, {"text", std::move(deep)}}}}}); }));
 }
 
+static void test_mcp_servers() {
+    test_model model;
+    test_dir dir;
+    auto params = model.params({});
+    {
+        agent_native_sessions sessions(params, dir.sessions());
+        test_client a{sessions};
+        CHECK(fails([&] { a.call("mcp.servers.list"); }));
+    }
+
+    const auto file = dir.path / "config" / "mcp.json";
+    params.mcp_servers_user = file.string();
+    agent_native_sessions sessions(params, dir.sessions());
+    test_client a{sessions};
+    CHECK(a.call("mcp.servers.list")["servers"].empty() && !fs::exists(file));
+    json remote = {{"name", "remote"}, {"url", "https://example.com/mcp"}, {"headers", {{"Authorization", "Bearer secret"}}}};
+    CHECK(a.call("mcp.servers.save", remote)["servers"] == json::array({remote}));
+#ifndef _WIN32
+    // headers can hold tokens
+    CHECK(fs::status(file).permissions() == (fs::perms::owner_read | fs::perms::owner_write));
+#endif
+
+    // an entry that runs a command stays as the user wrote it
+    auto config = json::parse(std::ifstream(file));
+    config["mcpServers"]["local"] = {{"command", "run"}};
+    std::ofstream(file) << config.dump();
+    CHECK(a.call("mcp.servers.list")["servers"].size() == 1);
+    CHECK(fails([&] { a.call("mcp.servers.save", {{"name", "local"}, {"url", "https://example.com"}}); }));
+    a.call("mcp.servers.remove", {{"name", "local"}});
+    CHECK(fails([&] { a.call("mcp.servers.save", {{"name", "a b"}, {"url", "https://example.com"}}); }));
+    CHECK(fails([&] { a.call("mcp.servers.save", {{"name", "file"}, {"url", "file:///etc/passwd"}}); }));
+    CHECK(a.call("mcp.servers.remove", {{"name", "remote"}})["servers"].empty());
+    CHECK(json::parse(std::ifstream(file))["mcpServers"] == json({{"local", {{"command", "run"}}}}));
+}
+
 int main() {
     test_depth();
+    test_mcp_servers();
     auto dir = fs::temp_directory_path() / ("agent-sessions-" + std::to_string(std::random_device{}()));
     httplib::Server inference;
     std::mutex mu;

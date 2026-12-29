@@ -19,12 +19,14 @@
 struct agent_mcp_server_config {
     std::string name; // config key, e.g. "filesystem"
     std::string command;
+    std::string url; // a remote server over Streamable HTTP, in place of command
+    std::map<std::string, std::string> headers; // sent with each request to url
     std::vector<std::string> args;
     std::map<std::string, std::string> env; // merged over the parent env
     std::string cwd;
     int timeout_ms = 30000; // per-tool-call timeout
 
-    // throw on parse errors; missing "mcpServers" yields an empty list; entries without a "command" are skipped
+    // throw on parse errors; missing "mcpServers" yields an empty list; entries without a "command" or a "url" are skipped
     static std::vector<agent_mcp_server_config> parse_from_json(const std::string & json_str);
     static std::vector<agent_mcp_server_config> parse_cursor_format(const common_json & j);
 };
@@ -38,6 +40,13 @@ struct agent_mcp_tool_def {
     std::string full_name() const;
     common_json definition() const;
 };
+
+// the user's own mcp.json, e.g. ~/.config/llama/mcp.json, that clients edit
+// each returns its URL servers as {"path", "servers": [{"name", "url", "headers"}], "writable": true}
+common_json agent_mcp_user_servers(const std::string & path);
+// adds or replaces one URL server {"name", "url", "headers"} and keeps every other entry; throws on an invalid server
+common_json agent_mcp_save_user_server(const std::string & path, const common_json & server);
+common_json agent_mcp_remove_user_server(const std::string & path, const std::string & name);
 
 struct agent_mcp_transport;
 struct agent_native_params;

@@ -1,4 +1,5 @@
 #include "agent-native-sessions.h"
+#include "agent-native-mcp.h"
 
 #include "common.h"
 
@@ -721,12 +722,57 @@ json agent_native_sessions::request(client & peer, const std::string & method, c
     if (method == "session.tools" && !params.contains("session")) {
         auto config = p->session_params("");
         guard.unlock();
-        if (config.mcp_servers_config.empty() && config.mcp_servers_json.empty()) {
+        if (config.mcp_servers_config.empty() && config.mcp_servers_json.empty() && !std::filesystem::exists(config.mcp_servers_user)) {
             config.runtime.clear();
         }
         std::unique_ptr<agent_ctx, decltype(&agent_free)> ctx(agent_init(), agent_free);
         agent_native host(ctx.get(), std::move(config));
         return json::parse(host.tools_json());
+    }
+    // the URL servers of the user's mcp.json: sessions loaded after a change run them
+    if (method == "mcp.servers.list" || method == "mcp.servers.save" || method == "mcp.servers.remove") {
+        const auto path = p->params.mcp_servers_user;
+        guard.unlock();
+        if (path.empty()) {
+            throw std::invalid_argument("this agent keeps no mcp.json");
+        }
+        common_json list;
+        if (method == "mcp.servers.save") {
+            list = agent_mcp_save_user_server(path, common_json::parse(params.dump()));
+        } else if (method == "mcp.servers.remove") {
+            list = agent_mcp_remove_user_server(path, params.at("name").get<std::string>());
+        } else {
+            list = agent_mcp_user_servers(path);
+        }
+        // evict idle live sessions so their next turn reloads tools from the updated mcp.json
+        if (method == "mcp.servers.save" || method == "mcp.servers.remove") {
+            guard.lock();
+            std::vector<std::string> evicted;
+            for (auto & pair : p->sessions) {
+                auto & s = pair.second;
+                if (s.live && !s.loading && !s.evict && !s.live->busy && !s.live->wake &&
+                    s.live->permission.is_null() && s.live->inbox.empty()) {
+                    s.evict = true;
+                    evicted.push_back(pair.first);
+                }
+            }
+            if (!evicted.empty()) {
+                p->cv.notify_all();
+                p->cv.wait(guard, [&] {
+                    return std::all_of(evicted.begin(), evicted.end(), [&](const std::string & sid) {
+                        auto found = p->sessions.find(sid);
+                        return found == p->sessions.end() || !found->second.live;
+                    });
+                });
+                for (const auto & sid : evicted) {
+                    auto found = p->sessions.find(sid);
+                    if (found != p->sessions.end()) {
+                        found->second.evict = false;
+                    }
+                }
+            }
+        }
+        return json::parse(list.dump());
     }
     if (method == "session.create") {
         auto id = make_id();

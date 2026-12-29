@@ -210,7 +210,7 @@ Send one JSON object per text frame. Responses contain the same `id` and either 
 {"id":3,"method":"session.send","params":{"session":"...","content":"Hello"}}
 ```
 
-All methods except `session.list` and `session.create` take a `session` ID in `params`. The ID is optional for `session.tools`.
+All `session.` methods except `session.list` and `session.create` take a `session` ID in `params`. The ID is optional for `session.tools`.
 
 | Method | Parameters and behavior |
 |---|---|
@@ -228,6 +228,7 @@ All methods except `session.list` and `session.create` take a `session` ID in `p
 | `session.permission` | Answer a pending permission request with its `id` and an `option`. |
 | `session.permissions.reset` | Clear all remembered tool decisions for this conversation. |
 | `session.compact` | Summarize an idle conversation. |
+| `mcp.servers.list`, `mcp.servers.save`, `mcp.servers.remove` | List, add or remove the URL servers of the user's `mcp.json`. `save` takes `{name, url, headers}`, `remove` takes `name`. Entries that run a command cannot be changed. |
 
 #### Events and reconnects
 
