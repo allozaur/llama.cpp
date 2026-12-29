@@ -50,6 +50,7 @@ export interface McpHealthHost {
 		entry: Pick<HealthCheckParams, 'headers' | 'id' | 'url' | 'useProxy'>
 	): MCPServerConfig | undefined;
 	getExistingConnection(serverId: string): MCPConnection | undefined;
+	onServerConnected?(serverId: string): void;
 	promoteHealthCheckToConnection(serverId: string, connection: MCPConnection): void;
 	registerServerConfig(name: string, config: MCPServerConfig): void;
 	removeConnection(serverId: string): void;
@@ -194,6 +195,8 @@ export class MCPHealthCheckManager {
 				tools,
 				transportType: connection.transportType
 			});
+
+			this.host.onServerConnected?.(server.id);
 
 			if (promoteToActive && server.enabled) {
 				this.host.promoteHealthCheckToConnection(server.id, connection);

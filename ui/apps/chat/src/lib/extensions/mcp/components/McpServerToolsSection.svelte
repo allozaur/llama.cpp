@@ -9,7 +9,7 @@
 		MCP_STATUS_SEPARATOR
 	} from '#lib/extensions/mcp/constants/index.ts';
 	import { useToolsPanel } from '#lib/hooks/use-tools-panel.svelte.ts';
-	import type { ToolGroup } from '#lib/types/index.ts';
+	import type { ToolEntry, ToolGroup } from '#lib/types/index.ts';
 
 	interface Props {
 		/** The server's name, for the label of the switch of all its tools. */
@@ -23,9 +23,19 @@
 	let { serverName, toolGroup, tools }: Props = $props();
 
 	const toolsPanel = useToolsPanel();
-	let toolEntries = $derived(
-		new Map((toolGroup?.tools ?? []).map((entry) => [entry.definition.function.name, entry]))
-	);
+	// server-agent mode prefixes `definition.function.name` with `<server>_` and keeps the bare MCP name in `label`
+	let toolEntries = $derived.by(() => {
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local lookup rebuilt on each derivation
+		const map = new Map<string, ToolEntry>();
+
+		for (const entry of toolGroup?.tools ?? []) {
+			map.set(entry.definition.function.name, entry);
+
+			if (entry.label) map.set(entry.label, entry);
+		}
+
+		return map;
+	});
 	let count = $derived(
 		toolGroup ? `${toolsPanel.getEnabledToolCount(toolGroup)}/${tools.length}` : `${tools.length}`
 	);

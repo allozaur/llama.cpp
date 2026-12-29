@@ -85,12 +85,19 @@
 			<ActionIcon {...ACTION_ICON_PROPS} icon={Copy} onclick={messageActions.copy} tooltip="Copy" />
 
 			{#if editCtx.startEdit}
-				<ActionIcon {...ACTION_ICON_PROPS} icon={Edit} onclick={editCtx.startEdit} tooltip="Edit" />
+				<ActionIcon
+					{...ACTION_ICON_PROPS}
+					disabled={messageActions.readOnly}
+					icon={Edit}
+					onclick={editCtx.startEdit}
+					tooltip="Edit"
+				/>
 			{/if}
 
 			{#if onRegenerate}
 				<ActionIcon
 					{...ACTION_ICON_PROPS}
+					disabled={messageActions.readOnly}
 					icon={RefreshCw}
 					onclick={() => onRegenerate()}
 					tooltip="Regenerate"
@@ -100,6 +107,7 @@
 			{#if onContinue}
 				<ActionIcon
 					{...ACTION_ICON_PROPS}
+					disabled={messageActions.readOnly}
 					icon={ArrowRight}
 					onclick={onContinue}
 					tooltip="Continue"
@@ -127,6 +135,7 @@
 			{#if messageActions.requestDelete}
 				<ActionIcon
 					{...ACTION_ICON_PROPS}
+					disabled={messageActions.readOnly}
 					icon={Trash2}
 					onclick={messageActions.requestDelete}
 					tooltip="Delete"

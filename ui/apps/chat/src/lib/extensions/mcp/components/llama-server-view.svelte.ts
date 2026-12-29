@@ -25,13 +25,20 @@ export function useLlamaServerView(getServer: () => LlamaServerMcpServer) {
 		lamp: LAMP.CONNECTED
 	});
 	const tools = $derived(
-		server.tools.map(({ definition }) => ({
+		server.tools.map(({ definition, display_name }) => ({
 			description: definition.function.description,
-			name: definition.function.name
+			name: display_name || definition.function.name
 		}))
 	);
-	// the group the Tools panel lists, for the switch of each tool
-	const toolGroup = $derived(toolsStore.toolGroups.find((group) => group.key === groupKey));
+	// browser mode groups llama-server MCP servers under `mcp:llama-server:<name>`;
+	// server-agent mode groups them under `server:<name>`
+	const toolGroup = $derived(
+		toolsStore.toolGroups.find(
+			(group) =>
+				group.key === groupKey ||
+				(group.source === ToolSource.SERVER && group.serverId === server.name)
+		)
+	);
 
 	return {
 		get status() {

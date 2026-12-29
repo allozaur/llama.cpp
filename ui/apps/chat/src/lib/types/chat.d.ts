@@ -340,6 +340,8 @@ export interface ChatMessageActionsContext {
 	readonly deletionInfo: ChatMessageDeletionInfo | null;
 	readonly showDeleteDialog: boolean;
 	readonly showForkDialog: boolean;
+	/** While true, actions that change the conversation's history show but are disabled. */
+	readonly readOnly: boolean;
 	copy: () => void;
 	/** Missing for a message its conversation cannot drop. */
 	requestDelete?: () => void;

@@ -21,14 +21,24 @@
 	const editCtx = getChatMessageEditContext();
 
 	// the same actions as the message's action icons
+	let readOnly = $derived(messageActions.readOnly);
 	let actions = $derived<MenuAction[]>([
 		{ icon: Copy, label: 'Copy', onclick: messageActions.copy },
-		...(editCtx.startEdit ? [{ icon: Edit, label: 'Edit', onclick: editCtx.startEdit }] : []),
+		...(editCtx.startEdit
+			? [{ disabled: readOnly, icon: Edit, label: 'Edit', onclick: editCtx.startEdit }]
+			: []),
 		...(role === MessageRole.ASSISTANT && onRegenerate
-			? [{ icon: RefreshCw, label: 'Regenerate', onclick: () => onRegenerate() }]
+			? [
+					{
+						disabled: readOnly,
+						icon: RefreshCw,
+						label: 'Regenerate',
+						onclick: () => onRegenerate()
+					}
+				]
 			: []),
 		...(role === MessageRole.ASSISTANT && onContinue
-			? [{ icon: ArrowRight, label: 'Continue', onclick: () => onContinue() }]
+			? [{ disabled: readOnly, icon: ArrowRight, label: 'Continue', onclick: () => onContinue() }]
 			: []),
 		...(messageActions.forkConversation
 			? [
@@ -43,6 +53,7 @@
 		...(messageActions.requestDelete
 			? [
 					{
+						disabled: readOnly,
 						icon: Trash2,
 						label: 'Delete',
 						onclick: messageActions.requestDelete,
