@@ -20,6 +20,8 @@ import {
 import { ServerModelSource, ServerModelStatus } from '#lib/enums/index.ts';
 import { HuggingFaceService } from '#lib/services/huggingface.service.ts';
 import { ModelsService } from '#lib/services/models.service.ts';
+import { agentInference } from '#lib/stores/agent-inference.svelte.ts';
+import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
@@ -140,7 +142,17 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 		})
 	);
 
-	private allModels = $derived([...this.homeModels, ...this.addedModels]);
+	private allModels = $derived.by(() => {
+		if (!agentMode.server) return [...this.homeModels, ...this.addedModels];
+
+		return agentInference.sources.flatMap(({ id }) => {
+			if (!id) return this.homeModels;
+
+			const listing = agentInference.listings.get(id);
+
+			return listing ? this.buildModelOptions(listing, id) : [];
+		});
+	});
 
 	// every caller awaits the same inflight promise
 	// Without this, ?model=<name> URL handler races an in-progress fetch and sees an empty list.
@@ -179,11 +191,13 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 	}
 
 	get loadedModelIds(): string[] {
+		if (agentMode.server && agentInference.ownId) return [];
+
 		return this.routerModels
 			.filter(
 				(m) =>
-					m.status.value === ServerModelStatus.LOADED ||
-					m.status.value === ServerModelStatus.SLEEPING
+					m.status?.value === ServerModelStatus.LOADED ||
+					m.status?.value === ServerModelStatus.SLEEPING
 			)
 			.map((m) => m.id);
 	}
@@ -231,6 +245,8 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 	}
 
 	set models(next: ModelOption[]) {
+		if (agentMode.server && agentInference.ownId) return;
+
 		this.homeModels = next.filter((option) => !modelServerId(option.model));
 
 		for (const option of next) {
@@ -238,6 +254,12 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 				this.addedModalities.set(option.model, option.modalities);
 			}
 		}
+	}
+
+	canManage(model: string) {
+		return agentMode.server
+			? serverStore.isHomeRouter && !modelServerId(model)
+			: serverStore.isRouterMode;
 	}
 
 	clearSelection(): void {
@@ -281,7 +303,9 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 			return;
 		}
 
-		const availableModels = this.getVisibleModels();
+		const availableModels = this.getVisibleModels().filter(
+			(option) => !agentMode.server || modelServerId(option.model) === agentInference.ownId
+		);
 
 		if (availableModels.length === 0) return;
 
@@ -341,6 +365,9 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 	async fetch(force = false): Promise<void> {
 		if (this.inflightFetch) return this.inflightFetch;
 
+		if (agentMode.server && agentInference.ownId)
+			return agentInference.load(agentInference.ownId, force);
+
 		if (this.homeModels.length > 0 && !force) return;
 
 		this.inflightFetch = this.runFetch();
@@ -357,7 +384,7 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 	 * Kept for API compatibility (e.g. handleOpenChange dropdown open handler).
 	 */
 	async fetchRouterModels(): Promise<void> {
-		if (!serverStore.isRouterMode) return;
+		if (!serverStore.isHomeRouter) return;
 
 		try {
 			const response = await ModelsService.list();
@@ -374,7 +401,11 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 
 			const visible = this.getVisibleModels();
 
-			if (visible.length === 1 && this.isModelLoaded(visible[0].model)) {
+			if (
+				visible.length === 1 &&
+				!modelServerId(visible[0].model) &&
+				this.isModelLoaded(visible[0].model)
+			) {
 				this.selectModelById(visible[0].id);
 			}
 		} catch (error) {
@@ -425,7 +456,17 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 	}
 
 	getModelStatus(modelId: string): ServerModelStatus | null {
-		const added = agentServers.byId(modelServerId(modelId));
+		const id = modelServerId(modelId);
+
+		if (agentMode.server && id) {
+			const entry = agentInference.listings
+				.get(id)
+				?.data.find((item) => item.id === bareModel(modelId));
+
+			return entry ? ServerModelStatus.LOADED : null;
+		}
+
+		const added = agentServers.byId(id);
 		const model = added
 			? agentServers.states[added.base]?.models?.data.find((m) => m.id === bareModel(modelId))
 			: this.routerModels.find((m) => m.id === modelId);
@@ -722,7 +763,7 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 					const rawCapabilities = Array.isArray(details?.capabilities) ? details?.capabilities : [];
 					const displayNameSource =
 						details?.name && details.name.trim().length > 0 ? details.name : item.id;
-					const modelId = details?.model || item.id;
+					const modelId = serverId && agentMode.server ? item.id : details?.model || item.id;
 
 					return {
 						aliases: item.aliases ?? [],
@@ -794,7 +835,7 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 				await serverStore.fetch();
 			}
 
-			const router = serverStore.isRouterMode;
+			const router = serverStore.isHomeRouter;
 
 			if (router) {
 				const response = await ModelsService.list();
@@ -806,7 +847,11 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 
 				const visible = this.getVisibleModels();
 
-				if (visible.length === 1 && this.isModelLoaded(visible[0].model)) {
+				if (
+					visible.length === 1 &&
+					!modelServerId(visible[0].model) &&
+					this.isModelLoaded(visible[0].model)
+				) {
 					this.selectModelById(visible[0].id);
 				}
 			} else {

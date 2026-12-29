@@ -1367,7 +1367,10 @@ class ConversationsStore implements ConversationsPreferencesHost {
 		const generation = ++this.environmentSwitch;
 
 		serverSessions.reset();
+		modelsStore.clearSelection();
 		agentServers.activate(base || null);
+
+		if (!base) void modelsStore.fetch().catch(() => {});
 
 		try {
 			if (agentMode.available) await serverSessions.client.connect();

@@ -8,32 +8,63 @@
  * fetching model props from the server on demand if they are not cached yet.
  */
 
+import { agentInference } from '#lib/stores/agent-inference.svelte.ts';
+import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 import { conversationsStore, modelsStore, serverStore } from '#lib/stores/index.ts';
+import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 import type { DatabaseMessage } from '#lib/types/database.js';
 import { getConversationModel } from '#lib/utils/index.ts';
 import { getChatFormModelState } from '#lib/utils/model-selection.ts';
+import { modelServerId } from '#lib/utils/model-server.ts';
+import { untrack } from 'svelte';
 
 export function useChatFormModel() {
 	const isRouter = $derived(serverStore.isRouterMode);
 	const conversationModel = $derived(
-		getConversationModel(conversationsStore.activeMessages as DatabaseMessage[])
+		(agentMode.server && serverSessions.model) ||
+			getConversationModel(conversationsStore.activeMessages as DatabaseMessage[])
 	);
 
 	let lastSyncedConversationModel: string | null = null;
 
+	$effect(() => {
+		if (!agentMode.server) return;
+
+		const id = modelServerId(conversationModel) || agentInference.ownId;
+
+		if (id && agentInference.sources.some((source) => source.id === id)) {
+			untrack(() => void agentInference.load(id));
+		}
+	});
+
 	// the conversation's model wins while it names one: opening a history chat
 	// points the selection at the model that produced it
 	$effect(() => {
-		if (conversationModel && conversationModel !== lastSyncedConversationModel) {
+		if (
+			conversationModel &&
+			(conversationModel !== lastSyncedConversationModel ||
+				(agentMode.server && !modelsStore.selectedModelId))
+		) {
 			if (modelsStore.models.some((m) => m.model === conversationModel)) {
 				modelsStore.selectedModelName = conversationModel;
 				modelsStore.selectModelByName(conversationModel);
 			} else {
-				modelsStore.selectedModelName = null;
 				modelsStore.clearSelection();
+
+				if (agentMode.server) return;
 			}
 
 			lastSyncedConversationModel = conversationModel;
+		} else if (agentMode.server && !conversationModel) {
+			lastSyncedConversationModel = null;
+
+			if (
+				!conversationsStore.activeConversation &&
+				!modelsStore.selectedModelId &&
+				modelsStore.models.length
+			) {
+				untrack(() => void modelsStore.ensureFirstModelSelected());
+			}
 		} else if (
 			isRouter &&
 			!modelsStore.selectedModelId &&

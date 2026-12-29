@@ -1,4 +1,6 @@
 import { CHAT_INPUT_FOCUS_SELECTOR } from '#lib/constants/index.ts';
+import { agentInference } from '#lib/stores/agent-inference.svelte.ts';
+import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
 import { deviceStore, modelsStore, serverStore, uiStore } from '#lib/stores/index.ts';
 import type { ModelOption } from '#lib/types/models.js';
@@ -105,6 +107,8 @@ export function useModelsSelector(opts: UseModelsSelectorOptions): UseModelsSele
 			modelsStore.status.getDownloadEntries().some((entry) => !entry.isPaused)
 	);
 	const servers = $derived.by(() => {
+		if (agentMode.server) return agentInference.sources;
+
 		if (!agentServers.list.length) return [];
 
 		const ids = new SvelteSet(visibleOptions.map((option) => modelServerId(option.model)));
@@ -163,7 +167,15 @@ export function useModelsSelector(opts: UseModelsSelectorOptions): UseModelsSele
 	const isEmpty = $derived(
 		filteredOptions.length === 0 && favoriteItems.length === 0 && loadedItems.length === 0
 	);
-	const emptyMessage = $derived(searchTerm ? 'No models found.' : 'No models yet.');
+	const emptyMessage = $derived(
+		agentMode.server && agentInference.isLoading(serverId)
+			? 'Loading models...'
+			: agentMode.server && agentInference.errors.has(serverId)
+				? 'Could not load models. Check the server URL and API key.'
+				: searchTerm
+					? 'No models found.'
+					: 'No models yet.'
+	);
 
 	onMount(() => {
 		modelsStore.fetch().catch((error) => {
@@ -188,8 +200,11 @@ export function useModelsSelector(opts: UseModelsSelectorOptions): UseModelsSele
 
 		if (open && isRouter) {
 			modelsStore.props.fetchModalitiesForLoadedModels();
+
 			// an added server has no status feed here: its list is asked for when it is looked at
-			void agentServers.refreshAll();
+			if (agentMode.server) {
+				void agentInference.refresh().then(() => agentInference.load(serverId, true));
+			} else void agentServers.refreshAll();
 		}
 
 		opts.onOpenChange?.(open);
@@ -227,6 +242,7 @@ export function useModelsSelector(opts: UseModelsSelectorOptions): UseModelsSele
 		if (
 			!onModelChange &&
 			isRouter &&
+			(!agentMode.server || (serverStore.isHomeRouter && !modelServerId(option.model))) &&
 			!modelsStore.isModelLoaded(option.model) &&
 			!modelsStore.isModelLoading(option.model)
 		) {
@@ -367,11 +383,14 @@ export function useModelsSelector(opts: UseModelsSelectorOptions): UseModelsSele
 
 		setServerId(id: string) {
 			pickedServer = id;
+
+			if (agentMode.server) void agentInference.load(id);
 		},
 
 		get unavailableModel() {
 			if (
 				!currentModel ||
+				(agentMode.server && agentInference.isLoading(serverId)) ||
 				isCurrentModelInCache ||
 				(servers.length > 1 && modelServerId(currentModel) !== serverId)
 			)

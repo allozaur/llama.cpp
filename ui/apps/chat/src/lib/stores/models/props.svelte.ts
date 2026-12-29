@@ -19,6 +19,7 @@ import {
 } from '#lib/constants/index.ts';
 import { FileTypeCategory, ModelModality, ReasoningEffort } from '#lib/enums/index.ts';
 import { PropsService } from '#lib/services/props.service.ts';
+import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { serverStore } from '#lib/stores/llama-server.svelte.ts';
 import type { ReasoningEffortLevel } from '#lib/types/index.ts';
@@ -26,6 +27,7 @@ import type { ReasoningEffortLevel } from '#lib/types/index.ts';
 // into the stores, and going through it here would read a half-built module
 import { TTLCache } from '#lib/utils/cache-ttl.ts';
 import { detectThinkingSupport } from '#lib/utils/chat-template-thinking-detector.ts';
+import { modelServerId } from '#lib/utils/model-server.ts';
 import { SvelteMap } from 'svelte/reactivity';
 
 /**
@@ -89,6 +91,8 @@ export class ModelPropsManager {
 		if (!architecture) return undefined;
 
 		const inputs = architecture.input_modalities;
+
+		if (!Array.isArray(inputs)) return undefined;
 
 		return {
 			audio: inputs.includes(FileTypeCategory.AUDIO),
@@ -160,6 +164,8 @@ export class ModelPropsManager {
 	 * @returns Props data or null if fetch failed or model not loaded
 	 */
 	async fetchModelProps(modelId: string): Promise<ApiLlamaCppServerProps | null> {
+		if (agentMode.server && modelServerId(modelId)) return null;
+
 		const cached = this.cache.get(modelId);
 
 		if (cached) return cached;

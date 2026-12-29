@@ -183,7 +183,7 @@ For detailed instructions, see the [test documentation](./tests/README.md).
 
 See [tools/agent](../agent/README.md) for the architecture, why we share the loop between native code and WASM, and [how pairing works](../agent/README.md#authentication).
 
-[server-agent.cpp](server-agent.cpp) maps each `/agent/ws` connection to a client of [agent_native_sessions](../agent/agent-native-sessions.h). In router mode, only the router registers the agent routes. Loading or unloading a model doesn't affect the lifetime of a conversation. A standalone single-model server owns its sessions directly. Both use their own chat completions endpoint for inference.
+[server-agent.cpp](server-agent.cpp) maps each `/agent/ws` connection to a client of [agent_native_sessions](../agent/agent-native-sessions.h). In router mode, only the router registers the agent routes. Loading or unloading a model doesn't affect the lifetime of a conversation. A standalone single-model server owns its sessions directly. Both use their own chat completions endpoint by default. For `<name>::<model>`, the agent sends `<model>` to the named server directly, including during compaction. Closing the client does not interrupt inference.
 
 #### Authentication
 
@@ -222,7 +222,7 @@ Send one JSON object per text frame. Responses contain the same `id` and either 
 
 A session's tools work in its `cwd`, an absolute path to a folder. Without one, they work where the server started. With `worktree: true` and a `cwd` in a git repository, `session.create` adds a git worktree for the session, and the tools work there. If git cannot add it, `session.create` fails. Deleting the session removes the worktree unless it has changes. When a session gets a `cwd` or changes it, the server adds a synthetic user message, `Set working directory to [file://<path>](<path>).`, so the model knows on its next turn.
 
-All `session.` methods except `session.list`, `session.create` and `session.inferences` take a `session` ID in `params`. The ID is optional for `session.tools`.
+All `session.` methods except `session.list` and `session.create` take a `session` ID in `params`. The ID is optional for `session.tools`.
 
 | Method | Parameters and behavior |
 |---|---|
@@ -242,13 +242,11 @@ All `session.` methods except `session.list`, `session.create` and `session.infe
 | `session.permissions.reset` | Clear all remembered tool decisions for this conversation. |
 | `session.compact` | Summarize an idle conversation. |
 | `mcp.servers.list`, `mcp.servers.save`, `mcp.servers.remove` | List, add or remove the URL servers of the user's `mcp.json`. `save` takes `{name, url, headers}`, `remove` takes `name`. Entries that run a command cannot be changed. |
-| `inference.servers.list`, `inference.servers.save`, `inference.servers.remove` | List, add or remove the other inference servers of this agent, kept in `agent/inference.json`. `save` takes `{name, url, api_key}` and keeps the saved key without `api_key`, `remove` takes `name`. `url` is the OpenAI base URL of the server, e.g. `http://studio:9931/v1`. Each returns `[{name, url, has_key}]`: an API key never leaves the agent. |
+| `inference.servers.list`, `inference.servers.save`, `inference.servers.remove` | List, add or remove the other inference servers of this agent, kept in `agent/inference.json`. `save` takes `{name, url, api_key}` and keeps the saved key when the URL is unchanged and `api_key` is omitted, `remove` takes `name`. `url` is the OpenAI base URL of the server, e.g. `http://studio:9931/v1`. Each returns `[{name, url, has_key}]`: an API key never leaves the agent. |
 | `inference.models` | Return what `GET <url>/models` answers on the inference server `name`, or `GET /v1/models` on this server without a name. |
 | `session.history` | Return every message of the conversation, e.g. to export it. |
 | `session.task_output` | Read a background task's output by its `id`, starting at the offset `from`. Returns the `output`, the `next` offset and the `skipped` bytes. |
 | `session.task_stop` | Stop a background task by its `id`. |
-| `session.inferences` | List the relayed model requests that no client has claimed. |
-| `session.inference_claim`, `session.inference_chunk`, `session.inference_end` | Answer a relayed model request, see below. |
 | `tools.call` | Run a read-only `tool` with `params` in `cwd` outside a session, e.g. to browse folders. |
 
 #### Events and reconnects
@@ -282,10 +280,6 @@ Automatic compaction is on by default. An empty `compaction_prompt` selects the 
 Each `subagent` call runs in a hidden session of its own, with the caller's ID as `parent_id`. Calls next to each other in one model answer run in parallel. Subscribers of the caller get `subagent` events with the live output, and the tool result's record names the hidden session as `subagent_session_id`. `session.list` leaves hidden sessions out unless `include_hidden` is set; `parent_id` filters by parent.
 
 A session created with a `parent_id` is a visible sub-session. Set `hidden` to `false` with `session.update` to turn a subagent's session into one, or `parent_id` to `""` to detach it. Deleting a session deletes its sub-sessions.
-
-#### Relayed model requests
-
-A model named `relay::<name>` is asked by a client, for a model on a server that this machine may not reach. All clients get an `inference` event with the request's `id`. The first one that sends `session.inference_claim` gets the `request` body, the others get `null`. It sends the answer's chunks as `chunks` with `session.inference_chunk`, then `session.inference_end`, with an `error` if it failed. The run fails if that client disconnects.
 
 ### Router mode: how child <--> router communicates
 

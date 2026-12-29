@@ -197,10 +197,23 @@ static void test_inference_servers() {
         CHECK(a.next("done")["reason"] == "complete");
         CHECK(seen_auth == "Bearer secret" && seen_model == "big");
 
+        // A named model completes without the initiating client. Reconnect and replay the response.
+        auto background = a.call("session.create", {{"model", "studio::big"}}).at("id");
+        {
+            test_client sender{sessions};
+            sender.call("session.send", {{"session", background}, {"content", "continue"}});
+            sessions.disconnect(*sender.peer);
+        }
+        a.call("session.subscribe", {{"session", background}, {"since", 0}});
+        CHECK(a.next("message")["message"]["content"] == "continue");
+        CHECK(a.next("message")["message"]["content"] == "from studio");
+
         auto lost = a.call("session.create", {{"model", "nowhere::big"}}).at("id");
         a.call("session.subscribe", {{"session", lost}});
         a.call("session.send", {{"session", lost}, {"content", "hi"}});
         CHECK(a.next("error")["message"] == "unknown inference server: nowhere");
+        const auto changed = a.call("inference.servers.save", {{"name", "studio"}, {"url", url + "other"}});
+        CHECK(changed.at(0).at("has_key") == false);
         CHECK(a.call("inference.servers.remove", {{"name", "studio"}}).empty());
     }
     studio.stop();
@@ -392,40 +405,6 @@ static void test_worktrees() {
 }
 #endif
 
-static void test_relay() {
-    test_model model;
-    test_dir dir;
-    agent_native_sessions sessions(model.params({}), dir.sessions());
-    test_client a{sessions};
-    auto id = a.call("session.create", {{"model", "relay::other"}}).at("id");
-    a.call("session.subscribe", {{"session", id}});
-    a.call("session.send", {{"session", id}, {"content", "hi"}});
-    json relay = {{"session", id}, {"id", a.next("inference").at("id")}};
-
-    // a client that connects later finds the request, and only the one that claims it can answer
-    test_client b{sessions};
-    CHECK(b.call("session.inferences").size() == 1);
-    auto request = a.call("session.inference_claim", relay).at("request");
-    CHECK(request["model"] == "relay::other" && request["messages"].back()["content"] == "hi");
-    CHECK(b.call("session.inference_claim", relay).at("request").is_null() && b.call("session.inferences").empty());
-    CHECK(fails([&] { b.call("session.inference_end", relay); }));
-    json chunk = relay;
-    chunk["chunks"] = {{{"choices", {{{"delta", {{"content", "relayed"}}}}}}}};
-    a.call("session.inference_chunk", chunk);
-    a.call("session.inference_end", relay);
-    CHECK(a.next("message")["message"]["content"] == "relayed");
-    CHECK(a.next("done")["reason"] == "complete");
-
-    // the run fails when the client that claimed the request goes away
-    b.call("session.subscribe", {{"session", id}});
-    b.next("snapshot");
-    a.call("session.send", {{"session", id}, {"content", "again"}});
-    relay["id"] = a.next("inference").at("id");
-    a.call("session.inference_claim", relay);
-    sessions.disconnect(*a.peer);
-    b.next("error");
-}
-
 int main() {
     test_depth();
     test_mcp_servers();
@@ -440,7 +419,6 @@ int main() {
 #ifndef _WIN32
     test_worktrees();
 #endif
-    test_relay();
     auto dir = fs::temp_directory_path() / ("agent-sessions-" + std::to_string(std::random_device{}()));
     httplib::Server inference;
     std::mutex mu;

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import DialogAgentServerAddDiagram from './DialogAgentServerAddDiagram.svelte';
+	import DialogInferenceServers from './DialogInferenceServers.svelte';
 	import * as AlertDialog from '@ggml-org/llama-ui/ui/alert-dialog';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import { Input } from '@ggml-org/llama-ui/ui/input';
@@ -12,6 +13,7 @@
 		AGENT_SERVER_TEXT as TEXT
 	} from '#lib/constants/index.ts';
 	import { AgentAddKindId, AgentAddLinkState } from '#lib/enums/index.ts';
+	import { agentInference } from '#lib/stores/agent-inference.svelte.ts';
 	import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
 	import { conversationsStore } from '#lib/stores/index.ts';
 
@@ -53,14 +55,20 @@
 
 		if (!link.trim() || busy) return;
 
+		if (linkKind === AgentAddKindId.MODELS) {
+			agentInference.dialog = link.trim();
+			handleOpenChange(false);
+
+			return;
+		}
+
 		busy = true;
 		error = '';
 		linkState = AgentAddLinkState.CONNECTING;
 		try {
 			const server = await agentServers.pair(link.trim());
 
-			// a paired server becomes the environment; one added by address only lists its models
-			if (server.token) await conversationsStore.selectServer(server.base);
+			await conversationsStore.selectServer(server.base);
 
 			// show the connected state before the dialog closes
 			linkState = AgentAddLinkState.CONNECTED;
@@ -133,8 +141,14 @@
 			<AlertDialog.Footer>
 				<AlertDialog.Cancel disabled={busy} type="button">{TEXT.CANCEL}</AlertDialog.Cancel>
 
-				<Button disabled={busy || !link.trim()} type="submit">{TEXT.ADD_SUBMIT}</Button>
+				<Button disabled={busy || !link.trim()} type="submit"
+					>{linkKind === AgentAddKindId.MODELS ? 'Continue' : TEXT.ADD_SUBMIT}</Button
+				>
 			</AlertDialog.Footer>
 		</form>
 	</AlertDialog.Content>
 </AlertDialog.Root>
+
+{#if agentInference.dialog !== null}
+	<DialogInferenceServers initialUrl={agentInference.dialog} />
+{/if}

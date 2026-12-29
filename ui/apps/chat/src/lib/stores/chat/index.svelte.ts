@@ -32,6 +32,7 @@ import { extensions } from '#lib/extensions/index.ts';
 import { ChatService } from '#lib/services/chat.service.ts';
 import { DatabaseService } from '#lib/services/database.service.ts';
 import type { SessionMetadata } from '#lib/services/server-agent.ts';
+import { agentInference } from '#lib/stores/agent-inference.svelte.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 import { agenticStore } from '#lib/stores/agentic/index.svelte.ts';
@@ -907,7 +908,7 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 					!this.isLoading
 				) {
 					await serverSessions.client.request(SessionMethod.UPDATE, {
-						model: serverSessions.sessionModel(model),
+						model: agentInference.toSession(model),
 						session
 					});
 				}
@@ -1808,6 +1809,7 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 			});
 		} catch (error) {
 			serverSessions.clearOptimistic();
+
 			throw error;
 		}
 	}
@@ -1871,7 +1873,7 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 			serverSessions.update(
 				await serverSessions.client.request<SessionMetadata>(SessionMethod.UPDATE, {
 					head: head ?? '',
-					model: model === undefined ? undefined : serverSessions.sessionModel(model),
+					model: model === undefined ? undefined : agentInference.toSession(model),
 					session: this.serverSessionId()
 				})
 			);

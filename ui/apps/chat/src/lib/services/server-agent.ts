@@ -135,8 +135,6 @@ export type SessionEvent =
 	  }
 	/** The session's background tasks, each time one starts, prints or ends. */
 	| { type: 'tasks'; data: BackgroundTask[] }
-	/** A request for the session's model that a client is to send, and the end of the wait for it. */
-	| { type: 'inference' | 'inference_closed'; data: { id: string } }
 	| { type: 'permission'; data: SessionPermission }
 	| { type: 'permission_answered'; data: { id: string } }
 	| { type: 'inbox_added' | 'inbox_updated'; data: SessionInboxItem }
@@ -159,8 +157,6 @@ export interface SessionListener {
 	update(meta: SessionMetadata): void;
 	remove(id: string): void;
 	event(event: SessionEvent): void;
-	/** A model request of any session, open or not: offered to this client, or closed. */
-	inference(session: string, id: string, offered: boolean): void;
 	disconnected(): void;
 	/** The server's agent cannot start: its reason, sent before it closes the socket. */
 	failed?(message: string): void;
@@ -301,15 +297,6 @@ export class ServerAgent {
 					if (this.active === msg.params.session) this.active = '';
 
 					this.listener.remove(msg.params.session);
-				} else if (
-					msg.method === SessionNotification.EVENT &&
-					(msg.params.type === 'inference' || msg.params.type === 'inference_closed')
-				) {
-					this.listener.inference(
-						msg.params.session,
-						msg.params.data.id,
-						msg.params.type === 'inference'
-					);
 				} else if (msg.method === SessionNotification.EVENT && msg.params.session === this.active) {
 					const event: SessionEvent = msg.params;
 
@@ -344,12 +331,6 @@ export class ServerAgent {
 
 		this.delay = 500;
 		this.listener.list(sessions);
-		// the model requests offered while this client was away
-		void this.request<{ id: string; session: string }[]>(SessionMethod.INFERENCES)
-			.then((waiting) => {
-				for (const { id, session } of waiting) this.listener.inference(session, id, true);
-			})
-			.catch(() => {});
 
 		if (this.active) {
 			if (sessions.some((s) => s.id === this.active))

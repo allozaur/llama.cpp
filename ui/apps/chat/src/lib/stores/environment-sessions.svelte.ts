@@ -154,7 +154,6 @@ class EnvironmentSessions {
 					this.answers[base] = false;
 				},
 				event: () => {},
-				inference: () => {},
 				list: (sessions) => {
 					const visible = sessions.filter((s) => !s.hidden);
 

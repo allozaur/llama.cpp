@@ -1,41 +1,61 @@
-// Guards the phone shape of the reasoning control: a phone picks the effort in a drawer,
-// since a dropdown of small rows is not a touch target.
-
-import ChatFormActionReasoning from '#lib/components/app/chat/ChatForm/ChatFormActions/ChatFormActionReasoning.svelte';
-import { ServerRole } from '#lib/enums/index.ts';
-import { serverStore } from '#lib/stores/llama-server.svelte.ts';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import '../../src/app.css';
+import ModelsSelectorWrapper from './components/ModelsSelectorWrapper.svelte';
+import { ReasoningEffort, ServerRole } from '#lib/enums/index.ts';
+import { conversationsStore, modelsStore, serverStore } from '#lib/stores/index.ts';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
-const PHONE = { height: 844, width: 390 };
-const DESKTOP = { height: 900, width: 1280 };
+const currentModel = 'org/Atlas-8B:Q4_K_M';
 
-describe('reasoning control on a phone', () => {
-	beforeEach(async () => {
-		serverStore.role = ServerRole.ROUTER;
-		await page.viewport(PHONE.width, PHONE.height);
-	});
+beforeEach(async () => {
+	await page.viewport(390, 844);
+	serverStore.role = ServerRole.ROUTER;
+	vi.spyOn(modelsStore, 'fetch').mockResolvedValue(undefined);
+	vi.spyOn(modelsStore.props, 'fetchModalitiesForLoadedModels').mockResolvedValue(undefined);
+	modelsStore.models = [
+		{ capabilities: [], id: currentModel, model: currentModel, name: currentModel }
+	];
+});
 
-	afterEach(async () => {
-		await page.viewport(DESKTOP.width, DESKTOP.height);
-	});
+afterEach(async () => {
+	vi.restoreAllMocks();
+	modelsStore.models = [];
+	await page.viewport(1280, 900);
+});
 
-	it('offers the effort levels in a drawer', async () => {
-		const screen = render(ChatFormActionReasoning);
+it('picks the effort inside the model sheet and updates the combined phone trigger', async () => {
+	let effort = $state(ReasoningEffort.MEDIUM);
 
-		await screen.getByRole('button', { name: 'Reasoning effort' }).click();
+	vi.spyOn(conversationsStore.preferences, 'getReasoningEffort').mockImplementation(() => effort);
+	vi.spyOn(conversationsStore.preferences, 'setReasoningEffort').mockImplementation(
+		async (value) => {
+			effort = value;
+		}
+	);
+	const screen = render(ModelsSelectorWrapper, { currentModel, showReasoning: true });
+	const trigger = screen.getByRole('button');
 
-		await expect.element(screen.getByRole('button', { name: /^Off$/ })).toBeVisible();
-		await expect.element(screen.getByRole('button', { name: /^Max/ })).toBeVisible();
-	});
+	await expect.element(trigger).toHaveTextContent('Atlas');
+	await expect.element(trigger).toHaveTextContent('Medium');
+	const button = trigger.element();
 
-	it('closes the drawer once a level is picked', async () => {
-		const screen = render(ChatFormActionReasoning);
+	await trigger.click();
+	const sheet = page.getByRole('dialog');
 
-		await screen.getByRole('button', { name: 'Reasoning effort' }).click();
-		await screen.getByRole('button', { name: 'Low' }).click();
+	await sheet.getByRole('button', { name: /Reasoning effort/ }).click();
+	await expect.element(sheet.getByRole('button', { name: /^Off/ })).toBeVisible();
+	await expect.element(sheet.getByRole('button', { name: /^Max/ })).toBeVisible();
+	await sheet.getByRole('button', { name: /^High/ }).click();
+	await expect.element(sheet.getByRole('button', { name: /Reasoning effort High/ })).toBeVisible();
+	await expect.poll(() => button.textContent).toContain('High');
+	await expect.element(sheet.getByRole('button', { name: /^Off/ })).not.toBeInTheDocument();
+});
 
-		await expect.poll(() => screen.getByRole('button', { name: 'Low' }).query()).toBeNull();
-	});
+it('keeps reasoning out of model pickers without the chat control', async () => {
+	const screen = render(ModelsSelectorWrapper, { currentModel });
+
+	await screen.getByRole('button').click();
+	await expect.element(page.getByRole('dialog').getByText('All models')).toBeVisible();
+	await expect.element(page.getByText('Reasoning effort')).not.toBeInTheDocument();
 });

@@ -306,16 +306,6 @@ export const AGENT_STATUS_TEXT = {
 	UNAVAILABLE: (reason: string) => `The agent cannot start: ${reason}`
 } as const;
 
-/** A session names its own server's models plainly, and other servers' models with this prefix: the tab sends their requests. */
-export const SESSION_RELAY_MODEL_PREFIX = 'relay::';
-
-export const SESSION_RELAY_TEXT = {
-	NO_ANSWER: "The model's server sent no answer.",
-	NOT_SESSION_MODEL: 'A session asked for a model other than its own.',
-	UNKNOWN_SERVER:
-		'A session waits for a model of a server this browser does not have. Add the server to continue it.'
-} as const;
-
 /** Where an added server says what it offers. */
 export const AGENT_SERVER_PROPS_PATH = '/props';
 

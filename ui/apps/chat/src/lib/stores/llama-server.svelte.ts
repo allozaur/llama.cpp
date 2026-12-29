@@ -9,6 +9,7 @@
 import { HTTP_STATUS } from '#lib/constants/index.ts';
 import { ServerRole } from '#lib/enums/index.ts';
 import { PropsService } from '#lib/services/props.service.ts';
+import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
 import { ApiError } from '#lib/utils/index.ts';
 
@@ -52,7 +53,7 @@ class ServerStore {
 
 	/** There is more than one model to choose from: a router, or any added server beside the app's own. */
 	get isRouterMode(): boolean {
-		return this.isHomeRouter || agentServers.list.length > 0;
+		return this.isHomeRouter || agentMode.server || agentServers.list.length > 0;
 	}
 
 	get uiSettings(): Record<string, string | number | boolean> | undefined {

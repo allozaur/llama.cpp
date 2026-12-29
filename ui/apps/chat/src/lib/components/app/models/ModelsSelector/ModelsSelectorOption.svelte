@@ -24,13 +24,7 @@
 	} from '#lib/constants/index.ts';
 	import { ModelNameStyle, ServerModelStatus } from '#lib/enums/index.ts';
 	import { ModelsService } from '#lib/services/models.service.ts';
-	import {
-		modelsStore,
-		serverStore,
-		settingsStore,
-		uiStore,
-		voiceStore
-	} from '#lib/stores/index.ts';
+	import { modelsStore, settingsStore, uiStore, voiceStore } from '#lib/stores/index.ts';
 	import type { MenuAction } from '#lib/types/index.ts';
 	import type { ModelOption } from '#lib/types/models.js';
 	import {
@@ -130,7 +124,7 @@
 		const list: MenuAction[] = [];
 
 		// a router loads and unloads on request; a lone server keeps its one model loaded
-		if (serverStore.isRouterMode) {
+		if (modelsStore.canManage(option.model)) {
 			list.push(
 				isLoading
 					? {
@@ -159,7 +153,9 @@
 			onclick: () => modelsStore.toggleFavorite(option.model)
 		});
 
-		if (serverStore.isRouterMode && voiceRole !== null) {
+		if (!modelsStore.canManage(option.model)) return list;
+
+		if (voiceRole !== null) {
 			list.push({
 				icon: dictationChosen ? MicOff : Mic,
 				label: voiceStore.dictationMenuLabel(option.model),
@@ -258,7 +254,14 @@
 		<span class="flex shrink-0 items-center gap-1 max-md:gap-2.5">
 			<ModelRowActions {isFav} onDictation={handleDictation} {option} showFavorite={standalone} />
 
-			<ModelLoadControl {isFailed} {isLoaded} {isLoading} {isSleeping} {option} />
+			<ModelLoadControl
+				{isFailed}
+				{isLoaded}
+				{isLoading}
+				{isSleeping}
+				{option}
+				showAction={modelsStore.canManage(option.model)}
+			/>
 		</span>
 
 		{#if isLoading}

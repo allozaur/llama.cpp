@@ -127,24 +127,6 @@ class AgentServers {
 		else localStorage.removeItem(ACTIVE_AGENT_SERVER_LOCALSTORAGE_KEY);
 	}
 
-	/** Saves a server by its address alone: its models are listed, its agent is not used. */
-	async add(address: string): Promise<AgentServer> {
-		const base = normalizeServerBase(address);
-
-		if (!base) throw new Error(TEXT.NOT_AN_ADDRESS);
-
-		if (base === (this.home || window.location.origin)) throw new Error(TEXT.THIS_SERVER);
-
-		if (!(await this.refresh(base))) throw new Error(TEXT.UNREACHABLE);
-
-		const known = this.list.find((server) => server.base === base);
-		const server: AgentServer = { ...known, base };
-
-		this.save(server);
-
-		return server;
-	}
-
 	/** The URL of an agent path (`/agent/ws`) on the server whose agent the chats run on. */
 	agentUrl(path: string): string {
 		const base = this.active?.base;
@@ -221,11 +203,11 @@ class AgentServers {
 		return added ? this.label(added) : this.homeLabel;
 	}
 
-	/** Saves a server: a pairing link is traded for a token and makes it an environment, an address alone adds its models only. */
+	/** Exchanges a pairing link for access to an environment. */
 	async pair(link: string): Promise<AgentServer> {
 		const hashAt = link.indexOf(AGENT_PAIR_HASH);
 
-		if (hashAt < 0) return this.add(link);
+		if (hashAt < 0) throw new Error(TEXT.NOT_A_LINK);
 
 		const base = normalizeServerBase(appRootPath(link.slice(0, hashAt)));
 		const code = link
@@ -262,7 +244,6 @@ class AgentServers {
 		const server: AgentServer = { ...known, base, token };
 
 		this.save(server);
-		void this.refresh(base);
 
 		return server;
 	}

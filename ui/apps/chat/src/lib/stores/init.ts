@@ -11,7 +11,7 @@ import { settingsStore } from './settings/index.svelte';
 import { tabsStore } from './tabs.svelte';
 import { toolsStore } from './tools.svelte';
 import { versionStore } from './version.svelte';
-import { AGENT_ENABLED, AGENT_SERVER_TEXT } from '#lib/constants/index.ts';
+import { AGENT_ENABLED } from '#lib/constants/index.ts';
 import { BUILT_IN_EXTENSIONS } from '#lib/extensions/builtin.ts';
 import { extensions } from '#lib/extensions/index.ts';
 import { MigrationService } from '#lib/services/migration.service.ts';
@@ -54,21 +54,8 @@ export function initStores(): Promise<void> {
 
 			if (agentMode.server) await agentPairing.loadWorkspace();
 
-			// an added environment that is gone or has no agent: back on the app's own, it stays in the list
-			const added = agentMode.server ? agentServers.active : undefined;
-
-			if (
-				added &&
-				!agentServers.isShared(added.base) &&
-				(!(await agentServers.refresh(added.base)) || !agentMode.available)
-			) {
-				agentServers.activate(null);
-				agentServers.notice = AGENT_SERVER_TEXT.UNAVAILABLE(agentServers.label(added));
-			}
-
-			void agentServers.refreshAll();
-
 			if (agentMode.server) environmentSessions.start();
+			else void agentServers.refreshAll();
 		}
 
 		await MigrationService.runAllMigrations();

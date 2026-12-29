@@ -3,7 +3,7 @@
 	import ModelLoadHighlight from '../ModelLoadHighlight.svelte';
 	import { Button, buttonVariants } from '@ggml-org/llama-ui/ui/button';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
-	import { Loader2 } from '@lucide/svelte';
+	import { Loader2, ServerCog } from '@lucide/svelte';
 	import {
 		ChatFormActionReasoning,
 		ModelId,
@@ -26,6 +26,8 @@
 	import { useChatFormModel } from '#lib/hooks/use-chat-form-model.svelte.ts';
 	import { homeMode } from '#lib/hooks/use-environments.svelte.ts';
 	import { useModelsSelector } from '#lib/hooks/use-models-selector.svelte.ts';
+	import { agentInference } from '#lib/stores/agent-inference.svelte.ts';
+	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import {
 		deviceStore,
 		modelsStore,
@@ -43,7 +45,7 @@
 		disabled?: boolean;
 		forceForegroundText?: boolean;
 		onModelChange?: (modelId: string, modelName: string) => Promise<boolean> | boolean | void;
-		/** The chat's reasoning effort beside the selector. */
+		/** Show the chat's reasoning effort with the model. */
 		showReasoning?: boolean;
 		/** Shows the context usage under the models in a phone's sheet, and as a fill in its trigger. */
 		showContext?: boolean;
@@ -164,7 +166,7 @@
 			recentIds: modelsStore.recentModelIds
 		});
 
-		if (items.length || ms.servers.length < 2) return items;
+		if (items.length || (!agentMode.server && ms.servers.length < 2)) return items;
 
 		return ms.filteredOptions.slice(0, MODELS_SHEET_QUICK_COUNT).map((option) => ({ option }));
 	});
@@ -243,7 +245,7 @@
 
 		const status = modelsStore.getModelStatus(modelId);
 
-		if (status === ServerModelStatus.LOADING) return;
+		if (!modelsStore.canManage(modelId) || status === ServerModelStatus.LOADING) return;
 
 		await modelsStore.status.unload(modelId);
 	}
@@ -326,6 +328,23 @@
 				<span class="max-w-48 truncate">{server.label}</span>
 			</Button>
 		{/each}
+
+		{#if agentMode.server}
+			<Button
+				aria-label="Inference servers"
+				class="ml-auto rounded-full text-muted-foreground"
+				onclick={() => {
+					ms.handleOpenChange(false);
+					agentInference.dialog = '';
+				}}
+				size="xs"
+				title="Inference servers"
+				variant="ghost"
+			>
+				<ServerCog class="size-icon-sm" />
+				Servers
+			</Button>
+		{/if}
 	</div>
 {/snippet}
 
@@ -335,7 +354,12 @@
 		<ModelContextFill />
 	{/if}
 
-	<span class="{MODEL_TRIGGER_CONTENT_CLASS} relative flex min-w-0 items-center gap-0.5">
+	<span
+		class={[
+			'relative flex min-w-0 items-center gap-0.5',
+			!showReasoning && MODEL_TRIGGER_CONTENT_CLASS
+		]}
+	>
 		{#if selectedOption}
 			<ModelId
 				class="min-w-0 overflow-hidden"
@@ -351,7 +375,9 @@
 		{/if}
 	</span>
 
-	<!-- just the model's name: the chat form shows its loading spinner where the context gauge sits -->
+	{#if isMobile && showReasoning}
+		<ChatFormActionReasoning variant="label" />
+	{/if}
 
 	{#if triggerLoading}
 		<ModelLoadHighlight percent={triggerLoadPercent} />
@@ -371,13 +397,13 @@
 
 		Connecting...
 	</div>
-{:else if ms.loading && ms.options.length === 0 && ms.isMultiModel}
+{:else if ms.loading && ms.options.length === 0 && ms.isMultiModel && !agentMode.server}
 	<div class="flex items-center gap-2 text-caption text-muted-foreground">
 		<Loader2 class="size-icon-sm animate-spin" />
 
 		Loading models...
 	</div>
-{:else if ms.options.length === 0 && ms.isMultiModel}
+{:else if ms.options.length === 0 && ms.isMultiModel && !agentMode.server}
 	{#if displayModel}
 		<span
 			class="inline-flex items-center gap-1.5 rounded-sm bg-muted-foreground/10 px-1.5 py-1 text-caption text-muted-foreground"
@@ -388,59 +414,6 @@
 	{:else}
 		<span class="text-caption text-muted-foreground">No models yet.</span>
 	{/if}
-{:else if ms.isMultiModel}
-	{#if isMobile}
-		<button
-			class={[triggerClass, MODEL_TRIGGER_PHONE_CLASS]}
-			disabled={disabled || ms.updating}
-			onclick={() => ms.handleOpenChange(true)}
-			style="max-width: min(calc(100vw-4rem), 32rem)"
-			type="button"
-		>
-			{@render selectorTriggerInner()}
-		</button>
-
-		{@render reasoningTrigger()}
-
-		<ModelsSelectorSheet
-			bind:open={isOpen}
-			activeId={ms.activeId}
-			emptyMessage={ms.emptyMessage}
-			favoriteItems={ms.favoriteItems}
-			filters={ms.servers.length > 1 ? serverChips : undefined}
-			groups={ms.groupedFilteredOptions}
-			hideOrgName={!showOrgName}
-			{highlightedId}
-			isEmpty={ms.isEmpty && !ms.unavailableModel}
-			loadedItems={ms.loadedItems}
-			onOpenChange={ms.handleOpenChange}
-			onSearchChange={(v) => ms.setSearchTerm(v)}
-			onSearchKeyDown={handleSearchKeyDown}
-			onSelect={ms.handleSelect}
-			{quickItems}
-			searchTerm={ms.searchTerm}
-			{showContext}
-			{showPermissionMode}
-			unavailableModel={ms.unavailableModel}
-		/>
-	{:else}
-		<ModelsSelectorDropdown
-			bind:open={isOpen}
-			currentModel={displayModel}
-			disabled={disabled || isOffline}
-			filters={ms.servers.length > 1 ? serverChips : undefined}
-			{highlightedId}
-			{ms}
-			onHighlight={(id) => (highlightedId = id)}
-			onModelKeyAction={(id, unload) => void handleModelKeyAction(id, unload)}
-			onSearchKeyDown={handleSearchKeyDown}
-			{showOrgName}
-			{showTriggerBadges}
-			{triggerVariant}
-		/>
-
-		{@render reasoningTrigger()}
-	{/if}
 {:else if isMobile}
 	<!-- a phone has no manager: the single model still gets the drawer, so its
 	     load control, actions and information stay reachable -->
@@ -448,20 +421,18 @@
 		class={[triggerClass, MODEL_TRIGGER_PHONE_CLASS]}
 		disabled={disabled || ms.updating}
 		onclick={() => ms.handleOpenChange(true)}
-		style="max-width: min(calc(100vw-4rem), 32rem)"
+		style="max-width: min(calc(100vw - 4rem), 32rem)"
 		type="button"
 	>
 		{@render selectorTriggerInner()}
 	</button>
-
-	{@render reasoningTrigger()}
 
 	<ModelsSelectorSheet
 		bind:open={isOpen}
 		activeId={ms.activeId}
 		emptyMessage={ms.emptyMessage}
 		favoriteItems={ms.favoriteItems}
-		filters={ms.servers.length > 1 ? serverChips : undefined}
+		filters={agentMode.server || ms.servers.length > 1 ? serverChips : undefined}
 		groups={ms.groupedFilteredOptions}
 		hideOrgName={!showOrgName}
 		{highlightedId}
@@ -475,8 +446,26 @@
 		searchTerm={ms.searchTerm}
 		{showContext}
 		{showPermissionMode}
+		{showReasoning}
 		unavailableModel={ms.unavailableModel}
 	/>
+{:else if ms.isMultiModel}
+	<ModelsSelectorDropdown
+		bind:open={isOpen}
+		currentModel={displayModel}
+		disabled={disabled || isOffline}
+		filters={agentMode.server || ms.servers.length > 1 ? serverChips : undefined}
+		{highlightedId}
+		{ms}
+		onHighlight={(id) => (highlightedId = id)}
+		onModelKeyAction={(id, unload) => void handleModelKeyAction(id, unload)}
+		onSearchKeyDown={handleSearchKeyDown}
+		{showOrgName}
+		{showTriggerBadges}
+		{triggerVariant}
+	/>
+
+	{@render reasoningTrigger()}
 {:else}
 	<!-- a lone llama.cpp server has nothing to choose from: the trigger opens the
 	     manager instead, so the button is its own affordance. With the manager hidden

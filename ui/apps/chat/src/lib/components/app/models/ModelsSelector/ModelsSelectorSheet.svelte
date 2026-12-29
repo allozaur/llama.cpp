@@ -21,6 +21,7 @@
 	import { SHEET_CONTENT_CLASS } from '@ggml-org/llama-ui/constants';
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import { Check, Info, Loader2, Mic, MicOff, MoreHorizontal, PowerOff } from '@lucide/svelte';
+	import ChatFormActionReasoning from '#lib/components/app/chat/ChatForm/ChatFormActions/ChatFormActionReasoning.svelte';
 	import ContextGaugePanel from '#lib/components/app/chat/ChatForm/ChatFormContextGauge/ContextGaugePanel.svelte';
 	import ChatFormPermissionMode from '#lib/components/app/chat/ChatForm/ChatFormPermissionMode/ChatFormPermissionMode.svelte';
 	import { DialogConfirmDictationUnlink } from '#lib/components/app/dialogs/index.ts';
@@ -36,13 +37,7 @@
 	} from '#lib/constants/index.ts';
 	import { ModelNameStyle, ModelsSheetPage } from '#lib/enums/index.ts';
 	import { useLongPress } from '#lib/hooks/use-long-press.svelte.ts';
-	import {
-		modelsStore,
-		serverStore,
-		settingsStore,
-		uiStore,
-		voiceStore
-	} from '#lib/stores/index.ts';
+	import { modelsStore, settingsStore, uiStore, voiceStore } from '#lib/stores/index.ts';
 	import type { MenuAction } from '#lib/types/index.ts';
 	import {
 		type GroupedModelOptions,
@@ -80,6 +75,7 @@
 		showContext?: boolean;
 		/** The tool permission mode, as a row that opens its modes. */
 		showPermissionMode?: boolean;
+		showReasoning?: boolean;
 		/** The chat's model when the server no longer lists it, shown as not available. */
 		unavailableModel?: string | null;
 	}
@@ -103,6 +99,7 @@
 		searchTerm = '',
 		showContext = false,
 		showPermissionMode = false,
+		showReasoning = false,
 		unavailableModel = null
 	}: Props = $props();
 
@@ -194,7 +191,7 @@
 		const actions: MenuAction[] = [];
 
 		// a router unloads its models; a lone server keeps its one model loaded
-		if (serverStore.isRouterMode) {
+		if (modelsStore.canManage(model)) {
 			if (modelsStore.isModelLoading(model)) {
 				actions.push({
 					icon: Loader2,
@@ -213,7 +210,7 @@
 		// as the desktop row's microphone and menu: a router model that hears can be linked to the
 		// conversation's dictation (the one Automatic picked is kept so), and the linked one hands
 		// the choice back to Automatic, giving its memory back when it was loaded for that alone
-		if (serverStore.isRouterMode && voiceStore.roleOf(model) !== null) {
+		if (modelsStore.canManage(model) && voiceStore.roleOf(model) !== null) {
 			const chosen = voiceStore.isDictationModel(model) && !voiceStore.dictationIsAutomatic;
 
 			actions.push({
@@ -430,6 +427,10 @@
 					</InsetList>
 				{:else if isEmpty}
 					<p class="px-4 text-body-sm text-muted-foreground">{emptyMessage}</p>
+				{/if}
+
+				{#if showReasoning}
+					<ChatFormActionReasoning variant="list" />
 				{/if}
 
 				{#if showPermissionMode}

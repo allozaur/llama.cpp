@@ -22,6 +22,7 @@ import {
 } from '#lib/enums/index.ts';
 import { HuggingFaceService } from '#lib/services/huggingface.service.ts';
 import { ModelsService } from '#lib/services/models.service.ts';
+import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
 import { serverStore } from '#lib/stores/llama-server.svelte.ts';
@@ -511,6 +512,8 @@ export class ModelStatusManager {
 	async load(modelId: string): Promise<void> {
 		if (this.host.isModelLoaded(modelId)) return;
 
+		if (agentMode.server && modelServerId(modelId)) return;
+
 		if (this.loadingStates.get(modelId)) return;
 
 		this.loadingStates.set(modelId, true);
@@ -631,6 +634,8 @@ export class ModelStatusManager {
 
 	async unload(modelId: string): Promise<void> {
 		if (!this.host.isModelLoaded(modelId)) return;
+
+		if (agentMode.server && modelServerId(modelId)) return;
 
 		if (this.loadingStates.get(modelId)) return;
 

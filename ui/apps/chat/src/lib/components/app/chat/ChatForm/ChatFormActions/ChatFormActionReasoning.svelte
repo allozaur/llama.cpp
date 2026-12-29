@@ -1,20 +1,19 @@
 <script lang="ts">
+	import { InsetList } from '@ggml-org/llama-ui/app/sheets';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
-	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import * as DropdownMenu from '@ggml-org/llama-ui/ui/dropdown-menu';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
-	import { Check, Info } from '@lucide/svelte';
+	import { Brain, Check, Info } from '@lucide/svelte';
+	import { CollapsibleSection } from '#lib/components/app/index.ts';
 	import { ICON_CLASS_DEFAULT, REASONING_EFFORT_LABELS } from '#lib/constants/index.ts';
 	import { useReasoningMenu } from '#lib/hooks/use-reasoning-menu.svelte.ts';
-	import { deviceStore } from '#lib/stores/index.ts';
 	import type { ReasoningEffortLevel } from '#lib/types/index.ts';
+
+	let { variant = 'menu' }: { variant?: 'label' | 'list' | 'menu' } = $props();
 
 	const reasoning = useReasoningMenu();
 
 	let isOpen = $state(false);
-
-	// a phone picks the level in a drawer, where a thumb reaches it
-	let isMobile = $derived(deviceStore.isMobile);
 
 	const MAX_EFFORT_HINT = 'Maximum reasoning effort with extended context usage';
 
@@ -60,30 +59,26 @@
 	</button>
 {/snippet}
 
-<!-- the level belongs to the chat, not to the model list -->
-{#if isMobile}
-	<Button
-		aria-label="Reasoning effort"
-		class="h-auto gap-1 rounded-sm bg-transparent! px-1.5 py-1 text-body-sm font-normal backdrop-blur-none! max-md:h-8"
-		onclick={() => (isOpen = true)}
-		variant="ghost"
-	>
+{#snippet listHeader()}
+	<Brain class="{ICON_CLASS_DEFAULT} shrink-0 text-muted-foreground" />
+
+	<span class="inset-list-row-body">
+		<span class="flex-1">Reasoning effort</span>
+
 		{@render triggerLabel()}
-	</Button>
+	</span>
+{/snippet}
 
-	<Drawer.Root bind:open={isOpen}>
-		<Drawer.Content>
-			<Drawer.Header>
-				<Drawer.Title>Reasoning effort</Drawer.Title>
-			</Drawer.Header>
-
-			<div class="flex flex-col px-2 pb-4">
-				{#each reasoning.levels as level (level.value)}
-					{@render levelRow(level)}
-				{/each}
-			</div>
-		</Drawer.Content>
-	</Drawer.Root>
+{#if variant === 'label'}
+	<span class="relative shrink-0">{@render triggerLabel()}</span>
+{:else if variant === 'list'}
+	<InsetList>
+		<CollapsibleSection bind:open={isOpen} trigger={listHeader} triggerClass="inset-list-row">
+			{#each reasoning.levels as level (level.value)}
+				{@render levelRow(level)}
+			{/each}
+		</CollapsibleSection>
+	</InsetList>
 {:else}
 	<DropdownMenu.Root bind:open={isOpen}>
 		<DropdownMenu.Trigger>

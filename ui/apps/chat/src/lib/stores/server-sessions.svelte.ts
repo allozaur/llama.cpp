@@ -1,15 +1,11 @@
+import { agentInference } from './agent-inference.svelte.ts';
 import { agentServers } from './agent-servers.svelte.ts';
 import { chatActivityStore } from './chat/activity.svelte.ts';
 import { chatProcessingStore } from './chat/processing.svelte.ts';
 import {
-	API_CHAT,
 	ENVIRONMENT_SWITCH_NOTICE_DELAY_MS,
 	LOCAL_ENVIRONMENT,
-	SERVER_SESSION_TOOLS_LOCALSTORAGE_KEY,
-	SESSION_RELAY_MODEL_PREFIX,
-	SESSION_RELAY_TEXT,
-	SSE_DATA_PREFIX,
-	SSE_DONE_MARKER
+	SERVER_SESSION_TOOLS_LOCALSTORAGE_KEY
 } from '#lib/constants/index.ts';
 import {
 	AttachmentLabel,
@@ -35,15 +31,7 @@ import {
 import { SessionTranscriptsService } from '#lib/services/session-transcripts.service.ts';
 import { chatSidePanelStore } from '#lib/stores/chat-side-panel.svelte.ts';
 import type { BackgroundTask, ExportedConversation, ServerToolInfo } from '#lib/types/index.ts';
-import { getJsonHeaders } from '#lib/utils/api-headers.ts';
 import { filterByLeafNodeId } from '#lib/utils/branching.ts';
-import {
-	bareModel,
-	modelServerBase,
-	modelServerId,
-	modelUrl,
-	qualifyModel
-} from '#lib/utils/model-server.ts';
 import { SvelteMap } from 'svelte/reactivity';
 import { toast } from 'svelte-sonner';
 
@@ -320,9 +308,6 @@ export class ServerSessions {
 	private stableKeys = new Map<string, string>();
 	/** Live and persisted subagent transcripts for the active session, keyed by parent tool_call_id. */
 	private subagents = new SvelteMap<string, SubagentLiveState>();
-	/** The model requests this tab sends for sessions, by the id of the request. */
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity
-	private relays = new Map<string, AbortController>();
 	private replaying = false;
 	private switchTimer = $state<ReturnType<typeof setTimeout>>();
 
@@ -488,7 +473,7 @@ export class ServerSessions {
 			cwd: options.cwd,
 			group: options.group,
 			kind: options.kind,
-			model: this.sessionModel(model),
+			model: agentInference.toSession(model),
 			parent_id: options.parentId,
 			permission_mode: options.permissionMode,
 			system,
@@ -791,7 +776,7 @@ export class ServerSessions {
 			group: item.group?.name,
 			head: conv.currNode && messages.some((m) => m.id === conv.currNode) ? conv.currNode : '',
 			messages,
-			model: this.sessionModel(model),
+			model: agentInference.toSession(model),
 			permission_mode: conv.permissionMode,
 			pinned: conv.pinned,
 			title: conv.name,
@@ -803,11 +788,6 @@ export class ServerSessions {
 		return sessionConversation(meta, this.environment, this.policies[meta.id]);
 	}
 
-	inference(session: string, id: string, offered: boolean) {
-		if (offered) void this.relay(session, id);
-		else this.relays.get(id)?.abort();
-	}
-
 	list(sessions: SessionMetadata[]) {
 		const visible = sessions.filter((s) => !s.hidden);
 
@@ -816,7 +796,7 @@ export class ServerSessions {
 		this.connected = true;
 		this.failure = '';
 		this.offline = false;
-		this.models = new SvelteMap(visible.map((s) => [s.id, this.localModel(s.model)]));
+		this.models = new SvelteMap(visible.map((s) => [s.id, agentInference.fromSession(s.model)]));
 		for (const previous of this.conversations) chatActivityStore.localEnded(previous.id);
 		for (const s of visible)
 			if (s.status === SessionStatus.RUNNING) chatActivityStore.markLocal(s.id);
@@ -824,6 +804,7 @@ export class ServerSessions {
 			sessionConversation(s, this.environment, this.policies[s.id])
 		);
 		void this.loadTools();
+		void agentInference.connect(this.client);
 	}
 
 	/** Lists the agent's tools again, e.g. after its MCP servers change. */
@@ -854,7 +835,7 @@ export class ServerSessions {
 			this.switchTimer = undefined;
 		}, ENVIRONMENT_SWITCH_NOTICE_DELAY_MS);
 
-		for (const relay of this.relays.values()) relay.abort();
+		agentInference.reset();
 
 		this.client.close();
 		this.clear();
@@ -908,14 +889,6 @@ export class ServerSessions {
 		return true;
 	}
 
-	/** A model as the server names it for its sessions: its own plainly, another server's to relay. */
-	sessionModel(model: string): string {
-		const environment = agentServers.active;
-		const isOwn = modelServerId(model) === (environment ? agentServers.id(environment) : '');
-
-		return isOwn || !model ? bareModel(model) : `${SESSION_RELAY_MODEL_PREFIX}${model}`;
-	}
-
 	/** Stable render key for `{#each}` so an optimistic or streaming row is not unmounted when its server record arrives. */
 	renderKeyOf(id: string): string {
 		return this.stableKeys.get(id) ?? id;
@@ -957,7 +930,7 @@ export class ServerSessions {
 			return;
 		}
 
-		const model = this.localModel(meta.model);
+		const model = agentInference.fromSession(meta.model);
 
 		this.models.set(meta.id, model);
 		const item = sessionConversation(meta, this.environment, this.policies[meta.id]);
@@ -1187,124 +1160,6 @@ export class ServerSessions {
 		if (!this.active) return;
 
 		void SessionTranscriptsService.keep(this.active.id, $state.snapshot(this.messages));
-	}
-
-	/** A session's model as the app names it: with the id of the server that has it. */
-	private localModel(model: string): string {
-		if (model.startsWith(SESSION_RELAY_MODEL_PREFIX)) {
-			return model.slice(SESSION_RELAY_MODEL_PREFIX.length);
-		}
-
-		const environment = agentServers.active;
-
-		return environment && model ? qualifyModel(agentServers.id(environment), model) : model;
-	}
-
-	/** Relays a session's model request to the model's server chunk by chunk: the session's server may not reach it, this tab can. */
-	private async relay(session: string, id: string) {
-		if (this.relays.has(id)) return;
-
-		const known = this.models.get(session);
-
-		// a model of a server this browser does not have: another browser may send the request
-		if (known && modelServerId(known) && !modelServerBase(known)) {
-			toast.error(SESSION_RELAY_TEXT.UNKNOWN_SERVER);
-
-			return;
-		}
-
-		const controller = new AbortController();
-
-		let claimed = false;
-		let error = '';
-
-		this.relays.set(id, controller);
-		try {
-			const { request } = await this.client.request<{
-				request: Record<string, unknown> | null;
-			}>(SessionMethod.INFERENCE_CLAIM, { id, session });
-
-			// another client sends it
-			if (!request) return;
-
-			claimed = true;
-			const model = this.localModel(String(request.model ?? ''));
-
-			// the tab sends a session's own model only: another server must not reach the others with its keys
-			if (!known || model !== known) throw new Error(SESSION_RELAY_TEXT.NOT_SESSION_MODEL);
-
-			if (modelServerId(model) && !modelServerBase(model)) {
-				throw new Error(SESSION_RELAY_TEXT.UNKNOWN_SERVER);
-			}
-
-			const response = await fetch(modelUrl(API_CHAT.COMPLETIONS, model), {
-				body: JSON.stringify({ ...request, model: bareModel(model) }),
-				headers: getJsonHeaders(model),
-				method: 'POST',
-				signal: controller.signal
-			});
-
-			if (!response.ok || !response.body) {
-				const body = await response.text();
-
-				let message = body;
-
-				try {
-					message = JSON.parse(body).error?.message ?? body;
-				} catch {
-					// not JSON: the body is the message
-				}
-
-				throw new Error(message || SESSION_RELAY_TEXT.NO_ANSWER);
-			}
-
-			const reader = response.body.getReader();
-			const decoder = new TextDecoder();
-
-			let buffer = '';
-
-			for (;;) {
-				const { done, value } = await reader.read();
-
-				if (done) break;
-
-				buffer += decoder.decode(value, { stream: true });
-				const lines = buffer.split('\n');
-
-				buffer = lines.pop() ?? '';
-				const chunks: unknown[] = [];
-
-				for (const line of lines) {
-					if (!line.startsWith(SSE_DATA_PREFIX)) continue;
-
-					const payload = line.slice(SSE_DATA_PREFIX.length).trim();
-
-					if (!payload || payload === SSE_DONE_MARKER) continue;
-
-					try {
-						chunks.push(JSON.parse(payload));
-					} catch {
-						// half a line never ends a read: the stream is cut on line ends
-					}
-				}
-
-				// one request at a time keeps the chunks in order
-				if (chunks.length > 0)
-					await this.client.request(SessionMethod.INFERENCE_CHUNK, { chunks, id, session });
-			}
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : String(cause);
-			controller.abort();
-		} finally {
-			this.relays.delete(id);
-		}
-
-		// a request the session closed needs no answer
-		if (claimed) {
-			await this.client
-				.request(SessionMethod.INFERENCE_END, { error: error || undefined, id, session })
-				.catch(() => {});
-		}
 	}
 
 	private renderBranch() {
