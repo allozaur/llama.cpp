@@ -32,8 +32,8 @@ json server_ui_settings::to_json() {
     return { { "writable", true }, { "path", path.string() }, { "settings", settings } };
 }
 
-void server_ui_settings::setup(const common_params & params, bool reachable_by_owner_only) {
-    if (params.cors_origins != "*" && reachable_by_owner_only && std::getenv(SERVER_ENV_ROUTER_PORT) == nullptr) {
+void server_ui_settings::setup(bool reachable_by_owner_only) {
+    if (reachable_by_owner_only && std::getenv(SERVER_ENV_ROUTER_PORT) == nullptr) {
         try {
             path = fs_get_config_directory() / "ui.json";
         } catch (const std::exception & e) {

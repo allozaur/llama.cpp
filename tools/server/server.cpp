@@ -320,7 +320,7 @@ static bool server_setup_features(
     const bool loopback_only = std::all_of(params.hostnames.begin(), params.hostnames.end(), [](const std::string & h) {
         return string_ends_with(h, ".sock") || h == "localhost" || h == "::1" || h == "[::1]" || string_starts_with(h, "127.");
     });
-    ui_settings.setup(params, loopback_only || !params.api_keys.empty());
+    ui_settings.setup(loopback_only || !params.api_keys.empty());
     ctx_http.get ("/storage/settings", ex_wrapper(ui_settings.handle_get));
     ctx_http.post("/storage/settings", ex_wrapper(ui_settings.handle_post));
 
