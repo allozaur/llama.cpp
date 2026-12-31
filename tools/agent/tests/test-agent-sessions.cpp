@@ -54,8 +54,27 @@ struct test_model {
                 delta = {{"tool_calls", {{{"index", 0}, {"id", "call1"}, {"type", "function"},
                                           {"function", {{"name", name}, {"arguments", args.dump()}}}}}}};
             };
+            if (last.at("role") == "user" && last.at("content").is_string() &&
+                last.at("content").get<std::string>().find("Nested session report.") == 0) {
+                CHECK(!json::parse(req.body).contains("tools"));
+                CHECK(last.at("content").get<std::string>().find("Tools are unavailable") != std::string::npos);
+            }
+            if (last.at("content") == "check context") {
+                const auto messages = json::parse(req.body).at("messages");
+                CHECK(messages.at(messages.size() - 2).at("content").get<std::string>().find("Review CSS") != std::string::npos);
+            }
             if (last.at("role") == "user" && last.at("content") == "write") {
                 call("write_file", {{"path", "out.txt"}, {"content", "test"}});
+            } else if (last.at("role") == "user" && last.at("content") == "fork") {
+                call("fork_session", {{"title", "Independent"}});
+            } else if (last.at("role") == "user" && last.at("content") == "suggest") {
+                call("suggest_task", {{"title", "Check tests"}, {"prompt", "Run the suite"}, {"context", "Only unit tests"}});
+            } else if (last.at("role") == "user" && last.at("content") == "ask") {
+                call("ask_user", {{"questions", json::array({{{"question", "Which folder?"}}, {{"question", "Anything else?"}}})}});
+            } else if (last.at("role") == "user" && last.at("content") == "report") {
+                call("report_parent", {{"message", "Review complete"}});
+            } else if (last.at("role") == "user" && last.at("content") == "delegate") {
+                call("create_subsession", {{"title", "Review"}, {"prompt", "Check tests"}, {"context", "Read only"}});
             } else if (last.at("role") == "user" && last.at("content") == "run") {
                 call("exec_shell_command", {{"description", "test"}, {"command", "echo ready; sleep 30"}, {"background", true}, {"notify", "none"}});
             }
@@ -343,6 +362,52 @@ static void test_import() {
     CHECK(fails([&] { a.call("session.create", {{"messages", {item("1", "", "user", "a")}}, {"head", "9"}}); }));
     CHECK(a.call("session.list").size() == 1);
     CHECK(std::distance(fs::directory_iterator(dir.sessions()), {}) == 1);
+
+    CHECK(fails([&] { a.call("session.fork", {{"session", meta.at("id")}, {"head", "unknown"}}); }));
+    auto fork = a.call("session.fork", {{"session", meta.at("id")}});
+    auto forked = a.call("session.history", {{"session", fork.at("id")}});
+    CHECK(forked.size() == 2 && forked[1]["message"]["content"] == "first");
+    CHECK(forked[0]["id"] != records[0]["id"] && forked[1]["parent"] == forked[0]["id"]);
+    auto early = a.call("session.fork", {{"session", meta.at("id")}, {"head", records[0]["id"]}});
+    CHECK(early.at("seq") == 1);
+    json parts = {{{"type", "text"}, {"text", "question"}}, {{"type", "text"}, {"text", "\n\n--- File: notes ---\nprivate"}},
+                  {{"type", "image_url"}, {"image_url", {{"url", "data:image/png;base64,QQ=="}}}}};
+    auto files = a.call("session.create", {{"messages", {item("1", "", "user", parts)}}});
+    auto text = a.call("session.fork", {{"session", files.at("id")}, {"include_attachments", false}});
+    CHECK(a.call("session.history", {{"session", text.at("id")}})[0]["message"]["content"] == "question");
+    auto full = a.call("session.fork", {{"session", files.at("id")}});
+    a.call("session.delete", {{"session", files.at("id")}});
+    CHECK(a.call("session.history", {{"session", full.at("id")}})[0]["message"]["content"] == parts);
+    a.call("session.delete", {{"session", meta.at("id")}});
+    CHECK(a.call("session.history", {{"session", fork.at("id")}}) == forked);
+}
+
+static void test_fork_tool() {
+    test_model model;
+    test_dir dir;
+    auto params = model.params({"fork_session"});
+    std::string source, copy;
+    params.inherit_session_access = [&](const std::string & from, const std::string & to) {
+        source = from;
+        copy = to;
+    };
+    agent_native_sessions sessions(params, dir.sessions());
+    test_client a{sessions};
+    auto id = a.call("session.create", {{"permission_mode", "bypass"}, {"model", "test"}}).at("id");
+    a.call("session.subscribe", {{"session", id}});
+    a.call("session.send", {{"session", id}, {"content", "fork"}});
+    CHECK(a.next("done")["reason"] == "complete");
+    CHECK(source == id && !copy.empty());
+    auto history = a.call("session.history", {{"session", copy}});
+    CHECK(history.size() == 1 && history[0]["message"]["content"] == "fork");
+    auto list = a.call("session.list");
+    CHECK(list.size() == 2);
+    for (auto & session : list) {
+        if (session["id"] == copy) {
+            CHECK(session["title"] == "Independent" && session["status"] == "idle");
+            CHECK(session["model"] == "test" && session["permission_mode"] == "auto");
+        }
+    }
 }
 
 #ifndef _WIN32
@@ -405,7 +470,206 @@ static void test_worktrees() {
 }
 #endif
 
+static void test_suggest_task() {
+    test_model model;
+    test_dir dir;
+    agent_native_sessions sessions(model.params({"suggest_task", "search_chat"}), dir.sessions());
+    test_client a{sessions};
+    auto tools = a.call("session.tools").dump();
+    CHECK(tools.find("search_sessions") != std::string::npos && tools.find("search_chat") == std::string::npos);
+    auto id = a.call("session.create").at("id");
+    a.call("session.subscribe", {{"session", id}});
+    a.call("session.send", {{"session", id}, {"content", "suggest"}, {"tools", {"suggest_task", "search_chat"}}});
+    CHECK(a.next("done")["reason"] == "complete");
+    auto records = a.call("session.history", {{"session", id}});
+    CHECK(a.call("session.list").size() == 1);
+    auto result = json::parse(records.at(2).at("message").at("content").get<std::string>());
+    CHECK(result.at("suggested_task").at("prompt") == "Run the suite");
+    CHECK(result.at("suggested_task").at("context") == "Only unit tests");
+    auto child = a.call("session.create", {{"parent_id", id}, {"kind", "subsession"}, {"parent_message_id", records.at(2).at("id")}});
+    CHECK(child.at("parent_message_id") == records.at(2).at("id"));
+}
+
+static void test_session_handoff() {
+    test_model model;
+    test_dir dir;
+    auto params = model.params({"create_subsession"});
+    std::string source, target;
+    params.inherit_session_access = [&](const std::string & parent, const std::string & child) {
+        source = parent;
+        target = child;
+    };
+    agent_native_sessions sessions(params, dir.sessions());
+    test_client a{sessions};
+    auto id = a.call("session.create").at("id");
+    a.call("session.subscribe", {{"session", id}});
+    a.call("session.send", {{"session", id}, {"content", "delegate"}, {"tools", {"create_subsession"}}});
+    CHECK(a.next("done")["reason"] == "complete");
+    auto records = a.call("session.history", {{"session", id}});
+    auto result = json::parse(records.at(2).at("message").at("content").get<std::string>());
+    CHECK(source == id && target == result.at("session_id") && result.at("parent_id") == id);
+    for (int i = 0; i < 500; ++i) {
+        auto history = a.call("session.history", {{"session", target}});
+        if (history.size() >= 2) {
+            CHECK(history.at(0).at("message").at("content") == "Check tests\n\nContext:\nRead only");
+            CHECK(history.at(1).at("message").at("role") == "assistant");
+            return;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    CHECK(false);
+}
+
+static void test_questions() {
+    test_model model;
+    test_dir dir;
+    auto params = model.params({"ask_user", "report_parent"});
+    agent_native_sessions sessions(params, dir.sessions());
+    test_client a{sessions}, b{sessions};
+    auto parent = a.call("session.create").at("id");
+    auto child = a.call("session.create", {{"parent_id", parent}, {"kind", "subsession"}, {"permission_mode", "bypass"}}).at("id");
+    a.call("session.subscribe", {{"session", child}});
+    b.call("session.subscribe", {{"session", parent}});
+    a.call("session.send", {{"session", child}, {"content", "ask"}});
+    auto question = a.next("question");
+    CHECK(question.at("questions").size() == 2);
+    CHECK(b.next("done").at("reason") == "complete");
+    auto history = b.call("session.history", {{"session", parent}});
+    CHECK(history.at(0).at("synthetic") == true);
+    CHECK(history.at(0).at("message").at("content").get<std::string>().find("Which folder?") != std::string::npos);
+    test_client other{sessions};
+    other.call("session.subscribe", {{"session", child}});
+    CHECK(other.next("snapshot").at("question") == question);
+    json reply = {{"session", child}, {"id", question.at("id")}, {"answers", {"src"}}};
+    CHECK(fails([&] { a.call("session.answer", reply); }));
+    reply["answers"].push_back(nullptr);
+    other.call("session.answer", reply);
+    CHECK(fails([&] { a.call("session.answer", reply); }));
+    CHECK(a.next("done").at("reason") == "complete");
+    history = a.call("session.history", {{"session", child}});
+    auto answers = json::parse(history.at(2).at("message").at("content").get<std::string>()).at("answers");
+    CHECK(answers.at(0).at("answer") == "src" && answers.at(1).at("answer").is_null());
+    a.call("session.send", {{"session", child}, {"content", "report"}});
+    CHECK(a.next("done").at("reason") == "complete");
+    CHECK(b.next("done").at("reason") == "complete");
+    history = b.call("session.history", {{"session", parent}});
+    CHECK(history.at(2).at("message").at("content").get<std::string>().find("Review complete") != std::string::npos);
+}
+
+static void test_child_order() {
+    test_model model;
+    test_dir dir;
+    std::string parent, first, second;
+    {
+        agent_native_sessions sessions(model.params({}), dir.sessions());
+        test_client a{sessions};
+        parent = a.call("session.create").at("id");
+        auto one = a.call("session.create", {{"parent_id", parent}, {"system", "start"}});
+        auto two = a.call("session.create", {{"parent_id", parent}});
+        first = one.at("id");
+        second = two.at("id");
+        CHECK(one.at("order") > two.at("order"));
+        CHECK(a.call("session.update", {{"session", second}, {"summary", "new"}}).at("order") == two.at("order"));
+        a.call("session.update", {{"session", second}, {"order", 1.5}});
+    }
+
+    // Simulate a child saved before positions were recorded.
+    auto path = dir.path / "sessions" / first / "metadata.json";
+    auto old = json::parse(std::ifstream(path));
+    old.erase("order");
+    old["updated"] = 1;
+    std::ofstream(path) << old.dump();
+
+    agent_native_sessions sessions(model.params({}), dir.sessions());
+    test_client a{sessions};
+    auto moved = a.call("session.update", {{"session", second}, {"title", "renamed"}});
+    CHECK(moved.at("order") == 1.5);
+    auto restored = a.call("session.update", {{"session", first}, {"title", "legacy"}});
+    CHECK(restored.at("order") < -1);
+    auto next = a.call("session.create", {{"parent_id", parent}});
+    CHECK(next.at("order") < restored.at("order"));
+    CHECK(!a.call("session.update", {{"session", second}, {"parent_id", ""}}).contains("order"));
+}
+
+static void test_manual_subsession() {
+    test_model model;
+    test_dir dir;
+    auto params = model.params({"ask_user"});
+    std::string blocked;
+    params.can_report = [&](const std::string &, const std::string & target) { return target != blocked; };
+    agent_native_sessions sessions(params, dir.sessions());
+    test_client a{sessions}, b{sessions}, c{sessions};
+    auto root = a.call("session.create").at("id");
+    auto parent = a.call("session.create", {{"parent_id", root}}).at("id");
+    auto create = [&] {
+        return a.call("session.create", {{"parent_id", parent}, {"kind", "subsession"}, {"announce_start", true}}).at("id");
+    };
+    auto history = [&](const json & id) { return a.call("session.history", {{"session", id}}); };
+    c.call("session.subscribe", {{"session", root}});
+    auto child = create();
+    CHECK(history(root).empty() && history(parent).empty());
+    a.call("session.subscribe", {{"session", child}});
+    b.call("session.subscribe", {{"session", parent}});
+    b.call("session.send", {{"session", parent}, {"content", "ask"}});
+    auto question = b.next("question");
+    CHECK(c.next("done").at("reason") == "complete");
+    CHECK(history(root).size() == 2);
+    auto parts = json::array({{{"type", "text"}, {"text", "Review CSS"}}, {{"type", "text"}, {"text", "\n\n--- File: a ---\nprivate file"}}});
+    a.call("session.send", {{"session", child}, {"content", parts}});
+    CHECK(a.next("done").at("reason") == "complete");
+    CHECK(history(parent).size() == 2);
+    CHECK(history(root).size() == 3);
+    b.call("session.answer", {{"session", parent}, {"id", question.at("id")}, {"answers", {"src", "no"}}});
+    CHECK(b.next("done").at("reason") == "complete");
+    auto notice = b.next("message");
+    CHECK(notice.at("synthetic") == true);
+    auto text = notice.at("message").at("content").get<std::string>();
+    CHECK(text.find("private file") == std::string::npos);
+    CHECK(json::parse(text.substr(text.find('\n') + 1)).at("source") == child);
+    CHECK(history(root).at(2).at("message") == notice.at("message"));
+    a.call("session.send", {{"session", child}, {"content", "follow-up"}});
+    CHECK(a.next("done").at("reason") == "complete");
+    CHECK(history(root).size() == 3 && history(parent).size() == 5);
+    b.call("session.send", {{"session", parent}, {"content", "check context"}});
+    CHECK(b.next("done").at("reason") == "complete");
+    c.call("session.send", {{"session", root}, {"content", "check context"}});
+    CHECK(c.next("done").at("reason") == "complete");
+    blocked = parent.get<std::string>();
+    auto other = create();
+    a.call("session.subscribe", {{"session", other}});
+    a.call("session.send", {{"session", other}, {"content", "private"}});
+    CHECK(a.next("done").at("reason") == "complete");
+    CHECK(history(root).size() == 5 && history(parent).size() == 7);
+}
+
+static void test_private_question() {
+    test_model model;
+    test_dir dir;
+    auto params = model.params({"ask_user", "report_parent"});
+    params.can_report = [](const std::string &, const std::string &) { return false; };
+    agent_native_sessions sessions(params, dir.sessions());
+    test_client a{sessions};
+    auto parent = a.call("session.create").at("id");
+    auto child = a.call("session.create", {{"parent_id", parent}, {"kind", "subsession"}}).at("id");
+    a.call("session.subscribe", {{"session", child}});
+    a.call("session.send", {{"session", child}, {"content", "ask"}});
+    auto question = a.next("question");
+    a.call("session.cancel", {{"session", child}});
+    a.next("done");
+    CHECK(fails([&] { a.call("session.answer", {{"session", child}, {"id", question.at("id")}, {"answers", {"a", "b"}}}); }));
+    a.call("session.send", {{"session", child}, {"content", "report"}});
+    CHECK(a.next("done").at("reason") == "complete");
+    CHECK(a.call("session.history", {{"session", parent}}).empty());
+}
+
 int main() {
+    test_questions();
+    test_child_order();
+    test_manual_subsession();
+    test_private_question();
+    test_suggest_task();
+    test_session_handoff();
+    test_fork_tool();
     test_depth();
     test_mcp_servers();
     test_inference_servers();
@@ -434,7 +698,15 @@ int main() {
             json chunk = {{"choices", {{{"delta", {{"tool_calls", {tool}}}}, {"finish_reason", "tool_calls"}}}}};
             res.set_content("data: " + chunk.dump() + "\n\n", "text/event-stream");
         };
-        if (msgs.back()["content"] == "parallel") {
+        if (msgs.back()["content"] == "effort" || msgs.back()["content"] == "budget" || msgs.back()["content"] == "off") {
+            auto choice = msgs.back()["content"];
+            CHECK(body.at("chat_template_kwargs").at("enable_thinking") == (choice != "off"));
+            CHECK(body.contains("reasoning_effort") == (choice == "effort"));
+            CHECK(body.contains("thinking_budget_tokens") == (choice == "budget"));
+            if (choice == "effort") CHECK(body.at("reasoning_effort") == "high");
+            if (choice == "budget") CHECK(body.at("thinking_budget_tokens") == 512);
+            res.set_content("data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}]}\n\n", "text/event-stream");
+        } else if (msgs.back()["content"] == "parallel") {
             json calls = json::array({
                 {{"index", 0}, {"id", "par1"}, {"type", "function"},
                  {"function", {{"name", "subagent"}, {"arguments", R"({"type":"explore","prompt":"par_a"})"}}}},
@@ -470,16 +742,16 @@ int main() {
         } else if (msgs.back()["content"] == "inspect" || msgs.back()["content"] == "change") {
             CHECK(msgs.size() == 2 && msgs.front()["content"] == "system rules");
             CHECK(body.at("model") == "test-model" && body.at("top_k") == 7);
-            CHECK(body.at("tools").size() == (msgs.back()["content"] == "inspect" ? 1 : 2));
+            CHECK(body.at("tools").size() == 4);
             for (const auto & tool : body.at("tools")) {
                 auto name = tool.at("function").at("name");
-                CHECK(name == "get_datetime" || (msgs.back()["content"] == "change" && name == "write_file"));
+                CHECK(name == "get_datetime" || name == "write_file" || name == "exec_shell_command" || name == "remote_echo");
             }
             call("write_file", {{"path", "forbidden"}, {"content", "never"}});
         } else if (msgs.back()["role"] == "tool" && msgs.back()["tool_call_id"] == "task") {
             const auto result = msgs.back().at("content").get<std::string>();
             if (msgs.at(1)["content"] == "inspect" || msgs.at(1)["content"] == "change") {
-                CHECK(result.find(msgs.at(1)["content"] == "inspect" ? "Unknown tool" : "user denied") != std::string::npos);
+                CHECK(result.find("user denied") != std::string::npos);
                 res.set_content("data: {\"choices\":[{\"delta\":{\"content\":\"child answer\"}}]}\n\n", "text/event-stream");
             } else {
                 CHECK(msgs.at(1)["content"] == "delegate" && result == "child answer");
@@ -500,7 +772,7 @@ int main() {
             CHECK(body.at("tools").size() == 2 && body.at("top_k") == 8);
             json calls = json::array({
                 {{"index", 0}, {"id", "search"}, {"type", "function"},
-                 {"function", {{"name", "search_chat"}, {"arguments", R"({"query":"ANSWER"})"}}}},
+                 {"function", {{"name", "search_sessions"}, {"arguments", R"({"query":"ANSWER"})"}}}},
                 {{"index", 1}, {"id", "clock"}, {"type", "function"},
                  {"function", {{"name", "get_datetime"}, {"arguments", "{}"}}}},
             });
@@ -542,14 +814,47 @@ int main() {
             res.set_content("data: {\"choices\":[{\"delta\":{\"content\":\"new answer\"}}]}\n\n", "text/event-stream");
         }
     });
+    inference.Post("/mcp", [](const httplib::Request & req, httplib::Response & res) {
+        const auto msg = json::parse(req.body);
+        if (!msg.contains("id")) {
+            res.status = 202;
+            return;
+        }
+        json result;
+        if (msg.at("method") == "initialize") {
+            result["protocolVersion"] = msg.at("params").at("protocolVersion");
+        } else {
+            CHECK(msg.at("method") == "tools/list");
+            result["tools"] = {{{"name", "echo"}, {"inputSchema", {{"type", "object"}}}}};
+        }
+        res.set_content(json{{"jsonrpc", "2.0"}, {"id", msg.at("id")}, {"result", result}}.dump(), "application/json");
+    });
     auto port = inference.bind_to_any_port("127.0.0.1");
     CHECK(port > 0);
     std::thread listener([&] { inference.listen_after_bind(); });
     inference.wait_until_ready();
     agent_native_params params;
     params.base_url = "http://127.0.0.1:" + std::to_string(port);
-    params.tools = {"write_file", "search_chat", "get_datetime", "subagent"};
+    params.tools = {"write_file", "search_sessions", "get_datetime", "subagent", "exec_shell_command", "fork_session"};
     params.cwd = dir.string();
+    {
+        agent_native_sessions sessions(params, (dir / "reasoning").string());
+        test_client a{sessions};
+        CHECK(fails([&] { a.call("session.create", {{"reasoning", {{"effort", "bad"}}}}); }));
+        auto id = a.call("session.create", {{"reasoning", {{"effort", "high"}}}}).at("id");
+        a.call("session.subscribe", {{"session", id}});
+        auto send = [&](const char * text) {
+            a.call("session.send", {{"session", id}, {"content", text}});
+            CHECK(a.next("done")["reason"] == "complete");
+        };
+        send("effort");
+        CHECK(fails([&] { a.call("session.update", {{"session", id}, {"reasoning", {{"effort", "low"}, {"budget", -2}}}}); }));
+        a.call("session.update", {{"session", id}, {"reasoning", {{"effort", "low"}, {"budget", 512}}}});
+        send("budget");
+        a.call("session.update", {{"session", id}, {"reasoning", {{"effort", "off"}}}});
+        send("off");
+        CHECK(!a.call("session.update", {{"session", id}, {"model", "other"}}).contains("reasoning"));
+    }
     std::string id;
     std::string parent;
     std::string other;
@@ -636,7 +941,7 @@ int main() {
         auto current = reader.call("session.create", {{"title", "answer"}}).at("id");
         reader.call("session.create", {{"system", "answer"}});
         reader.call("session.subscribe", {{"session", current}});
-        reader.call("session.send", {{"session", current}, {"content", "search"}, {"tools", {"search_chat", "get_datetime"}}, {"sampling", {{"top_k", 8}}}});
+        reader.call("session.send", {{"session", current}, {"content", "search"}, {"tools", {"search_sessions", "get_datetime"}}, {"sampling", {{"top_k", 8}}}});
         CHECK(reader.next("done").at("reason") == "complete");
     }
     json image = {{"type", "image_url"}, {"image_url", {{"url", "data:image/png;base64,AA=="}}}};
@@ -672,12 +977,14 @@ int main() {
         CHECK(a.next("permission").at("args").at("path") == "no");
     }
     {
-        agent_native_sessions sessions(params, dir.string());
+        auto delegated = params;
+        delegated.mcp_servers_json = json{{"mcpServers", {{"remote", {{"url", params.base_url + "/mcp"}}}}}}.dump();
+        agent_native_sessions sessions(delegated, dir.string());
         test_client a{sessions};
         auto task = a.call("session.create", {{"system", "system rules"}, {"model", "test-model"}}).at("id");
         a.call("session.subscribe", {{"session", task}});
         a.next("snapshot");
-        json send = {{"session", task}, {"content", "delegate"}, {"tools", {"subagent", "get_datetime", "write_file"}},
+        json send = {{"session", task}, {"content", "delegate"}, {"tools", {"subagent", "get_datetime", "write_file", "exec_shell_command", "fork_session", "remote_echo"}},
                      {"sampling", {{"top_k", 7}}}};
         a.call("session.send", send);
         CHECK(a.next("message")["message"]["content"] == "delegate");
@@ -686,6 +993,9 @@ int main() {
         CHECK(started["event"] == "start" && started["tool_call_id"] == "task" && started["message"]["content"] == "inspect");
         CHECK(started.contains("session_id") && !started["session_id"].get<std::string>().empty());
         const auto sub_id = started["session_id"].get<std::string>();
+        auto explore_request = a.next("permission");
+        CHECK(explore_request["subagent_call_id"] == "task" && explore_request["args"]["path"] == "forbidden");
+        a.call("session.permission", {{"session", task}, {"id", explore_request.at("id")}, {"option", "reject_once"}});
         auto tool_msg = a.next("message");
         CHECK(tool_msg["message"]["content"] == "child answer");
         CHECK(tool_msg.value("subagent_session_id", "") == sub_id);
@@ -749,7 +1059,7 @@ int main() {
         CHECK(nested["model"] == "test-model");
         // promote hidden subagent to visible sub-session, then detach to top-level
         auto promoted = a.call("session.update", {{"session", par1_sub}, {"hidden", false}, {"kind", "subsession"}});
-        CHECK(promoted["hidden"] == false && promoted["kind"] == "subsession" && promoted["parent_id"] == parallel);
+        CHECK(promoted.at("order") > nested.at("order") && promoted["hidden"] == false && promoted["kind"] == "subsession" && promoted["parent_id"] == parallel);
         auto detached = a.call("session.update", {{"session", par1_sub}, {"parent_id", ""}});
         CHECK(detached["parent_id"] == "" && detached["kind"] == "session");
         // deleting parent cascade-deletes owned visible and hidden sub-sessions, leaving detached sessions intact

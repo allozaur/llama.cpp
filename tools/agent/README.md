@@ -59,10 +59,7 @@ The model can call `subagent` to delegate a task. For example:
 
 The host starts another session with the same model and system instructions, but only the delegated prompt as input. The parent waits for the child's final answer. Child tool calls show up as progress, not as messages in the parent's history.
 
-- `explore` can use enabled read-only built-ins. In the browser these are `get_datetime` and `search_chat`. Native agents can also read files, search paths and file contents, and inspect the runtime.
-- `general` can use the tools enabled for the parent request, with the same permission checks. Both modes exclude `subagent` itself.
-
-The child gets at most 12 turns. Cancelling the parent stops the child. The host discards the child history when the task ends.
+Both modes inherit the working tools enabled on the parent request, with the same permission checks. Choose explore for investigation and general for implementation. The parent keeps delegation, session management, questions and reports. The native host stores the subagent as a hidden session and the browser discards its temporary history after the turn. Each subagent gets at most 12 turns. Cancelling the parent stops the child.
 
 ## Browser mode
 
@@ -75,7 +72,7 @@ flowchart LR
 
 Here, both browsers use the same `llama-server` for inference. Each runs its own copy of [agent-core in WASM](../../ui/apps/chat/src/lib/services/agent-core.ts) and keeps its own history.
 
-The [TypeScript host](../../ui/apps/chat/src/lib/services/browser-agent.ts) provides `get_datetime`, `search_chat` and `run_javascript` by default. In the example above, we'd need to provide `read_file` separately, e.g. via an MCP server. The browser has no direct access to files on the machine running `llama-server`. The optional MCP proxy is independent of the agent API.
+The [TypeScript host](../../ui/apps/chat/src/lib/services/browser-agent.ts) provides `get_datetime`, `search_sessions` and `run_javascript` by default. In the example above, we'd need to provide `read_file` separately, e.g. via an MCP server. The browser has no direct access to files on the machine running `llama-server`. The optional MCP proxy is independent of the agent API.
 
 ## Server mode
 

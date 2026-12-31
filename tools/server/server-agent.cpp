@@ -638,6 +638,10 @@ struct remote_sessions {
                 if (item.contains("session") && item["session"].is_string()) {
                     return !allowed(item["session"]);
                 }
+                if (item.contains("parent_id") && item["parent_id"].is_string() && !allowed(item["parent_id"]) &&
+                        (item.value("hidden", false) || item.value("kind", "") == "subagent")) {
+                    return true;
+                }
                 return item.contains("id") && item["id"].is_string() && !allowed(item["id"]);
             }), items.end());
         }
@@ -649,7 +653,7 @@ struct server_agent {
     std::once_flag init;
     std::unique_ptr<agent_native_sessions> sessions;
 
-    void start(const server_http_context & http, const common_params & params) {
+    void start(const server_http_context & http, const common_params & params, std::shared_ptr<agent_auth> auth) {
         agent_native_params native;
         auto host = params.hostnames.front();
         if (string_ends_with(host, ".sock")) {
@@ -665,6 +669,15 @@ struct server_agent {
         if (!params.api_keys.empty()) {
             native.api_key = params.api_keys.front();
         }
+        native.can_report = [auth](const std::string & child, const std::string & parent) {
+            std::lock_guard<std::mutex> guard(auth->access.mu);
+            return auth->access.lookup("", child) == auth->access.lookup("", parent);
+        };
+        native.inherit_session_access = [auth](const std::string & source, const std::string & id) {
+            if (!auth->access.allowed("", source)) {
+                auth->access.update({{"environment", ""}, {"session", id}, {"enabled", false}});
+            }
+        };
         native.tools = params.server_tools;
         native.runtime = params.server_tools_runtime;
         native.mcp_servers_config = params.mcp_servers_config;
@@ -856,7 +869,7 @@ void server_agent_register(server_http_context & http, const common_params & par
     auto agent = std::make_shared<server_agent>();
     http.ws("/agent/ws", [agent, auth, &http, &params](const server_http_req & req, server_http_context::ws_conn & conn) {
         try {
-            std::call_once(agent->init, [&] { agent->start(http, params); });
+            std::call_once(agent->init, [&] { agent->start(http, params, auth); });
             agent->serve(req, conn, *auth);
         } catch (const std::exception & e) {
             SRV_ERR("agent session failed: %s\n", e.what());

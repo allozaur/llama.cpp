@@ -53,8 +53,8 @@ def test_agent_default(server):
         assert preview == call(a, "tools", session=sid)
         assert {t["definition"]["function"]["name"] for t in preview} == {
             "read_file", "file_glob_search", "grep_search", "exec_shell_command",
-            "background_task", "write_file", "edit_file", "get_info", "get_datetime", "search_chat", "subagent",
-            "update_session", "create_subsession",
+            "background_task", "write_file", "edit_file", "get_info", "get_datetime", "search_sessions", "subagent",
+            "update_session", "create_subsession", "fork_session", "suggest_task", "ask_user", "report_parent",
         }
         call(b, "subscribe", session=sid)
         msg = json.loads(b.recv(timeout=5))["params"]
@@ -339,6 +339,7 @@ def test_agent_workspace(server, tmp_path):
                 call(ws, "unsubscribe", session=session)
                 assert {item["id"] for item in call(ws, "list")} == {other, parent, child}
                 assert call(ws, "history", session=session, expect_error=True) == "unknown session"
+                assert call(ws, "fork", session=session, expect_error=True) == "unknown session"
                 assert "private" in call(ws, "delete", session=parent, expect_error=True)
                 assert "private" in call(ws, "delete_checked", session=parent, protected_sessions={}, expect_error=True)
                 call(ws, "delete", session=other)

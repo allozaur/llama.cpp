@@ -23,11 +23,14 @@ struct agent_native_params {
     std::string mcp_servers_json;
     std::string mcp_servers_user; // the user's mcp.json, read when it exists
     std::string inference_servers; // JSON file of the other servers a session can ask, see agent_inference_servers
-    std::function<std::string(const std::string &, const std::function<bool()> &)> search_chat;
+    std::function<std::string(const std::string &, const std::function<bool()> &)> search_sessions;
     // sets the title and the summary of the session's own chat; throws on error
     std::function<void(const std::optional<std::string> & title, const std::optional<std::string> & summary)> update_session;
     // creates a visible nested sub-session owned by this session; returns JSON metadata; throws on error
     std::function<std::string(const std::string & title, const std::optional<std::string> & prompt, const std::optional<std::string> & cwd, bool worktree)> create_subsession;
+    std::function<std::string(const std::string &, bool)> fork_session;
+    std::function<bool(const std::string &, const std::string &)> can_report;
+    std::function<void(const std::string &, const std::string &)> inherit_session_access;
     // a background task of the session started, printed or ended; called from a worker thread
     std::function<void(int32_t sess)> tasks_changed;
 };

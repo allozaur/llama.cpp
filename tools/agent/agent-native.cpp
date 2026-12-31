@@ -2808,11 +2808,11 @@ struct native_tool_get_datetime : native_tool {
     }
 };
 
-struct native_tool_search_chat : native_tool {
-    decltype(agent_native_params::search_chat) search;
+struct native_tool_search_sessions : native_tool {
+    decltype(agent_native_params::search_sessions) search;
 
-    explicit native_tool_search_chat(const agent_native_params & params) : search(params.search_chat) {
-        name = "search_chat";
+    explicit native_tool_search_sessions(const agent_native_params & params) : search(params.search_sessions) {
+        name = "search_sessions";
         display_name = "Search sessions";
     }
 
@@ -2917,6 +2917,87 @@ struct native_tool_update_session : native_tool {
     }
 };
 
+struct native_tool_suggest_task : native_tool {
+    native_tool_suggest_task() {
+        name = "suggest_task";
+        display_name = "Suggest task";
+    }
+
+    json get_definition() const override {
+        return {{"type", "function"}, {"function", {
+            {"name", name},
+            {"description", "Offer an optional follow-up task in the chat. The user can edit it, run it here or start a new sub-session. This only displays a suggestion. Do not execute it or repeat it in your answer."},
+            {"parameters", {
+                {"type", "object"},
+                {"properties", {
+                    {"title", {{"type", "string"}, {"description", "Short action title, at most 200 bytes"}}},
+                    {"context", {{"type", "string"}, {"description", "Relevant background, findings and constraints for the child, excluding secrets. Max 8192 bytes."}}},
+                    {"prompt", {{"type", "string"}, {"description", "Task instructions, at most 8192 bytes"}}},
+                }},
+                {"required", json::array({"title", "prompt"})},
+                {"additionalProperties", false},
+            }},
+        }}};
+    }
+
+    json invoke(json args, stream *, const std::function<bool()> &) const override {
+        if (!args.contains("title") || !args.at("title").is_string() || !args.contains("prompt") || !args.at("prompt").is_string()) {
+            return {{"error", "title and prompt are required"}};
+        }
+        auto title = native_tool_one_line(args.at("title"), NATIVE_TOOL_UPDATE_SESSION_MAX_BYTES);
+        auto prompt = args.at("prompt").get<std::string>();
+        if (title.empty() || prompt.size() > 8192 || prompt.find_first_not_of(" \t\n\r") == std::string::npos) {
+            return {{"error", "invalid task title or prompt"}};
+        }
+        json task = {{"title", title}, {"prompt", prompt}};
+        if (args.contains("context")) {
+            if (!args["context"].is_string() || args["context"].get<std::string>().size() > 8192) {
+                return {{"error", "invalid context"}};
+            }
+            task["context"] = args["context"];
+        }
+        return {{"suggested_task", task}, {"status", "suggested"}};
+    }
+};
+
+struct native_tool_fork_session : native_tool {
+    decltype(agent_native_params::fork_session) fork_session;
+
+    explicit native_tool_fork_session(const agent_native_params & params) : fork_session(params.fork_session) {
+        name = "fork_session";
+        display_name = "Fork session";
+        permission_write = true;
+    }
+
+    json get_definition() const override {
+        return {{"type", "function"}, {"function", {
+            {"name", name},
+            {"description", "When asked, copy this session's current branch into an independent, idle session. Excludes the pending tool call. Returns the new session ID and title."},
+            {"parameters", {
+                {"type", "object"},
+                {"properties", {
+                    {"title", {{"type", "string"}, {"description", "Title of the fork"}}},
+                    {"include_attachments", {{"type", "boolean"}, {"description", "Copy attachments (default true)"}}},
+                }},
+                {"required", json::array({"title"})},
+                {"additionalProperties", false},
+            }},
+        }}};
+    }
+
+    json invoke(json args, stream *, const std::function<bool()> &) const override {
+        try {
+            auto title = native_tool_one_line(args.value("title", ""), NATIVE_TOOL_UPDATE_SESSION_MAX_BYTES);
+            if (title.empty()) {
+                return {{"error", "title is required"}};
+            }
+            return {{"plain_text_response", fork_session(title, args.value("include_attachments", true))}};
+        } catch (const std::exception & e) {
+            return {{"error", e.what()}};
+        }
+    }
+};
+
 struct native_tool_create_subsession : native_tool {
     decltype(agent_native_params::create_subsession) create;
 
@@ -2937,7 +3018,8 @@ struct native_tool_create_subsession : native_tool {
                 {"type", "object"},
                 {"properties", {
                     {"title",    {{"type", "string"}, {"description", "Short title for the sub-session, max 200 bytes"}}},
-                    {"prompt",   {{"type", "string"}, {"description", "Optional initial user prompt to send to the sub-session immediately"}}},
+                    {"context", {{"type", "string"}, {"description", "Relevant background, findings and constraints for the child, excluding secrets. Max 8192 bytes."}}},
+                    {"prompt",   {{"type", "string"}, {"description", "Include the task to start it immediately in the background. Omit only for an empty session."}}},
                     {"cwd",      {{"type", "string"}, {"description", "Optional working directory override (absolute path); defaults to this session's cwd"}}},
                     {"worktree", {{"type", "boolean"}, {"description", "Optional: create a dedicated git worktree for the sub-session"}}},
                 }},
@@ -2964,6 +3046,15 @@ struct native_tool_create_subsession : native_tool {
         std::optional<std::string> cwd;
         if (args.contains("cwd") && args.at("cwd").is_string() && !args.at("cwd").get<std::string>().empty()) {
             cwd = args.at("cwd").get<std::string>();
+        }
+        if (args.contains("context")) {
+            if (!prompt || !args["context"].is_string() || args["context"].get<std::string>().size() > 8192) {
+                return {{"error", "context requires a prompt and at most 8192 bytes"}};
+            }
+            auto context = args["context"].get<std::string>();
+            if (!context.empty()) {
+                *prompt += "\n\nContext:\n" + context;
+            }
         }
         const bool worktree = args.contains("worktree") && args.at("worktree").is_boolean() && args.at("worktree").get<bool>();
         try {
@@ -3086,12 +3177,37 @@ struct tool_environment {
     agent_mcp mcp;
     tools_tasks jobs;
     bool subagent = false;
+    bool ask_user = false;
+    bool report_parent = false;
     std::vector<std::unique_ptr<native_tool>> tools;
 
     json definitions() const {
         json list = json::array();
         for (const auto & t : tools) {
             list.push_back(t->to_json());
+        }
+        auto session_tool = [&](const char * name, const char * label, const char * description, const json & properties, const char * required) {
+            json fn = {{"name", name}, {"description", description},
+                       {"parameters", {{"type", "object"}, {"properties", properties}, {"required", json::array({required})}}}};
+            list.push_back({{"tool", name}, {"display_name", label}, {"type", "server"},
+                            {"permissions", {{"write", false}}}, {"uses_cwd", false},
+                            {"definition", {{"type", "function"}, {"function", fn}}}});
+        };
+        if (ask_user) {
+            json option = {{"type", "object"}, {"required", json::array({"label"})}, {"properties", {
+                {"label", {{"type", "string"}}}, {"description", {{"type", "string"}}}, {"recommended", {{"type", "boolean"}}}
+            }}};
+            json question = {{"type", "object"}, {"required", json::array({"question"})}, {"properties", {
+                {"question", {{"type", "string"}}}, {"options", {{"type", "array"}, {"maxItems", 6}, {"items", option}}}
+            }}};
+            session_tool("ask_user", "Ask user",
+                         "Pause for 1-5 decisions that need the user's input. Offer concise choices with at most one recommendation. Free text and skip are built in. Skipping grants no approval. Never request secrets.",
+                         {{"questions", {{"type", "array"}, {"minItems", 1}, {"maxItems", 5}, {"items", question}}}}, "questions");
+        }
+        if (report_parent) {
+            session_tool("report_parent", "Report to parent",
+                         "In a visible nested session, send useful findings, blockers or a final summary to the direct parent. Usually report once before finishing. Omit routine progress and secrets. Questions are reported automatically.",
+                         {{"message", {{"type", "string"}, {"maxLength", 4000}}}}, "message");
         }
         if (subagent) {
             json properties = {
@@ -3102,7 +3218,7 @@ struct tool_environment {
             };
             json fn = {
                 {"name", "subagent"},
-                {"description", "Delegate a task to a hidden sub-session and wait for its answer. Use explore for read-only work (local file/session search and read-only MCP tools) or general for tasks needing write/shell tools or other MCP tools. Pass resume_id to continue an earlier subagent sub-session."},
+                {"description", "Delegate a task to a hidden sub-session and wait for its answer. Use explore for investigation or general for implementation. Both inherit the enabled working tools and approvals. Manage sessions in the parent. Pass resume_id to continue an earlier subagent sub-session."},
                 {"parameters", {{"type", "object"}, {"properties", properties}, {"required", json::array({"prompt", "type"})}}},
             };
             list.push_back({{"tool", "subagent"}, {"display_name", "Subagent"}, {"type", "server"},
@@ -3137,7 +3253,10 @@ struct tool_environment {
     }
 
     void setup(const agent_native_params & params, agent_mcp & mcp_mgr) {
-        const auto & enabled_tools = params.tools;
+        auto enabled_tools = params.tools;
+        if (params.search_sessions) {
+            std::replace(enabled_tools.begin(), enabled_tools.end(), std::string("search_chat"), std::string("search_sessions"));
+        }
         if (!enabled_tools.empty()) {
             std::unordered_set<std::string> enabled_set(enabled_tools.begin(), enabled_tools.end());
             std::vector<std::unique_ptr<native_tool>> all_tools;
@@ -3145,19 +3264,25 @@ struct tool_environment {
                 all_tools = build_tools(&jobs);
             }
             all_tools.push_back(std::make_unique<native_tool_get_datetime>());
-            if (params.search_chat) {
-                all_tools.push_back(std::make_unique<native_tool_search_chat>(params));
+            if (params.search_sessions) {
+                all_tools.push_back(std::make_unique<native_tool_search_sessions>(params));
             }
             if (params.update_session) {
                 all_tools.push_back(std::make_unique<native_tool_update_session>(params));
             }
+            if (params.fork_session) {
+                all_tools.push_back(std::make_unique<native_tool_fork_session>(params));
+            }
             if (params.create_subsession) {
+                all_tools.push_back(std::make_unique<native_tool_suggest_task>());
                 all_tools.push_back(std::make_unique<native_tool_create_subsession>(params));
             }
 
             // collect all known tool names for validation
             subagent = enabled_set.count("all") || enabled_set.count("subagent");
-            std::vector<std::string> known_names = {"subagent"};
+            ask_user = params.create_subsession && (enabled_set.count("all") || enabled_set.count("ask_user"));
+            report_parent = params.create_subsession && (enabled_set.count("all") || enabled_set.count("report_parent"));
+            std::vector<std::string> known_names = {"subagent", "ask_user", "report_parent"};
             known_names.reserve(all_tools.size() + 1);
             for (const auto & t : all_tools) {
                 known_names.push_back(t->name);
@@ -3184,6 +3309,8 @@ struct tool_environment {
         // append MCP tools, skipping any that collide with a server tool or another MCP tool of the same "<server>_<tool>" name
         if (!mcp_mgr.empty()) {
             std::unordered_set<std::string> seen_names;
+            if (ask_user) seen_names.insert("ask_user");
+            if (report_parent) seen_names.insert("report_parent");
             for (auto & t : tools) {
                 seen_names.insert(t->name);
             }
