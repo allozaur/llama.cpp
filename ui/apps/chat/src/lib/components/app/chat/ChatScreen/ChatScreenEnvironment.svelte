@@ -80,11 +80,14 @@
 
 	const conversationId = $derived(conversationsStore.activeConversation?.id ?? null);
 	const directory = $derived(
-		conversationsStore.activeConversation?.cwd ?? conversationsStore.preferences.pendingCwd
+		serverSessions.projectFolder(conversationsStore.activeConversation) ??
+			conversationsStore.preferences.pendingCwd
 	);
 	// the branch is read in the session's worktree; the folder row still shows the picked folder
 	const worktree = $derived(conversationsStore.activeConversation?.worktree ?? null);
-	const gitDirectory = $derived(worktree ?? directory);
+	const gitDirectory = $derived(
+		worktree ?? conversationsStore.activeConversation?.cwd ?? directory
+	);
 	// shortened as the chip under the form shows it
 	const folderLabel = $derived(
 		directory ? abbreviateWorkingDir(directory, toolsStore.serverHome) : SET_WORKING_DIRECTORY_LABEL

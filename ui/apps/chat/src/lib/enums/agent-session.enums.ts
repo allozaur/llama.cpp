@@ -1,9 +1,11 @@
 /** The `session.` methods of a server's agent socket, without that prefix; they mirror the server's names. */
 export enum SessionMethod {
+	ANSWER = 'answer',
 	CANCEL = 'cancel',
 	COMPACT = 'compact',
 	CREATE = 'create',
 	DELETE = 'delete',
+	FORK = 'fork',
 	HISTORY = 'history',
 	INBOX_CANCEL = 'inbox.cancel',
 	INBOX_UPDATE = 'inbox.update',

@@ -35,6 +35,9 @@ export interface DatabaseConversation {
 	disabledToolCategories?: ToolSource[];
 	forkedFromConversationId?: string;
 	/** Owning parent session ID for nested sub-sessions (server sessions). */
+	handoff?: boolean;
+	needsInput?: boolean;
+	parentMessageId?: string;
 	parentSessionId?: string;
 	/** Semantic session kind on the server ('session' | 'subsession' | 'subagent'). */
 	sessionKind?: 'session' | 'subsession' | 'subagent';

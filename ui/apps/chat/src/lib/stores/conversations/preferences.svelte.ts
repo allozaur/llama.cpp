@@ -23,7 +23,9 @@ import {
 	ToolSource
 } from '#lib/enums/index.ts';
 import { DatabaseService } from '#lib/services/database.service.ts';
+import type { SessionMetadata } from '#lib/services/server-agent.ts';
 import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
+import { modelsStore } from '#lib/stores/models/index.svelte.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { permissionsStore } from '#lib/stores/permissions.svelte.ts';
 import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
@@ -341,11 +343,25 @@ export class ConversationPreferences {
 	 * @param effort - The effort level ('default' | 'off' | 'low' | 'medium' | 'high' | 'max')
 	 */
 	async setReasoningEffort(effort: ReasoningEffort): Promise<void> {
-		if (agentMode.server) return;
-
 		if (!this.host.activeConversation) {
 			this.pendingReasoningEffort = effort;
 			saveReasoningEffortDefault(effort);
+
+			return;
+		}
+
+		if (agentMode.server) {
+			try {
+				const model = modelsStore.selectedModelName || serverSessions.model;
+				const meta = await serverSessions.client.request<SessionMetadata>(SessionMethod.UPDATE, {
+					reasoning: serverSessions.reasoning(model, effort, true),
+					session: this.host.activeConversation.id
+				});
+
+				serverSessions.update(meta);
+			} catch (error) {
+				toast.error(String(error));
+			}
 
 			return;
 		}

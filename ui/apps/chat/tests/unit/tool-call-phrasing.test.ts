@@ -317,6 +317,18 @@ describe('groupToolCallRuns', () => {
 
 	const think: AgenticSection = { content: 'hm', type: AgenticSectionType.REASONING };
 
+	it.each([
+		AgenticSectionType.TOOL_CALL_PENDING,
+		AgenticSectionType.TOOL_CALL_STREAMING,
+		AgenticSectionType.TOOL_CALL
+	])('keeps %s subagents separate and groups the calls on either side', (type) => {
+		const subagent = call(BuiltInTool.SUBAGENT, {}, type);
+		const sections = [tool, tool, subagent, subagent, tool, tool];
+
+		expect(groupToolCallRuns(sections, [0, 1, 2, 3, 4, 5], 2)).toEqual([[0, 1], 2, 3, [4, 5]]);
+		expect(groupToolCallRuns([think, subagent, think], [0, 1, 2], 2)).toEqual([0, 1, 2]);
+	});
+
 	it('takes in all the reasoning around the calls, up to the answer', () => {
 		// think, call, think, call, think, text
 		const sections = [think, tool, think, tool, think, text];

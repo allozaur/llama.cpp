@@ -35,6 +35,7 @@
 	interface Props {
 		message: DatabaseMessage;
 		toolMessages?: DatabaseMessage[];
+		previewCallIds?: string[];
 		isStreaming?: boolean;
 		isLastAssistantMessage?: boolean;
 		/**
@@ -48,6 +49,7 @@
 		isLastAssistantMessage = false,
 		isStreaming: isChatStreaming = false,
 		message,
+		previewCallIds = [],
 		statusText = null,
 		toolMessages = []
 	}: Props = $props();
@@ -143,23 +145,28 @@
 	// run of calls spans turns ( a model that thinks before each call ) and
 	// the reply is a single list.
 	const turns: TraceItem[][] = $derived.by(() => {
-		if (!showAgenticTurnStats) {
-			return [
-				groupToolCallRuns(
-					sections,
-					sections.map((_, i) => i),
-					TOOL_CALL_GROUP_MIN_CALLS
-				)
-			];
-		}
+		// Keep the original section and turn indices for expansion state and timings.
+		const group = (indices: number[]) =>
+			groupToolCallRuns(
+				sections,
+				indices.filter((index) => {
+					const { toolCallId, toolName } = sections[index];
+
+					return (
+						toolName !== 'create_subsession' || !toolCallId || !previewCallIds.includes(toolCallId)
+					);
+				}),
+				TOOL_CALL_GROUP_MIN_CALLS
+			);
+
+		if (!showAgenticTurnStats) return [group(sections.map((_, i) => i))];
 
 		const result: TraceItem[][] = [];
 
 		let indices: number[] = [];
 		let prevWasTool = false;
 
-		const pushTurn = () =>
-			result.push(groupToolCallRuns(sections, indices, TOOL_CALL_GROUP_MIN_CALLS));
+		const pushTurn = () => result.push(group(indices));
 
 		for (let i = 0; i < sections.length; i++) {
 			const isTool = isToolCallStep(sections[i]);

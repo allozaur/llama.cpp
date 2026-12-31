@@ -81,13 +81,21 @@ it('shows models on a phone even when the chosen server has no recent picks', as
 	await screen.getByRole('button').click();
 	const sheet = page.getByRole('dialog');
 
-	await expect.element(sheet.getByText('Beta')).toBeVisible();
-	await sheet.getByRole('button', { name: 'Local' }).click();
-	await expect.element(sheet.getByText('Alpha')).toBeVisible();
+	await expect.element(sheet.getByRole('button', { name: /Beta/ })).toBeVisible();
+	const providers = sheet.getByRole('group', { name: 'Model server' });
+	const search = sheet.getByPlaceholder('Search models');
+
+	await expect.element(providers).not.toBeInTheDocument();
+	await search.fill('Beta');
+	await expect.element(providers).not.toBeInTheDocument();
+	await search.fill('');
 	await sheet.getByRole('button', { name: 'All models' }).click();
+	await expect.element(providers).toBeVisible();
+	await sheet.getByRole('button', { name: 'Local' }).click();
+	await expect.element(sheet.getByRole('button', { name: /Alpha/ })).toBeVisible();
 	await sheet.getByRole('button', { name: 'Studio' }).click();
-	await expect.element(sheet.getByText('Beta')).toBeVisible();
-	await expect.element(sheet.getByText('Alpha')).not.toBeInTheDocument();
+	await expect.element(sheet.getByRole('button', { name: /Beta/ })).toBeVisible();
+	await expect.element(sheet.getByRole('button', { name: /Alpha/ })).not.toBeInTheDocument();
 });
 
 it('hides the chips for one server and leaves space under the last row without a footer', async () => {

@@ -312,6 +312,10 @@ class ToolsStore {
 		if (source === ToolSource.BROWSER && name === BuiltInTool.BROWSER_SEARCH_CHATS && !groupId)
 			return SEARCH_CHATS_TOOL_KEY;
 
+		// Keep the stored opt-out from before the tool was renamed.
+		if (source === ToolSource.SERVER && name === 'search_sessions' && !groupId)
+			return 'server:search_chat';
+
 		return groupId ? `${source}-${groupId}:${name}` : `${source}:${name}`;
 	}
 

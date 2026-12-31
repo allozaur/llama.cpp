@@ -1,15 +1,12 @@
-// Guards how the chat form tells why its microphone can't record: a page without HTTPS (a
-// llama-server opened over plain HTTP on the network or over Tailscale) can't reach the
-// microphone at all, the browser's own errors are named, and the button shows the reason
-// while staying tappable, so a tap on a phone, which shows no tooltip, can explain it.
-
 import ChatFormActionRecordWrapper from './components/ChatFormActionRecordWrapper.svelte';
 import {
 	describeMicrophoneError,
 	microphoneUnavailableReason,
 	VOICE_MICROPHONE_MESSAGE
 } from '@ggml-org/llama-voice';
+import SettingsChatVoiceTab from '#lib/components/app/settings/SettingsChat/SettingsChatVoiceTab.svelte';
 import { VOICE_MODE_MESSAGE } from '#lib/constants/index.ts';
+import { settingsStore } from '#lib/stores/index.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 
@@ -57,10 +54,10 @@ describe('describeMicrophoneError', () => {
 
 // the tooltip's trigger wraps the button and takes its name, so the button is the inner one
 describe('the record button', () => {
-	it('shows the reason and stays tappable when the microphone cannot record', async () => {
+	it('allows retry after a temporary microphone failure', async () => {
 		const onMicClick = vi.fn();
 		const screen = render(ChatFormActionRecordWrapper, {
-			micWarning: VOICE_MICROPHONE_MESSAGE.insecure,
+			micWarning: VOICE_MICROPHONE_MESSAGE.busy,
 			onMicClick
 		});
 		const button = screen.getByRole('button', { name: /^Recording unavailable: / }).last();
@@ -81,7 +78,7 @@ describe('the record button', () => {
 
 	it('stays disabled when no model can take audio, whatever the microphone', async () => {
 		const screen = render(ChatFormActionRecordWrapper, {
-			micWarning: VOICE_MICROPHONE_MESSAGE.insecure,
+			micWarning: VOICE_MICROPHONE_MESSAGE.busy,
 			unavailableReason: VOICE_MODE_MESSAGE.unavailable
 		});
 
@@ -89,4 +86,55 @@ describe('the record button', () => {
 			.element(screen.getByRole('button', { name: VOICE_MODE_MESSAGE.voiceMessage }).last())
 			.toBeDisabled();
 	});
+});
+
+describe('Voice settings', () => {
+	it('unblocks the controls after microphone access is restored without starting capture', async () => {
+		const status = { onchange: null, state: 'denied' } as PermissionStatus;
+		const query = vi.spyOn(navigator.permissions, 'query').mockResolvedValue(status);
+		const capture = vi
+			.spyOn(navigator.mediaDevices, 'getUserMedia')
+			.mockRejectedValue(new Error('unexpected capture'));
+
+		try {
+			const screen = render(SettingsChatVoiceTab, {
+				fields: [],
+				localConfig: settingsStore.config,
+				onConfigChange: vi.fn(),
+				withPicker: true
+			});
+
+			await expect
+				.element(screen.getByRole('alert'))
+				.toHaveTextContent(VOICE_MICROPHONE_MESSAGE.denied);
+			Object.assign(status, { state: 'granted' });
+			status.onchange?.(new Event('change'));
+			await expect.element(screen.getByRole('alert')).not.toBeInTheDocument();
+			expect(screen.container.querySelector('fieldset')?.inert).toBe(false);
+			expect(capture).not.toHaveBeenCalled();
+		} finally {
+			query.mockRestore();
+			capture.mockRestore();
+		}
+	});
+
+	it.each([true, false])(
+		'blocks controls and explains HTTP restrictions (inset: %s)',
+		async (inset) => {
+			vi.stubGlobal('isSecureContext', false);
+			const screen = render(SettingsChatVoiceTab, {
+				fields: [],
+				inset,
+				localConfig: settingsStore.config,
+				onConfigChange: vi.fn(),
+				withPicker: true
+			});
+
+			await expect
+				.element(screen.getByRole('alert'))
+				.toHaveTextContent(VOICE_MICROPHONE_MESSAGE.insecure);
+			expect(screen.container.querySelector('fieldset')?.disabled).toBe(true);
+			expect(screen.container.querySelector('fieldset')?.inert).toBe(true);
+		}
+	);
 });

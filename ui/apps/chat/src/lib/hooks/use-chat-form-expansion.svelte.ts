@@ -94,8 +94,11 @@ export function useChatFormExpansion(options: UseChatFormExpansionOptions) {
 		if (options.isEnabled()) uiStore.isComposerExpanded = isExpanded;
 	});
 
-	// the phone sheet fills the screen, so its actions would sit under an iOS keyboard
-	useKeyboardInset(() => isExpanded && deviceStore.isMobile);
+	$effect(() => {
+		if (deviceStore.isMobile && isExpanded) untrack(reset);
+	});
+
+	useKeyboardInset(() => options.isEnabled() && deviceStore.isMobile);
 
 	// the page around the phone sheet takes its fill (see app.css) once it has settled:
 	// repainting the whole page under it mid-move costs frames

@@ -1,8 +1,6 @@
 <script lang="ts">
-	import { InsetList, InsetListRow } from '@ggml-org/llama-ui/app/sheets';
-	import { Switch } from '@ggml-org/llama-ui/ui/switch';
 	import * as ToggleGroup from '@ggml-org/llama-ui/ui/toggle-group';
-	import { Check, LoaderCircle } from '@lucide/svelte';
+	import { LoaderCircle } from '@lucide/svelte';
 	import { REMOTE_CONTROL_TEXT, REMOTE_REACH_OPTIONS } from '#lib/constants/index.ts';
 	import { RemoteReach } from '#lib/enums/index.ts';
 	import { remoteControl } from '#lib/stores/remote-control.svelte.ts';
@@ -36,18 +34,12 @@
 
 		if (await remoteControl.setReach(value)) onChange?.(value);
 	}
-
-	function toggleEnabled(next: boolean) {
-		if (locked || isChanging) return;
-
-		const target = next ? remoteControl.defaultEnabledReach : RemoteReach.LOCAL;
-
-		void pick(target);
-	}
 </script>
 
 {#if !remoteControl.hasAppBridge}
-	<p class="text-caption text-muted-foreground">{REMOTE_CONTROL_TEXT.BROWSER_HINT}</p>
+	{#if compact}
+		<p class="text-caption text-muted-foreground">{REMOTE_CONTROL_TEXT.BROWSER_HINT}</p>
+	{/if}
 {:else if compact}
 	<div class="flex flex-col gap-1.5">
 		{#if enabled}
@@ -104,86 +96,30 @@
 			</p>
 		{/if}
 	</div>
-{:else}
-	<InsetList title={REMOTE_CONTROL_TEXT.REACH_TITLE}>
-		<InsetListRow as="div" bodyClass="gap-3">
-			<span class="flex flex-1 flex-col gap-0.5 py-3">
-				<span>{REMOTE_CONTROL_TEXT.ENABLE_LABEL}</span>
+{:else if current}
+	<div class="flex flex-col gap-1 rounded-lg bg-muted px-4 py-3" role="status">
+		{#if current === RemoteReach.LOCAL}
+			<span>{REMOTE_CONTROL_TEXT.ENABLE_DESCRIPTION_OFF}</span>
 
-				<span class="text-caption text-muted-foreground">
-					{enabled
-						? REMOTE_CONTROL_TEXT.ENABLE_DESCRIPTION_ON
-						: REMOTE_CONTROL_TEXT.ENABLE_DESCRIPTION_OFF}
-				</span>
-			</span>
+			<span class="text-caption text-muted-foreground">{REMOTE_CONTROL_TEXT.NETWORK_SETUP}</span>
+		{:else}
+			{#if current === RemoteReach.NETWORK}
+				<div class="flex flex-wrap justify-between gap-x-3">
+					<span>{REMOTE_CONTROL_TEXT.LOCAL_NETWORK}</span>
 
-			<span class="flex shrink-0 items-center gap-2">
-				{#if isChanging}
-					<LoaderCircle class="size-4 animate-spin text-muted-foreground" />
-				{/if}
+					<span class="text-muted-foreground">{lanSummary}</span>
+				</div>
+			{/if}
 
-				<Switch
-					bind:checked={() => enabled, (next) => toggleEnabled(next)}
-					disabled={locked || isChanging}
-				/>
-			</span>
-		</InsetListRow>
+			{#if hasTailscale || current === RemoteReach.TAILSCALE}
+				<div class="flex flex-wrap justify-between gap-x-3">
+					<span>{REMOTE_CONTROL_TEXT.TAILSCALE}</span>
 
-		{#if enabled}
-			{#if hasTailscale}
-				{#each REMOTE_REACH_OPTIONS as option (option.value)}
-					{@const selected = current === option.value}
-
-					<InsetListRow
-						aria-pressed={selected}
-						bodyClass="gap-3"
-						disabled={!available(option.value) || isChanging}
-						onclick={() => void pick(option.value)}
+					<span class="text-muted-foreground"
+						>{remoteControl.reach?.tailscale ?? REMOTE_CONTROL_TEXT.OFF}</span
 					>
-						<span class="flex flex-1 flex-col gap-0.5 py-3">
-							<span>{option.label}</span>
-
-							<span class="text-caption text-muted-foreground">
-								{option.value === RemoteReach.TAILSCALE && remoteControl.reach?.tailscale
-									? `${option.description} ${remoteControl.reach.tailscale}`
-									: option.description}
-							</span>
-						</span>
-
-						{#if remoteControl.changing === option.value}
-							<LoaderCircle class="size-4 shrink-0 animate-spin text-muted-foreground" />
-						{:else if selected}
-							<Check class="size-4 shrink-0 text-(--action-primary)" />
-						{/if}
-					</InsetListRow>
-				{/each}
-			{:else}
-				<InsetListRow as="div" bodyClass="gap-3">
-					<span class="flex flex-1 flex-col gap-0.5 py-3">
-						<span>{REMOTE_CONTROL_TEXT.LAN_ONLY_LABEL}</span>
-
-						<span class="text-caption text-muted-foreground">
-							{lanSummary
-								? `${REMOTE_CONTROL_TEXT.LAN_ONLY_DESCRIPTION} (${lanSummary})`
-								: REMOTE_CONTROL_TEXT.LAN_ONLY_DESCRIPTION}
-						</span>
-					</span>
-
-					<Check class="size-4 shrink-0 text-(--action-primary)" />
-				</InsetListRow>
+				</div>
 			{/if}
 		{/if}
-	</InsetList>
-
-	{#if locked}
-		<p class="text-caption text-muted-foreground">
-			{REMOTE_CONTROL_TEXT.SHARED_SERVICE_HINT}
-		</p>
-	{/if}
-
-	{#if tailscaleOff && !isChanging}
-		<p class="text-caption text-muted-foreground" role="status">
-			{REMOTE_CONTROL_TEXT.TAILSCALE_OFF}
-		</p>
-	{/if}
+	</div>
 {/if}

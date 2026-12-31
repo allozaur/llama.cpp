@@ -22,12 +22,10 @@
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import { Check, Info, Loader2, Mic, MicOff, MoreHorizontal, PowerOff } from '@lucide/svelte';
 	import ChatFormActionReasoning from '#lib/components/app/chat/ChatForm/ChatFormActions/ChatFormActionReasoning.svelte';
-	import ContextGaugePanel from '#lib/components/app/chat/ChatForm/ChatFormContextGauge/ContextGaugePanel.svelte';
 	import ChatFormPermissionMode from '#lib/components/app/chat/ChatForm/ChatFormPermissionMode/ChatFormPermissionMode.svelte';
 	import { DialogConfirmDictationUnlink } from '#lib/components/app/dialogs/index.ts';
 	import DropdownMenuActions from '#lib/components/app/navigation/DropdownMenuActions.svelte';
 	import {
-		CONTEXT_PANEL_TITLE,
 		MODELS_SHEET_GROUP_KEYS,
 		MODELS_SHEET_TEXT,
 		ROW_LONG_PRESS_MS,
@@ -71,8 +69,6 @@
 		/** The few models the sheet opens with: the chat's, the dictation's, and those in reach. */
 		quickItems?: ModelItem[];
 		searchTerm?: string;
-		/** Shows the context usage under the models: a phone has no dial in the chat form. */
-		showContext?: boolean;
 		/** The tool permission mode, as a row that opens its modes. */
 		showPermissionMode?: boolean;
 		showReasoning?: boolean;
@@ -97,7 +93,6 @@
 		open = $bindable(false),
 		quickItems = [],
 		searchTerm = '',
-		showContext = false,
 		showPermissionMode = false,
 		showReasoning = false,
 		unavailableModel = null
@@ -210,7 +205,11 @@
 		// as the desktop row's microphone and menu: a router model that hears can be linked to the
 		// conversation's dictation (the one Automatic picked is kept so), and the linked one hands
 		// the choice back to Automatic, giving its memory back when it was loaded for that alone
-		if (modelsStore.canManage(model) && voiceStore.roleOf(model) !== null) {
+		if (
+			!voiceStore.recordingUnavailableReason &&
+			modelsStore.canManage(model) &&
+			voiceStore.roleOf(model) !== null
+		) {
 			const chosen = voiceStore.isDictationModel(model) && !voiceStore.dictationIsAutomatic;
 
 			actions.push({
@@ -386,7 +385,7 @@
 
 		<Drawer.Description class="sr-only">{MODELS_SHEET_TEXT.DESCRIPTION}</Drawer.Description>
 
-		{#if filters}
+		{#if page.id === ModelsSheetPage.ALL && filters}
 			<div class="px-4 pb-2">
 				{@render filters(scrollEl)}
 			</div>
@@ -442,12 +441,6 @@
 						<span class="flex-1">{MODELS_SHEET_TEXT.ALL_MODELS}</span>
 					</InsetListRow>
 				</InsetList>
-
-				{#if showContext}
-					<InsetList class="pt-4" title={CONTEXT_PANEL_TITLE}>
-						<ContextGaugePanel inDrawer />
-					</InsetList>
-				{/if}
 			{/if}
 		</SheetPages>
 

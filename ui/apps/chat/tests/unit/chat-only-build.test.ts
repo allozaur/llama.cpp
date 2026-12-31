@@ -91,7 +91,7 @@ describe('agent mode', { timeout: 30_000 }, () => {
 		const defaults = [
 			'get_datetime',
 			'run_javascript',
-			'search_chat',
+			'search_sessions',
 			'subagent',
 			'update_session'
 		];

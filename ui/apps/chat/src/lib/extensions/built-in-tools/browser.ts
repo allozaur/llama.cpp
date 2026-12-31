@@ -20,7 +20,7 @@ export const browserToolProvider: ToolProvider = {
 			definition: {
 				function: {
 					description:
-						'Delegate a task with fresh history and wait for its answer. Use explore for read-only work or general for other tasks.',
+						'Delegate a task with fresh history and wait for its answer. Use explore for investigation or general for implementation. Both inherit enabled working tools and approvals.',
 					name: BuiltInTool.SUBAGENT,
 					parameters: {
 						properties: {

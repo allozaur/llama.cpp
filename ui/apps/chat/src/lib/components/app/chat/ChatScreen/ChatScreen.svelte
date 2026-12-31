@@ -1,12 +1,10 @@
 <script lang="ts">
 	import ChatScreenActionScrollDown from './ChatScreenActionScrollDown.svelte';
+	import ChatScreenContextKey from './ChatScreenContextKey.svelte';
 	import ChatScreenDialogsAndAlerts from './ChatScreenDialogsAndAlerts.svelte';
 	import ChatScreenEnvironmentKey from './ChatScreenEnvironmentKey.svelte';
 	import ChatScreenGreeting from './ChatScreenGreeting.svelte';
 	import ChatScreenMobileHeader from './ChatScreenMobileHeader.svelte';
-	import { Badge } from '@ggml-org/llama-ui/ui/badge';
-	import { Button } from '@ggml-org/llama-ui/ui/button';
-	import { ArrowLeft, ArrowUpLeft } from '@lucide/svelte';
 	import {
 		ChatMessages,
 		ChatScreenDeepLinkPrompt,
@@ -36,7 +34,6 @@
 	import { useChatScreenFileUpload } from '#lib/hooks/use-chat-screen-file-upload.svelte.ts';
 	import { useKeyboardShortcuts } from '#lib/hooks/use-keyboard-shortcuts.svelte.ts';
 	import { createStickToBottom } from '#lib/hooks/use-stick-to-bottom.svelte.ts';
-	import { RouterService } from '#lib/services/router.service.ts';
 	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import {
 		chatStore,
@@ -86,31 +83,19 @@
 	let hasPropsError = $derived(!!serverStore.error && !serverStore.isConnecting);
 	// a session whose environment does not answer shows the last state this browser saw
 	let isReadOnly = $derived(agentMode.server && serverSessions.readOnly);
-	let parentSession = $derived.by(() => {
-		const parentId = conversationsStore.activeConversation?.parentSessionId;
-
-		if (!parentId) return null;
-
-		return (
-			conversationsStore.conversations.find((c) => c.id === parentId) ?? {
-				id: parentId,
-				name: 'Parent session'
-			}
-		);
-	});
 	let isCurrentConversationLoading = $derived(chatStore.isLoading || chatStore.isStreaming());
 	let chatFormBottomPosition = $derived.by(() => {
 		if (!deviceStore.isMobile) return CHAT_FORM_BOTTOM_OFFSET.desktop;
 
 		if (deviceStore.isStandalone) return CHAT_FORM_BOTTOM_OFFSET.installedApp;
 
-		if (deviceStore.isIOSSafari) return CHAT_FORM_BOTTOM_OFFSET.iosSafari;
-
 		return CHAT_FORM_BOTTOM_OFFSET.phoneBrowser;
 	});
 	// how far the form floats in from the screen's sides on a phone (its wrapper's
 	// left and right below); the expanded sheet insets its content by as much
-	let chatFormSideInset = $derived(deviceStore.isStandalone ? '1rem' : '0.5rem');
+	let chatFormSideInset = $derived(
+		deviceStore.isStandalone ? '1rem' : CHAT_FORM_BOTTOM_OFFSET.phoneBrowser
+	);
 
 	// The page is the scroller: it follows new content while the reader sits at
 	// the bottom, and otherwise leaves their position alone.
@@ -374,13 +359,15 @@
 	ondrop={dragAndDrop.dragHandlers.drop}
 	role="main"
 >
-	<!-- a phone pins the environment's key to the top right, across from the menu toggle; like the toggle,
-		     it steps aside while the expanded chat form covers the screen and its collapse key -->
-	{#if deviceStore.isMobile && agentMode.server && !uiStore.isComposerExpanded}
+	{#if deviceStore.isMobile && !uiStore.isComposerExpanded}
 		<div transition:fade={{ duration: CHAT_FORM_CHROME_FADE_MS }}>
-			<ChatScreenEnvironmentKey
-				class="sidebar-reveal-pin-top fixed top-(--corner-control-top) right-4 z-20"
-			/>
+			{#if agentMode.server}
+				<ChatScreenEnvironmentKey
+					class="sidebar-reveal-pin-top fixed top-(--corner-control-top) right-4 z-20"
+				/>
+			{/if}
+
+			<ChatScreenContextKey belowEnvironment={agentMode.server} />
 		</div>
 	{/if}
 
@@ -392,36 +379,6 @@
 			<ChatScreenMobileHeader
 				onWorkingDirectoryClick={() => chatScreenForm?.openWorkingDirectoryPicker()}
 			/>
-		</div>
-	{/if}
-
-	{#if parentSession && conversationsStore.activeConversation}
-		<div class="mx-auto mb-2 flex w-full max-w-3xl items-center justify-between gap-2 pt-2">
-			<div class="flex min-w-0 items-center gap-2">
-				<a
-					class="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-border/60 bg-muted/40 px-2.5 py-1 text-caption text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-					href={RouterService.chat(parentSession.id)}
-				>
-					<ArrowLeft class="size-3 shrink-0" />
-					<span class="truncate">{parentSession.name}</span>
-				</a>
-
-				<Badge class="shrink-0 text-caption font-normal" variant="secondary">Sub-session</Badge>
-			</div>
-
-			{#if !isReadOnly}
-				<Button
-					class="h-7 shrink-0 px-2 text-caption text-muted-foreground hover:text-foreground"
-					onclick={() =>
-						conversationsStore.activeConversation &&
-						void conversationsStore.detachSubsession(conversationsStore.activeConversation.id)}
-					size="sm"
-					variant="ghost"
-				>
-					<ArrowUpLeft class="size-3.5" />
-					Move to top level
-				</Button>
-			{/if}
 		</div>
 	{/if}
 
@@ -456,9 +413,8 @@
 				? 'bottom-0 right-0 left-0'
 				: deviceStore.isStandalone
 					? 'bottom-6 right-4 left-4'
-					: deviceStore.isIOSSafari
-						? 'bottom-2 left-2 right-2'
-						: 'bottom-3 right-2 left-2',
+					: // The mobile form already reserves 8px below the card.
+						'max-md:bottom-0 left-2 right-2',
 			// Lifted on a new chat until the resting card's top edge is on the screen's middle,
 			// by its sticky bottom offset and not a translate, which a quick reversal starts a
 			// frame ahead of the card's height

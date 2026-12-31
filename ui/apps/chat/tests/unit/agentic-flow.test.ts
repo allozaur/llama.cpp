@@ -254,11 +254,11 @@ describe('agentic flow', () => {
 		expect(send).not.toHaveBeenCalled();
 	});
 
-	it('keeps explore calls and results out of the parent history', async () => {
+	it('lets explore use enabled tools but keeps delegation and session updates with the parent', async () => {
 		mockTools(
 			ToolSource.BROWSER,
 			BuiltInTool.SUBAGENT,
-			BuiltInTool.BROWSER_GET_DATETIME,
+			BuiltInTool.BROWSER_UPDATE_SESSION,
 			BuiltInTool.BROWSER_RUN_JAVASCRIPT
 		);
 		const task = {
@@ -272,7 +272,11 @@ describe('agentic flow', () => {
 			(options) => options.onToolCallChunk?.(JSON.stringify([task])),
 			(options) =>
 				options.onToolCallChunk?.(
-					toolCalls(BuiltInTool.SUBAGENT, BuiltInTool.BROWSER_RUN_JAVASCRIPT)
+					toolCalls(
+						BuiltInTool.SUBAGENT,
+						BuiltInTool.BROWSER_UPDATE_SESSION,
+						BuiltInTool.BROWSER_RUN_JAVASCRIPT
+					)
 				),
 			(options) => options.onChunk?.('child answer'),
 			(options) => options.onChunk?.('parent answer')
@@ -281,12 +285,17 @@ describe('agentic flow', () => {
 
 		expect(await runFlow(callbacks)).toEqual({ handled: true });
 		expect(requests[1]).toEqual([{ content: 'inspect', role: 'user' }]);
-		expect(requests[2].slice(-2).map((msg) => msg.content)).toEqual([
+		expect(requests[2].slice(-3).map((msg) => msg.content)).toEqual([
 			'Error: Unknown tool: subagent',
-			'Error: Unknown tool: run_javascript'
+			'Error: Unknown tool: update_session',
+			'Missing required parameter: code'
 		]);
-		expect(requests[3]).toHaveLength(3);
-		expect(requests[3][2]).toMatchObject({
+		expect(requests[3][0]).toMatchObject({
+			content: expect.stringContaining('update_session'),
+			role: 'system'
+		});
+		expect(requests[3]).toHaveLength(4);
+		expect(requests[3][3]).toMatchObject({
 			content: 'child answer',
 			role: 'tool',
 			tool_call_id: 'task'

@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { VoiceSpokenText } from '@ggml-org/llama-ui/voice';
 	import {
-		microphoneUnavailableReason,
 		PauseDetector,
 		VOICE_LEVELS_INTERVAL_MS,
 		warmUpVoiceCapture
@@ -90,11 +89,10 @@
 		parseClipboardContent,
 		uuid
 	} from '#lib/utils/index.ts';
-	import { onMount, tick, untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { cubicInOut } from 'svelte/easing';
 	import type { ClassValue } from 'svelte/elements';
 	import { prefersReducedMotion } from 'svelte/motion';
-	import { toast } from 'svelte-sonner';
 
 	interface Props {
 		// Data
@@ -181,8 +179,6 @@
 
 	// Voice input
 	const recorder: VoiceRecorderLike = untrack(() => voiceRecorder) ?? new VoiceRecorder();
-	/** Why this page can't record at all (no HTTPS, no recorder), which no tap fixes. */
-	let micUnavailableReason = $state<string | null>(null);
 	/** Why the last start failed (denied, no microphone, busy); the next tap tries again. */
 	let micError = $state<string | null>(null);
 
@@ -297,6 +293,9 @@
 
 	// a system message is the same whichever model answers: its editor offers no selector
 	let isModelSelectorShown = $derived(showModelSelector && !systemMode);
+	const folder = $derived(
+		serverSessions.projectFolder(conversationsStore.activeConversation) ?? cwd
+	);
 	let showWorkingDirectory = $derived(
 		(agentMode.server && serverSessions.tools === undefined) ||
 			conversationsStore.preferences.hasEnabledCwdTools()
@@ -445,6 +444,7 @@
 	let cardEl: HTMLDivElement | undefined = $state();
 	let actionsEl: HTMLDivElement | undefined = $state();
 
+	const canExpand = $derived(expandable && !deviceStore.isMobile);
 	const expansion = useChatFormExpansion({
 		// on a phone this leaves focus where it is: focusing would open the keyboard
 		focusInput: () => inputRef?.focus(),
@@ -553,10 +553,6 @@
 				: 'opacity-0 group-hover/chat-form:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100'
 		].join(' ')
 	);
-
-	onMount(() => {
-		micUnavailableReason = microphoneUnavailableReason();
-	});
 
 	/** Lines the text takes up as laid out now. */
 	function textLines(): number {
@@ -828,15 +824,8 @@
 	}
 
 	function handleMicClick() {
-		// a phone shows no tooltip on a tap, so the reason comes as a toast
 		if (voice.isActive) {
 			void voice.stop();
-
-			return;
-		}
-
-		if (micUnavailableReason) {
-			toast.error(micUnavailableReason);
 
 			return;
 		}
@@ -1070,9 +1059,15 @@
 
 		<div
 			bind:this={cardEl}
+			style:--max-message-height={expandable && deviceStore.isMobile ? 'none' : undefined}
+			style:max-height={expandable && deviceStore.isMobile
+				? 'calc((100dvh - var(--safe-area-top, 0px) - var(--chat-form-bottom-position, 0px) - var(--keyboard-inset, 0px)) * 2 / 3)'
+				: undefined}
 			class={[
 				'chat-form-surface group/chat-form relative flex shrink flex-col overflow-hidden outline-none transition-[min-height,padding,border-radius,border-color,background-color] duration-400 ease-[var(--chat-form-resize-ease,cubic-bezier(0.3,1.12,0.5,1))] motion-reduce:transition-none',
-				isSingleRow ? 'rounded-(--chat-form-single-row-radius)' : 'rounded-4xl md:rounded-3xl',
+				isSingleRow
+					? 'rounded-(--chat-form-single-row-radius)'
+					: 'rounded-[1.75rem] md:rounded-3xl',
 				// on a phone the sheet's animation moves it (see useChatFormExpansion): only its
 				// border, hidden on the sheet, fades back in after
 				'max-md:transition-[border-color] max-md:duration-200',
@@ -1108,7 +1103,7 @@
 			data-slot="input-area"
 		>
 			<!-- a single row has no room for it: a message that fits one row stays in it -->
-			{#if expandable && !isSingleRow}
+			{#if canExpand && !isSingleRow}
 				<ActionIcon
 					class={expandToggleClass}
 					icon={isExpanded ? Minimize : Maximize}
@@ -1121,11 +1116,11 @@
 			<div
 				bind:this={cardColumnEl}
 				class={[
-					'relative flex flex-1 shadow-(--elevation-control) transition-shadow focus-within:shadow-(--elevation-surface)',
+					'relative flex min-h-0 flex-1 shadow-(--elevation-control) transition-shadow focus-within:shadow-(--elevation-surface)',
 					// the add button, the text and the rest of the actions, or the text above them
 					isSingleRow
 						? 'items-center gap-2 rounded-(--chat-form-single-row-radius) px-3 py-2.5 in-data-height-easing:mt-auto in-data-height-easing:flex-none'
-						: 'min-h-12 flex-col rounded-4xl py-2 pb-2.25 md:rounded-3xl md:py-3!',
+						: 'min-h-12 flex-col rounded-[1.75rem] py-2 pb-2.25 md:rounded-3xl md:py-3!',
 					// the phone sheet is wider than the collapsed card by the page's side inset: its
 					// content is inset by as much, so nothing reflows while it moves
 					isExpanded && 'max-md:px-(--chat-form-side-inset)',
@@ -1137,7 +1132,7 @@
 					bind:contentHeight={textHeight}
 					bind:this={inputRef}
 					bind:value
-					class={isSingleRow ? 'pr-1' : ['px-5 py-1.5 md:pt-0', expandable && 'pr-12']}
+					class={isSingleRow ? 'pr-1' : ['px-5 py-1.5 md:pt-0', canExpand && 'pr-12']}
 					compact={isSingleRow}
 					{disabled}
 					expanded={isExpanded}
@@ -1191,7 +1186,7 @@
 						isReasoning={chatStore.isReasoning}
 						{isSendWaiting}
 						isVoiceRefining={voice.isRefining}
-						micWarning={micUnavailableReason ?? micError}
+						micWarning={micError}
 						onAddMenuOpen={() => (isToolsPanelOpen = false)}
 						onFileUpload={handleFileUpload}
 						onFilesSelect={handleFileSelect}
@@ -1218,7 +1213,7 @@
 							unavailableReason: voice.unavailableReason,
 							unprepare: voice.unprepare
 						}}
-						workingDirectory={cwd}
+						workingDirectory={folder}
 					/>
 				</div>
 			</div>
@@ -1283,7 +1278,7 @@
 							bind:query={pickers.workingDirectoryQuery}
 							bind:this={workingDirectoryRef}
 							anchor={cardEl}
-							directory={cwd}
+							directory={folder}
 							{disabled}
 							inline={pickers.isWorkingDirectoryInline}
 							isOpen={pickers.isWorkingDirectoryPickerOpen}
@@ -1292,7 +1287,8 @@
 							onOpen={pickers.handleWorkingDirectoryOpen}
 							showChip={!deviceStore.isMobile}
 							showWorktreeToggle={!conversationsStore.activeConversation}
-							worktree={conversationsStore.activeConversation?.worktree}
+							worktree={conversationsStore.activeConversation?.worktree ??
+								(folder !== cwd ? cwd : null)}
 						/>
 					</div>
 				{/if}

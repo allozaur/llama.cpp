@@ -40,14 +40,13 @@ export const CHAT_FORM_SINGLE_ROW_MAX_TEXT_LINES = 1.5;
 
 /**
  * How far the chat form floats above the bottom of the screen: a phone browser's toolbar is
- * already a margin below it (iOS Safari's most of all), and the installed app keeps it clear
+ * already a margin below it, and the installed app keeps it clear
  * of the home indicator, in line with the bottom corner action.
  */
 export const CHAT_FORM_BOTTOM_OFFSET = {
 	desktop: '1rem',
 	installedApp: '1.5rem',
-	iosSafari: '0.5rem',
-	phoneBrowser: '0.75rem'
+	phoneBrowser: '0.5rem'
 } as const;
 
 /**

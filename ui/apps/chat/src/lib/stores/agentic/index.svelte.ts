@@ -524,7 +524,7 @@ class AgenticStore {
 		} = callbacks;
 		// the task's wall time, waits included, is stamped on every timings the run reports
 		const startedAt = this.sessions.get(conversationId)?.startedAt ?? Date.now();
-		const effectiveModel = options.model || modelsStore.models[0]?.model || '';
+		const effectiveModel = options.model || modelsStore.getChatModels()[0]?.model || '';
 		const harnessTools: Tool[] = tools.map((definition) => ({
 			definition,
 			execute: (toolCall, context) =>
@@ -537,6 +537,11 @@ class AgenticStore {
 		let lastTimings: ChatMessageTimings | undefined;
 
 		const agenticMessages = toAgenticMessages(messages) as Message[];
+		// Subagents inherit the user's system messages before we add the parent's session instructions.
+		const subagentSystem =
+			toolsStore.getToolSource(BuiltInTool.SUBAGENT) === ToolSource.BROWSER
+				? agenticMessages.filter((message) => message.role === MessageRole.SYSTEM)
+				: undefined;
 
 		if (tools.some((t) => t.function.name === BuiltInTool.BROWSER_UPDATE_SESSION)) {
 			const first = agenticMessages[0];
@@ -575,13 +580,6 @@ class AgenticStore {
 
 					return decision !== ToolPermissionDecision.DENY;
 				},
-				exploreTool:
-					toolsStore.getToolSource(BuiltInTool.SUBAGENT) === ToolSource.BROWSER
-						? (name) =>
-								toolsStore.getToolSource(name) === ToolSource.BROWSER &&
-								(name === BuiltInTool.BROWSER_GET_DATETIME ||
-									name === BuiltInTool.BROWSER_SEARCH_CHATS)
-						: undefined,
 				interrupted: () => this.gates.hasPendingSteeringMessage(conversationId),
 				maxTurns: agenticConfig.maxTurns,
 				onTurnLimit: async () => {
@@ -597,7 +595,8 @@ class AgenticStore {
 					const prepared = await prepareTurn?.(lastTimings);
 
 					return prepared && (toAgenticMessages(prepared) as Message[]);
-				}
+				},
+				subagentSystem
 			}
 		);
 

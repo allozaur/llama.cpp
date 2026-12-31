@@ -372,7 +372,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 			{
 				defaultValue: VOICE_TRANSCRIPTION_MODEL_AUTO,
 				details:
-					'Automatic prefers a loaded speech-to-text model, then the active audio chat model, then another loaded audio model. Only models with audio input are listed. A model you pick is loaded when you dictate, alongside the chat model; a server that keeps one model at a time (--models-max 1) unloads the chat model to do it.',
+					'Automatic prefers a loaded speech-to-text model, then the active audio chat model, then another loaded audio model. If none is loaded, Automatic picks a speech-to-text model to load when you dictate. A model you pick is loaded when you dictate, alongside the chat model; a server that keeps one model at a time (--models-max 1) unloads the chat model to do it.',
 				help: 'Choose which model turns speech into text. Voice messages still go to the chat model.',
 				key: SETTINGS_KEYS.VOICE_TRANSCRIPTION_MODEL,
 				label: 'Transcription model',

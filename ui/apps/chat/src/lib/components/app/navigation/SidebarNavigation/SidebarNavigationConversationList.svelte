@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { sidebarRows, sidebarTree } from './sidebar-rows';
 	import SidebarNavigationConversationItem from './SidebarNavigationConversationItem.svelte';
 	import SidebarNavigationDropZone from './SidebarNavigationDropZone.svelte';
 	import SidebarNavigationGroupSection from './SidebarNavigationGroupSection.svelte';
@@ -24,10 +25,12 @@
 		sidebarDragStore,
 		uiStore
 	} from '#lib/stores/index.ts';
+	import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 	import type { MenuAction } from '#lib/types/index.ts';
-	import { buildConversationTree, lastPathSegment } from '#lib/utils/index.ts';
+	import { type ConversationTreeItem, lastPathSegment } from '#lib/utils/index.ts';
 	import { untrack } from 'svelte';
 	import { flip } from 'svelte/animate';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { fade } from 'svelte/transition';
 
 	interface Props {
@@ -68,13 +71,19 @@
 		{ icon: FolderPlus, label: 'New group', onclick: () => uiStore.openGroupDialog() }
 	];
 
-	let conversationTree = $derived(buildConversationTree(conversations));
+	let conversationTree = $derived(sidebarTree(conversations, uiStore.collapsedSidebarSections));
+	const parents = $derived(
+		new SvelteSet(
+			conversations.flatMap((c) => (c.parentSessionId && !c.archived ? [c.parentSessionId] : []))
+		)
+	);
 	let conversationsById = $derived(new Map(conversations.map((c) => [c.id, c])));
 
 	// Nested sub-sessions stay in the same sidebar section as their root ancestor so they never detach from their parent.
 	function sectionAnchorOf(conv: DatabaseConversation): DatabaseConversation {
 		let cur = conv;
-		const seen = new Set<string>([conv.id]);
+
+		const seen = new SvelteSet<string>([conv.id]);
 
 		while (cur.parentSessionId) {
 			const parent = conversationsById.get(cur.parentSessionId);
@@ -357,15 +366,16 @@
 	});
 
 	// a section lists its first chats until its "Show more" row opens all of it
-	function previewOf<T extends { conversation: DatabaseConversation }>(
+	function previewOf(
 		sectionId: string,
-		items: T[],
+		items: ConversationTreeItem[],
 		count = SIDEBAR_SECTION_PREVIEW_COUNT
-	): T[] {
-		// a dragged chat leaves its section until it is dropped somewhere
-		const shown = items.filter(({ conversation }) => conversation.id !== sidebarDragStore.convId);
-
-		return uiStore.isSidebarSectionExpanded(sectionId) ? shown : shown.slice(0, count);
+	) {
+		return sidebarRows(
+			items,
+			sidebarDragStore.convId,
+			uiStore.isSidebarSectionExpanded(sectionId) ? undefined : count
+		);
 	}
 
 	function findConversation(convId: string) {
@@ -475,7 +485,8 @@
 	{/if}
 {/snippet}
 
-{#snippet conversationItem(conversation: DatabaseConversation, depth = 0)}
+{#snippet conversationItem(conversation: DatabaseConversation, depth: number, lines: number[])}
+	{@const folder = serverSessions.projectFolder(conversation)}
 	<SidebarNavigationConversationItem
 		conversation={{
 			archived: conversation.archived,
@@ -492,10 +503,12 @@
 			sessionKind: conversation.sessionKind
 		}}
 		{depth}
-		folder={conversation.cwd ? lastPathSegment(conversation.cwd) : undefined}
+		folder={folder ? lastPathSegment(folder) : undefined}
+		hasChildren={parents.has(conversation.id)}
 		isActive={currentChatId === conversation.id}
 		isSelected={selectedIds.has(conversation.id)}
 		{isSelectionMode}
+		{lines}
 		{onEnterSelectionMode}
 		{onRowMouseDown}
 		{onSelect}
@@ -532,12 +545,12 @@
 				<ul
 					class="flex w-full min-w-0 flex-col {SIDEBAR_SECTION_LIST_CLASS} {SIDEBAR_FLUSH_ROWS_CLASS} {className}"
 				>
-					{#each previewOf(SIDEBAR_SECTION_IDS.PINNED, pinnedConversations) as { conversation, depth } (conversation.id)}
+					{#each previewOf(SIDEBAR_SECTION_IDS.PINNED, pinnedConversations) as { conversation, depth, lines } (conversation.id)}
 						<li
 							transition:fade={uiStore.sidebarRowTransition(SIDEBAR_SECTION_IDS.PINNED)}
 							class="group/item relative p-0"
 						>
-							{@render conversationItem(conversation, depth)}
+							{@render conversationItem(conversation, depth, lines)}
 						</li>
 					{/each}
 
@@ -597,12 +610,12 @@
 						? SIDEBAR_FLUSH_ROWS_CLASS
 						: ''}"
 				>
-					{#each previewOf(SIDEBAR_SECTION_IDS.RECENT, unpinnedConversations, recentPreviewCount) as { conversation, depth } (conversation.id)}
+					{#each previewOf(SIDEBAR_SECTION_IDS.RECENT, unpinnedConversations, recentPreviewCount) as { conversation, depth, lines } (conversation.id)}
 						<li
 							transition:fade={uiStore.sidebarRowTransition(SIDEBAR_SECTION_IDS.RECENT)}
 							class="group/item relative p-0"
 						>
-							{@render conversationItem(conversation, depth)}
+							{@render conversationItem(conversation, depth, lines)}
 						</li>
 					{/each}
 

@@ -13,7 +13,7 @@ import { deviceStore, uiStore } from '#lib/stores/index.ts';
 import { hapticTap, removeThemeColor, remToPx, syncThemeColor } from '#lib/utils/index.ts';
 import { untrack } from 'svelte';
 import { quartOut } from 'svelte/easing';
-import { Tween } from 'svelte/motion';
+import { prefersReducedMotion, Tween } from 'svelte/motion';
 
 interface RevealGesture {
 	startX: number;
@@ -105,7 +105,10 @@ export function useSidebarReveal() {
 
 		untrack(() => {
 			if (dragProgress !== null) void progress.set(dragProgress, { duration: 0 });
-			else void progress.set(target);
+			else
+				void progress.set(target, {
+					duration: prefersReducedMotion.current ? 0 : SIDEBAR_REVEAL_MS
+				});
 		});
 	});
 

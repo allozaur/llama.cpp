@@ -27,6 +27,7 @@
 		uniqueModelItemGroups,
 		windowLocalGroups
 	} from '#lib/utils/index.ts';
+	import { isTranscriptionOnlyModel } from '#lib/utils/voice-mode.ts';
 	import { SvelteSet } from 'svelte/reactivity';
 
 	interface Props {
@@ -212,12 +213,17 @@
 		cancelOpen = true;
 	}
 
-	// a model that only transcribes is not an ordinary pick: the conversation changes what it is
-	// for, so the branch asks first. The target stays while the dialog closes, so its copy holds.
+	// Only a dictation model that can chat may switch roles.
 	let pendingDictation = $state<ModelItem | null>(null);
 	let dictationOpen = $state(false);
 
 	function requestDictationSwitch(item: ModelItem) {
+		if (isTranscriptionOnlyModel(item.option.model)) {
+			voiceStore.useForDictation(item.option.model);
+
+			return;
+		}
+
 		pendingDictation = item;
 		dictationOpen = true;
 	}

@@ -16,12 +16,13 @@ import type { DatabaseMessage } from '#lib/types/database.js';
 import { getConversationModel } from '#lib/utils/index.ts';
 import { getChatFormModelState } from '#lib/utils/model-selection.ts';
 import { modelServerId } from '#lib/utils/model-server.ts';
+import { isTranscriptionOnlyModel } from '#lib/utils/voice-mode.ts';
 import { untrack } from 'svelte';
 
 export function useChatFormModel() {
 	const isRouter = $derived(serverStore.isRouterMode);
 	const conversationModel = $derived(
-		(agentMode.server && serverSessions.model) ||
+		(agentMode.server && !isTranscriptionOnlyModel(serverSessions.model) && serverSessions.model) ||
 			getConversationModel(conversationsStore.activeMessages as DatabaseMessage[])
 	);
 
@@ -46,7 +47,6 @@ export function useChatFormModel() {
 				(agentMode.server && !modelsStore.selectedModelId))
 		) {
 			if (modelsStore.models.some((m) => m.model === conversationModel)) {
-				modelsStore.selectedModelName = conversationModel;
 				modelsStore.selectModelByName(conversationModel);
 			} else {
 				modelsStore.clearSelection();
@@ -59,7 +59,8 @@ export function useChatFormModel() {
 			lastSyncedConversationModel = null;
 
 			if (
-				!conversationsStore.activeConversation &&
+				(!conversationsStore.activeConversation ||
+					isTranscriptionOnlyModel(serverSessions.model)) &&
 				!modelsStore.selectedModelId &&
 				modelsStore.models.length
 			) {
@@ -74,12 +75,13 @@ export function useChatFormModel() {
 			lastSyncedConversationModel = null;
 			// a model that is loading wins over one that is already up; a model the
 			// selector doesn't list is never picked
-			const visible = modelsStore.getVisibleModels();
+			const visible = modelsStore.getChatModels();
 			const first =
 				visible.find((m) => modelsStore.isModelLoading(m.model)) ??
 				visible.find((m) => modelsStore.loadedModelIds.includes(m.model));
 
 			if (first) modelsStore.selectModelById(first.id);
+			else untrack(() => void modelsStore.ensureFirstModelSelected());
 		}
 	});
 

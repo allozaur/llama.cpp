@@ -8,7 +8,6 @@
  *
  * Uses ChatService for the API layer and conversationsStore for persistence.
  */
-
 import { type ContextOverflowError, isContextOverflowError } from '@ggml-org/llama-harness';
 import {
 	COMPACTION,
@@ -78,6 +77,7 @@ import {
 	timingsTokens,
 	toolActivityOf
 } from '#lib/utils/index.ts';
+import { isTranscriptionOnlyModel } from '#lib/utils/voice-mode.ts';
 import { SvelteMap } from 'svelte/reactivity';
 import { toast } from 'svelte-sonner';
 
@@ -909,6 +909,10 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 				) {
 					await serverSessions.client.request(SessionMethod.UPDATE, {
 						model: agentInference.toSession(model),
+						reasoning: serverSessions.reasoning(
+							model,
+							conversationsStore.preferences.getReasoningEffort()
+						),
 						session
 					});
 				}
@@ -1149,7 +1153,10 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 		if (serverStore.isRouterMode) {
 			const conversationModel = getConversationModel(allMessages);
 
-			effectiveModel = modelOverride || modelsStore.selectedModelName || conversationModel;
+			effectiveModel =
+				(modelOverride && !isTranscriptionOnlyModel(modelOverride) && modelOverride) ||
+				modelsStore.selectedModelName ||
+				conversationModel;
 		}
 
 		// a router serves the props the request options read once the model is loaded, so the

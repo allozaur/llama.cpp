@@ -16,7 +16,7 @@
 	import { SHEET_CONTENT_CLASS } from '@ggml-org/llama-ui/constants';
 	import * as AlertDialog from '@ggml-org/llama-ui/ui/alert-dialog';
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
-	import { RefreshCw, RotateCcw, SlidersHorizontal } from '@lucide/svelte';
+	import { RefreshCw, RotateCcw, Server, SlidersHorizontal } from '@lucide/svelte';
 	import { DialogConfirmMcpOff, SearchInput } from '#lib/components/app/index.ts';
 	import {
 		SettingsChatFieldsInset,
@@ -43,6 +43,7 @@
 	import { SettingsFieldType } from '#lib/enums/settings.enums.ts';
 	import { ColorMode } from '#lib/enums/ui.enums.ts';
 	import { useSettingsForm } from '#lib/hooks/use-settings-form.svelte.ts';
+	import { agentInference } from '#lib/stores/agent-inference.svelte.ts';
 	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import { deviceStore, modelsStore, serverStore, settingsStore } from '#lib/stores/index.ts';
 	import { settingsReverts } from '#lib/stores/settings-reverts.svelte.ts';
@@ -487,6 +488,16 @@
 			{/snippet}
 		</SettingsChatMcpServersTab>
 	{:else}
+		{#if slug === SETTINGS_SECTION_SLUGS.MODELS && agentMode.server}
+			<InsetList caption="Connect the agent to OpenAI-compatible servers.">
+				<InsetListRow chevron icon={Server} onclick={() => (agentInference.dialog = '')}>
+					<span class="flex-1">Providers</span>
+
+					<span class="text-muted-foreground">{agentInference.servers.length || 'Add'}</span>
+				</InsetListRow>
+			</InsetList>
+		{/if}
+
 		{@render sectionGroups()}
 
 		{#if slug === SETTINGS_SECTION_SLUGS.DEVELOPER}

@@ -12,6 +12,7 @@
 		Trash2
 	} from '@lucide/svelte';
 	import { conversationsStore, deviceStore, uiStore } from '#lib/stores/index.ts';
+	import { isTranscriptionOnlyModel } from '#lib/utils/voice-mode.ts';
 
 	interface Props {
 		/** A provider that cannot load or unload has no button to offer. */
@@ -20,6 +21,7 @@
 		isDownloadPaused?: boolean;
 		isLoaded: boolean;
 		isLoading: boolean;
+		model?: string;
 		/** Opens the manager dialog on the Discover view, focused on this model's repo. */
 		onSeeInDiscover?: () => void;
 		/** Confirm-cancel dialog on the pane, so nothing deletes without a click. */
@@ -38,6 +40,7 @@
 		isDownloadPaused = false,
 		isLoaded,
 		isLoading,
+		model,
 		onRequestCancelDownload,
 		onSeeInDiscover,
 		onToggleDownload,
@@ -54,6 +57,7 @@
 		conversationsStore.activeConversation !== null ||
 			(conversationsStore.activeMessages as DatabaseMessage[]).length > 0
 	);
+	let canChat = $derived(!model || !isTranscriptionOnlyModel(model));
 	let isMobile = $derived(deviceStore.isMobile);
 </script>
 
@@ -88,7 +92,7 @@
 			</Button>
 		{/if}
 	{:else}
-		{#if isMobile}
+		{#if isMobile && canChat}
 			<!-- a phone picks its model in the manager, so pointing this chat at it leads -->
 			<Button class="w-full gap-1.5" onclick={hasChat ? onUseInChat : onUseInNewChat} {size}>
 				{#if hasChat}
@@ -104,7 +108,7 @@
 		{/if}
 
 		<div class="flex gap-3 mt-2">
-			{#if !isMobile}
+			{#if !isMobile && canChat}
 				<Button class="flex-1 gap-1.5" onclick={onUseInNewChat} {size}>
 					<SquarePen class="size-icon-md" />
 

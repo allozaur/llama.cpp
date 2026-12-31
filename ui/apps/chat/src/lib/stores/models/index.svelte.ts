@@ -33,6 +33,7 @@ import type { ModelModalities, ParsedModelId } from '#lib/types/models.js';
 import { getConversationModel } from '#lib/utils/conversation-utils.ts';
 import { repoOf } from '#lib/utils/model-names.ts';
 import { bareModel, modelServerId, qualifyModel } from '#lib/utils/model-server.ts';
+import { isTranscriptionOnlyModel } from '#lib/utils/voice-mode.ts';
 import { browser } from '$app/env';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { toast } from 'svelte-sonner';
@@ -295,6 +296,9 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 	 * model that is loading.
 	 */
 	async ensureFirstModelSelected(): Promise<void> {
+		if (this.selectedModelName && isTranscriptionOnlyModel(this.selectedModelName))
+			this.clearSelection();
+
 		if (this.selectedModelName) {
 			const loadingModel = this.getLoadingModelToPreselect();
 
@@ -303,7 +307,7 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 			return;
 		}
 
-		const availableModels = this.getVisibleModels().filter(
+		const availableModels = this.getChatModels().filter(
 			(option) => !agentMode.server || modelServerId(option.model) === agentInference.ownId
 		);
 
@@ -399,7 +403,7 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 			this.warmHubDetails();
 			await this.props.fetchModalitiesForLoadedModels();
 
-			const visible = this.getVisibleModels();
+			const visible = this.getChatModels();
 
 			if (
 				visible.length === 1 &&
@@ -423,6 +427,10 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 		);
 	}
 
+	getChatModels(): ModelOption[] {
+		return this.getVisibleModels().filter(({ model }) => !isTranscriptionOnlyModel(model));
+	}
+
 	/**
 	 * The loading model a chat without a model of its own should switch to: none
 	 * while the current selection is loaded or loading itself.
@@ -434,7 +442,7 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 
 		if (selected && (this.isModelLoaded(selected) || this.isModelLoading(selected))) return null;
 
-		return this.getVisibleModels().find((m) => this.isModelLoading(m.model)) ?? null;
+		return this.getChatModels().find((m) => this.isModelLoading(m.model)) ?? null;
 	}
 
 	/**
@@ -447,8 +455,10 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 		if (!messages || messages.length === 0) return null;
 
 		for (let i = messages.length - 1; i >= 0; i--) {
-			if (messages[i].model) {
-				return messages[i].model;
+			const model = messages[i].model;
+
+			if (model && !isTranscriptionOnlyModel(model)) {
+				return model;
 			}
 		}
 
@@ -553,6 +563,12 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 		const option = this.models.find((model) => model.id === modelId);
 
 		if (!option) throw new Error('Selected model is not available');
+
+		if (isTranscriptionOnlyModel(option.model)) {
+			await this.ensureFirstModelSelected();
+
+			return;
+		}
 
 		this.updating = true;
 		this.error = null;
@@ -845,7 +861,7 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
 
 				await this.props.fetchModalitiesForLoadedModels();
 
-				const visible = this.getVisibleModels();
+				const visible = this.getChatModels();
 
 				if (
 					visible.length === 1 &&

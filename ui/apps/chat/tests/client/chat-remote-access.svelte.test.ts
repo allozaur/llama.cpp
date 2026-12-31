@@ -174,7 +174,22 @@ it('waits for network access in Settings and shows the QR code when enabled', as
 
 		await tick();
 		expect(issue).not.toHaveBeenCalled();
-		remoteControl.reach.reach = RemoteReach.NETWORK;
+		await expect.element(screen.getByRole('switch')).not.toBeInTheDocument();
+		await expect.element(screen.getByText('Only this computer can open the agent.')).toBeVisible();
+		const headings = screen.container.querySelectorAll('h3');
+
+		expect(headings).toHaveLength(2);
+		for (const heading of headings) {
+			expect(getComputedStyle(heading).paddingLeft).toBe('0px');
+		}
+		remoteControl.reach = {
+			canChange: false,
+			lan: [],
+			reach: RemoteReach.TAILSCALE,
+			tailscale: '100.64.0.7'
+		};
+		await expect.element(screen.getByText('100.64.0.7')).toBeVisible();
+		await expect.element(screen.getByRole('switch')).not.toBeInTheDocument();
 		await expect.element(screen.getByAltText('Agent pairing QR code')).toBeVisible();
 		expect(issue).toHaveBeenCalledTimes(1);
 	} finally {

@@ -1,6 +1,11 @@
 import { HF_PREVIEW_LINES_MAX, HF_PREVIEW_TEXT_MAX } from '@ggml-org/llama-huggingface';
 import { ConversationTransferService } from '#lib/services/conversation-transfer.service.ts';
-import { buildConversationTrace, buildTracePreview } from '#lib/utils/conversation-trace.ts';
+import type { DatabaseMessage, ExportedConversation } from '#lib/types/index.ts';
+import {
+	buildConversationTrace,
+	buildTracePreview,
+	sessionShareTrace
+} from '#lib/utils/conversation-trace.ts';
 import { describe, expect, it } from 'vitest';
 
 function message(
@@ -156,4 +161,33 @@ describe('buildTracePreview', () => {
 	it('is empty for a conversation with no talk', () => {
 		expect(buildTracePreview({ conv: exported.conv, messages: [] })).toEqual([]);
 	});
+});
+
+it('shares only visible session dialogue up to the exact selected record', () => {
+	const data = {
+		...exported,
+		conv: { ...exported.conv, summary: 'private', worktree: 'private' },
+		messages: [
+			message('s', null, ['m1'], { content: 'private', role: 'system' }),
+			message('m1', 's', ['t'], { extra: exported.messages[1].extra }),
+			message('t', 'm1', ['f'], { content: 'private', role: 'tool' }),
+			message('f', 't', ['a'], { content: 'private', isSynthetic: true }),
+			message('a', 'f', ['m4'], {
+				reasoningContent: 'private',
+				role: 'assistant',
+				toolCalls: 'private'
+			}),
+			message('m4', 'a', [], { content: 'private' })
+		]
+	};
+	const trace = sessionShareTrace(data, 'a');
+
+	expect(trace.messages.map((m) => [m.id, m.parent, m.children])).toEqual([
+		['m1', null, ['a']],
+		['a', 'm1', []]
+	]);
+	const file = ConversationTransferService.serializeSessionToJsonl(trace);
+
+	expect(file).not.toMatch(/private|notes|project|g1/);
+	expect(sessionShareTrace(data, 'missing').messages).toEqual([]);
 });

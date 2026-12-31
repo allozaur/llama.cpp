@@ -29,7 +29,7 @@ function totals(previous: Partial<LlmTotals> = {}, current: LlmTimings = {}): Ll
 
 type BrowserOptions = RunOptions & {
 	approve(call: ToolCall): Promise<boolean>;
-	exploreTool?(name: string): boolean;
+	subagentSystem?: Message[];
 };
 
 async function runSubagent(
@@ -48,16 +48,9 @@ async function runSubagent(
 	const selected = tools.filter(({ definition }) => {
 		const name = definition.function.name;
 
-		return (
-			name !== BuiltInTool.SUBAGENT &&
-			name !== BuiltInTool.BROWSER_UPDATE_SESSION &&
-			(type === 'general' || options.exploreTool?.(name))
-		);
+		return name !== BuiltInTool.SUBAGENT && name !== BuiltInTool.BROWSER_UPDATE_SESSION;
 	});
-	const history: Message[] = [
-		...messages.filter((message) => message.role === 'system'),
-		{ content: prompt, role: 'user' }
-	];
+	const history: Message[] = [...messages, { content: prompt, role: 'user' }];
 	const core = await createAgentCore();
 
 	let answer = '';
@@ -112,8 +105,10 @@ export async function* runBrowserAgent(
 	let history = [...messages];
 	let last: LlmTimings | undefined;
 	let turn: TurnStats;
+
 	const startedByCall = new Map<string, number>();
 	const resultsByCall = new Map<string, ToolResult>();
+
 	let failure: Error | undefined;
 	let sess = 0;
 
@@ -200,7 +195,6 @@ export async function* runBrowserAgent(
 		const tool = tools.find((t) => t.definition.function.name === call.function.name);
 
 		let previous = '';
-
 		let callResult: ToolResult;
 
 		try {
@@ -217,8 +211,8 @@ export async function* runBrowserAgent(
 			};
 
 			callResult =
-				call.function.name === BuiltInTool.SUBAGENT && options.exploreTool
-					? await runSubagent(client, history, tools, options, call, context)
+				call.function.name === BuiltInTool.SUBAGENT && options.subagentSystem
+					? await runSubagent(client, options.subagentSystem, tools, options, call, context)
 					: await tool.execute(call, context);
 		} catch (error) {
 			callResult = { content: String(error), isError: true };

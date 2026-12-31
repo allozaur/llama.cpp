@@ -184,7 +184,12 @@ export function useChatFormVoice(options: UseChatFormVoiceOptions) {
 	 * a pointer only passing over opens nothing. Let go shortly after it leaves (unprepare).
 	 */
 	function prepare() {
-		if (!recorder || state !== ChatFormVoiceState.IDLE || resolution.mode === VoiceMode.UNAVAILABLE)
+		if (
+			!recorder ||
+			voiceStore.recordingUnavailableReason ||
+			state !== ChatFormVoiceState.IDLE ||
+			resolution.mode === VoiceMode.UNAVAILABLE
+		)
 			return;
 
 		preparing = true;
@@ -195,6 +200,7 @@ export function useChatFormVoice(options: UseChatFormVoiceOptions) {
 	async function openWarm() {
 		if (
 			!preparing ||
+			voiceStore.recordingUnavailableReason ||
 			state !== ChatFormVoiceState.IDLE ||
 			resolution.mode === VoiceMode.UNAVAILABLE
 		)
@@ -213,7 +219,12 @@ export function useChatFormVoice(options: UseChatFormVoiceOptions) {
 	}
 
 	async function start() {
-		if (!recorder || state !== ChatFormVoiceState.IDLE || resolution.mode === VoiceMode.UNAVAILABLE)
+		if (
+			!recorder ||
+			voiceStore.recordingUnavailableReason ||
+			state !== ChatFormVoiceState.IDLE ||
+			resolution.mode === VoiceMode.UNAVAILABLE
+		)
 			return;
 
 		const mode = resolution.mode;
@@ -419,7 +430,10 @@ export function useChatFormVoice(options: UseChatFormVoiceOptions) {
 		},
 		/** Whether the form shows a microphone button at all. */
 		get showButton() {
-			return resolution.mode !== VoiceMode.UNAVAILABLE || anyAudioModel;
+			return (
+				!voiceStore.recordingUnavailableReason &&
+				(resolution.mode !== VoiceMode.UNAVAILABLE || anyAudioModel)
+			);
 		},
 		start,
 		get state() {

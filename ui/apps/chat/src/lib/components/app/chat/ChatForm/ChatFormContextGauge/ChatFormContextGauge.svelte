@@ -55,7 +55,7 @@
 	});
 </script>
 
-<!-- a phone shows the context in the model sheet; the effects above still keep it current -->
+<!-- the effects above also keep the mobile selector and its sheet current -->
 {#if !deviceStore.isMobile}
 	<Popover.Root bind:open={gaugePopup.open}>
 		<Popover.Trigger

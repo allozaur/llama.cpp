@@ -188,7 +188,7 @@
 			const isForkableRole =
 				message.role === MessageRole.USER || message.role === MessageRole.ASSISTANT;
 
-			return isForkableRole && messageRenderer?.forkable !== false && !isServerSession
+			return isForkableRole && messageRenderer?.forkable !== false
 				? handleForkConversation
 				: undefined;
 		},
@@ -204,7 +204,7 @@
 			showForkDialog = show;
 		},
 		get share() {
-			return HUGGING_FACE_ENABLED && !isServerSession ? handleShare : undefined;
+			return HUGGING_FACE_ENABLED ? handleShare : undefined;
 		},
 		get showDeleteDialog() {
 			return showDeleteDialog;
@@ -334,7 +334,10 @@
 	}
 
 	function handleForkConversation(options: { name: string; includeAttachments: boolean }) {
-		chatActions.forkConversation(message, options);
+		chatActions.forkConversation(
+			isServerSession ? (toolMessages.at(-1) ?? message) : message,
+			options
+		);
 	}
 
 	// an agentic turn renders as one message, so a share from it ends at its last step

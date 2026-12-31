@@ -394,6 +394,7 @@ class ConversationsStore implements ConversationsPreferencesHost {
 					// a session carries its group's name
 					group: groupsStore.get(this.preferences.pendingGroupId ?? '')?.name,
 					permissionMode: permissionsStore.mode,
+					reasoningEffort: this.preferences.pendingReasoningEffort,
 					// the Worktree switch on: the session's tools work in a worktree of the folder
 					worktree:
 						!!this.preferences.pendingCwd &&
@@ -463,6 +464,7 @@ class ConversationsStore implements ConversationsPreferencesHost {
 
 		try {
 			const meta = await sessionClient.request<SessionMetadata>(SessionMethod.CREATE, {
+				announce_start: true,
 				kind: 'subsession',
 				parent_id: parentId,
 				title: options.title ?? 'New sub-session'
@@ -687,7 +689,34 @@ class ConversationsStore implements ConversationsPreferencesHost {
 		messageId: string,
 		options: { name: string; includeAttachments: boolean }
 	): Promise<string | null> {
-		if (agentMode.server || !this.activeConversation) return null;
+		if (!this.activeConversation) return null;
+
+		if (agentMode.server) {
+			const source = this.activeConversation;
+
+			try {
+				const meta = await serverSessions.client.request<SessionMetadata>(SessionMethod.FORK, {
+					head: messageId,
+					include_attachments: options.includeAttachments,
+					session: source.id,
+					title: options.name
+				});
+
+				serverSessions.update(meta);
+				serverSessions.setToolPolicy(meta.id, {
+					disabledToolCategories: source.disabledToolCategories,
+					disabledTools: source.disabledTools
+				});
+				await goto(RouterService.chat(meta.id));
+				toast.success('Session forked');
+
+				return meta.id;
+			} catch (error) {
+				toast.error(errorText(error));
+
+				return null;
+			}
+		}
 
 		try {
 			const newConv = await DatabaseService.forkConversation(
@@ -949,15 +978,20 @@ class ConversationsStore implements ConversationsPreferencesHost {
 		items: ConversationTreeItem[],
 		aboveId: string | null
 	): Promise<void> {
-		// forks stay under their parent
-		const roots = items
-			.filter(({ conversation, depth }) => depth === 0 && conversation.id !== convId)
+		const parent = items.find(({ conversation }) => conversation.id === convId)?.conversation
+			.parentSessionId;
+		const siblings = items
+			.filter(
+				({ conversation, depth }) =>
+					conversation.id !== convId &&
+					(parent ? conversation.parentSessionId === parent : depth === 0)
+			)
 			.map(({ conversation }) => conversation);
-		const index = roots.findIndex((conversation) => conversation.id === aboveId);
+		const index = siblings.findIndex((conversation) => conversation.id === aboveId);
 
 		if (aboveId && index === -1) return;
 
-		const order = conversationOrderBetween(roots[index], roots[index + 1]);
+		const order = conversationOrderBetween(siblings[index], siblings[index + 1]);
 
 		if (order === null) return;
 
@@ -1039,6 +1073,60 @@ class ConversationsStore implements ConversationsPreferencesHost {
 		}
 
 		return undefined;
+	}
+
+	async runSuggestedTask(
+		session: string,
+		title: string,
+		prompt: string,
+		child: boolean,
+		resultId?: string
+	) {
+		const parent = serverSessions.active;
+
+		if (!agentMode.server || parent?.id !== session)
+			throw new Error('Open the original session to run this task.');
+
+		const client = serverSessions.client;
+		const environment = serverSessions.environment;
+		const tools = this.preferences.enabledServerAgentTools();
+
+		let target = session;
+
+		if (child) {
+			const meta = await client.request<SessionMetadata>(SessionMethod.CREATE, {
+				kind: 'subsession',
+				parent_id: session,
+				parent_message_id: resultId,
+				title
+			});
+
+			if (environment !== serverSessions.environment)
+				throw new Error('The environment changed. Check the original session before retrying.');
+
+			serverSessions.update(meta);
+			serverSessions.setToolPolicy(meta.id, {
+				disabledToolCategories: parent.disabledToolCategories,
+				disabledTools: parent.disabledTools
+			});
+			target = meta.id;
+		}
+
+		try {
+			await client.request(SessionMethod.SEND, {
+				content: prompt,
+				delivery: 'queue',
+				session: target,
+				tools
+			});
+		} catch (error) {
+			if (!child) throw error;
+
+			draftMessagesStore.saveDraftMessage(target, prompt, []);
+			toast.error(
+				'The sub-session was created, but the task could not be sent. Check the draft before retrying.'
+			);
+		}
 	}
 
 	/** Moves the chats' agent to an added server, or back to the app's own with null; only the sessions change hands. */

@@ -155,7 +155,7 @@
 
 		if (!modelsStore.canManage(option.model)) return list;
 
-		if (voiceRole !== null) {
+		if (!voiceStore.recordingUnavailableReason && voiceRole !== null) {
 			list.push({
 				icon: dictationChosen ? MicOff : Mic,
 				label: voiceStore.dictationMenuLabel(option.model),

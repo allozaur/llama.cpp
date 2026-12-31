@@ -109,6 +109,21 @@ describe('resolveVoiceMode', () => {
 		).toBe(VoiceMode.UNAVAILABLE);
 	});
 
+	it('keeps an audio chat model in use ahead of an unloaded speech model', () => {
+		const input = { ...base, setting: VoiceInputMode.DICTATION, standbyModel: 'qwen3-asr' };
+
+		expect(resolveVoiceMode(input)).toMatchObject({
+			mode: VoiceMode.DICTATION,
+			separateModel: false,
+			transcriptionModel: base.chatModel
+		});
+		expect(resolveVoiceMode({ ...input, chatModelHasAudio: false })).toMatchObject({
+			mode: VoiceMode.DICTATION,
+			separateModel: true,
+			transcriptionModel: 'qwen3-asr'
+		});
+	});
+
 	it('falls back to a loaded model with audio input on Automatic, loading nothing', () => {
 		const noAudio = { ...base, chatModel: 'qwen3', chatModelHasAudio: false };
 

@@ -1,9 +1,8 @@
 <script lang="ts">
-	import ModelContextFill from '../ModelContextFill.svelte';
 	import ModelLoadHighlight from '../ModelLoadHighlight.svelte';
 	import { Button, buttonVariants } from '@ggml-org/llama-ui/ui/button';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
-	import { Loader2, ServerCog } from '@lucide/svelte';
+	import { Loader2 } from '@lucide/svelte';
 	import {
 		ChatFormActionReasoning,
 		ModelId,
@@ -26,7 +25,6 @@
 	import { useChatFormModel } from '#lib/hooks/use-chat-form-model.svelte.ts';
 	import { homeMode } from '#lib/hooks/use-environments.svelte.ts';
 	import { useModelsSelector } from '#lib/hooks/use-models-selector.svelte.ts';
-	import { agentInference } from '#lib/stores/agent-inference.svelte.ts';
 	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import {
 		deviceStore,
@@ -47,8 +45,6 @@
 		onModelChange?: (modelId: string, modelName: string) => Promise<boolean> | boolean | void;
 		/** Show the chat's reasoning effort with the model. */
 		showReasoning?: boolean;
-		/** Shows the context usage under the models in a phone's sheet, and as a fill in its trigger. */
-		showContext?: boolean;
 		/** The tool permission mode in a phone's sheet, which has no key for it under the chat form. */
 		showPermissionMode?: boolean;
 		/** The trigger's look: clear under the chat form, a secondary button beside a message. */
@@ -61,7 +57,6 @@
 		disabled = false,
 		forceForegroundText = false,
 		onModelChange,
-		showContext = false,
 		showPermissionMode = false,
 		showReasoning = false,
 		triggerVariant = 'ghost',
@@ -71,8 +66,6 @@
 	// a phone opens the picker in a drawer, a desktop keeps the anchored dropdown
 	let isMobile = $derived(deviceStore.isMobile);
 
-	// clear means no fill and no blur at rest, so it shows the colour behind it; in a phone's chat
-	// form the trigger is a key like the + beside it
 	const triggerClass = $derived(
 		buttonVariants({
 			class: [
@@ -85,7 +78,7 @@
 						: MODEL_TRIGGER_CLEAR_CLASS
 			],
 			size: 'xs',
-			variant: triggerVariant
+			variant: isMobile ? 'ghost' : triggerVariant
 		})
 	);
 
@@ -107,7 +100,7 @@
 		// as a key of the chat form it is as tall and as round as the keys beside it
 		triggerVariant === 'ghost'
 			? 'max-md:h-9 max-md:rounded-full max-md:px-3.5'
-			: 'max-md:h-8 max-md:px-2.25'
+			: 'max-md:h-8 max-md:px-0 max-md:text-muted-foreground'
 	]);
 
 	let isOpen = $state(false);
@@ -328,36 +321,14 @@
 				<span class="max-w-48 truncate">{server.label}</span>
 			</Button>
 		{/each}
-
-		{#if agentMode.server}
-			<Button
-				aria-label="Inference servers"
-				class="ml-auto rounded-full text-muted-foreground"
-				onclick={() => {
-					ms.handleOpenChange(false);
-					agentInference.dialog = '';
-				}}
-				size="xs"
-				title="Inference servers"
-				variant="ghost"
-			>
-				<ServerCog class="size-icon-sm" />
-				Servers
-			</Button>
-		{/if}
 	</div>
 {/snippet}
 
 {#snippet selectorTriggerInner()}
-	<!-- a phone's chat form has no dial: the trigger fills as the context does -->
-	{#if isMobile && showContext && !triggerLoading}
-		<ModelContextFill />
-	{/if}
-
 	<span
 		class={[
-			'relative flex min-w-0 items-center gap-0.5',
-			!showReasoning && MODEL_TRIGGER_CONTENT_CLASS
+			'flex min-w-0 items-center gap-0.5',
+			triggerVariant === 'ghost' && MODEL_TRIGGER_CONTENT_CLASS
 		]}
 	>
 		{#if selectedOption}
@@ -374,10 +345,6 @@
 			<span class="min-w-0 font-medium">Select model</span>
 		{/if}
 	</span>
-
-	{#if isMobile && showReasoning}
-		<ChatFormActionReasoning variant="label" />
-	{/if}
 
 	{#if triggerLoading}
 		<ModelLoadHighlight percent={triggerLoadPercent} />
@@ -418,10 +385,12 @@
 	<!-- a phone has no manager: the single model still gets the drawer, so its
 	     load control, actions and information stay reachable -->
 	<button
+		aria-expanded={isOpen}
+		aria-haspopup="dialog"
 		class={[triggerClass, MODEL_TRIGGER_PHONE_CLASS]}
 		disabled={disabled || ms.updating}
 		onclick={() => ms.handleOpenChange(true)}
-		style="max-width: min(calc(100vw - 4rem), 32rem)"
+		style="max-width: min(100%, calc(100vw - 4rem), 32rem)"
 		type="button"
 	>
 		{@render selectorTriggerInner()}
@@ -432,7 +401,7 @@
 		activeId={ms.activeId}
 		emptyMessage={ms.emptyMessage}
 		favoriteItems={ms.favoriteItems}
-		filters={agentMode.server || ms.servers.length > 1 ? serverChips : undefined}
+		filters={ms.servers.length > 1 ? serverChips : undefined}
 		groups={ms.groupedFilteredOptions}
 		hideOrgName={!showOrgName}
 		{highlightedId}
@@ -444,7 +413,6 @@
 		onSelect={ms.handleSelect}
 		{quickItems}
 		searchTerm={ms.searchTerm}
-		{showContext}
 		{showPermissionMode}
 		{showReasoning}
 		unavailableModel={ms.unavailableModel}
@@ -454,7 +422,7 @@
 		bind:open={isOpen}
 		currentModel={displayModel}
 		disabled={disabled || isOffline}
-		filters={agentMode.server || ms.servers.length > 1 ? serverChips : undefined}
+		filters={ms.servers.length > 1 ? serverChips : undefined}
 		{highlightedId}
 		{ms}
 		onHighlight={(id) => (highlightedId = id)}

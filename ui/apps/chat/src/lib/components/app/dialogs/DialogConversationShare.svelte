@@ -7,43 +7,78 @@
 	import { CONVERSATION_SHARE_TEXT as TEXT, HUGGING_FACE_ENABLED } from '#lib/constants/index.ts';
 	import { ConversationShareScope } from '#lib/enums/index.ts';
 	import { ConversationTransferService } from '#lib/services/conversation-transfer.service.ts';
+	import { environmentSessions } from '#lib/stores/environment-sessions.svelte.ts';
 	import {
 		conversationsStore,
 		huggingFace,
 		signOutOfHuggingFace,
 		uiStore
 	} from '#lib/stores/index.ts';
-	import {
-		buildConversationTrace,
-		buildTracePreview,
-		copyToClipboard,
-		filterByLeafNodeId
-	} from '#lib/utils/index.ts';
+	import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
+	import type { ExportedConversation } from '#lib/types/index.ts';
+	import { sessionShareTrace } from '#lib/utils/conversation-trace.ts';
+	import { buildConversationTrace, buildTracePreview, copyToClipboard } from '#lib/utils/index.ts';
+	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
 	// what a conversation is, for the share dialog: its branches as scopes, and its trace
 
 	let options = $derived(uiStore.conversationShare);
-	let conversation = $derived(
-		conversationsStore.conversations.find((conv) => conv.id === options?.conversationId)
-	);
-
-	let messages = $state<DatabaseMessage[]>([]);
-
+	let snapshot = $state.raw<ExportedConversation>();
+	let session = $state(false);
 	$effect.pre(() => {
-		const conversationId = options?.conversationId;
+		const request = options;
 
-		messages = [];
+		return untrack(() => {
+			snapshot = undefined;
+			const source =
+				request &&
+				(environmentSessions.find(request.conversationId) ??
+					serverSessions.conversations.find((row) => row.id === request.conversationId));
 
-		if (!conversationId) return;
+			session = !!source;
 
-		void conversationsStore.getConversationMessages(conversationId).then((loaded) => {
-			if (uiStore.conversationShare?.conversationId === conversationId) messages = loaded;
+			if (!request) return;
+
+			let cancelled = false;
+
+			const load = source
+				? serverSessions.exported(source, environmentSessions.client(source.id), true)
+				: conversationsStore
+						.getConversationsForExport([request.conversationId])
+						.then(([data]) => data);
+
+			void load
+				.then((data) => {
+					if (cancelled) return;
+
+					if (!data) throw new Error(TEXT.CONVERSATION_NOT_FOUND);
+
+					snapshot = data;
+				})
+				.catch((error) => {
+					if (cancelled) return;
+
+					uiStore.conversationShare = null;
+					toast.error(String(error));
+				});
+
+			return () => {
+				cancelled = true;
+			};
 		});
 	});
 
+	function traceFor(leaf: string, includeAttachments = false) {
+		if (!snapshot) return undefined;
+
+		return session
+			? sessionShareTrace(snapshot, leaf)
+			: buildConversationTrace(snapshot, { includeAttachments, upToMessageId: leaf });
+	}
+
 	function scopeOf(id: ConversationShareScope, label: string, leafId: string): HfShareScope {
-		const path = filterByLeafNodeId(messages, leafId);
+		const path = traceFor(leafId, true)?.messages ?? [];
 
 		return {
 			// nothing to count while the messages load
@@ -59,26 +94,20 @@
 		...(options?.messageId
 			? [scopeOf(ConversationShareScope.UP_TO_MESSAGE, TEXT.SCOPE_UP_TO_MESSAGE, options.messageId)]
 			: []),
-		scopeOf(ConversationShareScope.ALL, TEXT.SCOPE_ALL, conversation?.currNode ?? '')
+		scopeOf(ConversationShareScope.ALL, TEXT.SCOPE_ALL, snapshot?.conv.currNode ?? '')
 	]);
 
 	/** The last message of a scope's branch: the picked one, or where the conversation is. */
 	function leafOf(scope: string): string {
 		return scope === ConversationShareScope.UP_TO_MESSAGE && options?.messageId
 			? options.messageId
-			: (conversation?.currNode ?? '');
+			: (snapshot?.conv.currNode ?? '');
 	}
 
 	async function buildTrace(scope: string, includeAttachments: boolean): Promise<HfTraceFile> {
-		const conversationId = options?.conversationId ?? '';
-		const [exported] = await conversationsStore.getConversationsForExport([conversationId]);
+		const trace = traceFor(leafOf(scope), includeAttachments);
 
-		if (!exported) throw new Error(TEXT.CONVERSATION_NOT_FOUND);
-
-		const trace = buildConversationTrace(exported, {
-			includeAttachments,
-			upToMessageId: scope === ConversationShareScope.UP_TO_MESSAGE ? options?.messageId : undefined
-		});
+		if (!trace?.messages.length) throw new Error(TEXT.CONVERSATION_NOT_FOUND);
 
 		return {
 			commitMessage: TEXT.commitMessage(trace.conv.name),
@@ -91,7 +120,29 @@
 
 <!-- the shared messages as the chat shows them, as the drop-import preview does -->
 {#snippet sharedMessages(scope: string)}
-	<ChatMessages messages={[...filterByLeafNodeId(messages, leafOf(scope))]} />
+	{@const rows = traceFor(leafOf(scope), true)?.messages ?? []}
+	{#if session}
+		{#each rows as row (row.id)}
+			<p class="mb-3 whitespace-pre-wrap break-words">
+				<strong>{row.role === 'user' ? 'You' : 'Assistant'}</strong><br />{row.content}
+			</p>
+		{/each}
+	{:else}
+		<ChatMessages messages={rows} />
+	{/if}
+{/snippet}
+
+{#snippet previewScope(scope: string)}
+	<details class="text-body-sm">
+		<summary class="cursor-pointer">Review shared text</summary>
+
+		<p class="my-2 text-muted-foreground">
+			Only the title and conversation text are shared. Check for sensitive information before
+			uploading.
+		</p>
+
+		<div class="max-h-40 overflow-auto">{@render sharedMessages(scope)}</div>
+	</details>
 {/snippet}
 
 {#snippet signIn()}
@@ -132,9 +183,10 @@
 		onCopyLink={(url) => void copyToClipboard(url, TEXT.LINK_COPIED)}
 		onShared={() => toast.success(TEXT.SHARED)}
 		onSignOut={() => void signOutOfHuggingFace()}
+		previewScope={session ? previewScope : undefined}
 		{scopes}
 		{sharedMessages}
 		{signIn}
-		subject={conversation ? TEXT.subject(conversation.name) : TEXT.SUBJECT_FALLBACK}
+		subject={snapshot ? TEXT.subject(snapshot.conv.name) : TEXT.SUBJECT_FALLBACK}
 	/>
 {/if}

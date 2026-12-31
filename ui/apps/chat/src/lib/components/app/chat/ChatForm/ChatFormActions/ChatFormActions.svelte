@@ -21,11 +21,7 @@
 	import { useChatFormModel } from '#lib/hooks/use-chat-form-model.svelte.ts';
 	import { useShowContextGauge } from '#lib/hooks/use-context-gauge.svelte.ts';
 	import { ChatService } from '#lib/services/index.ts';
-	import {
-		contextStatsStore,
-		conversationsStore,
-		toolsStore
-	} from '#lib/stores/index.ts';
+	import { contextStatsStore, conversationsStore, toolsStore } from '#lib/stores/index.ts';
 	import { abbreviateWorkingDir } from '#lib/utils/index.ts';
 	import type { Snippet } from 'svelte';
 	import { cubicInOut } from 'svelte/easing';
@@ -201,7 +197,7 @@
 <div
 	style:container-type={inline ? undefined : 'inline-size'}
 	class={[
-		inline ? 'contents' : 'flex w-full items-center gap-3',
+		inline ? 'contents' : 'flex w-full items-center gap-2 md:gap-3',
 		className,
 		!showAddButton && 'justify-end'
 	]}
@@ -230,7 +226,7 @@
 		<div
 			class={[
 				'flex items-center gap-2',
-				inline ? 'order-first' : 'mr-auto',
+				inline ? 'order-first' : showModelControls && showModelSelector ? 'md:mr-auto' : 'mr-auto',
 				recording && 'max-md:hidden'
 			]}
 		>
@@ -255,21 +251,24 @@
 				easing: cubicInOut
 			}}
 			out:fade={{ duration: CHAT_FORM_CONTROLS_FADE_MS, easing: cubicInOut }}
-			class={['flex items-center gap-3 md:gap-1.5', recording && 'max-md:hidden']}
+			class={[
+				'flex items-center gap-3 max-md:min-w-0 md:gap-1.5',
+				!inline && showAddButton && showModelSelector && 'max-md:mr-auto',
+				recording && 'max-md:hidden'
+			]}
 		>
-			<!-- on a phone it draws no dial: the model sheet shows the context -->
+			<!-- the phone's corner key uses the same context monitor -->
 			{#if hasContext}
 				<ChatFormContextGauge />
 			{/if}
 
 			{#if showModelSelector}
 				<!-- the model selector and its reasoning trigger -->
-				<div class="flex items-center gap-0">
+				<div class="flex items-center gap-0 max-md:min-w-0">
 					<ModelsSelector
 						bind:this={selectorModelRef}
 						{disabled}
 						forceForegroundText
-						showContext={hasContext}
 						showPermissionMode={conversationsStore.preferences.hasPermissionMode()}
 						showReasoning
 						useGlobalSelection
@@ -340,7 +339,7 @@
 				class="size-icon-md fill-muted-foreground stroke-muted-foreground group-hover:fill-destructive group-hover:stroke-destructive hover:fill-destructive hover:stroke-destructive"
 			/>
 		</Button>
-	{:else if canSend || isSendWaiting}
+	{:else if !showRecord || canSend || isSendWaiting}
 		<ChatFormActionSubmit
 			canSend={canSend && (showModelSelector ? hasModelSelected && isSelectedModelInCache : true)}
 			{disabled}

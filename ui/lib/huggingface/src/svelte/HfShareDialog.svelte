@@ -50,6 +50,7 @@
 		onSignOut?: () => void;
 		/** The app's own view of a shared scope's messages, shown once it is shared. */
 		sharedMessages?: Snippet<[string]>;
+		previewScope?: Snippet<[string]>;
 		/**
 		 * The app's own way to sign in, shown in place of the account's panel while signed out, and
 		 * under it while the sign-in cannot share.
@@ -67,6 +68,7 @@
 		open = $bindable(),
 		scopes,
 		sharedMessages,
+		previewScope,
 		signIn,
 		subject
 	}: Props = $props();
@@ -300,6 +302,9 @@
 						</RadioGroup.Root>
 					{/if}
 
+					{#if scope && previewScope}
+						{@render previewScope(scope.id)}
+					{/if}
 					<div class="flex flex-col gap-2">
 						<Label id={DATASET_LABEL_ID}>
 							{!isListingDatasets && !writableDatasets.length ? 'Create a dataset' : 'Dataset'}

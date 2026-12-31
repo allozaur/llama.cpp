@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { sidebarTree } from './sidebar-rows';
 	import SidebarNavigationSelectionBar from './SidebarNavigationSelectionBar.svelte';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import { Settings, SquarePen } from '@lucide/svelte';
@@ -42,12 +43,15 @@
 	import { RouterService } from '#lib/services/router.service.ts';
 	import { chatStore, conversationsStore, deviceStore, uiStore } from '#lib/stores/index.ts';
 	import type { SettingsTarget } from '#lib/types/index.ts';
-	import { buildConversationTree, hapticTap, remToPx } from '#lib/utils/index.ts';
+	import { hapticTap, remToPx } from '#lib/utils/index.ts';
 	import { goto } from '#lib/utils/navigation.ts';
 	import { page } from '$app/state';
 	import { tick, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { fade } from 'svelte/transition';
+
+	let { isRevealed = false }: { isRevealed?: boolean } = $props();
+	let pendingSession = $state<string | null>(null);
 
 	const { handleKeydown } = useKeyboardShortcuts({
 		openModelsManager: () => handleSidebarAction(SidebarAction.MANAGE_MODELS),
@@ -201,12 +205,12 @@
 
 	// a filed-away chat shows in no section, so a selection never reaches it
 	const sidebarConversations = $derived(
-		conversationsStore.conversations.filter((c) => !c.archived)
+		sidebarTree(conversationsStore.conversations, uiStore.collapsedSidebarSections)
+			.map(({ conversation }) => conversation)
+			.filter((c) => !c.archived)
 	);
 
-	const renderedOrderIds = $derived(
-		buildConversationTree(sidebarConversations).map((t) => t.conversation.id)
-	);
+	const renderedOrderIds = $derived(sidebarConversations.map((c) => c.id));
 
 	const allSelectedArePinned = $derived.by(() => {
 		if (selectedIds.size === 0) return false;
@@ -353,8 +357,33 @@
 	}
 
 	function selectConversation(id: string) {
-		navigateBehind(() => goto(RouterService.chat(id)));
+		if (isOnMobile && uiStore.isSidebarExpanded) {
+			pendingSession = id === currentChatId ? null : id;
+			uiStore.isSidebarExpanded = false;
+
+			return;
+		}
+
+		void goto(RouterService.chat(id));
 	}
+
+	// Let the page finish sliding and release its scroll lock before replacing the thread.
+	$effect(() => {
+		const id = pendingSession;
+
+		if (!id) return;
+
+		if (uiStore.isSidebarExpanded) {
+			pendingSession = null;
+
+			return;
+		}
+
+		if (isRevealed) return;
+
+		pendingSession = null;
+		untrack(() => void goto(RouterService.chat(id)));
+	});
 
 	// the sidebar hosts the rename and delete dialogs for every conversation menu, tabs included
 	let renameTarget = $derived(

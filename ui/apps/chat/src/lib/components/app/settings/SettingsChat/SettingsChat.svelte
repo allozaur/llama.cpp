@@ -31,6 +31,7 @@
 	} from '#lib/constants/index.ts';
 	import { SettingsFieldType } from '#lib/enums/settings.enums.ts';
 	import { useSettingsForm } from '#lib/hooks/use-settings-form.svelte.ts';
+	import { agentInference } from '#lib/stores/agent-inference.svelte.ts';
 	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import { deviceStore, modelsStore, serverStore, settingsStore } from '#lib/stores/index.ts';
 	import { settingsReverts } from '#lib/stores/settings-reverts.svelte.ts';
@@ -480,6 +481,24 @@
 			{:else if activeSection.slug === SETTINGS_SECTION_SLUGS.REMOTE_CONTROL}
 				<SettingsRemoteControlTab onDisconnect={onClose} />
 			{:else}
+				{#if activeSection.slug === SETTINGS_SECTION_SLUGS.MODELS && agentMode.server}
+					<SettingsGroup title="Providers">
+						<div class="flex items-center justify-between gap-4">
+							<div class="min-w-0">
+								<p>Inference providers</p>
+
+								<p class="text-body-sm text-muted-foreground">
+									Connect the agent to OpenAI-compatible servers.
+								</p>
+							</div>
+
+							<Button onclick={() => (agentInference.dialog = '')} variant="secondary">
+								{agentInference.servers.length ? 'Manage providers' : 'Add provider'}
+							</Button>
+						</div>
+					</SettingsGroup>
+				{/if}
+
 				{@render groups(activeGroups, activeSection)}
 
 				{#if activeSection.slug === SETTINGS_SECTION_SLUGS.DEVELOPER}

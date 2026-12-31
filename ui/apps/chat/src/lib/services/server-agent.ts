@@ -1,6 +1,6 @@
 import type { ToolCall } from '@ggml-org/llama-harness';
 import { AGENT_ERROR_METHOD, AGENT_SOCKET_PATH, AGENT_TOKEN_PARAM } from '#lib/constants/index.ts';
-import { SessionMethod, SessionNotification } from '#lib/enums/index.ts';
+import { type ReasoningEffort, SessionMethod, SessionNotification } from '#lib/enums/index.ts';
 import { agentPairing } from '#lib/stores/agent-pairing.svelte.ts';
 import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
 import type { DatabaseMessage } from '#lib/types/database.js';
@@ -23,6 +23,7 @@ export interface SessionMetadata {
 	worktree?: string;
 	/** When the session asks before a tool that writes or runs commands: a ToolPermissionMode */
 	permission_mode?: string;
+	reasoning?: { effort: ReasoningEffort; budget?: number };
 	/** Where a drag left the session among the sidebar's rows; sorts it in place of `updated` */
 	order?: number;
 	pinned?: boolean;
@@ -35,6 +36,9 @@ export interface SessionMetadata {
 	/** Hidden from default sidebar/list views (used for subagent sub-sessions until promoted) */
 	hidden?: boolean;
 	/** Parent tool_call_id that spawned or last ran this subagent sub-session */
+	handoff?: boolean;
+	needs_input?: boolean;
+	parent_message_id?: string;
 	parent_tool_call_id?: string;
 	id: string;
 	head: string;
@@ -99,6 +103,14 @@ export type SubagentStreamEvent =
 			message: SessionRecord['message'];
 	  };
 
+export interface SessionQuestion {
+	id: string;
+	questions: {
+		question: string;
+		options?: { label: string; description?: string; recommended?: boolean }[];
+	}[];
+}
+
 export interface SessionPermission {
 	id: string;
 	subagent_call_id?: string;
@@ -127,6 +139,7 @@ export type SessionEvent =
 					subagent?: SubagentSnapshot;
 					subagents?: SubagentSnapshot[];
 				};
+				question?: SessionQuestion | null;
 				permission: SessionPermission | null;
 				inbox: SessionInboxItem[];
 				/** The session's background tasks; missing on a server that does not list them. */
@@ -135,6 +148,8 @@ export type SessionEvent =
 	  }
 	/** The session's background tasks, each time one starts, prints or ends. */
 	| { type: 'tasks'; data: BackgroundTask[] }
+	| { type: 'question'; data: SessionQuestion }
+	| { type: 'question_answered'; data: { id: string } }
 	| { type: 'permission'; data: SessionPermission }
 	| { type: 'permission_answered'; data: { id: string } }
 	| { type: 'inbox_added' | 'inbox_updated'; data: SessionInboxItem }
@@ -170,9 +185,12 @@ export interface SessionServer {
 
 export class ServerAgent {
 	private active = '';
+
 	private delay = 500;
+
 	private generation = 0;
 	private nextId = 0;
+	private observers = new Set<(method: string) => void>();
 	private readonly onWake = () => {
 		if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
 
@@ -196,7 +214,6 @@ export class ServerAgent {
 	private seq = 0;
 	private wakeAttached = false;
 	private ws?: WebSocket;
-
 	/** Sends a method by its full name; `request` is for the `session.` ones. */
 	async call<T = void>(method: string, params: Record<string, unknown> = {}): Promise<T> {
 		const ws = this.ws;
@@ -270,6 +287,10 @@ export class ServerAgent {
 
 				const msg = JSON.parse(data);
 				const request = this.pending.get(msg.id);
+
+				if (!request && typeof msg.method === 'string') {
+					for (const notify of this.observers) notify(msg.method);
+				}
 
 				if (request) {
 					this.pending.delete(msg.id);
@@ -349,6 +370,14 @@ export class ServerAgent {
 		private listener: SessionListener,
 		private server?: SessionServer
 	) {}
+
+	observe(callback: (method: string) => void) {
+		this.observers.add(callback);
+
+		return () => {
+			this.observers.delete(callback);
+		};
+	}
 
 	request<T = void>(method: SessionMethod, params: Record<string, unknown> = {}): Promise<T> {
 		return this.call<T>(`${SESSION_METHOD_PREFIX}${method}`, params);

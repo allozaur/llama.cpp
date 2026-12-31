@@ -6,8 +6,10 @@
 <script lang="ts">
 	import { NativeSelect } from '@ggml-org/llama-ui/app/forms';
 	import { InsetList, InsetListRow } from '@ggml-org/llama-ui/app/sheets';
+	import * as Alert from '@ggml-org/llama-ui/ui/alert';
 	import { Label } from '@ggml-org/llama-ui/ui/label';
 	import * as Select from '@ggml-org/llama-ui/ui/select';
+	import { MicOff } from '@lucide/svelte';
 	import {
 		SettingsChatFields,
 		SettingsChatFieldsInset,
@@ -52,6 +54,7 @@
 		TRANSCRIPTION_MODEL: 'Transcription model'
 	} as const;
 
+	const blocked = $derived(voiceStore.recordingUnavailableReason);
 	const KEY = SETTINGS_KEYS.VOICE_TRANSCRIPTION_MODEL;
 
 	let isRouter = $derived(serverStore.isRouterMode);
@@ -198,7 +201,9 @@
 {/snippet}
 
 {#snippet transcriptionNote()}
-	{#if !audioModels.length}
+	{#if blocked}
+		Your voice preferences will stay saved.
+	{:else if !audioModels.length}
 		No audio models available. Add a speech-to-text model to the server to enable dictation.
 	{:else if current && !audioModels.some((option) => option.model === current)}
 		This model is unavailable. Choose another audio model or select Automatic.
@@ -209,40 +214,57 @@
 			>{audioModels.find((option) => option.model === voiceStore.loadedAudioModel)?.name ??
 				voiceStore.loadedAudioModel}</strong
 		>.
+	{:else if voiceStore.dictationModel}
+		Automatic will load <strong
+			>{audioModels.find((option) => option.model === voiceStore.dictationModel)?.name ??
+				voiceStore.dictationModel}</strong
+		> when you dictate.
 	{:else}
-		Choose a model above to load it when you dictate. Automatic only uses models already loaded.
+		Choose an audio model above to load it when you dictate.
 	{/if}
 {/snippet}
 
-{#if inset}
-	<div class="flex flex-col gap-8">
-		{#if withPicker}
-			{#if isRouter}
-				{@render insetPicker(
-					VOICE_TAB_TEXT.TRANSCRIPTION_MODEL,
-					current,
-					selectedLabel,
-					(value) => onConfigChange(KEY, value),
-					[{ label: VOICE_SETTINGS_LABEL.automatic, value: VOICE_TRANSCRIPTION_MODEL_AUTO }],
-					optionGroups,
-					transcriptionNote,
-					VOICE_TAB_SLOTS.TRANSCRIPTION_MODEL
-				)}
-			{:else}
-				<p class="inset-list-caption" data-slot={VOICE_TAB_SLOTS.TRANSCRIPTION_MODEL}>
-					{@render singleModelNote()}
-				</p>
-			{/if}
-		{/if}
+{#if blocked}
+	<Alert.Root variant="warning">
+		<MicOff />
 
-		<SettingsChatFieldsInset {fields} {localConfig} {onConfigChange} />
-	</div>
-{:else}
-	<div class="space-y-5">
-		{#if withPicker}
-			{@render transcriptionModelPicker()}
-		{/if}
+		<Alert.Title>Recording unavailable</Alert.Title>
 
-		<SettingsChatFields {fields} {localConfig} {onConfigChange} />
-	</div>
+		<Alert.Description>{blocked}</Alert.Description>
+	</Alert.Root>
 {/if}
+
+<fieldset class={['min-w-0', blocked && 'opacity-50']} disabled={!!blocked} inert={!!blocked}>
+	{#if inset}
+		<div class="flex flex-col gap-8">
+			{#if withPicker}
+				{#if isRouter}
+					{@render insetPicker(
+						VOICE_TAB_TEXT.TRANSCRIPTION_MODEL,
+						current,
+						selectedLabel,
+						(value) => onConfigChange(KEY, value),
+						[{ label: VOICE_SETTINGS_LABEL.automatic, value: VOICE_TRANSCRIPTION_MODEL_AUTO }],
+						optionGroups,
+						transcriptionNote,
+						VOICE_TAB_SLOTS.TRANSCRIPTION_MODEL
+					)}
+				{:else}
+					<p class="inset-list-caption" data-slot={VOICE_TAB_SLOTS.TRANSCRIPTION_MODEL}>
+						{@render singleModelNote()}
+					</p>
+				{/if}
+			{/if}
+
+			<SettingsChatFieldsInset {fields} {localConfig} {onConfigChange} />
+		</div>
+	{:else}
+		<div class="space-y-5">
+			{#if withPicker}
+				{@render transcriptionModelPicker()}
+			{/if}
+
+			<SettingsChatFields {fields} {localConfig} {onConfigChange} />
+		</div>
+	{/if}
+</fieldset>

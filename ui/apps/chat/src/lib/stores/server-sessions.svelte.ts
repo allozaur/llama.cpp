@@ -2,16 +2,19 @@ import { agentInference } from './agent-inference.svelte.ts';
 import { agentServers } from './agent-servers.svelte.ts';
 import { chatActivityStore } from './chat/activity.svelte.ts';
 import { chatProcessingStore } from './chat/processing.svelte.ts';
+import { modelsStore } from './models/index.svelte.ts';
 import {
 	ENVIRONMENT_SWITCH_NOTICE_DELAY_MS,
 	LOCAL_ENVIRONMENT,
 	SERVER_SESSION_TOOLS_LOCALSTORAGE_KEY
 } from '#lib/constants/index.ts';
+import { REASONING_EFFORT_TOKENS } from '#lib/constants/reasoning-effort.constants.ts';
 import {
 	AttachmentLabel,
 	AttachmentType,
 	MessageRole,
 	MessageType,
+	ReasoningEffort,
 	SessionMethod,
 	SessionStatus,
 	type ToolPermissionMode,
@@ -24,6 +27,7 @@ import {
 	type SessionInboxItem,
 	type SessionMetadata,
 	type SessionPermission,
+	type SessionQuestion,
 	type SessionRecord,
 	type SubagentPartial,
 	type SubagentStreamEvent
@@ -32,7 +36,7 @@ import { SessionTranscriptsService } from '#lib/services/session-transcripts.ser
 import { chatSidePanelStore } from '#lib/stores/chat-side-panel.svelte.ts';
 import type { BackgroundTask, ExportedConversation, ServerToolInfo } from '#lib/types/index.ts';
 import { filterByLeafNodeId } from '#lib/utils/branching.ts';
-import { SvelteMap } from 'svelte/reactivity';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { toast } from 'svelte-sonner';
 
 export interface SessionToolPolicy {
@@ -73,14 +77,18 @@ export function sessionConversation(
 		cwd: meta.cwd || undefined,
 		environment,
 		groupId: meta.group || undefined,
+		handoff: meta.handoff,
 		hidden: meta.hidden || undefined,
 		id: meta.id,
 		lastModified: meta.updated,
 		name: meta.title,
+		needsInput: meta.needs_input,
 		order: meta.order,
+		parentMessageId: meta.parent_message_id,
 		parentSessionId: meta.parent_id || undefined,
 		permissionMode: meta.permission_mode as ToolPermissionMode | undefined,
 		pinned: meta.pinned,
+		reasoningEffort: meta.reasoning?.effort,
 		server: true,
 		sessionKind: meta.kind,
 		summary: meta.summary || undefined,
@@ -282,17 +290,18 @@ export class ServerSessions {
 	/** The server did not answer the last time it was tried; false before the first try. */
 	offline = $state(false);
 	permission = $state<SessionPermission | null>(null);
+	question = $state<SessionQuestion | null>(null);
 	/** Told the open session's background tasks, each time the server sends them; none for no session. */
 	tasksListener: ((session: string, tasks: BackgroundTask[]) => void) | null = null;
 	toolId = $state<string | null>(null);
 	/** Undefined until the first tool request settles. */
 	tools = $state<ServerToolInfo[]>();
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	private byId = $derived(new Map(this.conversations.map((c) => [c.id, c])));
 	// what each record of the active session was sent as, to send it again on another branch
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	private contents = new Map<string, SessionContent>();
 	private deltaFrame: number | null = null;
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity
-	private ids = $derived(new Set(this.conversations.map((c) => c.id)));
 	private models = new SvelteMap<string, string>();
 	private nextRenderKey = 0;
 	private optimisticId: string | null = null;
@@ -342,6 +351,15 @@ export class ServerSessions {
 			toast.error(String(error));
 		}
 	}
+	async answerQuestions(id: string, answers: (string | null)[]) {
+		const session = this.active?.id;
+
+		if (!session || this.question?.id !== id) return;
+
+		await this.client.request(SessionMethod.ANSWER, { answers, id, session });
+
+		if (this.question?.id === id) this.question = null;
+	}
 
 	async changeDelivery(item: number, delivery?: string) {
 		if (!this.active) return;
@@ -375,6 +393,7 @@ export class ServerSessions {
 		this.subagents.clear();
 		this.contents.clear();
 		this.permission = null;
+		this.question = null;
 		this.inbox = [];
 		this.toolId = null;
 		this.optimisticId = null;
@@ -427,6 +446,7 @@ export class ServerSessions {
 			kind?: 'session' | 'subsession' | 'subagent';
 			parentId?: string;
 			permissionMode?: ToolPermissionMode;
+			reasoningEffort?: ReasoningEffort;
 			/** Asks for a git worktree of `cwd`; the server makes none outside a repository. */
 			worktree?: boolean;
 		} = {}
@@ -438,6 +458,7 @@ export class ServerSessions {
 			model: agentInference.toSession(model),
 			parent_id: options.parentId,
 			permission_mode: options.permissionMode,
+			reasoning: this.reasoning(model, options.reasoningEffort),
 			system,
 			title,
 			worktree: options.worktree
@@ -477,6 +498,7 @@ export class ServerSessions {
 				this.renderBranch();
 				this.keepTranscript();
 				this.permission = permission;
+				this.question = event.data.question ?? null;
 				this.inbox = inbox.filter((item) => !item.synthetic);
 				this.toolId = partial.tool?.tool_call.id ?? null;
 
@@ -631,6 +653,15 @@ export class ServerSessions {
 				this.scheduleDeltaFlush();
 
 				break;
+			case 'question':
+				this.flushDeltas();
+				this.question = event.data;
+
+				break;
+			case 'question_answered':
+				if (this.question?.id === event.data.id) this.question = null;
+
+				break;
 			case 'permission':
 				this.flushDeltas();
 				this.permission = event.data;
@@ -682,6 +713,7 @@ export class ServerSessions {
 				this.stableKeys.delete(`live-${active.id}-${MessageRole.ASSISTANT}`);
 				this.discardPartial();
 				this.permission = null;
+				this.question = null;
 				this.toolId = null;
 				this.stopRunningSubagents();
 				chatProcessingStore.setState(active.id, null);
@@ -694,7 +726,8 @@ export class ServerSessions {
 	/** A session as an exported chat with all its messages; it keeps its group by name and no mark of the server. */
 	async exported(
 		session: DatabaseConversation,
-		client = this.client
+		client = this.client,
+		textOnly = false
 	): Promise<ExportedConversation | undefined> {
 		const { id } = session;
 		const records = await client.request<SessionRecord[]>(SessionMethod.HISTORY, { session: id });
@@ -704,6 +737,19 @@ export class ServerSessions {
 
 		for (const record of records) {
 			const row = message(id, record, model);
+
+			if (textOnly && Array.isArray(record.message.content)) {
+				row.content = record.message.content
+					.filter(
+						(part) =>
+							part.text &&
+							!Object.values(AttachmentLabel).some((label) =>
+								part.text?.startsWith(`\n\n--- ${label}: `)
+							)
+					)
+					.map((part) => part.text)
+					.join('');
+			}
 
 			if (row.parent) rows.get(row.parent)?.children.push(row.id);
 
@@ -732,7 +778,7 @@ export class ServerSessions {
 
 	/** Whether a chat is a session of this server's agent, not one of the browser's own. */
 	has(id: string): boolean {
-		return this.ids.has(id) || this.active?.id === id;
+		return this.byId.has(id) || this.active?.id === id;
 	}
 
 	history(id: string) {
@@ -753,6 +799,7 @@ export class ServerSessions {
 			model: agentInference.toSession(model),
 			permission_mode: conv.permissionMode,
 			pinned: conv.pinned,
+			reasoning: this.reasoning(model, conv.reasoningEffort),
 			title: conv.name,
 			updated: conv.lastModified
 		});
@@ -789,6 +836,57 @@ export class ServerSessions {
 			// asked again with the next connection
 			this.tools = [];
 		}
+	}
+
+	modelOf(id: string) {
+		return this.models.get(id);
+	}
+
+	/** A nested session may use an ancestor's checkout as its cwd. Keep the actual cwd for tools. */
+	projectFolder(session?: DatabaseConversation | null): string | undefined {
+		if (!session?.cwd || !session.parentSessionId) return session?.cwd;
+
+		const seen = new SvelteSet<string>([session.id]);
+
+		let folder = session.cwd;
+		let parentId: string | undefined = session.parentSessionId;
+
+		while (parentId && !seen.has(parentId)) {
+			seen.add(parentId);
+			const parent = this.byId.get(parentId);
+
+			if (!parent || parent.environment !== session.environment) break;
+
+			if (parent.worktree === folder && parent.cwd) folder = parent.cwd;
+
+			parentId = parent.parentSessionId;
+		}
+
+		return folder;
+	}
+
+	reasoning(
+		model: string,
+		choice?: ReasoningEffort,
+		explicit = false
+	): SessionMetadata['reasoning'] {
+		if (!choice || choice === ReasoningEffort.DEFAULT) return undefined;
+
+		const props = modelsStore.props;
+
+		if (
+			!explicit &&
+			!props.checkModelSupportsThinking(model) &&
+			!props.getReasoningEfforts(model).length
+		)
+			return undefined;
+
+		const effort = props.resolveReasoningEffort(model, choice);
+
+		if (props.getReasoningEfforts(model).includes(effort) || effort === ReasoningEffort.OFF)
+			return { effort };
+
+		return { budget: REASONING_EFFORT_TOKENS[effort], effort };
 	}
 
 	remove(id: string) {

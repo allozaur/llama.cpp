@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { HOME_TILDE, SET_WORKING_DIRECTORY_LABEL } from '#lib/constants/index.ts';
 	import { conversationsStore, toolsStore } from '#lib/stores/index.ts';
+	import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 	import { lastPathSegment } from '#lib/utils/index.ts';
 
 	interface Props {
@@ -12,7 +13,8 @@
 
 	const title = $derived(conversationsStore.activeConversation?.name || 'New chat');
 	const directory = $derived(
-		conversationsStore.activeConversation?.cwd ?? conversationsStore.preferences.pendingCwd
+		serverSessions.projectFolder(conversationsStore.activeConversation) ??
+			conversationsStore.preferences.pendingCwd
 	);
 	const showWorkingDirectory = $derived(conversationsStore.preferences.hasEnabledCwdTools());
 	// the folder's own name: the full path does not fit between the corner keys
@@ -25,10 +27,10 @@
 	);
 </script>
 
-<!-- a phone's chat header, between the menu key and the context gauge: the chat's title and,
+<!-- a phone's chat header, between the menu and environment keys: the chat's title and,
      under it, its working directory, which opens the picker -->
 <div
-	class="sidebar-reveal-pin-top pointer-events-none fixed top-(--corner-control-top) right-16 left-16 z-20 flex h-10 flex-col items-center justify-center text-center"
+	class="sidebar-reveal-pin-top pointer-events-none fixed top-(--corner-control-top) inset-x-[4.75rem] z-20 flex h-10 flex-col items-center justify-center text-center"
 >
 	<p class="w-full truncate text-body leading-5 font-semibold">{title}</p>
 

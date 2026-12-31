@@ -66,7 +66,7 @@ interface Gesture {
 	/** The line where the dragged chat would land. */
 	indicator: HTMLElement | null;
 	/** Where the dragged chat started; dropped back there, it keeps the order it had. */
-	origin: Pick<Placement, 'aboveId' | 'sectionId'> | null;
+	origin: (Pick<Placement, 'aboveId' | 'sectionId'> & { parent?: string }) | null;
 	placement: Placement | null;
 }
 
@@ -259,13 +259,14 @@ class SidebarDragStore {
 	#originOf(row: HTMLElement): Gesture['origin'] {
 		const section = row.closest<HTMLElement>(`[${SECTION_ATTR}]`);
 		const sectionId = section?.getAttribute(SECTION_ATTR);
+		const parent = row.dataset.sessionParent;
 
-		if (!section || !sectionId || !row.matches(ROOT_ROW_SELECTOR)) return null;
+		if (!section || !sectionId || (!parent && !row.matches(ROOT_ROW_SELECTOR))) return null;
 
-		const roots = [...section.querySelectorAll<HTMLElement>(ROOT_ROW_SELECTOR)];
+		const roots = [...section.querySelectorAll<HTMLElement>(this.#siblingSelector(parent))];
 		const above = roots[roots.indexOf(row) - 1];
 
-		return { aboveId: above?.getAttribute(CONVERSATION_ROW_ATTR) ?? null, sectionId };
+		return { aboveId: above?.getAttribute(CONVERSATION_ROW_ATTR) ?? null, parent, sectionId };
 	}
 
 	/** The place between two rows of the section that the pointer is nearest to. */
@@ -274,7 +275,13 @@ class SidebarDragStore {
 		const rows = [...section.querySelectorAll<HTMLElement>(`[${CONVERSATION_ROW_ATTR}]`)].filter(
 			isOther
 		);
-		const roots = [...section.querySelectorAll<HTMLElement>(ROOT_ROW_SELECTOR)].filter(isOther);
+		const parent = gesture.origin?.parent;
+
+		if (parent && sectionId !== gesture.origin?.sectionId) return null;
+
+		const roots = [...section.querySelectorAll<HTMLElement>(this.#siblingSelector(parent))].filter(
+			isOther
+		);
 
 		// a folded or empty section shows no row to place the chat by
 		if (!gesture.origin || roots.length === 0) return null;
@@ -291,7 +298,18 @@ class SidebarDragStore {
 		if (sectionId === gesture.origin.sectionId && aboveId === gesture.origin.aboveId) return null;
 
 		// under the last row of all, which may be a fork of the chat above
-		const edge = below ?? rows[rows.length - 1];
+		let edge = below ?? roots[roots.length - 1];
+
+		if (!below) {
+			const depth = Number(edge.dataset.conversationDepth);
+
+			for (const row of rows.slice(rows.indexOf(edge) + 1)) {
+				if (Number(row.dataset.conversationDepth) <= depth) break;
+
+				edge = row;
+			}
+		}
+
 		const rect = edge.getBoundingClientRect();
 
 		return {
@@ -352,7 +370,7 @@ class SidebarDragStore {
 		if (zone) await zone.onDrop(gesture.id);
 
 		// only in the section it is in by now: a section may not have taken it
-		if (placement && placeZone?.holds(gesture.id)) {
+		if (placement && placeZone && (gesture.origin?.parent || placeZone.holds(gesture.id))) {
 			await placeZone.onPlace(gesture.id, placement.aboveId);
 		}
 
@@ -431,6 +449,12 @@ class SidebarDragStore {
 		});
 	}
 
+	#siblingSelector(parent?: string) {
+		return parent
+			? `[${CONVERSATION_ROW_ATTR}][data-session-parent="${CSS.escape(parent)}"]`
+			: ROOT_ROW_SELECTOR;
+	}
+
 	#slotIds(gesture: Gesture): string[] {
 		const list = gesture.element.parentElement;
 
@@ -478,7 +502,8 @@ class SidebarDragStore {
 		const sectionId = section?.getAttribute(SECTION_ATTR) ?? null;
 		const zone = sectionId ? this.#zones[sectionId] : undefined;
 
-		this.targetSectionId = zone && !zone.holds(gesture.id) ? sectionId : null;
+		this.targetSectionId =
+			!gesture.origin?.parent && zone && !zone.holds(gesture.id) ? sectionId : null;
 		gesture.placement =
 			section && sectionId && zone ? this.#placementAt(section, sectionId, gesture) : null;
 		this.#showPlacement(gesture);

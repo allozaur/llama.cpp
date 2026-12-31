@@ -55,6 +55,7 @@
 		gauge.startMonitoring();
 	});
 
+	const unloaded = $derived(gauge.activeModelId !== null && !gauge.isActiveModelLoaded);
 	const showProgressBar = $derived(
 		gauge.contextTotal !== null &&
 			gauge.contextTotal > 0 &&
@@ -117,7 +118,7 @@
 {/snippet}
 
 {#snippet body()}
-	{#if gauge.activeModelId !== null && !gauge.isActiveModelLoaded}
+	{#if unloaded}
 		<ContextGaugeLoadModel
 			isLoading={gauge.isActiveModelLoading}
 			modelId={gauge.activeModelId}
@@ -148,7 +149,7 @@
 		</div>
 	{/if}
 
-	{#if gauge.hasAnyUsage}
+	{#if gauge.hasAnyUsage && !(inDrawer && unloaded)}
 		<ContextGaugeDetails
 			averageDecodeSpeed={gauge.averageTokensPerSecond}
 			averagePrefillSpeed={gauge.averagePrefillTokensPerSecond}
@@ -166,13 +167,11 @@
 	{/if}
 {/snippet}
 
-<!-- the shell's padding is the panel's only margin, as in the form's other panels, rather than the
-     two stacking; a drawer brings its own frame and so asks the panel for a wider one -->
-<div class={['flex flex-col gap-3', inDrawer && 'px-4 pb-4 max-md:gap-4']}>
+<div class={['flex flex-col gap-3', inDrawer && 'max-md:gap-4']}>
 	{#if headless}
 		<!-- the card header shows the title and usage -->
 	{:else if inDrawer}
-		{@render usage()}
+		{#if !unloaded}{@render usage()}{/if}
 	{:else}
 		<div class="flex items-center gap-2">
 			<span class="font-medium">{CONTEXT_PANEL_TITLE}</span>
@@ -185,7 +184,7 @@
 
 	{@render body()}
 
-	{#if hasAutoCompact || showCompactButton}
+	{#if (hasAutoCompact || showCompactButton) && !(inDrawer && unloaded)}
 		<!-- apart from the numbers above: the switch says when it compacts by itself, the button does it now -->
 		<div class={['mt-2 flex flex-col', isTouchSized ? 'gap-5' : 'gap-3.5']}>
 			{#if hasAutoCompact}

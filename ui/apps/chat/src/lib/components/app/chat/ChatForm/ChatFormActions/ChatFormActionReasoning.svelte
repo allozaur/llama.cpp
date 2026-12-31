@@ -9,7 +9,7 @@
 	import { useReasoningMenu } from '#lib/hooks/use-reasoning-menu.svelte.ts';
 	import type { ReasoningEffortLevel } from '#lib/types/index.ts';
 
-	let { variant = 'menu' }: { variant?: 'label' | 'list' | 'menu' } = $props();
+	let { variant = 'menu' }: { variant?: 'list' | 'menu' } = $props();
 
 	const reasoning = useReasoningMenu();
 
@@ -69,9 +69,7 @@
 	</span>
 {/snippet}
 
-{#if variant === 'label'}
-	<span class="relative shrink-0">{@render triggerLabel()}</span>
-{:else if variant === 'list'}
+{#if variant === 'list'}
 	<InsetList>
 		<CollapsibleSection bind:open={isOpen} trigger={listHeader} triggerClass="inset-list-row">
 			{#each reasoning.levels as level (level.value)}

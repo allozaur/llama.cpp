@@ -9,6 +9,7 @@
 	import { REPLY_STATUS_FALLBACK } from '#lib/constants/index.ts';
 	import { AgenticSectionType } from '#lib/enums/index.ts';
 	import { agenticStore, settingsStore } from '#lib/stores/index.ts';
+	import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 	import type { AgenticSection, DatabaseMessage } from '#lib/types/index.ts';
 	import {
 		deriveAgenticSections,
@@ -45,7 +46,28 @@
 		isLastAssistantMessage ? !!agenticStore.getLastError(message.convId) : false
 	);
 
-	const sections = $derived(deriveAgenticSections(message, [], [], isStreaming));
+	// A report turn has no tools. Keep attempted calls out of Markdown, including in saved replies.
+	const attempt = $derived.by(() => {
+		const start = message.content.indexOf('<tool_call>');
+
+		if (start < 0 || !message.parent) return;
+
+		const parent = serverSessions.messages.find(
+			(row) => row.id === message.parent && row.convId === message.convId
+		);
+
+		if (!parent?.isSynthetic || !parent.content.startsWith('Nested session report. ')) return;
+
+		return { raw: message.content.slice(start), text: message.content.slice(0, start).trimEnd() };
+	});
+	const sections = $derived(
+		deriveAgenticSections(
+			attempt ? { ...message, content: attempt.text } : message,
+			[],
+			[],
+			isStreaming
+		)
+	);
 
 	function isExpanded(index: number, section: AgenticSection): boolean {
 		if (expandedStates[index] !== undefined) return expandedStates[index];
@@ -78,6 +100,15 @@
 			/>
 		{/if}
 	{/each}
+
+	{#if attempt}
+		<details class="text-body-sm text-muted-foreground">
+			<summary class="cursor-pointer">Tool call was not run</summary>
+
+			<pre
+				class="mt-2 max-h-64 overflow-auto rounded-lg bg-muted p-3 whitespace-pre-wrap wrap-anywhere">{attempt.raw}</pre>
+		</details>
+	{/if}
 
 	{#if showStatus}
 		<ChatMessageAssistantProcessingInfo text={statusText || REPLY_STATUS_FALLBACK} />

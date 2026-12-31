@@ -147,7 +147,7 @@ export const PHONE_LINK_TEXT = {
 	FAILED: 'Could not change remote access for this session.',
 	HINT: 'Scan with your phone to use this agent there, starting with this chat. The code works once, for 5 minutes.',
 	LABEL: 'Open on your phone',
-	NETWORK_OFF: 'To connect another device, enable Remote Access in Settings.',
+	NETWORK_OFF: 'Enable network access where the llama service is started to pair another device.',
 	PHONE_TAB: 'Phone',
 	PRIVATE: 'This session is hidden from devices paired with this workspace.',
 	SECTION_LABEL: 'Remote Access',
@@ -175,6 +175,8 @@ export const REMOTE_CONTROL_TEXT = {
 	LINKED: 'Linked',
 	LOCAL_NETWORK: 'Local network',
 	MANAGED: (computer: string) => `Change Remote Access on ${computer}.`,
+	NETWORK_SETUP:
+		'To pair another device, enable network access in Llama or set --host when starting the service.',
 	OFF: 'Off',
 	PAIR_ANOTHER: 'Pair another device',
 	PAIR_HINT:

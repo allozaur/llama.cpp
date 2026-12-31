@@ -2,11 +2,12 @@ import { CHAT_INPUT_FOCUS_SELECTOR } from '#lib/constants/index.ts';
 import { agentInference } from '#lib/stores/agent-inference.svelte.ts';
 import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
-import { deviceStore, modelsStore, serverStore, uiStore } from '#lib/stores/index.ts';
+import { deviceStore, modelsStore, serverStore, uiStore, voiceStore } from '#lib/stores/index.ts';
 import type { ModelOption } from '#lib/types/models.js';
 import {
 	filterModelOptions,
 	groupModelOptions,
+	isTranscriptionOnlyModel,
 	type ModelItem,
 	modelServerId,
 	optionsByRepo
@@ -214,6 +215,13 @@ export function useModelsSelector(opts: UseModelsSelectorOptions): UseModelsSele
 		const option = options.find((opt) => opt.id === modelId);
 
 		if (!option) return;
+
+		if (isTranscriptionOnlyModel(option.model)) {
+			voiceStore.useForDictation(option.model);
+			handleOpenChange(false);
+
+			return;
+		}
 
 		let shouldCloseMenu = true;
 

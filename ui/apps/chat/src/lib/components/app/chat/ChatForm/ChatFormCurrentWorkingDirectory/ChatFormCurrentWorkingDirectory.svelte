@@ -127,7 +127,9 @@
 		const folders: string[] = [];
 
 		for (const session of serverSessions.conversations) {
-			if (session.cwd && !folders.includes(session.cwd)) folders.push(session.cwd);
+			const folder = serverSessions.projectFolder(session);
+
+			if (folder && !folders.includes(folder)) folders.push(folder);
 
 			if (folders.length === RECENT_FOLDER_LIMIT) break;
 		}

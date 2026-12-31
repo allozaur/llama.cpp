@@ -3,6 +3,7 @@
  */
 import { MessageRole } from '#lib/enums/index.ts';
 import type { DatabaseConversation, DatabaseMessage } from '#lib/types/index.ts';
+import { isTranscriptionOnlyModel } from '#lib/utils/voice-mode.ts';
 
 /** The folder a session's tools run in: its git worktree when it has one, else the picked folder, which the UI shows either way. */
 export function toolCwdOf(
@@ -19,7 +20,12 @@ export function getConversationModel(messages: readonly DatabaseMessage[]): stri
 	for (let i = messages.length - 1; i >= 0; i--) {
 		const message = messages[i];
 
-		if (message.role === MessageRole.ASSISTANT && message.model) return message.model;
+		if (
+			message.role === MessageRole.ASSISTANT &&
+			message.model &&
+			!isTranscriptionOnlyModel(message.model)
+		)
+			return message.model;
 	}
 
 	return null;
@@ -51,7 +57,7 @@ export interface ConversationTreeItem {
 const CONVERSATION_ORDER_EDGE_STEP = 1;
 /** What a conversation sorts by, highest first: where a drag left it, else when it was last active. */
 const conversationSortKey = (conversation: DatabaseConversation) =>
-	conversation.order ?? conversation.lastModified;
+	conversation.order ?? (conversation.parentSessionId ? 0 : conversation.lastModified);
 
 /**
  * The order that places a conversation between two others of its section.
@@ -98,7 +104,9 @@ export function collectForkFamily(convs: DatabaseConversation[], convId: string)
 	const byId = new Map(convs.map((conv) => [conv.id, conv]));
 
 	let rootId = convId;
+
 	const seen = new Set<string>([convId]);
+
 	let parentId = parentIdOf(byId.get(convId));
 
 	while (parentId && byId.has(parentId) && !seen.has(parentId)) {
@@ -155,7 +163,11 @@ export function buildConversationTree(convs: DatabaseConversation[]): Conversati
 		const children = childrenByParent.get(conv.id);
 
 		if (children) {
-			children.sort(comparePinnedThenRecent);
+			children.sort((a, b) => {
+				if (!a.parentSessionId || !b.parentSessionId) return comparePinnedThenRecent(a, b);
+
+				return conversationSortKey(b) - conversationSortKey(a) || a.id.localeCompare(b.id);
+			});
 
 			for (const child of children) {
 				walk(child, depth + 1);

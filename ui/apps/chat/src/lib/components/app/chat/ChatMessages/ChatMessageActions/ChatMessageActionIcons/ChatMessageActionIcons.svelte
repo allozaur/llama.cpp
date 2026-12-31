@@ -26,7 +26,10 @@
 
 	// Under a message the actions are furniture: a size down from a button, quiet until the pointer
 	// arrives, and a little further apart now that they carry no fill to separate them.
-	const ACTION_ICON_PROPS = { class: 'size-5 text-muted-foreground hover:text-foreground' };
+	const ACTION_ICON_PROPS = {
+		class: 'size-5 text-muted-foreground hover:text-foreground',
+		iconSize: 'size-icon-md max-md:size-icon-sm'
+	};
 
 	let {
 		actionsPosition,
@@ -80,7 +83,7 @@
 		{/if}
 
 		<div
-			class="pointer-events-auto inset-0 flex items-center gap-1.5 opacity-100 transition-all duration-150"
+			class="pointer-events-auto inset-0 flex items-center gap-1.5 max-md:gap-2.5 opacity-100 transition-all duration-150"
 		>
 			<ActionIcon {...ACTION_ICON_PROPS} icon={Copy} onclick={messageActions.copy} tooltip="Copy" />
 

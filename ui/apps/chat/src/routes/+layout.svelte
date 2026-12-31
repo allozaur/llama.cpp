@@ -275,7 +275,10 @@
 
 	// an installed app replaces history on link clicks too, see #lib/utils/navigation.ts
 	$effect(() => {
-		void deviceStore.isStandalone;
+		document.documentElement.toggleAttribute(
+			'data-app-window',
+			deviceStore.isStandalone || deviceStore.isAppWindow
+		);
 
 		syncLinkHistoryMode();
 	});
@@ -373,7 +376,7 @@
 	<!-- clip, not hide: the page slid aside for the phone sidebar must not widen the document,
 		 or iOS pans it sideways and leaves it stuck there -->
 	<div class="flex flex-col overflow-x-clip md:flex-row">
-		<SidebarNavigation />
+		<SidebarNavigation isRevealed={sidebarReveal.isRevealed} />
 
 		<!-- min-w-0 lets the chat column shrink below its content width, so wide
 		     code blocks and tables scroll inside their own containers instead of
@@ -391,7 +394,7 @@
 					(sidebarReveal.isRevealed ? 'min-h-[calc(100dvh+var(--safe-area-top))]' : 'min-h-dvh'),
 				deviceStore.isMobile &&
 					sidebarReveal.dragOffset === null &&
-					'transition-transform duration-300 ease-sheet',
+					'transition-transform duration-300 ease-sheet motion-reduce:transition-none',
 				// slid aside: nothing inside scrolls or takes a tap, which lands on the page itself and
 				// closes the sidebar; forced on every descendant, as the fixed bars opt back into events
 				sidebarReveal.isRevealed && 'touch-none [&_*]:pointer-events-none!'
@@ -461,7 +464,7 @@
 					'pointer-events-none fixed inset-0 z-25 rounded-[2.5rem]',
 					'shadow-[-0.5rem_0_2rem_-0.25rem_rgb(0_0_0/0.12)] dark:shadow-[-0.5rem_0_2rem_-0.25rem_rgb(0_0_0/0.45)]',
 					sidebarReveal.dragOffset === null &&
-						'transition-[transform,opacity] duration-300 ease-sheet',
+						'transition-[transform,opacity] duration-300 ease-sheet motion-reduce:transition-none',
 					isRevealed
 						? 'opacity-100'
 						: 'opacity-0 [transition-delay:0ms,150ms] [transition-duration:300ms,150ms]'
@@ -474,7 +477,7 @@
 				class={[
 					'pointer-events-none fixed inset-0 z-20 overflow-hidden',
 					sidebarReveal.dragOffset === null &&
-						'transition-[transform,opacity] duration-300 ease-sheet',
+						'transition-[transform,opacity] duration-300 ease-sheet motion-reduce:transition-none',
 					// on close the corners hold until the page is nearly home, then fade
 					isRevealed
 						? 'opacity-100'
