@@ -1,8 +1,7 @@
 <script lang="ts">
-	// One background task in the dialog: its description and a Stop action, above the same
-	// terminal block as a shell tool call, collapsed, with what the task printed inside.
 	import { Button } from '@ggml-org/llama-ui/ui/button';
-	import { Square } from '@lucide/svelte';
+	import * as Dialog from '@ggml-org/llama-ui/ui/dialog';
+	import { Square, SquareTerminal } from '@lucide/svelte';
 	import { CollapsibleTerminalBlock, ShellPromptLine } from '#lib/components/app/index.ts';
 	import {
 		BACKGROUND_TASK_NO_OUTPUT_LABEL,
@@ -12,19 +11,22 @@
 		MS_PER_SECOND,
 		TOOL_RUNTIME_SCROLL_AT_BOTTOM_THRESHOLD_PX
 	} from '#lib/constants/index.ts';
-	import { backgroundTasksStore, toolsStore } from '#lib/stores/index.ts';
+	import { backgroundTasksStore } from '#lib/stores/index.ts';
 	import type { BackgroundTask } from '#lib/types/index.ts';
-	import { abbreviateHome, formatRelativeTime } from '#lib/utils/index.ts';
+	import { formatRelativeTime } from '#lib/utils/index.ts';
+	import { untrack } from 'svelte';
 
 	interface Props {
-		/** Narrow layout for the side panel: the folder moves out of the title. */
+		/** Open the terminal in a dialog from the side panel. */
 		compact?: boolean;
 		task: BackgroundTask;
 	}
 
 	let { compact = false, task }: Props = $props();
 
-	const log = $derived(backgroundTasksStore.log(task.id));
+	const taskId = $derived(task.id);
+	const title = $derived(task.description || task.command);
+	const log = $derived(backgroundTasksStore.log(taskId));
 
 	let open = $state(false);
 	let stopping = $state(false);
@@ -32,22 +34,26 @@
 	// the output follows its end as it grows, until the user scrolls up to read
 	let pinned = true;
 
-	// the output is read only while the block is open: the store reads what is new each time the
-	// server says the task printed
 	$effect(() => {
 		if (!open) return;
 
-		return backgroundTasksStore.watchOutput(task.id);
+		pinned = true;
+		const id = taskId;
+
+		return untrack(() => backgroundTasksStore.watchOutput(id));
 	});
 
 	$effect(() => {
+		const el = logEl;
+
+		if (!el || !open) return;
+
 		void log.text;
-
-		if (!pinned) return;
-
-		requestAnimationFrame(() => {
-			if (logEl) logEl.scrollTop = logEl.scrollHeight;
+		const frame = requestAnimationFrame(() => {
+			if (pinned) el.scrollTop = el.scrollHeight;
 		});
+
+		return () => cancelAnimationFrame(frame);
 	});
 
 	function handleScroll() {
@@ -70,53 +76,95 @@
 	}
 </script>
 
-<div class="grid gap-2" data-background-task={task.id}>
-	<div class="flex items-center gap-2">
-		<span class="min-w-0 flex-1 truncate text-body-sm font-medium">
-			{task.description || task.command}
-		</span>
+{#snippet stopButton()}
+	<Button
+		aria-label={BACKGROUND_TASK_STOP_ARIA_LABEL}
+		class="size-6 shrink-0 rounded-md"
+		disabled={stopping}
+		onclick={stop}
+		size="icon-sm"
+		title={BACKGROUND_TASK_STOP_LABEL}
+		variant="danger-ghost"
+	>
+		<Square class="size-icon-sm fill-current" />
+	</Button>
+{/snippet}
 
-		<Button
-			aria-label={BACKGROUND_TASK_STOP_ARIA_LABEL}
-			class="size-6 shrink-0 rounded-md"
-			disabled={stopping}
-			onclick={stop}
-			size="icon-sm"
-			title={BACKGROUND_TASK_STOP_LABEL}
-			variant="danger-ghost"
-		>
-			<Square class="size-icon-sm fill-current" />
-		</Button>
-	</div>
+{#snippet output()}
+	<div class="grid min-w-0 gap-2">
+		<div class="font-mono text-caption text-muted-foreground">
+			task {task.id} · started
+			{formatRelativeTime(task.started_at * MS_PER_SECOND)}
+		</div>
 
-	<CollapsibleTerminalBlock bind:open>
-		{#snippet titleSnippet()}
-			<!-- a narrow title has no room for the folder -->
-			<ShellPromptLine command={task.command} cwd={compact ? undefined : task.cwd} singleLine />
-		{/snippet}
-
-		<div class="grid gap-2">
+		{#if log.skipped > 0}
 			<div class="font-mono text-caption text-muted-foreground">
-				task {task.id} · started
-				{formatRelativeTime(task.started_at * MS_PER_SECOND)}
+				{BACKGROUND_TASK_SKIPPED_LABEL(log.skipped)}
+			</div>
+		{/if}
+
+		<pre
+			bind:this={logEl}
+			class={[
+				'min-w-0 overflow-auto font-mono text-caption leading-relaxed whitespace-pre-wrap wrap-anywhere',
+				compact ? 'max-h-[55dvh]' : 'max-h-80'
+			]}
+			onscroll={handleScroll}>{log.text || BACKGROUND_TASK_NO_OUTPUT_LABEL}</pre>
+	</div>
+{/snippet}
+
+<div class="grid min-w-0 gap-2" data-background-task={task.id}>
+	{#if compact}
+		<Dialog.Root bind:open>
+			<div class="flex min-w-0 items-center gap-2">
+				<Dialog.Trigger
+					class="-ml-2 flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left text-body-sm hover:bg-accent"
+					{title}
+				>
+					<SquareTerminal class="size-icon-sm shrink-0 text-muted-foreground" />
+
+					<span class="truncate">{title}</span>
+				</Dialog.Trigger>
+
+				{@render stopButton()}
 			</div>
 
-			{#if compact}
-				<div class="truncate font-mono text-caption text-muted-foreground" title={task.cwd}>
-					{abbreviateHome(task.cwd, toolsStore.serverHome)}
-				</div>
-			{/if}
+			<Dialog.Content
+				class="max-h-[calc(100dvh-4rem)] md:w-[calc(100vw-4rem)]! md:max-w-3xl!"
+				variant="panel"
+			>
+				<Dialog.Header variant="bar">
+					<Dialog.Title class="min-w-0 flex-1 truncate">{title}</Dialog.Title>
 
-			{#if log.skipped > 0}
-				<div class="font-mono text-caption text-muted-foreground">
-					{BACKGROUND_TASK_SKIPPED_LABEL(log.skipped)}
-				</div>
-			{/if}
+					{@render stopButton()}
+				</Dialog.Header>
 
-			<pre
-				bind:this={logEl}
-				class="max-h-80 overflow-auto font-mono text-caption leading-relaxed whitespace-pre-wrap"
-				onscroll={handleScroll}>{log.text || BACKGROUND_TASK_NO_OUTPUT_LABEL}</pre>
+				<Dialog.Description class="sr-only">{task.command}</Dialog.Description>
+
+				<Dialog.Body class="min-w-0">
+					<div
+						class="grid min-w-0 gap-3 rounded-xl bg-(--surface-code) p-4 text-body-sm wrap-anywhere"
+					>
+						<ShellPromptLine command={task.command} cwd={task.cwd} />
+
+						{@render output()}
+					</div>
+				</Dialog.Body>
+			</Dialog.Content>
+		</Dialog.Root>
+	{:else}
+		<div class="flex items-center gap-2">
+			<span class="min-w-0 flex-1 truncate text-body-sm font-medium">{title}</span>
+
+			{@render stopButton()}
 		</div>
-	</CollapsibleTerminalBlock>
+
+		<CollapsibleTerminalBlock bind:open>
+			{#snippet titleSnippet()}
+				<ShellPromptLine command={task.command} cwd={task.cwd} singleLine />
+			{/snippet}
+
+			{@render output()}
+		</CollapsibleTerminalBlock>
+	{/if}
 </div>

@@ -12,7 +12,7 @@
 	let { class: className = '', compact = false }: Props = $props();
 </script>
 
-<div class={['grid gap-5', className]}>
+<div class={['grid min-w-0', compact ? 'gap-1' : 'gap-5', className]}>
 	{#each backgroundTasksStore.tasks as task (task.id)}
 		<ChatFormBackgroundTaskRow {compact} {task} />
 	{:else}
