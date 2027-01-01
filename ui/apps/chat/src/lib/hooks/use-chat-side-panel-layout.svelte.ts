@@ -4,16 +4,13 @@ import {
 	CHAT_SIDE_PANEL_PEEK_LEAVE_MS
 } from '#lib/constants/index.ts';
 import { usePeekArea } from '#lib/hooks/use-peek-area.svelte.ts';
-import { chatSidePanelStore } from '#lib/stores/index.ts';
+import { chatCanvasStore, chatSidePanelStore } from '#lib/stores/index.ts';
 import { remToPx } from '#lib/utils/index.ts';
 import { untrack } from 'svelte';
 
 export function useChatSidePanelLayout() {
 	const isPanelShown = $derived(chatSidePanelStore.canDock && chatSidePanelStore.isOpen);
-	// the panel can peek while it does not show: closed, or with no cards
-	const canPeek = $derived(
-		chatSidePanelStore.canDock && !(isPanelShown && chatSidePanelStore.panels.length > 0)
-	);
+	const canPeek = $derived(chatSidePanelStore.canDock && !isPanelShown);
 
 	let isPeeking = $state(false);
 	let peekTimer: ReturnType<typeof setTimeout> | undefined;
@@ -22,6 +19,7 @@ export function useChatSidePanelLayout() {
 	const peekArea = usePeekArea({
 		enabled: () => canPeek && !isPeeking,
 		onPeek: () => (isPeeking = true),
+		rightInset: () => chatCanvasStore.width,
 		side: 'right',
 		width: () => chatSidePanelStore.width ?? remToPx(CHAT_SIDE_PANEL_DEFAULT_WIDTH)
 	});

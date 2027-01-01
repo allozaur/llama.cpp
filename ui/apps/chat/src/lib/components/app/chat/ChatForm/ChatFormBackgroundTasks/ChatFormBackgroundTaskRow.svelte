@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { Button } from '@ggml-org/llama-ui/ui/button';
-	import * as Dialog from '@ggml-org/llama-ui/ui/dialog';
-	import { Square, SquareTerminal } from '@lucide/svelte';
+	import { PanelsTopLeft, Square, SquareTerminal } from '@lucide/svelte';
 	import { CollapsibleTerminalBlock, ShellPromptLine } from '#lib/components/app/index.ts';
 	import {
 		BACKGROUND_TASK_NO_OUTPUT_LABEL,
@@ -11,31 +10,41 @@
 		MS_PER_SECOND,
 		TOOL_RUNTIME_SCROLL_AT_BOTTOM_THRESHOLD_PX
 	} from '#lib/constants/index.ts';
-	import { backgroundTasksStore } from '#lib/stores/index.ts';
+	import { backgroundTasksStore, chatCanvasStore } from '#lib/stores/index.ts';
 	import type { BackgroundTask } from '#lib/types/index.ts';
 	import { formatRelativeTime } from '#lib/utils/index.ts';
 	import { untrack } from 'svelte';
 
 	interface Props {
-		/** Open the terminal in a dialog from the side panel. */
+		canvas?: boolean;
 		compact?: boolean;
 		task: BackgroundTask;
 	}
 
-	let { compact = false, task }: Props = $props();
+	let { canvas = false, compact = false, task }: Props = $props();
 
 	const taskId = $derived(task.id);
 	const title = $derived(task.description || task.command);
 	const log = $derived(backgroundTasksStore.log(taskId));
 
 	let open = $state(false);
+	const running = $derived(
+		!canvas || backgroundTasksStore.tasks.some((item) => item.id === taskId)
+	);
+	const watching = $derived((canvas || open) && running);
+
+	function openCanvas() {
+		backgroundTasksStore.dialogOpen = false;
+		chatCanvasStore.openTask(task);
+	}
+
 	let stopping = $state(false);
 	let logEl: HTMLPreElement | undefined = $state();
 	// the output follows its end as it grows, until the user scrolls up to read
 	let pinned = true;
 
 	$effect(() => {
-		if (!open) return;
+		if (!watching) return;
 
 		pinned = true;
 		const id = taskId;
@@ -46,7 +55,7 @@
 	$effect(() => {
 		const el = logEl;
 
-		if (!el || !open) return;
+		if (!el || !watching) return;
 
 		void log.text;
 		const frame = requestAnimationFrame(() => {
@@ -91,7 +100,7 @@
 {/snippet}
 
 {#snippet output()}
-	<div class="grid min-w-0 gap-2">
+	<div class={['flex min-w-0 flex-col gap-2', canvas && 'min-h-0 flex-1']}>
 		<div class="font-mono text-caption text-muted-foreground">
 			task {task.id} · started
 			{formatRelativeTime(task.started_at * MS_PER_SECOND)}
@@ -107,54 +116,58 @@
 			bind:this={logEl}
 			class={[
 				'min-w-0 overflow-auto font-mono text-caption leading-relaxed whitespace-pre-wrap wrap-anywhere',
-				compact ? 'max-h-[55dvh]' : 'max-h-80'
+				canvas ? 'min-h-0 flex-1 overscroll-contain' : 'max-h-80'
 			]}
 			onscroll={handleScroll}>{log.text || BACKGROUND_TASK_NO_OUTPUT_LABEL}</pre>
 	</div>
 {/snippet}
 
-<div class="grid min-w-0 gap-2" data-background-task={task.id}>
-	{#if compact}
-		<Dialog.Root bind:open>
-			<div class="flex min-w-0 items-center gap-2">
-				<Dialog.Trigger
-					class="-ml-2 flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left text-body-sm hover:bg-accent"
-					{title}
-				>
-					<SquareTerminal class="size-icon-sm shrink-0 text-muted-foreground" />
-
-					<span class="truncate">{title}</span>
-				</Dialog.Trigger>
-
-				{@render stopButton()}
+<div
+	class={['min-w-0 gap-2', canvas ? 'flex h-full flex-col' : 'grid']}
+	data-background-task={task.id}
+>
+	{#if canvas}
+		<div class="flex min-w-0 items-start gap-2">
+			<div class="min-w-0 flex-1 wrap-anywhere">
+				<ShellPromptLine command={task.command} cwd={task.cwd} />
 			</div>
 
-			<Dialog.Content
-				class="max-h-[calc(100dvh-4rem)] md:w-[calc(100vw-4rem)]! md:max-w-3xl!"
-				variant="panel"
+			{#if running}
+				{@render stopButton()}
+			{:else}
+				<span class="text-caption text-muted-foreground">Ended</span>
+			{/if}
+		</div>
+
+		{@render output()}
+	{:else if compact}
+		<div class="flex min-w-0 items-center gap-2">
+			<button
+				class="-ml-2 flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left text-body-sm hover:bg-accent"
+				onclick={openCanvas}
+				{title}
+				type="button"
 			>
-				<Dialog.Header variant="bar">
-					<Dialog.Title class="min-w-0 flex-1 truncate">{title}</Dialog.Title>
+				<SquareTerminal class="size-icon-sm shrink-0 text-muted-foreground" />
 
-					{@render stopButton()}
-				</Dialog.Header>
+				<span class="truncate">{title}</span>
+			</button>
 
-				<Dialog.Description class="sr-only">{task.command}</Dialog.Description>
-
-				<Dialog.Body class="min-w-0">
-					<div
-						class="grid min-w-0 gap-3 rounded-xl bg-(--surface-code) p-4 text-body-sm wrap-anywhere"
-					>
-						<ShellPromptLine command={task.command} cwd={task.cwd} />
-
-						{@render output()}
-					</div>
-				</Dialog.Body>
-			</Dialog.Content>
-		</Dialog.Root>
+			{@render stopButton()}
+		</div>
 	{:else}
 		<div class="flex items-center gap-2">
 			<span class="min-w-0 flex-1 truncate text-body-sm font-medium">{title}</span>
+
+			<Button
+				aria-label="Open in canvas"
+				onclick={openCanvas}
+				size="icon-sm"
+				title="Open in canvas"
+				variant="ghost"
+			>
+				<PanelsTopLeft class="size-icon-sm" />
+			</Button>
 
 			{@render stopButton()}
 		</div>

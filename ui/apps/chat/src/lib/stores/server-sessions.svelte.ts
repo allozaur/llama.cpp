@@ -18,7 +18,8 @@ import {
 	SessionMethod,
 	SessionStatus,
 	type ToolPermissionMode,
-	type ToolSource
+	type ToolSource,
+	VisualPlacement
 } from '#lib/enums/index.ts';
 import { ChatService } from '#lib/services/chat.service.ts';
 import {
@@ -33,9 +34,11 @@ import {
 	type SubagentStreamEvent
 } from '#lib/services/server-agent.ts';
 import { SessionTranscriptsService } from '#lib/services/session-transcripts.service.ts';
+import { chatCanvasStore } from '#lib/stores/chat-canvas.svelte.ts';
 import { chatSidePanelStore } from '#lib/stores/chat-side-panel.svelte.ts';
 import type { BackgroundTask, ExportedConversation, ServerToolInfo } from '#lib/types/index.ts';
 import { filterByLeafNodeId } from '#lib/utils/branching.ts';
+import { parseLiveVisual } from '#lib/utils/render-html.ts';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { toast } from 'svelte-sonner';
 
@@ -502,11 +505,12 @@ export class ServerSessions {
 				this.inbox = inbox.filter((item) => !item.synthetic);
 				this.toolId = partial.tool?.tool_call.id ?? null;
 
-				if (partial.text || partial.reasoning) {
+				if (partial.text || partial.reasoning || partial.tool_calls?.length) {
 					const row = this.stream(MessageRole.ASSISTANT);
 
 					row.content = partial.text ?? '';
 					row.reasoningContent = partial.reasoning;
+					row.toolCalls = JSON.stringify(partial.tool_calls);
 				}
 
 				if (partial.tool?.content)
@@ -604,6 +608,12 @@ export class ServerSessions {
 
 				active.currNode = row.id;
 
+				if (row.role === MessageRole.TOOL && row.toolCallId) {
+					const visual = parseLiveVisual(this.messages, row);
+
+					if (visual?.placement === VisualPlacement.CANVAS) chatCanvasStore.openVisual(visual);
+				}
+
 				if (row.role === MessageRole.USER || row.role === MessageRole.TOOL) {
 					chatProcessingStore.setState(active.id, null);
 				}
@@ -631,6 +641,11 @@ export class ServerSessions {
 
 				chatProcessingStore.setActiveConversation(active.id);
 				chatProcessingStore.applyStreamTimings(event.data.timings, event.data.progress, active.id);
+
+				break;
+			case 'tool_call_delta':
+				this.flushDeltas();
+				this.stream(MessageRole.ASSISTANT).toolCalls = JSON.stringify(event.data.tool_calls);
 
 				break;
 			case 'tool_call':

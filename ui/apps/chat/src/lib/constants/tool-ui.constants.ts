@@ -16,6 +16,7 @@ import FilePen from '@lucide/svelte/icons/file-pen';
 import FilePlus from '@lucide/svelte/icons/file-plus';
 import FileSearch from '@lucide/svelte/icons/file-search';
 import FileText from '@lucide/svelte/icons/file-text';
+import ImageIcon from '@lucide/svelte/icons/image';
 import Info from '@lucide/svelte/icons/info';
 import MessagesSquare from '@lucide/svelte/icons/messages-square';
 import NotebookPen from '@lucide/svelte/icons/notebook-pen';
@@ -69,6 +70,11 @@ export const TOOL_UI: Readonly<Record<BuiltInTool, ToolUiEntry>> = {
 		source: ToolSource.SERVER
 	},
 	[BuiltInTool.SERVER_READ_FILE]: { icon: FileText, label: 'Read file', source: ToolSource.SERVER },
+	[BuiltInTool.SERVER_RENDER_HTML]: {
+		icon: ImageIcon,
+		label: 'Render visual',
+		source: ToolSource.SERVER
+	},
 	[BuiltInTool.SERVER_WRITE_FILE]: {
 		icon: FilePlus,
 		label: 'Write file',

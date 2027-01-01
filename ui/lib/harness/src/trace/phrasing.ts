@@ -511,7 +511,7 @@ export function humanizeArgKey(key: string): string {
 /**
  * Split step positions into single items and runs of tool work, e.g.
  * [0, [1, 2, 3], 4]. A run is the calls and all the reasoning around them, up
- * to the next text or subagent. Subagents show their own transcript. A run is grouped
+ * to the next text, subagent or inline visual. A run is grouped
  * once it holds `minCalls` calls, or one call with reasoning beside it.
  * Reasoning with no call in reach, and text, stay apart.
  */
@@ -542,7 +542,7 @@ export function groupToolCallRuns(
   for (const index of indices) {
     const step = steps[index];
 
-    if (isToolCallStep(step) && step.toolName !== "subagent") {
+    if (isToolCallStep(step) && step.toolName !== "subagent" && step.toolName !== "render_html") {
       run.push(...thinking, index);
       thinking = [];
       calls++;

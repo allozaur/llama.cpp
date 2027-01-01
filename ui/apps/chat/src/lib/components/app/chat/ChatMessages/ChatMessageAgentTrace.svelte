@@ -1,10 +1,15 @@
 <script lang="ts">
+	import SessionToolCard from './ChatMessage/ChatMessageAssistant/SessionToolCard.svelte';
 	import ChatMessageToolCallBlock from './ChatMessage/ChatMessageToolCall/ChatMessageToolCallBlock.svelte';
 	import ChatMessageToolCallGroup from './ChatMessage/ChatMessageToolCall/ChatMessageToolCallGroup.svelte';
+	import ChatMessageVisual from './ChatMessage/ChatMessageToolCall/ChatMessageVisual.svelte';
+	import ChatMessageVisualFullscreen from './ChatMessage/ChatMessageToolCall/ChatMessageVisualFullscreen.svelte';
 	import { parseExecShellCommandMeta } from './ChatMessage/ChatMessageToolCall/parsers/exec-shell-command';
 	import { setToolCallElapsedContext } from './ChatMessage/ChatMessageToolCall/tool-call-elapsed';
 	import ChatMessageReasoningBlock from './ChatMessageReasoningBlock.svelte';
 	import { groupToolCallRuns, isToolCallStep } from '@ggml-org/llama-harness';
+	import { Button } from '@ggml-org/llama-ui/ui/button';
+	import { ChevronRight, FileCode2, PanelsTopLeft } from '@lucide/svelte';
 	import {
 		ChatMessageActionCardContinueRequest,
 		ChatMessageActionCardPermissionRequest,
@@ -15,10 +20,17 @@
 	import { REPLY_STATUS_FALLBACK, TOOL_CALL_GROUP_MIN_CALLS } from '#lib/constants/index.ts';
 	import {
 		AgenticSectionType,
+		BuiltInTool,
 		ChatMessageStatsView,
-		ToolPermissionDecision
+		ToolPermissionDecision,
+		VisualPlacement
 	} from '#lib/enums/index.ts';
-	import { agenticStore, conversationsStore, settingsStore } from '#lib/stores/index.ts';
+	import {
+		agenticStore,
+		chatCanvasStore,
+		conversationsStore,
+		settingsStore
+	} from '#lib/stores/index.ts';
 	import type {
 		AgenticSection,
 		ChatMessageAgenticTimings,
@@ -31,6 +43,7 @@
 		showsReplyStatus,
 		toolCwdOf
 	} from '#lib/utils/index.ts';
+	import { parseVisual } from '#lib/utils/render-html.ts';
 
 	interface Props {
 		message: DatabaseMessage;
@@ -321,15 +334,70 @@
 			{section}
 		/>
 	{:else if section.type === AgenticSectionType.TOOL_CALL || section.type === AgenticSectionType.TOOL_CALL_PENDING || section.type === AgenticSectionType.TOOL_CALL_STREAMING}
-		<ChatMessageToolCallBlock
-			attachments={section.toolResultExtras}
-			{conversationCwd}
-			isExecuting={isExecutingCall(section)}
-			{isStreaming}
-			onToggle={() => toggleExpanded(index, section, inOpenGroup)}
-			open={isExpanded(index, section, inOpenGroup)}
-			{section}
-		/>
+		{@const visual = parseVisual(section)}
+		{#if visual?.placement === VisualPlacement.CANVAS}
+			<SessionToolCard icon={FileCode2} label="HTML artifact">
+				{#snippet action()}
+					<span class="relative z-10 -mr-2">
+						<ChatMessageVisualFullscreen html={visual.html} title={visual.title} />
+					</span>
+				{/snippet}
+
+				<button
+					aria-label={`Open ${visual.title} in canvas`}
+					class="group/artifact flex min-w-0 cursor-pointer items-center gap-3 rounded-b-xl p-4 text-left transition-colors after:absolute after:inset-0 after:rounded-xl hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+					onclick={() => chatCanvasStore.openVisual(visual)}
+					type="button"
+				>
+					<span class="line-clamp-2 min-w-0 flex-1 text-body font-semibold wrap-anywhere"
+						>{visual.title}</span
+					>
+
+					<ChevronRight
+						aria-hidden="true"
+						class="size-4 shrink-0 text-muted-foreground group-hover/artifact:text-foreground"
+					/>
+				</button>
+			</SessionToolCard>
+		{:else if visual}
+			<div class="-mx-2 flex flex-wrap items-center justify-end gap-1">
+				<Button
+					class="text-muted-foreground"
+					onclick={() => chatCanvasStore.openVisual(visual)}
+					size="xs"
+					variant="ghost"
+				>
+					<PanelsTopLeft class="size-icon-sm" />
+					Open in canvas
+				</Button>
+
+				<ChatMessageVisualFullscreen html={visual.html} title={visual.title} />
+			</div>
+
+			<ChatMessageVisual html={visual.html} title={visual.title} />
+		{:else if section.toolName === BuiltInTool.SERVER_RENDER_HTML && isStreaming && section.toolResult === undefined}
+			<div class="my-2 flex items-center gap-3 rounded-2xl bg-muted/40 p-4" role="status">
+				<div aria-hidden="true" class="grid h-9 w-12 grid-cols-3 gap-1 motion-safe:animate-pulse">
+					<div class="col-span-3 rounded-sm bg-foreground/15"></div>
+
+					<div class="rounded-sm bg-foreground/10"></div>
+
+					<div class="col-span-2 rounded-sm bg-foreground/10"></div>
+				</div>
+
+				<span class="shimmer-text text-body-sm">Creating visual...</span>
+			</div>
+		{:else}
+			<ChatMessageToolCallBlock
+				attachments={section.toolResultExtras}
+				{conversationCwd}
+				isExecuting={isExecutingCall(section)}
+				{isStreaming}
+				onToggle={() => toggleExpanded(index, section, inOpenGroup)}
+				open={isExpanded(index, section, inOpenGroup)}
+				{section}
+			/>
+		{/if}
 	{/if}
 {/snippet}
 

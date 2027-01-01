@@ -128,6 +128,7 @@ export {
 	ToolPermissionDecision,
 	ToolPermissionMode,
 	ToolResponseField,
+	VisualPlacement,
 	WorktreeRemoval
 } from './tools.enums';
 

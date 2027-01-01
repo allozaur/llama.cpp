@@ -5,6 +5,8 @@
 	import ChatScreenEnvironmentKey from './ChatScreenEnvironmentKey.svelte';
 	import ChatScreenGreeting from './ChatScreenGreeting.svelte';
 	import ChatScreenMobileHeader from './ChatScreenMobileHeader.svelte';
+	import { PanelRight, SquareTerminal } from '@lucide/svelte';
+	import GlassKey from '#lib/components/app/actions/GlassKey.svelte';
 	import {
 		ChatMessages,
 		ChatScreenDeepLinkPrompt,
@@ -15,6 +17,7 @@
 		ChatScreenStreamResumeStatus
 	} from '#lib/components/app/index.ts';
 	import {
+		BACKGROUND_TASKS_RUNNING_LABEL,
 		CHAT_FORM_BOTTOM_OFFSET,
 		CHAT_FORM_CHROME_FADE_MS,
 		CHAT_FORM_EASE_OUT,
@@ -36,6 +39,8 @@
 	import { createStickToBottom } from '#lib/hooks/use-stick-to-bottom.svelte.ts';
 	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import {
+		backgroundTasksStore,
+		chatCanvasStore,
 		chatStore,
 		conversationsStore,
 		deviceStore,
@@ -368,6 +373,28 @@
 			{/if}
 
 			<ChatScreenContextKey belowEnvironment={agentMode.server} />
+
+			{#if chatCanvasStore.tabs.length && !chatCanvasStore.open}
+				<GlassKey
+					aria-haspopup="dialog"
+					class={`sidebar-reveal-pin-top fixed top-(--corner-control-top) right-4 z-20 ${backgroundTasksStore.tasks.length ? 'mt-39' : 'mt-26'}`}
+					icon={PanelRight}
+					iconClass="size-5"
+					label="Show canvas"
+					onclick={() => (chatCanvasStore.open = true)}
+				/>
+			{/if}
+
+			{#if agentMode.server && backgroundTasksStore.tasks.length}
+				<GlassKey
+					aria-haspopup="dialog"
+					class="sidebar-reveal-pin-top fixed top-(--corner-control-top) right-4 z-20 mt-26"
+					icon={SquareTerminal}
+					iconClass="size-5"
+					label={BACKGROUND_TASKS_RUNNING_LABEL(backgroundTasksStore.tasks.length)}
+					onclick={() => chatCanvasStore.openTasks(backgroundTasksStore.tasks)}
+				/>
+			{/if}
 		</div>
 	{/if}
 

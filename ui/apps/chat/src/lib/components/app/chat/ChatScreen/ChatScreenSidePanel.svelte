@@ -7,15 +7,14 @@
 		CHAT_SIDE_PANEL_MENU_TEXT,
 		CHAT_SIDE_PANEL_SLIDE_MS,
 		CHAT_SIDE_PANEL_TEXT,
-		CHAT_SIDE_PANEL_TITLES,
-		CHAT_SIDE_PANEL_TOP_INSET
+		CHAT_SIDE_PANEL_TITLES
 	} from '#lib/constants/index.ts';
 	import { ChatSidePanel, KeyboardKey, MouseButton } from '#lib/enums/index.ts';
 	import {
 		availableChatSidePanels,
 		isChatSidePanelAvailable
 	} from '#lib/hooks/use-chat-side-panel-cards.svelte.ts';
-	import { chatSidePanelStore, deviceStore } from '#lib/stores/index.ts';
+	import { chatSidePanelStore } from '#lib/stores/index.ts';
 	import type { AnimationConfig } from 'svelte/animate';
 	import { cubicOut } from 'svelte/easing';
 	import { prefersReducedMotion } from 'svelte/motion';
@@ -225,83 +224,80 @@
 <!-- a right click on the column shows or hides cards; the trigger has no box of its own -->
 <ContextMenu.Root>
 	<ContextMenu.Trigger class="contents">
-		{#if panels.length > 0 || floating}
-			<aside
-				bind:this={asideEl}
-				style:--chat-side-panel-width={draggedWidth}
-				style:--side-panel-top={CHAT_SIDE_PANEL_TOP_INSET[deviceStore.titlebarLayout]}
-				transition:makeRoom|global={{
-					// a floating panel moves with the box it floats in
-					duration: floating ? 0 : CHAT_SIDE_PANEL_SLIDE_MS
-				}}
-				aria-label={CHAT_SIDE_PANEL_TEXT.LABEL}
-				class={floating
-					? 'relative h-full w-full'
-					: [
-							FRAME_CLASS,
-							// the cards stay at the right edge and only fade; the chat beside them moves
-							'sticky z-20 mr-(--sidebar-inset) flex shrink-0 justify-end self-start'
-						]}
+		<aside
+			bind:this={asideEl}
+			style:--chat-side-panel-width={draggedWidth}
+			transition:makeRoom|global={{
+				// a floating panel moves with the box it floats in
+				duration: floating ? 0 : CHAT_SIDE_PANEL_SLIDE_MS
+			}}
+			aria-label={CHAT_SIDE_PANEL_TEXT.LABEL}
+			class={floating
+				? 'relative h-full w-full'
+				: [
+						FRAME_CLASS,
+						// the cards stay at the right edge and only fade; the chat beside them moves
+						'sticky z-20 mr-(--sidebar-inset) flex shrink-0 justify-end self-start'
+					]}
+		>
+			<!-- resize handle, like the sidebar's: in the gap between the cards and the chat, full window height -->
+			<!-- svelte-ignore a11y_no_static_element_interactions -->
+			<div
+				class={[
+					'group/resize absolute -inset-y-(--sidebar-inset) -left-2 z-20 w-2 cursor-ew-resize touch-none select-none',
+					floating && 'hidden'
+				]}
+				data-slot="side-panel-resize-handle"
+				ondblclick={() => chatSidePanelStore.setWidth(null)}
+				onpointerdown={handleResizePointerDown}
+				title={CHAT_SIDE_PANEL_TEXT.RESIZE_HINT}
 			>
-				<!-- resize handle, like the sidebar's: in the gap between the cards and the chat, full window height -->
-				<!-- svelte-ignore a11y_no_static_element_interactions -->
 				<div
 					class={[
-						'group/resize absolute -inset-y-(--sidebar-inset) -left-2 z-20 w-2 cursor-ew-resize touch-none select-none',
-						floating && 'hidden'
+						'h-full w-1.5 transition-opacity duration-150',
+						chatSidePanelStore.isResizing
+							? 'bg-foreground/15 opacity-100'
+							: 'bg-foreground/6 opacity-0 group-hover/resize:opacity-100'
 					]}
-					data-slot="side-panel-resize-handle"
-					ondblclick={() => chatSidePanelStore.setWidth(null)}
-					onpointerdown={handleResizePointerDown}
-					title={CHAT_SIDE_PANEL_TEXT.RESIZE_HINT}
-				>
-					<div
+				></div>
+			</div>
+
+			<!-- fixed width, so nothing reflows during the slide; it reaches the window edges, or it would clip the card shadows -->
+			<div
+				class="-m-(--sidebar-inset) flex h-[calc(100%+2*var(--sidebar-inset))] w-[calc(var(--chat-side-panel-width)+2*var(--sidebar-inset))] shrink-0 flex-col gap-(--sidebar-inset) overflow-y-auto p-(--sidebar-inset) text-body-sm"
+			>
+				{#each panels as panel (panel)}
+					{@const isCarried = carriedCard?.panel === panel}
+
+					<!-- the dragged card moves over the others, which glide to their new places -->
+					<section
+						animate:glide={{ duration: isCarried ? 0 : CHAT_SIDE_PANEL_SLIDE_MS }}
+						style:transition-duration="{CHAT_SIDE_PANEL_SLIDE_MS}ms"
+						style:translate="0 {isCarried ? carriedCard?.offset : 0}px"
+						transition:fold={{ duration: CHAT_SIDE_PANEL_SLIDE_MS }}
 						class={[
-							'h-full w-1.5 transition-opacity duration-150',
-							chatSidePanelStore.isResizing
-								? 'bg-foreground/15 opacity-100'
-								: 'bg-foreground/6 opacity-0 group-hover/resize:opacity-100'
+							CORNER_CLASS,
+							'group/card sidebar-surface shrink-0 p-4',
+							isCarried
+								? 'relative z-10 transition-none'
+								: 'transition-[translate] motion-reduce:transition-none'
 						]}
-					></div>
-				</div>
+						{...{ [CARD_ATTRIBUTE]: panel }}
+					>
+						<ChatScreenSidePanelCard
+							onReorderKeydown={(event) => handleReorderKeydown(event, panel)}
+							onReorderPointerDown={(event) => handleReorderPointerDown(event, panel)}
+							{panel}
+							reorderable={panels.length > 1}
+						/>
+					</section>
+				{/each}
 
-				<!-- fixed width, so nothing reflows during the slide; it reaches the window edges, or it would clip the card shadows -->
-				<div
-					class="-m-(--sidebar-inset) flex h-[calc(100%+2*var(--sidebar-inset))] w-[calc(var(--chat-side-panel-width)+2*var(--sidebar-inset))] shrink-0 flex-col gap-(--sidebar-inset) overflow-y-auto p-(--sidebar-inset) text-body-sm"
-				>
-					{#each panels as panel (panel)}
-						{@const isCarried = carriedCard?.panel === panel}
-
-						<!-- the dragged card moves over the others, which glide to their new places -->
-						<section
-							animate:glide={{ duration: isCarried ? 0 : CHAT_SIDE_PANEL_SLIDE_MS }}
-							style:transition-duration="{CHAT_SIDE_PANEL_SLIDE_MS}ms"
-							style:translate="0 {isCarried ? carriedCard?.offset : 0}px"
-							transition:fold={{ duration: CHAT_SIDE_PANEL_SLIDE_MS }}
-							class={[
-								CORNER_CLASS,
-								'group/card sidebar-surface shrink-0 p-4',
-								isCarried
-									? 'relative z-10 transition-none'
-									: 'transition-[translate] motion-reduce:transition-none'
-							]}
-							{...{ [CARD_ATTRIBUTE]: panel }}
-						>
-							<ChatScreenSidePanelCard
-								onReorderKeydown={(event) => handleReorderKeydown(event, panel)}
-								onReorderPointerDown={(event) => handleReorderPointerDown(event, panel)}
-								{panel}
-								reorderable={panels.length > 1}
-							/>
-						</section>
-					{/each}
-
-					{#if floating && panels.length === 0}
-						<ChatScreenSidePanelEmpty class="{CORNER_CLASS} sidebar-surface" panels={menuPanels} />
-					{/if}
-				</div>
-			</aside>
-		{/if}
+				{#if panels.length === 0}
+					<ChatScreenSidePanelEmpty class="{CORNER_CLASS} sidebar-surface" panels={menuPanels} />
+				{/if}
+			</div>
+		</aside>
 	</ContextMenu.Trigger>
 
 	<ContextMenu.Content class="w-52">

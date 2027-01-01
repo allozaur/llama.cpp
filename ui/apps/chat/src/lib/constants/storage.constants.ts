@@ -26,6 +26,8 @@ export const ACTIVE_AGENT_SERVER_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.activeA
 export const HOME_COMPUTER_NAME_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.homeComputerName`;
 export const AGENT_INTRO_SEEN_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.agentIntroSeen`;
 
+export const CHAT_CANVAS_SPLIT_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.chatCanvasSplit`;
+
 /** The cards of the new-chat screen's side panel. */
 export const CHAT_SIDE_PANEL_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.chatSidePanel`;
 export const CHAT_SIDE_PANEL_WIDTH_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.chatSidePanelWidth`;

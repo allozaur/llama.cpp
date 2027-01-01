@@ -22,6 +22,7 @@ import {
 } from '#lib/enums/index.ts';
 import { BackgroundTasksService } from '#lib/services/background-tasks.service.ts';
 import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
+import { chatCanvasStore } from '#lib/stores/chat-canvas.svelte.ts';
 import { chatSidePanelStore } from '#lib/stores/chat-side-panel.svelte.ts';
 import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 import type {
@@ -49,7 +50,7 @@ class BackgroundTasksStore {
 	private logs = $state<Record<number, BackgroundTaskLog>>({});
 
 	// rows open on screen: only their tasks are read when the server says there is new output
-	private open = new Set<number>();
+	private open = new Map<number, number>();
 
 	// a read of a task in flight, so two events do not read it twice
 	private reading = new Set<number>();
@@ -157,10 +158,18 @@ class BackgroundTasksStore {
 	 * give the return value to an `$effect`.
 	 */
 	watchOutput(taskId: number): () => void {
-		this.open.add(taskId);
-		void this.read(taskId);
+		const count = this.open.get(taskId) ?? 0;
 
-		return () => this.open.delete(taskId);
+		this.open.set(taskId, count + 1);
+
+		if (!count) void this.read(taskId);
+
+		return () => {
+			const remaining = (this.open.get(taskId) ?? 1) - 1;
+
+			if (remaining) this.open.set(taskId, remaining);
+			else this.open.delete(taskId);
+		};
 	}
 
 	/** One event of the task stream */
@@ -173,11 +182,12 @@ class BackgroundTasksStore {
 				for (const task of event.tasks) this.keep(conversationId, task);
 
 				for (const taskId of Object.keys(this.logs)) {
-					if (!this.byId[Number(taskId)]) delete this.logs[Number(taskId)];
+					if (!this.byId[Number(taskId)] && !chatCanvasStore.hasTask(Number(taskId)))
+						delete this.logs[Number(taskId)];
 				}
 
 				// the list comes again when a task printed: the open rows read what is new
-				for (const taskId of this.open) void this.read(taskId);
+				for (const taskId of this.open.keys()) void this.read(taskId);
 
 				break;
 			case BackgroundTasksServerEvent.TASK_STARTED:
@@ -202,7 +212,8 @@ class BackgroundTasksStore {
 			this.byId[task.id] = task;
 		} else {
 			delete this.byId[task.id];
-			delete this.logs[task.id];
+
+			if (!chatCanvasStore.hasTask(task.id)) delete this.logs[task.id];
 		}
 	}
 

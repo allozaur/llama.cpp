@@ -11,11 +11,11 @@
 		UI_DATA_ATTRS
 	} from '#lib/constants/index.ts';
 	import type { ResolvedPathname } from '$app/types';
+	import { Tabs } from 'bits-ui';
 	import type { Component } from 'svelte';
 
 	interface Tab {
-		href: ResolvedPathname;
-		/** Marks the new-chat tab. */
+		href?: ResolvedPathname;
 		icon?: Component;
 		id: string;
 		name: string;
@@ -70,19 +70,30 @@
 		TAB_SURFACE_CLASS,
 		// each tab sits in its context-menu trigger, so the first trigger marks
 		// the first tab
-		'relative max-w-52 min-w-0 shrink-0 gap-1 pr-1 [:first-child>&]:ml-2',
+		'relative max-w-52 min-w-0 shrink-0 gap-1 pr-1',
+		tab.href !== undefined ? '[:first-child>&]:ml-2' : 'first:ml-2',
 		isLoading ? 'pl-1' : 'pl-3',
 		isActive ? TAB_SURFACE_ACTIVE_CLASS : TAB_SURFACE_IDLE_CLASS
 	)}
 >
-	<a
-		aria-current={isActive ? 'page' : undefined}
-		aria-label={tab.name}
-		class="absolute inset-0 z-0 rounded-lg"
-		href={tab.href}
-		onauxclick={(e) => onAuxClick?.(tab.id, e)}
-		onclick={handleActivate}
-	></a>
+	{#if tab.href !== undefined}
+		<a
+			aria-current={isActive ? 'page' : undefined}
+			aria-label={tab.name}
+			class="absolute inset-0 z-0 rounded-lg"
+			href={tab.href}
+			onauxclick={(e) => onAuxClick?.(tab.id, e)}
+			onclick={handleActivate}
+		></a>
+	{:else}
+		<Tabs.Trigger
+			aria-label={tab.name}
+			class="absolute inset-0 z-0 rounded-lg"
+			onauxclick={(event) => onAuxClick?.(tab.id, event)}
+			title={tab.name}
+			value={tab.id}
+		/>
+	{/if}
 
 	{#if isLoading}
 		<Tooltip.Root>
@@ -124,7 +135,7 @@
 			{#snippet child({ props })}
 				<button
 					{...props}
-					aria-label="Close tab"
+					aria-label={tab.href !== undefined ? 'Close tab' : `Close tab ${tab.name}`}
 					class={cn(
 						'relative z-10 flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-opacity hover:bg-foreground/10 hover:text-foreground',
 						contentOpacity

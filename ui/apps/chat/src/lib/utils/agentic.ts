@@ -87,6 +87,7 @@ function deriveSingleTurnSections(
 			toolName: tc.function?.name,
 			toolResult: resultMsg?.content,
 			toolResultExtras: resultMsg?.extra && withoutRepeatedAttachments(resultMsg.extra),
+			toolResultId: resultMsg?.id,
 			type
 		});
 	}

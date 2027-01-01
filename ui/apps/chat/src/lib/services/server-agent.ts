@@ -133,6 +133,7 @@ export type SessionEvent =
 				partial: {
 					text?: string;
 					reasoning?: string;
+					tool_calls?: ToolCall[];
 					tool?: { tool_call: ToolCall; content?: string };
 					progress?: ChatMessagePromptProgress;
 					timings?: ChatMessageTimings;
@@ -163,6 +164,7 @@ export type SessionEvent =
 				timings?: ChatMessageTimings;
 			};
 	  }
+	| { type: 'tool_call_delta'; data: { tool_calls: ToolCall[] } }
 	| { type: 'tool_call' | 'tool_update'; data: { tool_call: ToolCall; content?: string } }
 	| { type: 'error' | 'input_error'; data: { message: string } }
 	| { type: 'done'; data: { reason: string } };

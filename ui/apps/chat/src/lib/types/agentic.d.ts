@@ -214,6 +214,7 @@ export interface AgenticSection {
 	toolName?: string;
 	toolArgs?: string;
 	toolResult?: string;
+	toolResultId?: string;
 	toolResultExtras?: DatabaseMessageExtra[];
 	/** Working directory the tool call ran with (from the tool result
 	 *  message), shown by the exec_shell_command renderer. */

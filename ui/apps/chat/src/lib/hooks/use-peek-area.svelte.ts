@@ -18,6 +18,7 @@ const SIDEBAR_INSET_VAR = '--sidebar-inset';
 
 export interface PeekAreaOptions {
 	side: 'left' | 'right';
+	rightInset?: () => number;
 	/** The open sidebar's width in px, without the inset. */
 	width: () => number;
 	enabled: () => boolean;
@@ -50,18 +51,18 @@ export function usePeekArea(options: PeekAreaOptions) {
 
 		if (!column) return Infinity;
 
-		return options.side === 'left' ? column.left : window.innerWidth - column.right;
+		return options.side === 'left' ? column.left : distance(column.right);
 	}
 
 	function distance(x: number): number {
-		return options.side === 'left' ? x : window.innerWidth - x;
+		return options.side === 'left' ? x : window.innerWidth - (options.rightInset?.() ?? 0) - x;
 	}
 
 	/** The area narrows with the free space beside the chat, and is an edge strip when the sidebar would cover the chat. */
 	function isInArea(x: number): boolean {
 		const width = reach();
 
-		if (distance(x) > width) return false;
+		if (distance(x) < 0 || distance(x) > width) return false;
 
 		const free = freeSpace();
 
@@ -74,7 +75,11 @@ export function usePeekArea(options: PeekAreaOptions) {
 	function isTaken(event: PointerEvent): boolean {
 		const selector = `[${SIDEBAR_PEEK_BLOCK_ATTRIBUTE}]`;
 
-		if (event.target instanceof Element && event.target.closest(selector)) return true;
+		if (
+			event.target instanceof Element &&
+			event.target.closest(`${selector}, [role="separator"][aria-valuenow]`)
+		)
+			return true;
 
 		return Array.from(document.querySelectorAll(selector), (block) =>
 			block.getBoundingClientRect()

@@ -44,6 +44,11 @@ export enum ToolPermissionMode {
 	BYPASS = 'bypass'
 }
 
+export enum VisualPlacement {
+	CANVAS = 'canvas',
+	INLINE = 'inline'
+}
+
 /** What became of a session's worktree when the session left it. */
 export enum WorktreeRemoval {
 	/** It is not one git knows, or git failed: left as it was. */
@@ -96,6 +101,7 @@ export enum BuiltInTool {
 	SERVER_GET_INFO = 'get_info',
 	SERVER_GREP_SEARCH = 'grep_search',
 	SERVER_READ_FILE = 'read_file',
+	SERVER_RENDER_HTML = 'render_html',
 	SERVER_WRITE_FILE = 'write_file',
 	SUBAGENT = 'subagent'
 }

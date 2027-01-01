@@ -180,13 +180,6 @@ export const SIDEBAR_TOP_INSET: Record<TitlebarLayout, string> = {
 	[TitlebarLayout.NATIVE_OVERLAY]: '0.5rem',
 	[TitlebarLayout.NONE]: '0.5rem'
 };
-/** Mirrors the sidebar's top inset: under the title bar in a native window, below Chrome's title bar strip. */
-export const CHAT_SIDE_PANEL_TOP_INSET: Record<TitlebarLayout, string> = {
-	[TitlebarLayout.BROWSER]: 'var(--sidebar-inset)',
-	[TitlebarLayout.CHROME_OVERLAY]: 'calc(var(--titlebar-area-height) + var(--sidebar-inset))',
-	[TitlebarLayout.NATIVE_OVERLAY]: 'var(--sidebar-inset)',
-	[TitlebarLayout.NONE]: 'var(--sidebar-inset)'
-};
 /** How far past the title bar's sidebar toggle, in px, the pointer still shows it while the
  *  sidebar is closed: across from it and down below the title bar, around the window buttons. */
 export const TITLEBAR_CORNER_REACH = { x: 24, y: 32 } as const;
