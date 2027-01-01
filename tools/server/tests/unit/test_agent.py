@@ -54,7 +54,7 @@ def test_agent_default(server):
         assert {t["definition"]["function"]["name"] for t in preview} == {
             "read_file", "file_glob_search", "grep_search", "exec_shell_command",
             "background_task", "write_file", "edit_file", "get_info", "get_datetime", "search_sessions", "subagent",
-            "update_session", "create_subsession", "fork_session", "suggest_task", "ask_user", "report_parent",
+            "update_session", "create_subsession", "fork_session", "suggest_task", "ask_user", "report_parent", "render_html",
         }
         call(b, "subscribe", session=sid)
         msg = json.loads(b.recv(timeout=5))["params"]

@@ -639,7 +639,7 @@ struct live_session {
         for (const auto & tool : tools) {
             const auto name = tool.at("tool").get<std::string>();
             static const std::set<std::string> parent_tools = {
-                "subagent", "update_session", "create_subsession", "fork_session", "ask_user", "report_parent", "suggest_task"
+                "subagent", "update_session", "create_subsession", "fork_session", "ask_user", "report_parent", "suggest_task", "render_html"
             };
             if (!enabled.count(name) || parent_tools.count(name)) {
                 continue;
@@ -1727,6 +1727,22 @@ struct agent_native_sessions::impl {
                 data["delta"] = std::string(out.raw, out.n_raw);
                 value.get_ref<std::string &>() += data["delta"].get_ref<const std::string &>();
                 send(name);
+                break;
+            }
+            case AGENT_EV_OUT_TYPE_TOOL_CALL_DELTA: {
+                // Announce visuals while the model writes them. Keep partial HTML off the wire.
+                json calls = json::array();
+                for (auto & call : data.at("tool_calls")) {
+                    if (call.at("function").at("name") == "render_html") {
+                        call["function"]["arguments"] = "";
+                        calls.push_back(std::move(call));
+                    }
+                }
+                if (!calls.empty() && calls != live.partial["tool_calls"]) {
+                    live.partial["tool_calls"] = calls;
+                    data["tool_calls"] = std::move(calls);
+                    send("tool_call_delta");
+                }
                 break;
             }
             case AGENT_EV_OUT_TYPE_TOOL_CALL:

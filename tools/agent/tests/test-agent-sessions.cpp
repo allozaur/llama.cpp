@@ -67,6 +67,24 @@ struct test_model {
                 call("write_file", {{"path", "out.txt"}, {"content", "test"}});
             } else if (last.at("role") == "user" && last.at("content") == "fork") {
                 call("fork_session", {{"title", "Independent"}});
+            } else if (last.at("role") == "user" && last.at("content") == "visual") {
+                call("render_html", {{"html", "<details><summary>Test</summary><svg></svg></details>"}});
+                auto & fn = delta["tool_calls"][0]["function"];
+                auto args = fn.at("arguments").get<std::string>();
+                fn["arguments"] = args.substr(0, 15);
+                json first = {{"choices", {{{"delta", delta}}}}};
+                json rest = {{"tool_calls", {{{"index", 0}, {"function", {{"arguments", args.substr(15)}}}}}}};
+                json second = {{"choices", {{{"delta", rest}}}}};
+                res.set_content("data: " + first.dump() + "\n\ndata: " + second.dump() + "\n\n", "text/event-stream");
+                return;
+            } else if (last.at("role") == "user" && last.at("content") == "canvas visual") {
+                call("render_html", {{"html", "<h1>Report</h1>"}, {"placement", "canvas"}, {"artifact_id", "report"}});
+            } else if (last.at("role") == "user" && last.at("content") == "bad placement") {
+                call("render_html", {{"html", "<p>Example</p>"}, {"placement", "both"}});
+            } else if (last.at("role") == "user" && last.at("content") == "bad artifact") {
+                call("render_html", {{"html", "<p>Example</p>"}, {"placement", "canvas"}, {"artifact_id", " "}});
+            } else if (last.at("role") == "user" && last.at("content") == "large visual") {
+                call("render_html", {{"html", std::string(65537, 'x')}});
             } else if (last.at("role") == "user" && last.at("content") == "suggest") {
                 call("suggest_task", {{"title", "Check tests"}, {"prompt", "Run the suite"}, {"context", "Only unit tests"}});
             } else if (last.at("role") == "user" && last.at("content") == "ask") {
@@ -470,6 +488,49 @@ static void test_worktrees() {
 }
 #endif
 
+static void test_render_html() {
+    test_model model;
+    test_dir dir;
+    agent_native_sessions sessions(model.params({"render_html"}), dir.sessions());
+    test_client a{sessions};
+    CHECK(a.call("session.tools").dump().find("render_html") != std::string::npos);
+    auto id = a.call("session.create").at("id");
+    a.call("session.subscribe", {{"session", id}});
+    a.call("session.send", {{"session", id}, {"content", "visual"}});
+    a.next("message"); // user
+    auto calls = a.next("tool_call_delta").at("tool_calls");
+    CHECK(calls.size() == 1 && calls.at(0).at("id") == "call1");
+    CHECK(calls.at(0).at("function").at("name") == "render_html");
+    CHECK(calls.at(0).at("function").at("arguments") == "");
+    for (;;) {
+        auto msg = a.read();
+        if (msg.at("method") != "session.event") {
+            continue;
+        }
+        const auto & type = msg.at("params").at("type");
+        CHECK(type != "tool_call_delta");
+        if (type == "message") {
+            CHECK(msg.at("params").at("data").at("message").at("role") == "assistant");
+            break;
+        }
+    }
+    CHECK(a.next("done")["reason"] == "complete");
+    auto records = a.call("session.history", {{"session", id}});
+    CHECK(records.at(1).dump().find("<svg>") != std::string::npos);
+    CHECK(json::parse(records.at(2).at("message").at("content").get<std::string>()).at("display") == "html");
+    auto render = [&](const std::string & prompt) {
+        a.call("session.send", {{"session", id}, {"content", prompt}});
+        CHECK(a.next("done")["reason"] == "complete");
+        records = a.call("session.history", {{"session", id}});
+        return records.at(records.size() - 2).at("message").at("content").get<std::string>();
+    };
+    CHECK(render("large visual").find("Error:") == 0);
+    CHECK(json::parse(render("canvas visual")) == json({{"display", "html"}}));
+    CHECK(records.at(records.size() - 3).dump().find("artifact_id") != std::string::npos);
+    CHECK(render("bad placement").find("Error:") == 0);
+    CHECK(render("bad artifact").find("Error:") == 0);
+}
+
 static void test_suggest_task() {
     test_model model;
     test_dir dir;
@@ -667,6 +728,7 @@ int main() {
     test_child_order();
     test_manual_subsession();
     test_private_question();
+    test_render_html();
     test_suggest_task();
     test_session_handoff();
     test_fork_tool();

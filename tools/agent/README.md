@@ -13,6 +13,18 @@ Llama Chat at `/` runs the agent in the browser. The agent UI at `/agent` uses t
 
 `llama-cli` defaults to server-side agent sessions, even when the CLI starts its own `llama-server`. Use `--no-agent` for plain chat.
 
+## HTML visuals
+
+The server-side `render_html` tool displays a self-contained HTML or SVG fragment in chat or in the canvas. Give it `html` (up to 65536 bytes) and an optional accessible `title`. Use a table with inline SVG, `<details>` for expandable rows or `<div class="carousel">` for horizontally scrolling items. The client sanitizes the fragment and renders it in a script-free frame with external resources disabled. The tool returns `{"display":"html"}` so clients can reuse the saved arguments without repeating the markup in the model context.
+
+By default, `placement: "inline"` embeds the visual in the reply with an **Open in canvas** action. Choose **Full screen** on an artifact card, above an inline visual or in the canvas toolbar to fill the app window. Use **Exit full screen** to return. Use `placement: "canvas"` for standalone artifacts. A new result opens a tab beside chat on desktop or in a drawer on mobile. Its card in chat reopens that version on demand, including after reloading the session.
+
+```json
+{"placement":"canvas","artifact_id":"report","title":"Build report","html":"<h2>Build report</h2><p>All checks passed.</p>"}
+```
+
+Reuse the optional `artifact_id` (1 to 128 bytes) with the full updated HTML to replace the contents of the same tab in this session. Without an ID each result gets its own tab.
+
 ## Overall architecture
 
 ```mermaid

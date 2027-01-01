@@ -2917,6 +2917,52 @@ struct native_tool_update_session : native_tool {
     }
 };
 
+struct native_tool_render_html : native_tool {
+    native_tool_render_html() {
+        name = "render_html";
+        display_name = "Render visual";
+    }
+
+    json get_definition() const override {
+        return {{"type", "function"}, {"function", {
+            {"name", name},
+            {"description", "Display a visual. Use inline (default) for a chart or table supporting your reply. Use placement=canvas for standalone reports, dashboards, documents or when the user requests an artifact or full screen. Only the user can enter full screen with the Full screen button. Use self-contained HTML with inline SVG, tables, expandable details or a div with class carousel for swipeable items. Prefer semantic HTML and the built-in Llama UI fonts, colors and spacing. Keep backgrounds transparent and inherit text color. Use color only to convey meaning, such as status, selection or data series. Avoid decorative fills and gradients. Use class card for outlined panels and muted for secondary text. Chat already provides outer spacing. Use the full available width with no outer padding or margins. Align headings, lists and the first carousel card with the chat text. Fit phone widths, use currentColor and SVG viewBox. No scripts, forms, links or external resources. Do not repeat the markup in your answer."},
+            {"parameters", {
+                {"type", "object"},
+                {"properties", {
+                    {"title", {{"type", "string"}, {"description", "Short accessible name for the visual and its tab"}}},
+                    {"placement", {{"type", "string"}, {"enum", json::array({"inline", "canvas"})}, {"description", "Where to show the visual. Defaults to inline."}}},
+                    {"artifact_id", {{"type", "string"}, {"description", "Optional stable ID for the canvas tab, 1 to 128 bytes. Reuse it with complete replacement HTML to update the same artifact."}}},
+                    {"html",  {{"type", "string"}, {"description", "Self-contained HTML or SVG with optional CSS, up to 65536 bytes"}}},
+                }},
+                {"required", json::array({"html"})},
+                {"additionalProperties", false},
+            }},
+        }}};
+    }
+
+    json invoke(json args, stream *, const std::function<bool()> &) const override {
+        if (!args.contains("html") || !args.at("html").is_string()) {
+            return {{"error", "html must be a string"}};
+        }
+        const auto html = args.at("html").get<std::string>();
+        if (html.size() > 65536 || html.find_first_not_of(" \t\r\n") == std::string::npos) {
+            return {{"error", "provide 1 to 65536 bytes of HTML or SVG"}};
+        }
+        if (args.contains("placement") && args.at("placement") != "inline" && args.at("placement") != "canvas") {
+            return {{"error", "placement must be inline or canvas"}};
+        }
+        if (args.contains("artifact_id")) {
+            const auto id = args.at("artifact_id").is_string() ? args.at("artifact_id").get<std::string>() : "";
+            if (id.size() > 128 || id.find_first_not_of(" \t\r\n") == std::string::npos) {
+                return {{"error", "artifact_id must be a non-empty string of at most 128 bytes"}};
+            }
+        }
+        // The saved call already holds the markup. Do not send a second copy to the model.
+        return {{"display", "html"}};
+    }
+};
+
 struct native_tool_suggest_task : native_tool {
     native_tool_suggest_task() {
         name = "suggest_task";
@@ -3274,6 +3320,7 @@ struct tool_environment {
                 all_tools.push_back(std::make_unique<native_tool_fork_session>(params));
             }
             if (params.create_subsession) {
+                all_tools.push_back(std::make_unique<native_tool_render_html>());
                 all_tools.push_back(std::make_unique<native_tool_suggest_task>());
                 all_tools.push_back(std::make_unique<native_tool_create_subsession>(params));
             }
