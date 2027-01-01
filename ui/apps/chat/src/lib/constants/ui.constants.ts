@@ -100,6 +100,7 @@ export const SIDEBAR_SECTION_IDS = {
 } as const;
 
 export const FORK_TREE_DEPTH_PADDING = 8;
+export const SUBSESSION_TREE_DEPTH_PADDING = 16;
 export const SYSTEM_MESSAGE_PLACEHOLDER = 'System message';
 
 /** Data attributes for app-level DOM contracts. */
@@ -110,6 +111,8 @@ export const UI_DATA_ATTRS = {
 	ATTACHMENT: 'data-attachment',
 	/** On <html> while the main chat form is expanded (a full-screen sheet on a phone). */
 	CHAT_FORM_SHEET: 'data-chat-form-sheet',
+	/** On a conversation row: how deep it is nested under the chats it was forked from. */
+	CONVERSATION_DEPTH: 'data-conversation-depth',
 	CONVERSATION_ROW: 'data-conversation-row',
 	/** On the mention and the attachment being pointed at, while `MENTION_FOCUS` is set. */
 	MENTION_ACTIVE: 'data-mention-active',

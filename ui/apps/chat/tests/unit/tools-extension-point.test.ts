@@ -9,7 +9,7 @@ vi.mock('#lib/services/database.service.ts', () => ({
 	DatabaseService: {}
 }));
 
-import { activateBuiltInTools } from '../helpers/built-in-tools';
+import { activateBrowserTools } from '../helpers/built-in-tools';
 import { TOOL_SERVER_LABELS } from '#lib/constants/index.ts';
 import { BuiltInTool, ToolSource } from '#lib/enums/index.ts';
 import { customToolProvider } from '#lib/extensions/built-in-tools/custom.ts';
@@ -76,7 +76,7 @@ beforeEach(async () => {
 	// as against a llama-server started with --agent
 	vi.restoreAllMocks();
 	vi.spyOn(agentMode, 'available', 'get').mockReturnValue(true);
-	await activateBuiltInTools();
+	await activateBrowserTools();
 	(toolsStore as unknown as { _serverTools: OpenAIToolDefinition[] })._serverTools = [
 		definition(BuiltInTool.SERVER_READ_FILE)
 	];

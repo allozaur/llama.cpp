@@ -133,7 +133,7 @@ export const VOICE_MENU_TEXT = {
 export const VOICE_MESSAGE_LABEL = VOICE_WAVEFORM_DEFAULT_LABEL;
 
 /**
- * The Transcription model setting's Automatic choice: prefer loaded speech-to-text models without loading another model.
+ * The Transcription model setting's Automatic choice: reuse loaded audio models before loading a speech model on demand.
  */
 export const VOICE_TRANSCRIPTION_MODEL_AUTO = '';
 

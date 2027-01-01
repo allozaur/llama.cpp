@@ -25,6 +25,7 @@ async function reconnect(server: MCPServerSettingsEntry): Promise<void> {
 /** Signs a server out; the check that follows shows its sign-in again. */
 export async function signOutOfServer(server: MCPServerSettingsEntry): Promise<void> {
 	await mcpOAuthFlow.signOut(server);
+	mcpStore.syncServerAuthToConfigFile(server.id);
 
 	// Enable MCP off: nothing is connected, and nothing should be
 	if (!mcpStore.isFeatureEnabled) return;
@@ -49,6 +50,7 @@ export function startSignIn(): () => void {
 
 		if (!server?.url.trim()) return;
 
+		mcpStore.syncServerAuthToConfigFile(server.id);
 		void reconnect(server).catch((error) =>
 			console.warn(`[mcp] Could not reconnect ${server.id}:`, error)
 		);

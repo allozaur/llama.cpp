@@ -2,6 +2,7 @@
 // only by hand (or for a message put back after a failed send), never on its own while
 // the message is written, and back once it is cleared.
 
+import '../../src/app.css';
 import ChatFormTestWrapper from './components/ChatFormTestWrapper.svelte';
 import { EditorView } from '@codemirror/view';
 import { conversationsStore } from '#lib/stores/index.ts';
@@ -133,16 +134,24 @@ describe('ChatForm expansion', () => {
 		expect(isExpanded()).toBe(false);
 	});
 
-	it('expands on a phone only by hand', async () => {
+	it('grows inline on phones and scrolls inside two thirds of the available height', async () => {
 		await page.viewport(PHONE.width, PHONE.height);
 
-		const { isExpanded, toggle, write } = await renderForm();
+		const { container, write } = await renderForm();
+		const card = container.querySelector<HTMLElement>('.chat-form-surface')!;
+		const scroller = container.querySelector<HTMLElement>('.cm-scroller')!;
 
-		await write('# Title\n\n- item\n- another\n');
-		expect(isExpanded()).toBe(false);
-
-		await toggle();
-		expect(isExpanded()).toBe(true);
+		expect(container.querySelector('button[aria-label="Expand editor"]')).toBeNull();
+		card.style.setProperty('--safe-area-top', '44px');
+		card.style.setProperty('--chat-form-bottom-position', '20px');
+		await write('line\n'.repeat(100));
+		await expect.poll(() => card.offsetHeight).toBe(520);
+		card.style.setProperty('--keyboard-inset', '300px');
+		await expect.poll(() => card.offsetHeight).toBe(320);
+		expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
+		expect(card.scrollHeight).toBeLessThanOrEqual(card.clientHeight + 1);
+		await write('short');
+		await expect.poll(() => card.offsetHeight).toBeLessThan(320);
 	});
 
 	it('starts collapsed in another conversation', async () => {
@@ -164,7 +173,6 @@ describe('ChatForm expansion', () => {
 		const input = container.querySelector<HTMLElement>('.chat-form-input')!;
 		const scroller = container.querySelector<HTMLElement>('.cm-scroller')!;
 
-		// stands in for the stylesheet's --max-message-height, which the tests do not load
 		input.style.maxHeight = '200px';
 
 		await expect.poll(() => scroller.clientHeight).toBeLessThanOrEqual(200);

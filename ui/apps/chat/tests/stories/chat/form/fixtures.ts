@@ -1,6 +1,7 @@
 import jpgAsset from '../../fixtures/assets/1.jpg?url';
 import pdfAsset from '../../fixtures/assets/example.pdf?inline';
 import svgAsset from '../../fixtures/assets/hf-logo.svg?url';
+import { SET_WORKING_DIRECTORY_LABEL } from '#lib/constants/index.ts';
 import {
 	BuiltInTool,
 	ChatFormCommandAction,
@@ -155,7 +156,7 @@ export const chatCommands: ChatFormCommand[] = [
 	},
 	{
 		action: ChatFormCommandAction.CWD,
-		description: 'Set working directory',
+		description: SET_WORKING_DIRECTORY_LABEL,
 		disabled: false,
 		keywords: ['current working directory'],
 		name: 'cwd'

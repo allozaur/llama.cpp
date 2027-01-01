@@ -13,16 +13,18 @@
  *   `closeConversation()` when conversations are deleted. This store never
  *   imports it, so there is no circular dependency - tab names are resolved
  *   by the ChatTabs component from conversationsStore.
- * - Tab order persists to localStorage and is pruned against the loaded
- *   conversation list on init. The new-chat tab is kept across reloads.
+ * - Tab order persists to localStorage, apart for the chat UI and the agent
+ *   UI, and is pruned against the loaded conversation list on init. The
+ *   new-chat tab is kept across reloads.
  */
-import { agentMode } from './agent-mode.svelte.ts';
 import {
 	CONVERSATION_TABS_LOCALSTORAGE_KEY,
 	NEW_CHAT_TAB_ID,
-	ROUTES
+	ROUTES,
+	SESSION_TABS_LOCALSTORAGE_KEY
 } from '#lib/constants/index.ts';
 import { RouterService } from '#lib/services/router.service.ts';
+import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 import type { TabView } from '#lib/utils/chat-tabs.ts';
 import { goto } from '#lib/utils/navigation.ts';
 import { browser } from '$app/env';
@@ -46,11 +48,9 @@ export class TabsStore {
 	/** Route synced before init, applied once the persisted tabs are loaded */
 	private pendingTarget: string | null = null;
 
-	private get storageKey() {
-		return agentMode.server
-			? `${CONVERSATION_TABS_LOCALSTORAGE_KEY}:${agentMode.key}`
-			: CONVERSATION_TABS_LOCALSTORAGE_KEY;
-	}
+	private readonly storageKey = agentMode.agentUi
+		? SESSION_TABS_LOCALSTORAGE_KEY
+		: CONVERSATION_TABS_LOCALSTORAGE_KEY;
 
 	/** Navigate to a tab (the new-chat sentinel maps to the bare `#/` route) */
 	async activate(id: string): Promise<void> {

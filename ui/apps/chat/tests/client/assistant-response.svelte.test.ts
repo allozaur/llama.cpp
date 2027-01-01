@@ -6,6 +6,7 @@
 import ChatMessageAssistantResponse from '#lib/components/app/chat/ChatMessages/ChatMessage/ChatMessageAssistant/ChatMessageAssistantResponse.svelte';
 import ChatMessageAgentTrace from '#lib/components/app/chat/ChatMessages/ChatMessageAgentTrace.svelte';
 import { MessageRole, MessageType } from '#lib/enums/index.ts';
+import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 import type { DatabaseMessage } from '#lib/types/index.ts';
 import { hasAgenticContent } from '#lib/utils/index.ts';
 import { tick } from 'svelte';
@@ -52,6 +53,22 @@ describe('assistant reply views', () => {
 		expect(container.querySelector('.tool-call-group')).toBeNull();
 	});
 
+	it('keeps calls without a session preview visible in the trace', async () => {
+		const message = reply({
+			toolCalls: JSON.stringify(
+				['created', 'failed'].map((id) => ({
+					function: { arguments: '{}', name: 'create_subsession' },
+					id
+				}))
+			)
+		});
+		const { container } = render(ChatMessageAgentTrace, { message, previewCallIds: ['created'] });
+
+		await tick();
+		expect(container.querySelector('.tool-call-group')).toBeNull();
+		expect(container.textContent).toContain('create_subsession');
+	});
+
 	it('renders a reply with tool calls as a grouped trace', async () => {
 		const { container } = render(ChatMessageAgentTrace, { message: withTools });
 
@@ -60,4 +77,30 @@ describe('assistant reply views', () => {
 		expect(container.querySelector('.tool-call-group')).not.toBeNull();
 		expect(container.textContent).toContain('Read 2 files');
 	});
+});
+
+it('keeps unexecuted tool markup in report replies out of Markdown', async () => {
+	const saved = serverSessions.messages;
+
+	try {
+		serverSessions.messages = [
+			reply({
+				content: 'Nested session report. Summary',
+				id: 'report',
+				isSynthetic: true,
+				role: MessageRole.USER
+			})
+		];
+		const raw = '<tool_call>\n<function=exec_shell>\n# test hooks\n</function>\n</tool_call>';
+		const { container } = render(ChatMessageAssistantResponse, {
+			message: reply({ content: 'Done.' + raw, parent: 'report' })
+		});
+
+		await expect.poll(() => container.textContent).toContain('Done.');
+		expect(container.querySelector('h1')).toBeNull();
+		expect(container.querySelector('details pre')?.textContent).toBe(raw);
+		expect(container.querySelector('details[open] pre')).toBeNull();
+	} finally {
+		serverSessions.messages = saved;
+	}
 });

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { sidebarRows } from './sidebar-rows';
 	import SidebarNavigationDropZone from './SidebarNavigationDropZone.svelte';
 	import SidebarNavigationSectionHeading from './SidebarNavigationSectionHeading.svelte';
 	import SidebarNavigationShowMore from './SidebarNavigationShowMore.svelte';
@@ -36,7 +37,7 @@
 		/** The group's chats, forks nested under their parents. */
 		items: ConversationTreeItem[];
 		/** Row renderer from the list, which owns the per-chat actions. */
-		conversationRow: Snippet<[DatabaseConversation, number]>;
+		conversationRow: Snippet<[DatabaseConversation, number, number[]]>;
 	}
 
 	let { class: className = '', conversationRow, group, items }: Props = $props();
@@ -48,16 +49,16 @@
 	let sectionId = $derived(`${SIDEBAR_SECTION_IDS.GROUP_PREFIX}${group.id}`);
 	let open = $derived(uiStore.isSidebarSectionOpen(sectionId));
 	let expanded = $derived(uiStore.isSidebarSectionExpanded(sectionId));
-	let shownItems = $derived.by(() => {
-		// a dragged chat leaves its section until it is dropped somewhere
-		const shown = items.filter(({ conversation }) => conversation.id !== sidebarDragStore.convId);
-
-		return expanded ? shown : shown.slice(0, SIDEBAR_SECTION_PREVIEW_COUNT);
-	});
+	let shownItems = $derived(
+		sidebarRows(
+			items,
+			sidebarDragStore.convId,
+			expanded ? undefined : SIDEBAR_SECTION_PREVIEW_COUNT
+		)
+	);
 
 	async function startChat() {
-		await conversationsStore.openNewChat({ inNewTab: true });
-		await conversationsStore.assignActiveConversationGroup(group.id);
+		await conversationsStore.openNewChat({ groupId: group.id, inNewTab: true });
 	}
 
 	async function handleDelete() {
@@ -96,6 +97,7 @@
 	highlighted={contextMenuOpen || dropdownOpen}
 	holds={(convId) => items.some(({ conversation }) => conversation.id === convId)}
 	onDrop={handleDrop}
+	onPlace={(convId, aboveId) => conversationsStore.placeConversation(convId, items, aboveId)}
 	{sectionId}
 >
 	{#snippet heading()}
@@ -142,12 +144,12 @@
 			<ul
 				class="flex w-full min-w-0 flex-col {SIDEBAR_SECTION_LIST_CLASS} {SIDEBAR_FLUSH_ROWS_CLASS} {className}"
 			>
-				{#each shownItems as { conversation, depth } (conversation.id)}
+				{#each shownItems as { conversation, depth, lines } (conversation.id)}
 					<li
 						transition:fade={uiStore.sidebarRowTransition(sectionId)}
 						class="group/item relative p-0"
 					>
-						{@render conversationRow(conversation, depth)}
+						{@render conversationRow(conversation, depth, lines)}
 					</li>
 				{:else}
 					<li>

@@ -183,7 +183,7 @@ For detailed instructions, see the [test documentation](./tests/README.md).
 
 See [tools/agent](../agent/README.md) for the architecture, why we share the loop between native code and WASM, and [how pairing works](../agent/README.md#authentication).
 
-[server-agent.cpp](server-agent.cpp) maps each `/agent/ws` connection to a client of [agent_native_sessions](../agent/agent-native-sessions.h). In router mode, only the router registers the agent routes. Loading or unloading a model doesn't affect the lifetime of a conversation. A standalone single-model server owns its sessions directly. Both use their own chat completions endpoint for inference.
+[server-agent.cpp](server-agent.cpp) maps each `/agent/ws` connection to a client of [agent_native_sessions](../agent/agent-native-sessions.h). In router mode, only the router registers the agent routes. Loading or unloading a model doesn't affect the lifetime of a conversation. A standalone single-model server owns its sessions directly. Both use their own chat completions endpoint by default. For `<name>::<model>`, the agent sends `<model>` to the named server directly, including during compaction. Closing the client does not interrupt inference.
 
 #### Authentication
 
@@ -198,7 +198,17 @@ See [tools/agent](../agent/README.md) for the architecture, why we share the loo
 | `DELETE /agent/devices/:id` | Revokes one browser and closes its WebSockets. Returns `{"revoked":true}` or 404 for an unknown ID. |
 | `DELETE /agent/devices` | Revokes all browsers including the caller and invalidates outstanding pairing codes. Returns `{"revoked":true}`. |
 
-Put the token in the UI URL fragment `#agent-pair=<token>`. The UI removes the fragment before it exchanges the token. Don't put the agent key in the URL.
+A paired desktop on loopback can share its workspace with a new device. It posts the list of paired environments (base URL, display name and device credential) to `/agent/token?workspace=pair`. The app uses `?workspace=sync` to replace the list without issuing an invitation. The server stores only the desktop device ID with the new pairing. Environment credentials stay in memory and the desktop must restore them after a server restart.
+
+For workspace devices, `GET /agent/status` includes the shared environment names and addresses. The device connects to the desktop's `/agent/ws?environment=<encoded-base>` for a shared environment, or to `/agent/ws` for the desktop itself. The desktop checks the paired device and the owner's list before forwarding session messages. Removing an environment or revoking either device closes the relay. Workspace access includes shared sessions and agent tools in the paired environments, including ones the desktop adds later.
+
+A local paired browser can post `{"environment":"","session":"<id>"}` to `/agent/session-access` to read the session switch. Include `"enabled":false` or `"enabled":true` to change it. Use an empty environment for the desktop and the paired base URL for an external environment. Sessions are shared by default. The desktop saves exceptions in `session-access.json` in the agent data directory. On `session.visibility`, remote clients refresh the list and close any session no longer shared.
+
+This setting covers the workspace's agent session API. It does not erase previously received data, change access through a separate pairing directly with another host, or restrict file and shell tools available in other sessions.
+
+A page of another origin gets no cookie: `POST /agent/auth` returns the device credential as `token`, and the page sends it as `Authorization: Bearer <token>`, or as `?token=<token>` on `/agent/ws`. The server ignores cookies on cross-origin agent requests.
+
+Put the token in the UI URL fragment `/agent#agent-pair=<token>`. `llama agent` adds `&cwd=<folder>`, the folder it ran in, URL-encoded: the new chat the link opens works there. The UI removes the fragment before it exchanges the token. Don't put the agent key in the URL.
 
 #### WebSocket protocol
 
@@ -210,16 +220,19 @@ Send one JSON object per text frame. Responses contain the same `id` and either 
 {"id":3,"method":"session.send","params":{"session":"...","content":"Hello"}}
 ```
 
-All methods except `session.list` and `session.create` take a `session` ID in `params`. The ID is optional for `session.tools`.
+A session's tools work in its `cwd`, an absolute path to a folder. Without one, they work where the server started. With `worktree: true` and a `cwd` in a git repository, `session.create` adds a git worktree for the session, and the tools work there. If git cannot add it, `session.create` fails. Deleting the session removes the worktree unless it has changes. When a session gets a `cwd` or changes it, the server adds a synthetic user message, `Set working directory to [file://<path>](<path>).`, so the model knows on its next turn.
+
+All `session.` methods except `session.list` and `session.create` take a `session` ID in `params`. The ID is optional for `session.tools`.
 
 | Method | Parameters and behavior |
 |---|---|
 | `session.list` | Returns conversation metadata, including the current `head` and latest `seq`. |
-| `session.create` | Optional `title`, `model`, `system`, `auto_compact` and `compaction_prompt`. Returns the new conversation's metadata. |
-| `session.update` | Change `title`, `archived` or `auto_compact`. Changing the `model`, branch `head` or `compaction_prompt` requires an idle session. |
-| `session.delete` | Delete an idle conversation and its files. |
+| `session.create` | Optional `title`, `model`, `context`, `system`, `auto_compact`, `compaction_prompt`, `cwd`, `worktree`, `group`, `pinned`, `archived` and `permission_mode`. `context` is the context size of the model in tokens, for a server that does not report it. To import a chat, pass `messages` in place of `system`: a list of `{id, parent, message, synthetic, timestamp, timings}`, each parent before its children, plus the `head` to open and the `updated` time. The session gets new IDs. Returns the new conversation's metadata. |
+| `session.update` | Change `title`, `summary`, `group`, `order`, `pinned`, `archived`, `permission_mode` or `auto_compact`. Changing the `model`, `context`, branch `head`, `compaction_prompt` or `cwd` requires an idle session. |
+| `session.delete` | Delete an idle conversation and its sub-sessions. A workspace device must have access to the entire tree. |
+| `session.delete_checked` | Used between agents to enforce workspace exclusions. The owning agent checks every target against the IDs in the `protected_sessions` object before removing anything. |
 | `session.subscribe` | Replay messages after `since` (default `0`), then send a snapshot and live events. |
-| `session.unsubscribe` | Stop receiving events for this session on this connection. The run continues. |
+| `session.unsubscribe` | Stop receiving events for this session on this connection, even after access is revoked. The run continues. |
 | `session.tools` | List the session's tool definitions. Omit `session` to discover the configured tools, including stdio MCP tools, without creating a conversation. |
 | `session.send` | Send `content` (a string or an array of message parts). Returns `item`, the inbox ID. Optional `delivery`, `sampling` and `tools` are described below. |
 | `session.inbox.update` | Change a pending `item`'s `delivery` to `steer` or `queue`. |
@@ -228,6 +241,14 @@ All methods except `session.list` and `session.create` take a `session` ID in `p
 | `session.permission` | Answer a pending permission request with its `id` and an `option`. |
 | `session.permissions.reset` | Clear all remembered tool decisions for this conversation. |
 | `session.compact` | Summarize an idle conversation. |
+| `mcp.servers.list`, `mcp.servers.save`, `mcp.servers.remove` | List, add or remove the URL servers of the user's `mcp.json`. `save` takes `{name, url, headers}`, `remove` takes `name`. Entries that run a command cannot be changed. |
+| `inference.servers.list`, `inference.servers.save`, `inference.servers.remove` | List, add or remove the other inference servers of this agent, kept in `agent/inference.json`. `save` takes `{name, url, api_key}` and keeps the saved key when the URL is unchanged and `api_key` is omitted, `remove` takes `name`. `url` is the OpenAI base URL of the server, e.g. `http://studio:9931/v1`. Each returns `[{name, url, has_key}]`: an API key never leaves the agent. |
+| `inference.models` | Return what `GET <url>/models` answers on the inference server `name`, or `GET /v1/models` on this server without a name. |
+| `session.fork` | Copy the current branch or the branch ending at `head` into an independent idle session. Optional `title` and `include_attachments` (default true). Returns the new session metadata. The `fork_session` tool uses the current session and omits the pending tool call. |
+| `session.history` | Return every message of the conversation, e.g. to export it. |
+| `session.task_output` | Read a background task's output by its `id`, starting at the offset `from`. Returns the `output`, the `next` offset and the `skipped` bytes. |
+| `session.task_stop` | Stop a background task by its `id`. |
+| `tools.call` | Run a read-only `tool` with `params` in `cwd` outside a session, e.g. to browse folders. |
 
 #### Events and reconnects
 
@@ -251,7 +272,15 @@ For a `permission` event, copy `params.data.id` into `params.id` of the reply. T
 
 Use `allow_once` or `reject_once` for one call. `allow_always` and `reject_always` persist per conversation and tool across server restarts.
 
+The session's `permission_mode` decides when it asks: `auto` (default) asks unless the tool was always allowed or rejected, `ask` asks each time, and `bypass` allows every call.
+
 Automatic compaction is on by default. An empty `compaction_prompt` selects the core's default prompt. The summary is a synthetic message with `compaction_kept`, the number of recent steps retained after it. The original messages stay in history.
+
+#### Subagents
+
+Each `subagent` call runs in a hidden session of its own, with the caller's ID as `parent_id`. Calls next to each other in one model answer run in parallel. Subscribers of the caller get `subagent` events with the live output, and the tool result's record names the hidden session as `subagent_session_id`. `session.list` leaves hidden sessions out unless `include_hidden` is set; `parent_id` filters by parent.
+
+A session created with a `parent_id` is a visible sub-session. Set `hidden` to `false` with `session.update` to turn a subagent's session into one, or `parent_id` to `""` to detach it. Deleting a session deletes its sub-sessions.
 
 ### Router mode: how child <--> router communicates
 

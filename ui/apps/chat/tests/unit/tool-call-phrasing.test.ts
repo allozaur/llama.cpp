@@ -59,7 +59,7 @@ describe('describeToolCall', () => {
 			'Listed files'
 		);
 		expect(line(BuiltInTool.BROWSER_SEARCH_CHATS, { by_matches: ['llama', 'gguf'] })).toBe(
-			"Searched chats for 'llama, gguf'"
+			"Searched sessions for 'llama, gguf'"
 		);
 		expect(line(BuiltInTool.SERVER_GET_INFO)).toBe('Checked runtime info');
 		expect(line(BuiltInTool.BROWSER_RUN_JAVASCRIPT, { code: '1+1' })).toBe('Ran JavaScript');
@@ -71,7 +71,7 @@ describe('describeToolCall', () => {
 		expect(line(BuiltInTool.SERVER_READ_FILE, { path: 'package.json' }, true)).toBe(
 			'Reading package.json'
 		);
-		expect(line(BuiltInTool.BROWSER_SEARCH_CHATS, {}, true)).toBe('Searching chats');
+		expect(line(BuiltInTool.BROWSER_SEARCH_CHATS, {}, true)).toBe('Searching sessions');
 	});
 
 	it('falls back to the object when the target has not streamed yet', () => {
@@ -316,6 +316,18 @@ describe('groupToolCallRuns', () => {
 	});
 
 	const think: AgenticSection = { content: 'hm', type: AgenticSectionType.REASONING };
+
+	it.each([
+		AgenticSectionType.TOOL_CALL_PENDING,
+		AgenticSectionType.TOOL_CALL_STREAMING,
+		AgenticSectionType.TOOL_CALL
+	])('keeps %s subagents separate and groups the calls on either side', (type) => {
+		const subagent = call(BuiltInTool.SUBAGENT, {}, type);
+		const sections = [tool, tool, subagent, subagent, tool, tool];
+
+		expect(groupToolCallRuns(sections, [0, 1, 2, 3, 4, 5], 2)).toEqual([[0, 1], 2, 3, [4, 5]]);
+		expect(groupToolCallRuns([think, subagent, think], [0, 1, 2], 2)).toEqual([0, 1, 2]);
+	});
 
 	it('takes in all the reasoning around the calls, up to the answer', () => {
 		// think, call, think, call, think, text

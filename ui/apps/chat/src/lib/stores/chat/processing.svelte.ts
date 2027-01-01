@@ -161,7 +161,9 @@ export class ChatProcessingStore {
 			progressActualDone = (promptProgress?.processed ?? 0) - progressCache,
 			progressActualTotal = (promptProgress?.total ?? 0) - progressCache;
 		const progressPercent = promptProgress
-			? Math.round((progressActualDone / progressActualTotal) * 100)
+			? progressActualTotal > 0
+				? Math.round((progressActualDone / progressActualTotal) * 100)
+				: 100
 			: undefined;
 
 		return {

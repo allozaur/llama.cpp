@@ -130,7 +130,7 @@
 	text-underline-offset: 2px;
 	transition: color 0.2s ease;
 	overflow-wrap: anywhere;
-	word-break: break-all;
+	word-break: normal;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -544,6 +544,14 @@ div.markdown-user-content :global(table) {
 
 .markdown-content :global(.table-wrapper table) {
 	margin: 0;
+}
+
+:global(:is(.agent-trace-text, .assistant-response-text))
+	> .markdown-content
+	:global(.markdown-block > .table-wrapper) {
+	margin-inline: calc(-1 * var(--message-gutter, 0px));
+	padding-inline: var(--message-gutter, 0px);
+	max-width: none;
 }
 
 /* Responsive adjustments */

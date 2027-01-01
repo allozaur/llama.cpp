@@ -24,6 +24,7 @@
 		deletionInfo: null,
 		forkConversation: noop,
 		navigateToSibling: noop,
+		readOnly: false,
 		requestDelete: noop,
 		setShowDeleteDialog: noop,
 		setShowForkDialog: noop,

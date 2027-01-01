@@ -80,6 +80,11 @@ export interface ToolProvider {
 	label?: string;
 	/** Run one tool call. Throws when the call fails. */
 	execute(call: ToolProviderCall, context: ToolProviderContext): Promise<ToolExecutionResult>;
+	/**
+	 * The group a server the agent runs is listed under, by its name there, when the provider has
+	 * it too: its tools then show as the provider's own.
+	 */
+	agentGroup?(name: string): { id: string; label: string } | undefined;
 	/** Icon URL of a group, when it has one. */
 	groupIcon?(groupId: string): string | null;
 	/** Draws a group's name in the tools settings, in place of the plain label. */

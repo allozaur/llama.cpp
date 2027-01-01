@@ -41,12 +41,31 @@ export const TOOL_CALL_PHRASING: Readonly<Record<string, ToolCallPhrasing>> = {
 		summary: ToolCallSummaryKind.SCRIPT
 	},
 	[BuiltInTool.BROWSER_SEARCH_CHATS]: {
-		object: 'chats',
+		object: 'sessions',
 		past: 'Searched',
 		present: 'Searching',
 		quoteTarget: true,
 		summary: ToolCallSummaryKind.SEARCH,
-		targetObject: 'chats for'
+		targetObject: 'sessions for'
+	},
+	[BuiltInTool.BROWSER_UPDATE_SESSION]: {
+		object: 'the session',
+		past: 'Updated',
+		present: 'Updating',
+		summary: ToolCallSummaryKind.OTHER
+	},
+	[BuiltInTool.SERVER_BACKGROUND_TASK]: {
+		object: 'a background task',
+		past: 'Checked',
+		present: 'Checking',
+		summary: ToolCallSummaryKind.OTHER
+	},
+	[BuiltInTool.SUBAGENT]: {
+		object: 'a subagent',
+		past: 'Delegated to',
+		present: 'Delegating to',
+		summary: ToolCallSummaryKind.OTHER,
+		targetObject: 'a subagent:'
 	}
 };
 

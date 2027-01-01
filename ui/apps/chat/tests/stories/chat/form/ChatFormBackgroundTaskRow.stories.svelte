@@ -45,5 +45,16 @@
 				})}
 			/>
 		</StateGalleryItem>
+
+		<StateGalleryItem label="Side panel">
+			<div class="grid max-w-xs gap-1">
+				<ChatFormBackgroundTaskRow compact task={task({ id: 3 })} />
+
+				<ChatFormBackgroundTaskRow
+					compact
+					task={task({ command: 'npm run dev', description: 'Watch for changes', id: 4 })}
+				/>
+			</div>
+		</StateGalleryItem>
 	</StateGallery>
 </Story>

@@ -21,6 +21,8 @@
 	import { SHEET_CONTENT_CLASS } from '@ggml-org/llama-ui/constants';
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import { Check, Info, Loader2, Mic, MicOff, MoreHorizontal, PowerOff } from '@lucide/svelte';
+	import ChatFormActionReasoning from '#lib/components/app/chat/ChatForm/ChatFormActions/ChatFormActionReasoning.svelte';
+	import ChatFormPermissionMode from '#lib/components/app/chat/ChatForm/ChatFormPermissionMode/ChatFormPermissionMode.svelte';
 	import { DialogConfirmDictationUnlink } from '#lib/components/app/dialogs/index.ts';
 	import DropdownMenuActions from '#lib/components/app/navigation/DropdownMenuActions.svelte';
 	import {
@@ -33,20 +35,14 @@
 	} from '#lib/constants/index.ts';
 	import { ModelNameStyle, ModelsSheetPage } from '#lib/enums/index.ts';
 	import { useLongPress } from '#lib/hooks/use-long-press.svelte.ts';
-	import {
-		modelsStore,
-		serverStore,
-		settingsStore,
-		uiStore,
-		voiceStore
-	} from '#lib/stores/index.ts';
+	import { modelsStore, settingsStore, uiStore, voiceStore } from '#lib/stores/index.ts';
 	import type { MenuAction } from '#lib/types/index.ts';
 	import {
 		type GroupedModelOptions,
 		groupModelFamilies,
 		type ModelItem
 	} from '#lib/utils/index.ts';
-	import { tick } from 'svelte';
+	import { type Snippet, tick } from 'svelte';
 
 	interface Props {
 		/** The chat's model, marked among the rows. */
@@ -54,6 +50,7 @@
 		emptyMessage?: string;
 		/** Favorite models, after the loaded ones on the All models page. */
 		favoriteItems?: ModelItem[];
+		filters?: Snippet<[HTMLElement | null]>;
 		/** The other models: grouped by family on the All models page, as the setting asks. */
 		groups?: GroupedModelOptions;
 		/** Hide the organization in the rows' model ids. */
@@ -72,6 +69,9 @@
 		/** The few models the sheet opens with: the chat's, the dictation's, and those in reach. */
 		quickItems?: ModelItem[];
 		searchTerm?: string;
+		/** The tool permission mode, as a row that opens its modes. */
+		showPermissionMode?: boolean;
+		showReasoning?: boolean;
 		/** The chat's model when the server no longer lists it, shown as not available. */
 		unavailableModel?: string | null;
 	}
@@ -80,6 +80,7 @@
 		activeId = null,
 		emptyMessage = MODELS_SHEET_TEXT.EMPTY,
 		favoriteItems = [],
+		filters,
 		groups = { available: [] },
 		hideOrgName = false,
 		highlightedId = null,
@@ -92,6 +93,8 @@
 		open = $bindable(false),
 		quickItems = [],
 		searchTerm = '',
+		showPermissionMode = false,
+		showReasoning = false,
 		unavailableModel = null
 	}: Props = $props();
 
@@ -119,7 +122,13 @@
 		if (items.length === 0) return [];
 
 		if (!settingsStore.config[SETTINGS_KEYS.GROUP_MODELS_BY_FAMILY]) {
-			return [{ items, key: MODELS_SHEET_GROUP_KEYS.LOCAL, title: MODELS_SHEET_TEXT.LOCAL_MODELS }];
+			return [
+				{
+					items,
+					key: MODELS_SHEET_GROUP_KEYS.LOCAL,
+					title: filters ? undefined : MODELS_SHEET_TEXT.LOCAL_MODELS
+				}
+			];
 		}
 
 		return groupModelFamilies(items, (item) => item.option.model).map((family) => ({
@@ -177,7 +186,7 @@
 		const actions: MenuAction[] = [];
 
 		// a router unloads its models; a lone server keeps its one model loaded
-		if (serverStore.isRouterMode) {
+		if (modelsStore.canManage(model)) {
 			if (modelsStore.isModelLoading(model)) {
 				actions.push({
 					icon: Loader2,
@@ -196,7 +205,11 @@
 		// as the desktop row's microphone and menu: a router model that hears can be linked to the
 		// conversation's dictation (the one Automatic picked is kept so), and the linked one hands
 		// the choice back to Automatic, giving its memory back when it was loaded for that alone
-		if (serverStore.isRouterMode && voiceStore.roleOf(model) !== null) {
+		if (
+			!voiceStore.recordingUnavailableReason &&
+			modelsStore.canManage(model) &&
+			voiceStore.roleOf(model) !== null
+		) {
 			const chosen = voiceStore.isDictationModel(model) && !voiceStore.dictationIsAutomatic;
 
 			actions.push({
@@ -372,6 +385,12 @@
 
 		<Drawer.Description class="sr-only">{MODELS_SHEET_TEXT.DESCRIPTION}</Drawer.Description>
 
+		{#if page.id === ModelsSheetPage.ALL && filters}
+			<div class="px-4 pb-2">
+				{@render filters(scrollEl)}
+			</div>
+		{/if}
+
 		<!-- the first page's boxes and the search keep one gap (the foot's top
 		     padding), which is also the search's gap from the sheet's foot; the full list's titled
 		     groups sit further apart -->
@@ -409,6 +428,14 @@
 					<p class="px-4 text-body-sm text-muted-foreground">{emptyMessage}</p>
 				{/if}
 
+				{#if showReasoning}
+					<ChatFormActionReasoning variant="list" />
+				{/if}
+
+				{#if showPermissionMode}
+					<ChatFormPermissionMode variant="list" />
+				{/if}
+
 				<InsetList>
 					<InsetListRow chevron onclick={openAllModels}>
 						<span class="flex-1">{MODELS_SHEET_TEXT.ALL_MODELS}</span>
@@ -417,13 +444,12 @@
 			{/if}
 		</SheetPages>
 
-		<!-- the search at the sheet's foot: a plain text field in the chat
-		     form's shape; it keeps the list's gutter -->
-		<!-- the foot floats over the list with no fill of its own, so the rows scroll under the
-		     search and show through around it; the list keeps the foot's height clear at its end -->
+		<!-- the search at the sheet's foot: a plain text field in the chat form's shape, in the lists'
+		     gutter. It floats over the list with no fill of its own, so the rows scroll under it and
+		     show through around it; the list keeps the foot's height clear at its end -->
 		<div
 			bind:clientHeight={footHeight}
-			class="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-4 px-4 pt-4 pb-[max(1rem,var(--safe-area-bottom))] *:pointer-events-auto"
+			class="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col px-4 pt-4 pb-[max(1rem,var(--safe-area-bottom))] *:pointer-events-auto"
 		>
 			<SearchInput
 				inputClass="h-12 max-md:h-12 rounded-(--chat-form-single-row-radius) bg-(--surface-glass) backdrop-blur-2xl dark:bg-(--surface-glass)"

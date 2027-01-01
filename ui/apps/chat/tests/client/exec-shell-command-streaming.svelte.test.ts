@@ -9,10 +9,12 @@ import ChatMessageToolCallBlockExecShellCommand from '#lib/components/app/chat/C
 import ChatMessageAgentTrace from '#lib/components/app/chat/ChatMessages/ChatMessageAgentTrace.svelte';
 import { SETTINGS_KEYS } from '#lib/constants/index.ts';
 import { AgenticSectionType, BuiltInTool, MessageRole, MessageType } from '#lib/enums/index.ts';
-import { conversationsStore, settingsStore } from '#lib/stores/index.ts';
+import { ToolsService } from '#lib/services/tools.service.ts';
+import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
+import { conversationsStore, settingsStore, toolsStore } from '#lib/stores/index.ts';
 import type { AgenticSection, DatabaseMessage } from '#lib/types/index.ts';
 import { tick } from 'svelte';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
@@ -91,8 +93,74 @@ describe('exec_shell_command streaming title', () => {
 	});
 
 	afterEach(() => {
+		vi.restoreAllMocks();
 		conversationsStore.activeConversation = null;
 		conversationsStore.activeMessages = [];
+	});
+
+	it('shows the session host and home folder while keeping the command itself unchanged', async () => {
+		const previousName = agentServers.homeName;
+
+		agentServers.homeName = 'MacBook';
+		vi.spyOn(toolsStore, 'serverHome', 'get').mockReturnValue('/Users/alex');
+		conversationsStore.activeConversation!.environment = '';
+
+		try {
+			const { container } = render(ChatMessageAgentTrace, {
+				isLastAssistantMessage: true,
+				isStreaming: false,
+				message: messageWithArgs('{"command":"git status"}'),
+				toolMessages: [toolResultMessage('clean', '/Users/alex/git/project')]
+			});
+
+			await expandCall(container);
+			expect(promptText(container)).toContain('alex@MacBook ~/git/project $ git status');
+			expect(container.querySelector('.shell-command')?.textContent).toBe('git status');
+			expect(triggerText(container)).not.toContain('MacBook');
+		} finally {
+			agentServers.homeName = previousName;
+		}
+	});
+
+	it('keeps the home folder tied to the machine when two environments share a socket URL', async () => {
+		const previous = agentServers.shared;
+		const active = agentServers.activeBase;
+		const studio = { base: 'https://studio.example', name: 'Studio.local' };
+		const linux = { base: 'https://linux.example', name: 'Linux' };
+
+		agentServers.shared = [studio, linux];
+		agentServers.activeBase = studio.base;
+		conversationsStore.activeConversation!.environment = studio.base;
+		vi.spyOn(toolsStore, 'hasServerTool').mockReturnValue(true);
+		vi.spyOn(ToolsService, 'executeToolRaw')
+			.mockResolvedValueOnce({ base: '/Users/alex' })
+			.mockResolvedValueOnce({ base: '/home/sam' });
+
+		try {
+			await toolsStore.resolveServerHome();
+			const { container } = render(ChatMessageAgentTrace, {
+				isLastAssistantMessage: true,
+				isStreaming: true,
+				message: messageWithArgs('{"command":"pwd'),
+				toolMessages: []
+			});
+
+			await tick();
+			expect(promptText(container)).toContain('alex@Studio.local');
+
+			agentServers.activeBase = linux.base;
+			conversationsStore.activeConversation!.environment = linux.base;
+			await tick();
+			expect(promptText(container)).toContain('Linux');
+			expect(promptText(container)).not.toContain('alex');
+
+			await toolsStore.resolveServerHome();
+			await tick();
+			expect(promptText(container)).toContain('sam@Linux');
+		} finally {
+			agentServers.shared = previous;
+			agentServers.activeBase = active;
+		}
 	});
 
 	it('streams the partial command into the title with a cursor', async () => {

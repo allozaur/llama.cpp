@@ -108,6 +108,19 @@ describe('StickToBottom', () => {
 		expect(container.scrollTop).toBe(0);
 	});
 
+	it('respects a scroll up before the first scroll event after opening', async () => {
+		const { container, content, stick } = setup();
+
+		container.scrollTop = 0;
+		stick.handleScroll();
+		stick.scrollToBottom();
+		container.scrollTop = 0;
+		content.style.height = '900px';
+		await resizeObserved();
+
+		expect(container.scrollTop).toBe(0);
+	});
+
 	it('glides to the new bottom after a send instead of jumping there', async () => {
 		const { container, content, stick } = setup();
 

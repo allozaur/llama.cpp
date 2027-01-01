@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { cn } from '@ggml-org/llama-ui/utils';
-	import { Folder } from '@lucide/svelte';
+	import { Check, Folder } from '@lucide/svelte';
 	import { UI_DATA_ATTRS } from '#lib/constants/index.ts';
-	import { hasPointerMoved, highlightMatch } from '#lib/utils/index.ts';
+	import { hasPointerMoved, highlightMatch, lastPathSegment } from '#lib/utils/index.ts';
 	import { fly } from 'svelte/transition';
 
 	// Fly-in transition for the results list.
@@ -11,6 +11,7 @@
 
 	interface Props {
 		results: string[];
+		selected?: string | null;
 		hoveredIndex: number;
 		isSearching: boolean;
 		error: string | null;
@@ -28,7 +29,8 @@
 		onCommit,
 		onHover,
 		rawQuery,
-		results
+		results,
+		selected
 	}: Props = $props();
 </script>
 
@@ -46,6 +48,7 @@
 	{:else}
 		{#each results as path, index (path)}
 			<button
+				title={path}
 				type="button"
 				{...{ [UI_DATA_ATTRS.RESULT_INDEX]: index }}
 				class={cn(
@@ -59,17 +62,29 @@
 			>
 				<Folder class="size-4 shrink-0 text-muted-foreground" />
 
-				<span class="min-w-0 flex-1 truncate font-mono text-left">
-					{#each highlightMatch(path, rawQuery.trim()) as seg, segIndex (segIndex)}
-						{#if seg.match}
-							<mark class="rounded bg-yellow-200/60 px-0.5 text-foreground dark:bg-yellow-500/30"
-								>{seg.text}</mark
-							>
-						{:else}
-							{seg.text}
-						{/if}
-					{/each}
-				</span>
+				{#if !rawQuery.trim()}
+					<span class="shrink-0 max-w-1/2 truncate">{lastPathSegment(path) || path}</span>
+
+					<span class="min-w-0 flex-1 truncate text-left text-caption text-muted-foreground"
+						>{path}</span
+					>
+				{:else}
+					<span class="min-w-0 flex-1 truncate font-mono text-left">
+						{#each highlightMatch(path, rawQuery.trim()) as seg, segIndex (segIndex)}
+							{#if seg.match}
+								<mark class="rounded bg-yellow-200/60 px-0.5 text-foreground dark:bg-yellow-500/30"
+									>{seg.text}</mark
+								>
+							{:else}
+								{seg.text}
+							{/if}
+						{/each}
+					</span>
+				{/if}
+
+				{#if selected === path}
+					<Check class="size-icon-sm shrink-0" />
+				{/if}
 			</button>
 		{/each}
 	{/if}

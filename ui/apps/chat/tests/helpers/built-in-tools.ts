@@ -1,5 +1,7 @@
+import { SETTINGS_KEYS } from '#lib/constants/index.ts';
 import { BUILT_IN_EXTENSIONS } from '#lib/extensions/builtin.ts';
 import { extensions } from '#lib/extensions/index.ts';
+import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
 
 /** Llama Chat's own tools, the extension the app activates first at startup */
 export const BUILT_IN_TOOLS_ID = 'built-in-tools';
@@ -26,4 +28,10 @@ extensions.register({
 
 export function activateBuiltInTools(): Promise<void> {
 	return extensions.activate(BUILT_IN_TOOLS_ID);
+}
+
+/** Activates Llama Chat's own tools with Enable MCP on, which the browser's tools need in Chat mode */
+export async function activateBrowserTools(): Promise<void> {
+	settingsStore.config[SETTINGS_KEYS.ENABLE_MCP] = true;
+	await activateBuiltInTools();
 }

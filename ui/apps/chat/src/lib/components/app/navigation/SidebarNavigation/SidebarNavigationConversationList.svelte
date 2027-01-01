@@ -1,9 +1,9 @@
 <script lang="ts">
+	import { sidebarRows, sidebarTree } from './sidebar-rows';
 	import SidebarNavigationConversationItem from './SidebarNavigationConversationItem.svelte';
 	import SidebarNavigationDropZone from './SidebarNavigationDropZone.svelte';
 	import SidebarNavigationGroupSection from './SidebarNavigationGroupSection.svelte';
 	import SidebarNavigationSectionHeading from './SidebarNavigationSectionHeading.svelte';
-	import SidebarNavigationSelectionBar from './SidebarNavigationSelectionBar.svelte';
 	import SidebarNavigationShowMore from './SidebarNavigationShowMore.svelte';
 	import * as Collapsible from '@ggml-org/llama-ui/ui/collapsible';
 	import { FolderPlus, MoreHorizontal } from '@lucide/svelte';
@@ -18,7 +18,6 @@
 		SIDEBAR_SHOW_MORE_ROW_CLASS
 	} from '#lib/constants/index.ts';
 	import { SidebarSectionKind } from '#lib/enums/index.ts';
-	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import {
 		conversationsStore,
 		deviceStore,
@@ -26,10 +25,12 @@
 		sidebarDragStore,
 		uiStore
 	} from '#lib/stores/index.ts';
+	import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 	import type { MenuAction } from '#lib/types/index.ts';
-	import { buildConversationTree } from '#lib/utils/index.ts';
+	import { type ConversationTreeItem, lastPathSegment } from '#lib/utils/index.ts';
 	import { untrack } from 'svelte';
 	import { flip } from 'svelte/animate';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { fade } from 'svelte/transition';
 
 	interface Props {
@@ -44,42 +45,20 @@
 		onEnterSelectionMode?: (id: string) => void;
 		onSelectionClick?: (id: string, options: { shiftKey: boolean }) => void;
 		onRowMouseDown?: (id: string, event: MouseEvent) => void;
-		visibleCount: number;
-		allVisibleSelected: boolean;
-		someVisibleSelected: boolean;
-		allSelectedArePinned: boolean;
-		pinStateIsMixed: boolean;
-		onSelectAllToggle: () => void;
-		onBulkArchive: () => void;
-		onBulkPinToggle: () => void;
-		onBulkExport: () => void;
-		onBulkDelete: () => void;
-		onCloseSelection: () => void;
 	}
 
 	let {
-		allSelectedArePinned,
-		allVisibleSelected,
 		class: className,
 		conversations,
 		currentChatId,
 		isSelectionMode = false,
-		onBulkArchive,
-		onBulkDelete,
-		onBulkExport,
-		onBulkPinToggle,
-		onCloseSelection,
 		onEnterSelectionMode,
 		onRowMouseDown,
 		onSelect,
-		onSelectAllToggle,
 		onSelectionClick,
 		onStop,
 		onToggleSelect,
-		pinStateIsMixed,
-		selectedIds = new Set<string>(),
-		someVisibleSelected,
-		visibleCount
+		selectedIds = new Set<string>()
 	}: Props = $props();
 
 	let recentMenuOpen = $state(false);
@@ -92,35 +71,71 @@
 		{ icon: FolderPlus, label: 'New group', onclick: () => uiStore.openGroupDialog() }
 	];
 
-	let conversationTree = $derived(buildConversationTree(conversations));
+	let conversationTree = $derived(sidebarTree(conversations, uiStore.collapsedSidebarSections));
+	const parents = $derived(
+		new SvelteSet(
+			conversations.flatMap((c) => (c.parentSessionId && !c.archived ? [c.parentSessionId] : []))
+		)
+	);
+	let conversationsById = $derived(new Map(conversations.map((c) => [c.id, c])));
+
+	// Nested sub-sessions stay in the same sidebar section as their root ancestor so they never detach from their parent.
+	function sectionAnchorOf(conv: DatabaseConversation): DatabaseConversation {
+		let cur = conv;
+
+		const seen = new SvelteSet<string>([conv.id]);
+
+		while (cur.parentSessionId) {
+			const parent = conversationsById.get(cur.parentSessionId);
+
+			if (!parent || seen.has(parent.id)) break;
+
+			seen.add(parent.id);
+			cur = parent;
+		}
+
+		return cur;
+	}
 
 	// beside group sections it holds the chats in none of them
-	let groups = $derived(agentMode.server ? [] : groupsStore.groups);
-	let recentLabel = $derived(groups.length > 0 ? 'Ungrouped' : 'Recent conversations');
+	let groups = $derived(groupsStore.groups);
+	const recentLabel = 'Recents';
 
 	// Every group is a section of its own, between Pinned and Recent. A pinned
 	// chat stays in Pinned; any other chat in a group shows in its section only,
-	// with its forks nested under it as in Recent. None of them show a filed-away
+	// with its sub-sessions and forks nested under it as in Recent. None of them show a filed-away
 	// chat: the search dialog is where those are found.
 	let groupSections = $derived(
 		groups.map((group) => ({
 			group,
-			items: conversationTree.filter(
-				({ conversation }) =>
-					conversation.groupId === group.id && !conversation.pinned && !conversation.archived
-			)
+			items: conversationTree.filter(({ conversation }) => {
+				if (conversation.archived) return false;
+
+				const anchor = sectionAnchorOf(conversation);
+
+				return groupsStore.groupIdOf(anchor) === group.id && !anchor.pinned && !anchor.archived;
+			})
 		}))
 	);
 
 	let pinnedConversations = $derived(
-		conversationTree.filter(({ conversation }) => conversation.pinned && !conversation.archived)
+		conversationTree.filter(({ conversation }) => {
+			if (conversation.archived) return false;
+
+			const anchor = sectionAnchorOf(conversation);
+
+			return Boolean(anchor.pinned && !anchor.archived);
+		})
 	);
 
 	let unpinnedConversations = $derived(
-		conversationTree.filter(
-			({ conversation }) =>
-				!conversation.pinned && !conversation.archived && !groupsStore.groupIdOf(conversation)
-		)
+		conversationTree.filter(({ conversation }) => {
+			if (conversation.archived) return false;
+
+			const anchor = sectionAnchorOf(conversation);
+
+			return !anchor.pinned && !anchor.archived && !groupsStore.groupIdOf(anchor);
+		})
 	);
 
 	/** How long the other sections take to slide aside for a moved one. */
@@ -157,15 +172,38 @@
 	// never fewer than the other sections show
 	let recentPreviewCount = $state(SIDEBAR_SECTION_PREVIEW_COUNT);
 
+	// When shrinking drops a row that overflowed (for instance, a two-line row with a summary that
+	// is taller than the first row), remember the list height that overflowed so the next observer
+	// tick does not immediately add that same row back and oscillate.
+	let blockedRecentFit: {
+		count: number;
+		minBudget: number;
+		scrollerWidth: number;
+		signature: string;
+	} | null = null;
+
+	function recentFitSignature(count: number): string {
+		const suffix = count < unpinnedConversations.length ? 'more' : 'all';
+
+		return `${suffix}|${unpinnedConversations
+			.slice(0, count)
+			.map(({ conversation }) => `${conversation.id}:${conversation.summary ? 1 : 0}`)
+			.join('|')}`;
+	}
+
 	function fitRecent() {
 		const scroller = listRoot?.closest<HTMLElement>(`[${SIDEBAR_LIST_SCROLLER_ATTRIBUTE}]`);
 		const firstRow = recentList?.firstElementChild;
 		const last = listRoot?.lastElementChild;
+		const total = unpinnedConversations.length;
 
 		if (
 			!scroller ||
+			!recentList ||
 			!(firstRow instanceof HTMLElement) ||
 			!last ||
+			total === 0 ||
+			!uiStore.isSidebarSectionOpen(SIDEBAR_SECTION_IDS.RECENT) ||
 			uiStore.isSidebarSectionExpanded(SIDEBAR_SECTION_IDS.RECENT) ||
 			sidebarDragStore.sectionId ||
 			sidebarDragStore.convId
@@ -173,22 +211,121 @@
 			return;
 		}
 
-		const rowHeight = firstRow.offsetHeight;
+		const firstRowHeight = firstRow.getBoundingClientRect().height;
 
-		if (rowHeight === 0) return;
+		if (firstRowHeight === 0) return;
 
+		const scrollerRect = scroller.getBoundingClientRect();
 		const contentBottom =
-			last.getBoundingClientRect().bottom -
-			scroller.getBoundingClientRect().top +
-			scroller.scrollTop;
-		const room =
-			scroller.clientHeight - parseFloat(getComputedStyle(scroller).paddingBottom) - contentBottom;
-		const shownRows = Math.min(recentPreviewCount, unpinnedConversations.length);
+			last.getBoundingClientRect().bottom - scrollerRect.top + scroller.scrollTop;
+		const paddingBottom = parseFloat(getComputedStyle(scroller).paddingBottom) || 0;
+		const recentListHeight = recentList.getBoundingClientRect().height;
+		// Budget is invariant under recentPreviewCount changes because recentListHeight cancels out.
+		const budget = scroller.clientHeight - paddingBottom - (contentBottom - recentListHeight);
+		const room = budget - recentListHeight;
+		const shownRows = Math.min(recentPreviewCount, total);
+		const rows = Array.from(recentList.children).slice(0, shownRows) as HTMLElement[];
 
-		recentPreviewCount = Math.max(
-			SIDEBAR_SECTION_PREVIEW_COUNT,
-			shownRows + Math.floor(room / rowHeight)
-		);
+		if (rows.length < shownRows) return;
+
+		let plainHeight = 0;
+		let summaryHeight = 0;
+
+		for (let i = 0; i < shownRows; i++) {
+			const h = rows[i].getBoundingClientRect().height;
+
+			if (unpinnedConversations[i].conversation.summary) {
+				if (summaryHeight === 0) summaryHeight = h;
+			} else if (plainHeight === 0) {
+				plainHeight = h;
+			}
+		}
+
+		const showMoreEl =
+			shownRows < total ? (recentList.children[shownRows] as HTMLElement | undefined) : undefined;
+		const showMoreHeight =
+			showMoreEl?.getBoundingClientRect().height || plainHeight || firstRowHeight;
+		const fallbackRowHeight = plainHeight || firstRowHeight;
+		const estimateRowHeight = (index: number) =>
+			unpinnedConversations[index].conversation.summary
+				? summaryHeight || fallbackRowHeight
+				: fallbackRowHeight;
+
+		// Shrink: walk rendered rows from the bottom with their actual heights until the list fits.
+		if (room < -1) {
+			let nextCount = shownRows;
+			let height = recentListHeight;
+			let overflowedHeight = recentListHeight;
+
+			while (nextCount > SIDEBAR_SECTION_PREVIEW_COUNT && budget - height < -1) {
+				overflowedHeight = height;
+
+				const removedHeight = rows[nextCount - 1].getBoundingClientRect().height;
+
+				height -= removedHeight;
+
+				// Dropping below total brings the "Show more" row back into the list.
+				if (nextCount === total) {
+					height += showMoreHeight;
+				}
+
+				nextCount--;
+			}
+
+			if (nextCount < shownRows) {
+				blockedRecentFit = {
+					count: nextCount + 1,
+					minBudget: overflowedHeight,
+					scrollerWidth: scroller.clientWidth,
+					signature: recentFitSignature(nextCount + 1)
+				};
+				recentPreviewCount = nextCount;
+			}
+
+			return;
+		}
+
+		// Grow: fill remaining room without re-trying a count already measured as overflowing.
+		if (shownRows >= total) {
+			const clamped = Math.max(SIDEBAR_SECTION_PREVIEW_COUNT, total);
+
+			if (recentPreviewCount !== clamped) recentPreviewCount = clamped;
+
+			return;
+		}
+
+		let nextCount = shownRows;
+		let remaining = room;
+
+		while (nextCount < total) {
+			const candidateCount = nextCount + 1;
+
+			if (
+				blockedRecentFit &&
+				blockedRecentFit.count === candidateCount &&
+				blockedRecentFit.scrollerWidth === scroller.clientWidth &&
+				blockedRecentFit.signature === recentFitSignature(candidateCount)
+			) {
+				if (budget < blockedRecentFit.minBudget + 1) break;
+
+				blockedRecentFit = null;
+			}
+
+			const est = estimateRowHeight(nextCount);
+			// Showing the final row removes "Show more", freeing its height.
+			const delta = candidateCount === total ? est - showMoreHeight : est;
+
+			if (remaining < delta) break;
+
+			remaining -= delta;
+			nextCount = candidateCount;
+		}
+
+		const clamped = Math.max(SIDEBAR_SECTION_PREVIEW_COUNT, nextCount);
+
+		if (clamped !== recentPreviewCount) {
+			recentPreviewCount = clamped;
+		}
 	}
 
 	$effect(() => {
@@ -199,13 +336,27 @@
 		// the sections come and go with pins and groups
 		void sections;
 
-		const observer = new ResizeObserver(() => fitRecent());
+		let frame = 0;
+
+		const scheduleFit = () => {
+			if (frame) return;
+
+			frame = requestAnimationFrame(() => {
+				frame = 0;
+				fitRecent();
+			});
+		};
+		const observer = new ResizeObserver(scheduleFit);
 
 		observer.observe(scroller);
 
 		for (const child of listRoot.children) observer.observe(child);
 
-		return () => observer.disconnect();
+		return () => {
+			if (frame) cancelAnimationFrame(frame);
+
+			observer.disconnect();
+		};
 	});
 
 	$effect(() => {
@@ -215,15 +366,16 @@
 	});
 
 	// a section lists its first chats until its "Show more" row opens all of it
-	function previewOf<T extends { conversation: DatabaseConversation }>(
+	function previewOf(
 		sectionId: string,
-		items: T[],
+		items: ConversationTreeItem[],
 		count = SIDEBAR_SECTION_PREVIEW_COUNT
-	): T[] {
-		// a dragged chat leaves its section until it is dropped somewhere
-		const shown = items.filter(({ conversation }) => conversation.id !== sidebarDragStore.convId);
-
-		return uiStore.isSidebarSectionExpanded(sectionId) ? shown : shown.slice(0, count);
+	) {
+		return sidebarRows(
+			items,
+			sidebarDragStore.convId,
+			uiStore.isSidebarSectionExpanded(sectionId) ? undefined : count
+		);
 	}
 
 	function findConversation(convId: string) {
@@ -237,7 +389,7 @@
 		return Boolean(conversation?.pinned && !conversation.archived);
 	}
 
-	// the chats Ungrouped shows: not pinned, not archived, not in a group that is still there
+	// the chats Recents shows: not pinned, not archived, not in a group that is still there
 	function isUngrouped(convId: string): boolean {
 		const conversation = findConversation(convId);
 
@@ -276,11 +428,7 @@
 
 <!-- rows and headings open their own menus; anywhere else, down to the empty
      space under the last section, offers the same actions as the Recent heading -->
-<ContextMenuActions
-	bind:open={listMenuOpen}
-	actions={recentActions}
-	disabled={isSelectionMode || agentMode.server}
->
+<ContextMenuActions bind:open={listMenuOpen} actions={recentActions} disabled={isSelectionMode}>
 	<!-- a phone spaces its sections a little wider than the rows inside them; on a wider screen one slight gap keeps their surfaces apart, and the first one off the sidebar's actions -->
 	<div
 		bind:this={listRoot}
@@ -322,24 +470,6 @@
 				{/if}
 			</div>
 		{/each}
-
-		{#if isSelectionMode}
-			<SidebarNavigationSelectionBar
-				{allVisibleSelected}
-				class="sticky top-0 z-10 m-2 mt-0"
-				{onBulkArchive}
-				{onBulkDelete}
-				{onBulkExport}
-				{onBulkPinToggle}
-				onClose={onCloseSelection}
-				{onSelectAllToggle}
-				{pinStateIsMixed}
-				selectedCount={selectedIds.size}
-				someSelectedPinned={allSelectedArePinned}
-				{someVisibleSelected}
-				{visibleCount}
-			/>
-		{/if}
 	</div>
 </ContextMenuActions>
 
@@ -355,28 +485,37 @@
 	{/if}
 {/snippet}
 
-{#snippet conversationItem(conversation: DatabaseConversation, depth = 0)}
+{#snippet conversationItem(conversation: DatabaseConversation, depth: number, lines: number[])}
+	{@const folder = serverSessions.projectFolder(conversation)}
 	<SidebarNavigationConversationItem
 		conversation={{
 			archived: conversation.archived,
 			currNode: conversation.currNode,
+			environment: conversation.environment,
 			forkedFromConversationId: conversation.forkedFromConversationId,
 			groupId: conversation.groupId,
 			id: conversation.id,
 			lastModified: conversation.lastModified,
 			name: conversation.name,
-			pinned: conversation.pinned
+			parentSessionId: conversation.parentSessionId,
+			pinned: conversation.pinned,
+			server: conversation.server,
+			sessionKind: conversation.sessionKind
 		}}
 		{depth}
+		folder={folder ? lastPathSegment(folder) : undefined}
+		hasChildren={parents.has(conversation.id)}
 		isActive={currentChatId === conversation.id}
 		isSelected={selectedIds.has(conversation.id)}
 		{isSelectionMode}
+		{lines}
 		{onEnterSelectionMode}
 		{onRowMouseDown}
 		{onSelect}
 		{onSelectionClick}
 		{onStop}
 		{onToggleSelect}
+		summary={conversation.summary}
 	/>
 {/snippet}
 
@@ -385,6 +524,8 @@
 		class="flex flex-col"
 		holds={(convId) => isPinned(convId)}
 		onDrop={handleDropPinned}
+		onPlace={(convId, aboveId) =>
+			conversationsStore.placeConversation(convId, pinnedConversations, aboveId)}
 		sectionId={SIDEBAR_SECTION_IDS.PINNED}
 		tinted
 	>
@@ -404,12 +545,12 @@
 				<ul
 					class="flex w-full min-w-0 flex-col {SIDEBAR_SECTION_LIST_CLASS} {SIDEBAR_FLUSH_ROWS_CLASS} {className}"
 				>
-					{#each previewOf(SIDEBAR_SECTION_IDS.PINNED, pinnedConversations) as { conversation, depth } (conversation.id)}
+					{#each previewOf(SIDEBAR_SECTION_IDS.PINNED, pinnedConversations) as { conversation, depth, lines } (conversation.id)}
 						<li
 							transition:fade={uiStore.sidebarRowTransition(SIDEBAR_SECTION_IDS.PINNED)}
 							class="group/item relative p-0"
 						>
-							{@render conversationItem(conversation, depth)}
+							{@render conversationItem(conversation, depth, lines)}
 						</li>
 					{/each}
 
@@ -426,15 +567,13 @@
 		highlighted={recentMenuOpen || recentDropdownOpen}
 		holds={(convId) => isUngrouped(convId)}
 		onDrop={handleDropRecent}
+		onPlace={(convId, aboveId) =>
+			conversationsStore.placeConversation(convId, unpinnedConversations, aboveId)}
 		sectionId={SIDEBAR_SECTION_IDS.RECENT}
 	>
 		{#snippet heading()}
 			<!-- shown even with no chats yet: its menu is where a group is created -->
-			<ContextMenuActions
-				bind:open={recentMenuOpen}
-				actions={recentActions}
-				disabled={agentMode.server}
-			>
+			<ContextMenuActions bind:open={recentMenuOpen} actions={recentActions}>
 				<SidebarNavigationSectionHeading
 					dragId={SIDEBAR_SECTION_IDS.RECENT}
 					highlighted={recentMenuOpen || recentDropdownOpen}
@@ -443,22 +582,20 @@
 					open={uiStore.isSidebarSectionOpen(SIDEBAR_SECTION_IDS.RECENT)}
 				>
 					{#snippet trailing()}
-						{#if !agentMode.server}
-							<!-- shown on hover, and always on a phone, which has none -->
-							<div
-								class="opacity-0 transition-opacity group-focus-within/heading:opacity-100 group-hover/heading:opacity-100 {recentDropdownOpen ||
-								deviceStore.isMobile
-									? 'opacity-100'
-									: ''}"
-							>
-								<DropdownMenuActions
-									bind:open={recentDropdownOpen}
-									actions={recentActions}
-									triggerIcon={MoreHorizontal}
-									triggerTooltip="{recentLabel} actions"
-								/>
-							</div>
-						{/if}
+						<!-- shown on hover, and always on a phone, which has none -->
+						<div
+							class="opacity-0 transition-opacity group-focus-within/heading:opacity-100 group-hover/heading:opacity-100 {recentDropdownOpen ||
+							deviceStore.isMobile
+								? 'opacity-100'
+								: ''}"
+						>
+							<DropdownMenuActions
+								bind:open={recentDropdownOpen}
+								actions={recentActions}
+								triggerIcon={MoreHorizontal}
+								triggerTooltip="{recentLabel} actions"
+							/>
+						</div>
 					{/snippet}
 				</SidebarNavigationSectionHeading>
 			</ContextMenuActions>
@@ -473,12 +610,12 @@
 						? SIDEBAR_FLUSH_ROWS_CLASS
 						: ''}"
 				>
-					{#each previewOf(SIDEBAR_SECTION_IDS.RECENT, unpinnedConversations, recentPreviewCount) as { conversation, depth } (conversation.id)}
+					{#each previewOf(SIDEBAR_SECTION_IDS.RECENT, unpinnedConversations, recentPreviewCount) as { conversation, depth, lines } (conversation.id)}
 						<li
 							transition:fade={uiStore.sidebarRowTransition(SIDEBAR_SECTION_IDS.RECENT)}
 							class="group/item relative p-0"
 						>
-							{@render conversationItem(conversation, depth)}
+							{@render conversationItem(conversation, depth, lines)}
 						</li>
 					{/each}
 

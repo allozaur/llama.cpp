@@ -16,13 +16,14 @@
 	import { SHEET_CONTENT_CLASS } from '@ggml-org/llama-ui/constants';
 	import * as AlertDialog from '@ggml-org/llama-ui/ui/alert-dialog';
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
-	import { RefreshCw, RotateCcw, SlidersHorizontal } from '@lucide/svelte';
+	import { RefreshCw, RotateCcw, Server, SlidersHorizontal } from '@lucide/svelte';
 	import { DialogConfirmMcpOff, SearchInput } from '#lib/components/app/index.ts';
 	import {
 		SettingsChatFieldsInset,
 		SettingsChatImportExportTab,
 		SettingsChatMcpServersTab,
-		SettingsChatVoiceTab
+		SettingsChatVoiceTab,
+		SettingsRemoteControlTab
 	} from '#lib/components/app/settings/index.ts';
 	import {
 		NUMERIC_FIELDS,
@@ -42,6 +43,7 @@
 	import { SettingsFieldType } from '#lib/enums/settings.enums.ts';
 	import { ColorMode } from '#lib/enums/ui.enums.ts';
 	import { useSettingsForm } from '#lib/hooks/use-settings-form.svelte.ts';
+	import { agentInference } from '#lib/stores/agent-inference.svelte.ts';
 	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import { deviceStore, modelsStore, serverStore, settingsStore } from '#lib/stores/index.ts';
 	import { settingsReverts } from '#lib/stores/settings-reverts.svelte.ts';
@@ -88,7 +90,7 @@
 
 	// every other setting, in sections by topic; a setting for another kind of device is left out
 	const advancedSections = $derived(
-		settingsAdvancedSections(agentMode.fromServer)
+		settingsAdvancedSections(agentMode.fromServer, agentMode.home)
 			.map((entry) => ({
 				...entry,
 				groups: entry.groups.map(form.shownOnThisDevice).filter((group) => group.fields.length > 0)
@@ -467,6 +469,8 @@
 {#snippet sectionPage(slug: string)}
 	{#if slug === SETTINGS_SECTION_SLUGS.IMPORT_EXPORT}
 		<SettingsChatImportExportTab inset />
+	{:else if slug === SETTINGS_SECTION_SLUGS.REMOTE_CONTROL}
+		<SettingsRemoteControlTab onDisconnect={() => (open = false)} />
 	{:else if slug === SETTINGS_SECTION_SLUGS.VOICE}
 		<SettingsChatVoiceTab
 			fields={section?.fields ?? []}
@@ -484,6 +488,16 @@
 			{/snippet}
 		</SettingsChatMcpServersTab>
 	{:else}
+		{#if slug === SETTINGS_SECTION_SLUGS.MODELS && agentMode.server}
+			<InsetList caption="Connect the agent to OpenAI-compatible servers.">
+				<InsetListRow chevron icon={Server} onclick={() => (agentInference.dialog = '')}>
+					<span class="flex-1">Providers</span>
+
+					<span class="text-muted-foreground">{agentInference.servers.length || 'Add'}</span>
+				</InsetListRow>
+			</InsetList>
+		{/if}
+
 		{@render sectionGroups()}
 
 		{#if slug === SETTINGS_SECTION_SLUGS.DEVELOPER}

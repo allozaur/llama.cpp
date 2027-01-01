@@ -1,4 +1,8 @@
 <script lang="ts">
+	import SessionPreview from './SessionPreview.svelte';
+	import SessionToolCard from './SessionToolCard.svelte';
+	import SuggestedTask from './SuggestedTask.svelte';
+	import { CircleHelp } from '@lucide/svelte';
 	import {
 		ChatMessageActionIcons,
 		ChatMessageAgentTrace,
@@ -13,8 +17,18 @@
 	import { getChatMessageEditContext } from '#lib/contexts/index.ts';
 	import { MessageRole } from '#lib/enums/index.ts';
 	import { useProcessingState } from '#lib/hooks/use-processing-state.svelte.ts';
-	import { chatStore, modelsStore, serverStore, settingsStore } from '#lib/stores/index.ts';
+	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
+	import { chatActivityStore } from '#lib/stores/chat/activity.svelte.ts';
+	import {
+		chatStore,
+		deviceStore,
+		modelsStore,
+		serverStore,
+		settingsStore
+	} from '#lib/stores/index.ts';
+	import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 	import { hasAgenticContent, modelLoadProgressText } from '#lib/utils/index.ts';
+	import { questionRecaps, startedSessions, suggestedTasks } from '#lib/utils/suggested-tasks.ts';
 
 	interface Props {
 		class?: string;
@@ -42,6 +56,8 @@
 	const processingState = useProcessingState();
 
 	let currentConfig = $derived(settingsStore.config);
+	// a server-side agent session cannot continue a reply
+	let continueAction = $derived(agentMode.server ? undefined : onContinue);
 	let isRouter = $derived(serverStore.isRouterMode);
 
 	let showRawOutput = $state(false);
@@ -50,6 +66,26 @@
 	// a basic chat reply is just its reasoning and its answer. A live reply
 	// becomes a trace the moment its first tool call streams in.
 	const isAgentTrace = $derived(hasAgenticContent(message, toolMessages));
+	const showSessionTools = $derived(
+		agentMode.server &&
+			!showRawOutput &&
+			isAgentTrace &&
+			serverSessions.active?.id === message.convId
+	);
+	const launches = $derived.by(() => {
+		if (!showSessionTools) return [];
+
+		return startedSessions([message, ...toolMessages])
+			.map((launch) => ({
+				...launch,
+				child: serverSessions.conversations.find(
+					(c) => c.id === launch.session && c.parentSessionId === message.convId
+				)
+			}))
+			.filter(
+				(launch) => launch.child || (!launch.session && chatActivityStore.isLocal(message.convId))
+			);
+	});
 
 	let isCurrentlyLoading = $derived(chatStore.isLoading);
 	let isStreaming = $derived(chatStore.isStreaming());
@@ -70,8 +106,21 @@
 
 	// The model badge shows from the start of a live reply, before the first
 	// chunk names the model, so the stats row does not pop in under the status
-	let displayedModel = $derived(
-		message.model ?? (isLastAssistantMessage && isActivelyProcessing ? loadTargetModel : null)
+	const displayedModel = $derived.by(() => {
+		if (agentMode.server && !currentConfig.showMessageStats) return null;
+
+		return (
+			message.model ?? (isLastAssistantMessage && isActivelyProcessing ? loadTargetModel : null)
+		);
+	});
+
+	const modelWithActions = $derived(
+		deviceStore.isMobile &&
+			isRouter &&
+			!currentConfig.showMessageStats &&
+			displayedModel &&
+			message.timestamp &&
+			!editCtx.isEditing
 	);
 
 	// What the server is doing while nothing is generated yet; null when this
@@ -178,7 +227,7 @@
 	{:else}
 		<ChatMessageContextMenu
 			disabled={!message.timestamp}
-			{onContinue}
+			onContinue={continueAction}
 			{onRegenerate}
 			role={MessageRole.ASSISTANT}
 		>
@@ -193,6 +242,7 @@
 					{isLastAssistantMessage}
 					isStreaming={chatStore.isStreaming()}
 					{message}
+					previewCallIds={launches.map((launch) => launch.callId)}
 					{statusText}
 					{toolMessages}
 				/>
@@ -205,17 +255,65 @@
 				/>
 			{/if}
 		</ChatMessageContextMenu>
+
+		{#if showSessionTools}
+			{#each questionRecaps([message, ...toolMessages]) as recap (recap.id)}
+				<SessionToolCard
+					icon={CircleHelp}
+					label={recap.answers.length === 1 ? '1 question' : recap.answers.length + ' questions'}
+				>
+					{#each recap.answers as pair, i (i)}
+						<div class="space-y-1 p-4 wrap-anywhere">
+							<p class="text-body font-semibold">{pair.question}</p>
+
+							{#if pair.answer === null}
+								<p class="text-muted-foreground italic">Skipped</p>
+							{:else}
+								<p class="leading-relaxed whitespace-pre-wrap text-foreground/80">{pair.answer}</p>
+							{/if}
+						</div>
+					{/each}
+				</SessionToolCard>
+			{/each}
+
+			{#each launches as launch (launch.id)}
+				{#if launch.child}
+					<p class="mt-6 text-body-sm text-muted-foreground">Started a sub-session</p>
+
+					<SessionPreview child={launch.child} />
+				{:else}
+					<p class="my-6 truncate text-body-sm text-muted-foreground" role="status">
+						Starting session {launch.title}
+					</p>
+				{/if}
+			{/each}
+
+			{#each suggestedTasks([message, ...toolMessages]) as task (task.id)}
+				<SuggestedTask session={message.convId} {task} />
+			{/each}
+		{/if}
 	{/if}
 
-	{#if displayedModel}
-		<div class={['info my-4 grid gap-4 tabular-nums', hidesStatsUntilHover && 'message-meta']}>
-			<div class="inline-flex flex-wrap items-start gap-2 text-caption text-muted-foreground">
-				<ChatMessageAssistantModel
-					{displayedModel}
-					isLoading={chatStore.isLoading}
-					{isRouter}
-					{onRegenerate}
-				/>
+	{#snippet modelSelector()}
+		<ChatMessageAssistantModel
+			{displayedModel}
+			isLoading={chatStore.isLoading}
+			{isRouter}
+			{onRegenerate}
+		/>
+	{/snippet}
+
+	{#if displayedModel && !modelWithActions}
+		<div
+			class={[
+				'info my-4 grid grid-cols-1 gap-4 tabular-nums max-md:my-2',
+				hidesStatsUntilHover && 'message-meta'
+			]}
+		>
+			<div
+				class="inline-flex items-center gap-2 text-caption text-muted-foreground max-md:-mx-(--message-gutter) max-md:gap-3.5 max-md:overflow-x-auto max-md:overscroll-x-contain max-md:px-(--message-gutter) max-md:[&>button]:min-w-max md:flex-wrap md:items-start"
+			>
+				{@render modelSelector()}
 
 				<ChatMessageAssistantStatistics
 					isLoading={chatStore.isLoading}
@@ -228,16 +326,27 @@
 	{/if}
 
 	{#if message.timestamp && !editCtx.isEditing}
-		<div class={isLastAssistantMessage ? undefined : 'message-meta'}>
+		<div
+			class={[
+				!isLastAssistantMessage && 'message-meta',
+				modelWithActions && 'flex flex-wrap items-center justify-between gap-x-3'
+			]}
+		>
 			<ChatMessageActionIcons
 				actionsPosition="left"
 				justify="start"
-				{onContinue}
+				onContinue={continueAction}
 				onRawOutputToggle={(enabled) => (showRawOutput = enabled)}
 				{onRegenerate}
 				rawOutputEnabled={showRawOutput}
 				showRawOutputSwitch={currentConfig.showRawOutputSwitch}
 			/>
+
+			{#if modelWithActions}
+				<div class="mt-2 flex max-w-fit min-w-0 grow basis-16 text-muted-foreground">
+					{@render modelSelector()}
+				</div>
+			{/if}
 		</div>
 	{/if}
 </div>

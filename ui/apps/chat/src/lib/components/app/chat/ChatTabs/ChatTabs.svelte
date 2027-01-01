@@ -157,7 +157,7 @@
 <nav
 	aria-label="Open conversations"
 	class={[
-		'group sticky hidden md:block select-none transition-[padding] duration-200 ease-in-out',
+		'group sticky mr-[var(--chat-toolbar-space,0px)] hidden md:block select-none transition-[padding] duration-200 ease-in-out',
 		// in the title bar strip, centered on the window buttons and clear of the sidebar toggle
 		deviceStore.isWindowControlsOverlay
 			? [

@@ -1,5 +1,7 @@
 <script lang="ts">
 	import LazyChatMessage from './LazyChatMessage.svelte';
+	import QuestionCard from './QuestionCard.svelte';
+	import SessionHandoff from './SessionHandoff.svelte';
 	import { ChatMessageUserPending } from '#lib/components/app/index.ts';
 	import { LANDING_EAGER_ROWS } from '#lib/constants/index.ts';
 	import { MessageRole } from '#lib/enums/index.ts';
@@ -138,9 +140,16 @@
 			return [];
 		}
 
-		const filteredMessages = currentConfig.showSystemMessage
-			? messages
-			: messages.filter((msg) => msg.type !== MessageRole.SYSTEM);
+		const filteredMessages = messages.filter((msg) => {
+			if (!currentConfig.showSystemMessage && msg.type === MessageRole.SYSTEM) return false;
+
+			// A background result feeds the agent without starting a new user turn.
+			return !(
+				msg.isSynthetic &&
+				msg.role === MessageRole.USER &&
+				msg.content.startsWith('<background-result ')
+			);
+		});
 		// Build display entries, grouping agentic sessions into single entries.
 		// An agentic session = assistant(with tool_calls) → tool → assistant → tool → ... → assistant(final)
 		const result: Array<{
@@ -240,22 +249,39 @@
 <!-- Re-created per conversation, so each one starts from fresh rows that
      mount eagerly at its bottom. -->
 {#key conversationsStore.activeConversation?.id ?? 'new'}
-	<div class="chat-messages">
-		{#each displayMessages as { isLastAssistantMessage, isLastUserMessage, message, nextAssistantMessage, siblingInfo, toolMessages }, index (message.id)}
-			<LazyChatMessage
-				{chatActions}
-				class="mx-auto mt-8 w-full max-w-3xl"
-				eager={index >= displayMessages.length - LANDING_EAGER_ROWS}
-				{isLastAssistantMessage}
-				{isLastUserMessage}
-				{message}
-				{nextAssistantMessage}
-				{siblingInfo}
-				{toolMessages}
-			/>
+	{@const session = agentMode.server ? serverSessions.active : null}
+	{@const first =
+		session?.handoff && session.parentSessionId
+			? displayMessages.find(
+					({ message }) => message.role === MessageRole.USER && !message.isSynthetic
+				)?.message
+			: undefined}
+	<div class="chat-messages max-md:[--message-gutter:1rem] max-md:*:px-(--message-gutter)">
+		{#each displayMessages as { isLastAssistantMessage, isLastUserMessage, message, nextAssistantMessage, siblingInfo, toolMessages }, index (agentMode.server ? serverSessions.renderKeyOf(message.id) : message.id)}
+			{#if session && first === message && message.convId === session.id && !message.extra?.length && message.content && siblingInfo.totalSiblings <= 1}
+				<SessionHandoff {message} {session} />
+			{:else}
+				<LazyChatMessage
+					{chatActions}
+					class="mx-auto mt-8 w-full max-w-3xl"
+					eager={index >= displayMessages.length - LANDING_EAGER_ROWS}
+					{isLastAssistantMessage}
+					{isLastUserMessage}
+					{message}
+					{nextAssistantMessage}
+					{siblingInfo}
+					{toolMessages}
+				/>
+			{/if}
 		{/each}
 
 		{#if agentMode.server}
+			{#if serverSessions.question}
+				{#key serverSessions.question.id}
+					<QuestionCard request={serverSessions.question} />
+				{/key}
+			{/if}
+
 			{#each serverSessions.inbox as item (item.id)}
 				{@const next = item.delivery === 'queue' ? 'steer' : 'queue'}
 				<div class="mx-auto mt-4 flex max-w-3xl items-center gap-3 text-body-sm">

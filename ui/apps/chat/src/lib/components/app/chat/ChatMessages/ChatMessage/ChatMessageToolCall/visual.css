@@ -1,0 +1,136 @@
+/* Keep generated styles free to override the defaults inside a visual. */
+@layer visual {
+	html,
+	body {
+		background: transparent !important;
+		color: var(--fg-default) !important;
+	}
+
+	* {
+		box-sizing: border-box;
+		border-color: var(--line-default);
+	}
+
+	body {
+		display: flow-root;
+		overflow-wrap: anywhere;
+		font:
+			1rem/1.5 'Llama Sans',
+			system-ui,
+			sans-serif;
+		-webkit-font-smoothing: antialiased;
+	}
+
+	:where(h1, h2, h3, h4, h5, h6, p, ul, ol, figure, pre, blockquote) {
+		margin: 0;
+	}
+
+	:where(h1, h2, h3, h4, h5, h6) {
+		font-size: 1rem;
+		line-height: 1.5;
+		font-weight: 600;
+	}
+
+	h1 {
+		font-size: 1.5rem;
+		line-height: 2rem;
+	}
+	h2 {
+		font-size: 1.125rem;
+		line-height: 1.75rem;
+	}
+	:where(ul, ol) {
+		padding-inline-start: 1.5rem;
+	}
+	:where(body, .card)
+		> :not(style)
+		+ :where(h1, h2, h3, p, ul, ol, table, details, figure, .card, .carousel) {
+		margin-block-start: calc(3 * var(--spacing));
+	}
+
+	:where(small, caption, figcaption, .muted) {
+		color: var(--fg-muted);
+	}
+	:where(small, caption, figcaption) {
+		font-size: 0.875rem;
+	}
+	:where(code, pre, kbd, samp) {
+		font-family: var(--font-mono);
+		color: var(--fg-code);
+	}
+	code {
+		background: var(--surface-code);
+		padding: 0.125rem 0.375rem;
+		border-radius: 0.375rem;
+	}
+	svg {
+		max-width: 100%;
+	}
+	svg:not([fill]) {
+		fill: currentColor;
+	}
+	table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 0.875rem;
+		font-variant-numeric: tabular-nums;
+	}
+	th,
+	td {
+		padding: 0.5rem 1.25rem;
+		text-align: start;
+		vertical-align: top;
+		border-bottom: 1px solid color-mix(in oklch, var(--line-default) 55%, transparent);
+	}
+	th {
+		font-weight: 600;
+		vertical-align: bottom;
+	}
+	:is(th, td):first-child {
+		padding-inline-start: 0;
+	}
+	:is(th, td):last-child {
+		padding-inline-end: 0;
+	}
+	summary {
+		cursor: pointer;
+		padding: 0.5rem 0;
+		font-weight: 500;
+	}
+	.carousel {
+		display: flex;
+		gap: calc(3 * var(--spacing));
+		overflow-x: auto;
+		scroll-snap-type: x mandatory;
+	}
+	.carousel > * {
+		flex: 0 0 min(85%, 22rem);
+		scroll-snap-align: start;
+	}
+	:where(.card, .carousel > article) {
+		padding: calc(4 * var(--spacing));
+		border: 1px solid var(--line-default);
+		border-radius: calc(var(--radius) + 4px);
+	}
+}
+
+html,
+body {
+	margin: 0 !important;
+	height: auto !important;
+	min-height: 0 !important;
+	max-height: none !important;
+}
+html {
+	overflow: clip !important;
+}
+body {
+	overflow: visible !important;
+}
+[data-chat-scroll] {
+	width: 100vw !important;
+	max-width: none !important;
+	margin-inline: calc(50% - 50vw) !important;
+	padding-inline: calc(50vw - 50%) !important;
+	scroll-padding-inline: var(--row-inset);
+}

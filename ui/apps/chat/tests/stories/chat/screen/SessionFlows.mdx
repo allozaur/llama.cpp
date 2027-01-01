@@ -1,0 +1,30 @@
+import { Meta, Unstyled } from '@storybook/addon-docs/blocks';
+
+<Meta title="Llama Chat/Chat/Session flows/Guide" />
+
+<Unstyled>
+<div className="ds-docs">
+
+# Session flows
+
+Follow a review of a filter bar across a single workspace. On desktop each example pairs the chat with the sidebar. At phone widths use [Sidebar tree](?path=/story/llama-chat-chat-session-flows--sidebar-tree) to see how the vertical line connects siblings across deeper rows. Use the chevron beside a parent title to hide or show its nested sessions. Children stay in creation order as new messages arrive. Drag a child above or below a sibling to change the order. The stories use sample data. Open a different story to switch sessions.
+
+## Starting work
+
+- [Manual sub-session](?path=/story/llama-chat-chat-session-flows--manual-sub-session) shows what the original chat sees after you choose **New sub-session** from a row menu and send the first message. Empty drafts leave no card. Each eligible ancestor gets a single context note. The card starts with the task and updates with the child's summary. This does not start a reply.
+- [Suggested task](?path=/story/llama-chat-chat-session-flows--suggested-task) waits for you. Try **Options** to edit the handoff. **Do it here** keeps the task in this chat. **Start session** creates a child under the current row.
+- [Delegated task](?path=/story/llama-chat-chat-session-flows--delegated-task) shows a child started by the agent. Select the spinner beside the title to stop just that child, or open the card to follow its work. This example has **Show statistics** off, so the model picker only appears in the composer. [Child handoff](?path=/story/llama-chat-chat-session-flows--child-handoff) shows the other side. Expand **Context** to inspect what was passed along.
+- [Independent fork](?path=/story/llama-chat-chat-session-flows--independent-fork) copies history up to the fork point. The Agent fork has its own top-level row and no parent reporting relationship.
+
+## Getting an answer
+
+- [Questions pending](?path=/story/llama-chat-chat-session-flows--questions-pending) lets you choose a suggestion or write your own answer. Go back to revise it, then answer or skip the second question. [Answers and skips](?path=/story/llama-chat-chat-session-flows--answers-and-skips) shows the saved recap.
+- [Child needs input](?path=/story/llama-chat-chat-session-flows--child-needs-input) surfaces the question in the direct parent. Answer in the child. A report cannot grant permission.
+- [Report to parent](?path=/story/llama-chat-chat-session-flows--report-to-parent) shows a status update. Expand **View report** to compare the original with its summary. Reports go to the direct parent, while manual starts can reach multiple ancestors. Both respect session access.
+
+## Subagents
+
+Compare [Hidden subagent](?path=/story/llama-chat-chat-session-flows--hidden-subagent) with [Promoted subagent](?path=/story/llama-chat-chat-session-flows--promoted-subagent). Expand the tool trace to inspect the work. The hidden worker stays inside the trace. After promotion, **Locate filter styles** also appears under its parent in the sidebar.
+
+</div>
+</Unstyled>

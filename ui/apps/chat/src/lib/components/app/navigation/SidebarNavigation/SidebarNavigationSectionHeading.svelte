@@ -35,9 +35,9 @@
 <!-- dragging the title moves the whole section among the others -->
 <!-- its trailing menu ends where a row's does, by the row's own side padding -->
 <div
-	class="group/heading flex h-8 min-w-0 shrink-0 items-center gap-0.5 pr-1 md:pr-(--sidebar-row-padding) text-body-sm font-semibold text-foreground max-md:h-9 max-md:text-body max-md:font-medium max-md:text-muted-foreground {highlighted
+	class="group/heading flex h-8 min-w-0 shrink-0 items-center gap-0.5 pr-1 md:pr-(--sidebar-row-padding) text-caption-lg font-semibold max-md:h-9 max-md:font-medium {highlighted
 		? 'text-foreground'
-		: ''} {className}"
+		: 'text-muted-foreground'} {className}"
 >
 	<button
 		aria-expanded={open}

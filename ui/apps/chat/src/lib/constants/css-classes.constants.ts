@@ -129,3 +129,28 @@ export const MODEL_TRIGGER_PADDING_CLASS = 'md:pl-1.5 md:has-[[data-slot=model-i
 
 /** The same 4px edge on a phone's trigger, whose padding the key surface sets. */
 export const MODEL_TRIGGER_CONTENT_CLASS = 'max-md:has-[[data-slot=model-id-badges]]:-mr-1';
+
+/** Side panel card rows reach into the card's padding, so their icons line up under its title. */
+export const CHAT_SIDE_PANEL_ROWS_CLASS = '-mx-2 flex flex-col';
+
+/** Under rows that end a card: the last row's surface is as far from the card's end as from its sides. */
+export const CHAT_SIDE_PANEL_ROWS_END_CLASS = '-mb-2';
+
+/** Marks rows that end their card only at times, so the card cannot know it ahead. */
+export const CHAT_SIDE_PANEL_ROWS_END_ATTRIBUTE = 'data-side-panel-rows-end';
+
+/** CHAT_SIDE_PANEL_ROWS_END_CLASS for a card that holds rows marked as its end. */
+export const CHAT_SIDE_PANEL_ROWS_END_MARKED_CLASS = 'has-[[data-side-panel-rows-end]]:-mb-2';
+
+/** A side panel card's row; taller on a phone, for a finger. */
+export const CHAT_SIDE_PANEL_ROW_CLASS =
+	'flex h-8 w-full min-w-0 items-center gap-2.5 rounded-md px-2 text-left max-md:h-10';
+
+/** One surface around a card's row and the list it unfolds, as a sidebar group holds its chats; tinted while open. */
+export const CHAT_SIDE_PANEL_SECTION_CLASS = 'rounded-md transition-colors';
+export const CHAT_SIDE_PANEL_SECTION_OPEN_CLASS = 'bg-foreground/3';
+/** Between the rows of a card that has such surfaces, so two open ones do not run together. */
+export const CHAT_SIDE_PANEL_SECTION_GAP_CLASS = 'gap-0.5';
+
+/** A side panel card's row that takes a click: its surface shows under the pointer. */
+export const CHAT_SIDE_PANEL_ROW_ACTION_CLASS = 'cursor-pointer hover:bg-(--action-ghost-hover)';

@@ -66,7 +66,7 @@ The switch in the sidebar selects where the agent runs and which conversations y
 |                  | Browser                                         | Server                                            |
 | ---------------- | ----------------------------------------------- | ------------------------------------------------- |
 | History          | IndexedDB in this browser                       | Shared by clients of the same llama-server        |
-| Default tools    | `get_datetime`, `search_chat`, `run_javascript` | All native tools unless restricted with `--tools` |
+| Default tools    | `get_datetime`, `search_sessions`, `run_javascript` | All native tools unless restricted with `--tools` |
 | Additional tools | Custom tools and browser MCP extensions         | Stdio MCP servers configured on llama-server      |
 | Closing the tab  | Stops the run                                   | The run continues on the server                   |
 

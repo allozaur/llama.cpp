@@ -8,7 +8,6 @@
  *
  * Uses ChatService for the API layer and conversationsStore for persistence.
  */
-
 import { type ContextOverflowError, isContextOverflowError } from '@ggml-org/llama-harness';
 import {
 	COMPACTION,
@@ -25,11 +24,14 @@ import {
 	MessageRole,
 	MessageType,
 	ReasoningEffort,
+	SessionMethod,
 	StreamConnectionState
 } from '#lib/enums/index.ts';
 import { extensions } from '#lib/extensions/index.ts';
 import { ChatService } from '#lib/services/chat.service.ts';
 import { DatabaseService } from '#lib/services/database.service.ts';
+import type { SessionMetadata } from '#lib/services/server-agent.ts';
+import { agentInference } from '#lib/stores/agent-inference.svelte.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 import { agenticStore } from '#lib/stores/agentic/index.svelte.ts';
@@ -39,6 +41,7 @@ import { type ChatFlowsHost, ChatMessageFlows } from '#lib/stores/chat/flows.sve
 import { chatProcessingStore } from '#lib/stores/chat/processing.svelte.ts';
 import { type ChatStreamHost, ChatStreamManager } from '#lib/stores/chat/streams.svelte.ts';
 import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
+import { environmentSessions } from '#lib/stores/environment-sessions.svelte.ts';
 import { serverStore } from '#lib/stores/llama-server.svelte.ts';
 import { modelsStore } from '#lib/stores/models/index.svelte.ts';
 import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
@@ -74,7 +77,9 @@ import {
 	timingsTokens,
 	toolActivityOf
 } from '#lib/utils/index.ts';
+import { isTranscriptionOnlyModel } from '#lib/utils/voice-mode.ts';
 import { SvelteMap } from 'svelte/reactivity';
+import { toast } from 'svelte-sonner';
 
 class ChatStore implements ChatStreamHost, ChatFlowsHost {
 	chatReasoningStates = new SvelteMap<string, boolean>();
@@ -337,7 +342,7 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 
 		if (agentMode.server) {
 			try {
-				await serverSessions.client.request('compact', { session: convId });
+				await serverSessions.client.request(SessionMethod.COMPACT, { session: convId });
 
 				return true;
 			} catch (error) {
@@ -397,7 +402,16 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 	}
 
 	async deleteMessage(messageId: string): Promise<void> {
-		if (agentMode.server) return;
+		if (agentMode.server) {
+			const message = serverSessions
+				.history(this.serverSessionId())
+				.find((m) => m.id === messageId);
+
+			// a session's history only grows: the branch ends before the message, which stays behind it
+			if (message) await this.moveServerSessionHead(message.parent);
+
+			return;
+		}
 
 		return this.flows.deleteMessage(messageId);
 	}
@@ -431,7 +445,19 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 		newContent: string,
 		newExtras?: DatabaseMessageExtra[]
 	): Promise<void> {
-		if (agentMode.server) return;
+		if (agentMode.server) {
+			const message = serverSessions
+				.history(this.serverSessionId())
+				.find((m) => m.id === messageId);
+
+			if (message?.role !== MessageRole.USER) return;
+
+			if (await this.moveServerSessionHead(message.parent)) {
+				await this.sendMessage(newContent, newExtras);
+			}
+
+			return;
+		}
 
 		return this.flows.editMessageWithBranching(messageId, newContent, newExtras);
 	}
@@ -704,13 +730,13 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 	}
 
 	async regenerateMessage(messageId: string): Promise<void> {
-		if (agentMode.server) return;
+		if (agentMode.server) return this.regenerateInServerSession(messageId);
 
 		return this.flows.regenerateMessage(messageId);
 	}
 
 	async regenerateMessageWithBranching(messageId: string, modelOverride?: string): Promise<void> {
-		if (agentMode.server) return;
+		if (agentMode.server) return this.regenerateInServerSession(messageId, modelOverride);
 
 		return this.flows.regenerateMessageWithBranching(messageId, modelOverride);
 	}
@@ -881,14 +907,18 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 					model !== serverSessions.model &&
 					!this.isLoading
 				) {
-					await serverSessions.client.request('update', { model, session });
+					await serverSessions.client.request(SessionMethod.UPDATE, {
+						model: agentInference.toSession(model),
+						reasoning: serverSessions.reasoning(
+							model,
+							conversationsStore.preferences.getReasoningEffort()
+						),
+						session
+					});
 				}
 
-				await serverSessions.client.request('send', {
-					content: input.content,
-					delivery: 'steer',
-					session
-				});
+				serverSessions.showOptimisticUserMessage(session, content, extras);
+				await this.deliverToServerSession(session, input.content);
 			} catch (error) {
 				this.showErrorDialog({
 					message: error instanceof Error ? error.message : String(error),
@@ -1080,7 +1110,13 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 	}
 
 	async stopGenerationForChat(convId: string): Promise<void> {
-		if (agentMode.server) return serverSessions.client.request('cancel', { session: convId });
+		const sessionClient = environmentSessions.client(convId);
+
+		if (sessionClient) {
+			await sessionClient.request(SessionMethod.CANCEL, { session: convId });
+
+			return;
+		}
 
 		// before the first await: the flow winding down must find no queued message to send
 		this.returnQueuedMessages(convId);
@@ -1117,7 +1153,10 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 		if (serverStore.isRouterMode) {
 			const conversationModel = getConversationModel(allMessages);
 
-			effectiveModel = modelOverride || modelsStore.selectedModelName || conversationModel;
+			effectiveModel =
+				(modelOverride && !isTranscriptionOnlyModel(modelOverride) && modelOverride) ||
+				modelsStore.selectedModelName ||
+				conversationModel;
 		}
 
 		// a router serves the props the request options read once the model is loaded, so the
@@ -1766,6 +1805,22 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 		}
 	}
 
+	/** Sends a user message to a session of the server-side agent, with the tools left on for it. */
+	private async deliverToServerSession(session: string, content: unknown): Promise<void> {
+		try {
+			await serverSessions.client.request(SessionMethod.SEND, {
+				content,
+				delivery: 'steer',
+				session,
+				tools: conversationsStore.preferences.enabledServerAgentTools()
+			});
+		} catch (error) {
+			serverSessions.clearOptimistic();
+
+			throw error;
+		}
+	}
+
 	private async generateTitleWithLLM(
 		userContent: string,
 		assistantContent: string,
@@ -1817,6 +1872,25 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 		convId: string
 	): { response: string; messageId: string } | undefined {
 		return this.chatStreamingStates.get(convId);
+	}
+
+	/** Moves the active session's branch to end at a record, or before the first with null; refused while the session runs or inside a tool call. */
+	private async moveServerSessionHead(head: string | null, model?: string): Promise<boolean> {
+		try {
+			serverSessions.update(
+				await serverSessions.client.request<SessionMetadata>(SessionMethod.UPDATE, {
+					head: head ?? '',
+					model: model === undefined ? undefined : agentInference.toSession(model),
+					session: this.serverSessionId()
+				})
+			);
+
+			return true;
+		} catch (error) {
+			toast.error(error instanceof Error ? error.message : String(error));
+
+			return false;
+		}
 	}
 
 	/**
@@ -1887,6 +1961,30 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 			await this.streamChatCompletion(conversationsStore.activeMessages.slice(0, -1), assistant);
 		} finally {
 			this.overflowRetries.delete(convId);
+		}
+	}
+
+	/** A session cannot run a turn without a message, so the message is sent again on a branch that starts before it. */
+	private async regenerateInServerSession(messageId: string, model?: string): Promise<void> {
+		const session = this.serverSessionId();
+		const records = new Map(serverSessions.history(session).map((m) => [m.id, m]));
+
+		let prompt = records.get(messageId);
+
+		while (prompt && prompt.role !== MessageRole.USER) {
+			prompt = prompt.parent ? records.get(prompt.parent) : undefined;
+		}
+
+		const content = prompt && serverSessions.contentOf(prompt.id);
+
+		if (!prompt || content === undefined || prompt.type === MessageType.COMPACTION) return;
+
+		if (!(await this.moveServerSessionHead(prompt.parent, model))) return;
+
+		try {
+			await this.deliverToServerSession(session, content);
+		} catch (error) {
+			toast.error(error instanceof Error ? error.message : String(error));
 		}
 	}
 
@@ -1993,6 +2091,10 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 		}
 
 		await this.sendMessage(msg.content, msg.extras);
+	}
+
+	private serverSessionId(): string {
+		return conversationsStore.activeConversation?.id ?? '';
 	}
 
 	private async shouldCompact(used: number | null, model?: string | null) {

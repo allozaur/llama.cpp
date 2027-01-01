@@ -1,8 +1,6 @@
 <script lang="ts">
-	import ContextGaugeDrawer from './ChatFormContextGauge/ContextGaugeDrawer.svelte';
 	import { VoiceSpokenText } from '@ggml-org/llama-ui/voice';
 	import {
-		microphoneUnavailableReason,
 		PauseDetector,
 		VOICE_LEVELS_INTERVAL_MS,
 		warmUpVoiceCapture
@@ -14,6 +12,7 @@
 		ChatAttachmentsList,
 		ChatFormActions,
 		ChatFormActionsRecording,
+		ChatFormAgentMode,
 		ChatFormBackgroundTasks,
 		ChatFormContextGauge,
 		ChatFormCurrentWorkingDirectory,
@@ -64,6 +63,7 @@
 		useChatFormVoice,
 		type VoiceRecorderLike
 	} from '#lib/hooks/use-chat-form-voice.svelte.ts';
+	import { canPickEnvironment } from '#lib/hooks/use-environments.svelte.ts';
 	import { useSmoothHeight } from '#lib/hooks/use-smooth-height.svelte.ts';
 	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import {
@@ -79,6 +79,7 @@
 		uiStore,
 		voiceTranscriptsStore
 	} from '#lib/stores/index.ts';
+	import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 	import type { FileMentionEntry } from '#lib/types/index.ts';
 	import {
 		buildMentionInsertion,
@@ -88,9 +89,10 @@
 		parseClipboardContent,
 		uuid
 	} from '#lib/utils/index.ts';
-	import { onMount, tick, untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
+	import { cubicInOut } from 'svelte/easing';
 	import type { ClassValue } from 'svelte/elements';
-	import { toast } from 'svelte-sonner';
+	import { prefersReducedMotion } from 'svelte/motion';
 
 	interface Props {
 		// Data
@@ -161,11 +163,8 @@
 	let chatFormActionsRef: ChatFormActions | undefined = $state(undefined);
 	// under the form, with the context gauge, at all times
 	let modelSelectorRef: ModelsSelector | undefined = $state(undefined);
-	// on a llama-server without --agent there is no row of agent controls under the form, so the
-	// model and its context sit in the form, before the microphone and send
-	// a phone keeps the model in the form whatever the mode: the row under it is too narrow for it,
-	// and the gauge has its own key in the screen's corner
-	let agentRowHidden = $derived(!agentMode.fromServer);
+	// Chat mode and phones keep the model in the form, Agent mode keeps it in the row under it
+	let agentRowHidden = $derived(!agentMode.server);
 	let modelControlsInForm = $derived(deviceStore.isMobile || agentRowHidden);
 
 	function openSelector() {
@@ -180,8 +179,6 @@
 
 	// Voice input
 	const recorder: VoiceRecorderLike = untrack(() => voiceRecorder) ?? new VoiceRecorder();
-	/** Why this page can't record at all (no HTTPS, no recorder), which no tap fixes. */
-	let micUnavailableReason = $state<string | null>(null);
 	/** Why the last start failed (denied, no microphone, busy); the next tap tries again. */
 	let micError = $state<string | null>(null);
 
@@ -246,18 +243,27 @@
 
 		return () => clearTimeout(timer);
 	});
-	// the row keeps its room only for what shows in it: on a phone, where the model is in the form,
-	// that is the background tasks or a custom system message
+	// the row keeps its room only for what shows in it: with the model in the form, that is the
+	// background tasks
 	let rowHasAgentItems = $derived(
 		!modelControlsInForm ||
 			(showBackgroundTasks &&
 				backgroundTasksStore.available &&
 				backgroundTasksStore.tasks.length > 0)
 	);
-	let rowExpanded = $derived((!agentRowHidden && rowHasAgentItems) || Boolean(systemMessageChip));
+	let showAgentMode = $derived(
+		agentMode.server && !systemMode && !deviceStore.isMobile && canPickEnvironment()
+	);
+	// a phone keeps nothing under the form: the model sheet has the permissions, the chat its system
+	// message; the row is just the form's gap from the bottom
+	let rowHeight = $derived(deviceStore.isMobile ? CHAT_FORM_PLAIN_GAP_PX : CHAT_FORM_ROW_HEIGHT_PX);
+	let rowExpanded = $derived(
+		!deviceStore.isMobile &&
+			((!agentRowHidden && rowHasAgentItems) || Boolean(systemMessageChip) || showAgentMode)
+	);
 	// how far the card rests below its place in plain chat: down into the agent row's room, to a
 	// small gap above the row's bottom, so the page's layout (and the messages) never change
-	let cardDrop = $derived(rowExpanded ? 0 : CHAT_FORM_ROW_HEIGHT_PX - CHAT_FORM_PLAIN_GAP_PX);
+	let cardDrop = $derived(rowExpanded ? 0 : rowHeight - CHAT_FORM_PLAIN_GAP_PX);
 	// the agent controls under the card fade together: in once the room has opened, out before it
 	// closes; hidden, they take no focus
 	let agentItem = $derived({
@@ -266,15 +272,40 @@
 		style: `opacity: ${agentRowHidden ? 0 : 1}; transition: opacity ${CHAT_FORM_CONTROLS_FADE_MS}ms ${CHAT_FORM_CONTROLS_EASE} ${agentRowHidden ? 0 : CHAT_FORM_CONTROLS_FADE_MS + CHAT_FORM_CONTROLS_GROW_MS}ms`
 	});
 
+	// fade only when the chat moves between the tab and a server, in step with the row; else show or hide at once
+	function agentItemFade(
+		node: Element,
+		{ held = false, leaving }: { held?: boolean; leaving: boolean }
+	) {
+		if (!conversationsStore.switchingMode || prefersReducedMotion.current) return { duration: 0 };
+
+		const opacity = Number(getComputedStyle(node).opacity);
+		const opensAt = CHAT_FORM_CONTROLS_FADE_MS + CHAT_FORM_CONTROLS_GROW_MS;
+
+		return {
+			// inside a group that fades itself: only stay until the group is gone
+			css: (t: number) => (held ? '' : `opacity: ${t * opacity}`),
+			delay: leaving ? 0 : opensAt,
+			duration: CHAT_FORM_CONTROLS_FADE_MS,
+			easing: cubicInOut
+		};
+	}
+
 	// a system message is the same whichever model answers: its editor offers no selector
 	let isModelSelectorShown = $derived(showModelSelector && !systemMode);
-	let showWorkingDirectory = $derived(conversationsStore.preferences.hasEnabledCwdTools());
+	const folder = $derived(
+		serverSessions.projectFolder(conversationsStore.activeConversation) ?? cwd
+	);
+	let showWorkingDirectory = $derived(
+		(agentMode.server && serverSessions.tools === undefined) ||
+			conversationsStore.preferences.hasEnabledCwdTools()
+	);
 	// On a desktop the folder shows under the form while its tools are on, set or not, and the
 	// + menu repeats it. A phone has no chip: a chat shows the folder in its header (see
 	// ChatScreenMobileHeader), and a new chat, which has no header yet, in the + menu
 	// the mode is for llama-server's own tools: without them, MCP servers' calls ask as in Auto
-	let showPermissionMode = $derived(conversationsStore.preferences.areServerToolsOn());
-	let showWorkingDirectoryChip = $derived(showWorkingDirectory && !deviceStore.isMobile);
+	// the server-side agent has its own permission rules per session
+	let showPermissionMode = $derived(conversationsStore.preferences.hasPermissionMode());
 	let isWorkingDirectoryInAddMenu = $derived(
 		showWorkingDirectory && (!deviceStore.isMobile || !conversationsStore.activeConversation)
 	);
@@ -362,7 +393,8 @@
 
 		await conversationsStore.preferences.setCwd(newDir);
 
-		if (conversationsStore.activeConversation) {
+		// the server keeps the session history, so the folder change is not recorded here
+		if (conversationsStore.activeConversation && !agentMode.server) {
 			await chatStore.recordCwdChange(newDir?.trim() || null);
 		}
 	}
@@ -412,6 +444,7 @@
 	let cardEl: HTMLDivElement | undefined = $state();
 	let actionsEl: HTMLDivElement | undefined = $state();
 
+	const canExpand = $derived(expandable && !deviceStore.isMobile);
 	const expansion = useChatFormExpansion({
 		// on a phone this leaves focus where it is: focusing would open the keyboard
 		focusInput: () => inputRef?.focus(),
@@ -520,10 +553,6 @@
 				: 'opacity-0 group-hover/chat-form:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100'
 		].join(' ')
 	);
-
-	onMount(() => {
-		micUnavailableReason = microphoneUnavailableReason();
-	});
 
 	/** Lines the text takes up as laid out now. */
 	function textLines(): number {
@@ -795,15 +824,8 @@
 	}
 
 	function handleMicClick() {
-		// a phone shows no tooltip on a tap, so the reason comes as a toast
 		if (voice.isActive) {
 			void voice.stop();
-
-			return;
-		}
-
-		if (micUnavailableReason) {
-			toast.error(micUnavailableReason);
 
 			return;
 		}
@@ -1037,9 +1059,15 @@
 
 		<div
 			bind:this={cardEl}
+			style:--max-message-height={expandable && deviceStore.isMobile ? 'none' : undefined}
+			style:max-height={expandable && deviceStore.isMobile
+				? 'calc((100dvh - var(--safe-area-top, 0px) - var(--chat-form-bottom-position, 0px) - var(--keyboard-inset, 0px)) * 2 / 3)'
+				: undefined}
 			class={[
 				'chat-form-surface group/chat-form relative flex shrink flex-col overflow-hidden outline-none transition-[min-height,padding,border-radius,border-color,background-color] duration-400 ease-[var(--chat-form-resize-ease,cubic-bezier(0.3,1.12,0.5,1))] motion-reduce:transition-none',
-				isSingleRow ? 'rounded-(--chat-form-single-row-radius)' : 'rounded-4xl md:rounded-3xl',
+				isSingleRow
+					? 'rounded-(--chat-form-single-row-radius)'
+					: 'rounded-[1.75rem] md:rounded-3xl',
 				// on a phone the sheet's animation moves it (see useChatFormExpansion): only its
 				// border, hidden on the sheet, fades back in after
 				'max-md:transition-[border-color] max-md:duration-200',
@@ -1075,7 +1103,7 @@
 			data-slot="input-area"
 		>
 			<!-- a single row has no room for it: a message that fits one row stays in it -->
-			{#if expandable && !isSingleRow}
+			{#if canExpand && !isSingleRow}
 				<ActionIcon
 					class={expandToggleClass}
 					icon={isExpanded ? Minimize : Maximize}
@@ -1088,11 +1116,11 @@
 			<div
 				bind:this={cardColumnEl}
 				class={[
-					'relative flex flex-1 shadow-(--elevation-control) transition-shadow focus-within:shadow-(--elevation-surface)',
+					'relative flex min-h-0 flex-1 shadow-(--elevation-control) transition-shadow focus-within:shadow-(--elevation-surface)',
 					// the add button, the text and the rest of the actions, or the text above them
 					isSingleRow
 						? 'items-center gap-2 rounded-(--chat-form-single-row-radius) px-3 py-2.5 in-data-height-easing:mt-auto in-data-height-easing:flex-none'
-						: 'min-h-12 flex-col rounded-4xl py-2 pb-2.25 md:rounded-3xl md:py-3!',
+						: 'min-h-12 flex-col rounded-[1.75rem] py-2 pb-2.25 md:rounded-3xl md:py-3!',
 					// the phone sheet is wider than the collapsed card by the page's side inset: its
 					// content is inset by as much, so nothing reflows while it moves
 					isExpanded && 'max-md:px-(--chat-form-side-inset)',
@@ -1104,7 +1132,7 @@
 					bind:contentHeight={textHeight}
 					bind:this={inputRef}
 					bind:value
-					class={isSingleRow ? 'pr-1' : ['px-5 py-1.5 md:pt-0', expandable && 'pr-12']}
+					class={isSingleRow ? 'pr-1' : ['px-5 py-1.5 md:pt-0', canExpand && 'pr-12']}
 					compact={isSingleRow}
 					{disabled}
 					expanded={isExpanded}
@@ -1158,7 +1186,7 @@
 						isReasoning={chatStore.isReasoning}
 						{isSendWaiting}
 						isVoiceRefining={voice.isRefining}
-						micWarning={micUnavailableReason ?? micError}
+						micWarning={micError}
 						onAddMenuOpen={() => (isToolsPanelOpen = false)}
 						onFileUpload={handleFileUpload}
 						onFilesSelect={handleFileSelect}
@@ -1185,16 +1213,12 @@
 							unavailableReason: voice.unavailableReason,
 							unprepare: voice.unprepare
 						}}
-						workingDirectory={cwd}
+						workingDirectory={folder}
 					/>
 				</div>
 			</div>
 		</div>
 	</div>
-
-	{#if deviceStore.isMobile}
-		<ContextGaugeDrawer />
-	{/if}
 
 	<!-- iOS Safari tints its bottom toolbar from a solid fixed element at the screen's bottom
 	     edge: this strip carries the sheet's fill while it rests -->
@@ -1227,36 +1251,53 @@
 			]}
 		>
 			<div
-				style:height={rowExpanded ? undefined : `${CHAT_FORM_ROW_HEIGHT_PX}px`}
-				style:min-height="{CHAT_FORM_ROW_HEIGHT_PX}px"
-				class="flex w-full flex-wrap items-center gap-x-1 gap-y-1 px-1 pt-1.5"
+				style:height={rowExpanded ? undefined : `${rowHeight}px`}
+				style:min-height="{rowHeight}px"
+				class="flex w-full flex-wrap items-center gap-x-1 gap-y-1 px-1 md:pt-1.5"
 			>
 				<!-- every control here is the same 24px key with the same text, centred on one line: the
 				     row sets their place under the card, none of them its own -->
+				{#if showAgentMode}
+					<div
+						in:agentItemFade={{ leaving: false }}
+						out:agentItemFade={{ leaving: true }}
+						class="flex"
+					>
+						<ChatFormAgentMode {disabled} />
+					</div>
+				{/if}
+
 				{#if showWorkingDirectory}
 					<!-- opened from the chip, the + menu, a phone chat's header or `/cwd` -->
-					<div {...agentItem}>
+					<div
+						{...agentItem}
+						in:agentItemFade={{ leaving: false }}
+						out:agentItemFade={{ leaving: true }}
+					>
 						<ChatFormCurrentWorkingDirectory
 							bind:query={pickers.workingDirectoryQuery}
 							bind:this={workingDirectoryRef}
 							anchor={cardEl}
-							directory={cwd}
+							directory={folder}
 							{disabled}
 							inline={pickers.isWorkingDirectoryInline}
 							isOpen={pickers.isWorkingDirectoryPickerOpen}
 							onChange={handleWorkingDirectoryChange}
 							onClose={pickers.handleWorkingDirectoryClose}
 							onOpen={pickers.handleWorkingDirectoryOpen}
-							showChip={showWorkingDirectoryChip}
+							showChip={!deviceStore.isMobile}
+							showWorktreeToggle={!conversationsStore.activeConversation}
+							worktree={conversationsStore.activeConversation?.worktree ??
+								(folder !== cwd ? cwd : null)}
 						/>
 					</div>
 				{/if}
 
-				{#if systemMessageChip}
+				{#if systemMessageChip && !deviceStore.isMobile}
 					<ChatFormSystemMessageChip content={systemMessageChip} {disabled} />
 				{/if}
 
-				{#if showBackgroundTasks}
+				{#if showBackgroundTasks && !deviceStore.isMobile}
 					<!-- the shell tool's tasks running in the background, an agent control like the rest -->
 					<div {...agentItem}>
 						<ChatFormBackgroundTasks />
@@ -1266,8 +1307,11 @@
 				<!-- across from the folder: the approvals with llama-server's tools on, the model
 				     and its context; all of them fade in and out together -->
 				<div {...agentItem} class="ml-auto flex items-center gap-0.5">
-					{#if showPermissionMode}
-						<ChatFormPermissionMode {disabled} />
+					{#if showPermissionMode && !deviceStore.isMobile}
+						<!-- stays until the group fade ends when the chat moves to the tab -->
+						<div out:agentItemFade={{ held: true, leaving: true }} class="flex">
+							<ChatFormPermissionMode {disabled} />
+						</div>
 					{/if}
 
 					{#if isModelSelectorShown && !deviceStore.isMobile}
@@ -1288,7 +1332,10 @@
 					<!-- only while the row is shown: with the model in the form, the form has the gauge, and two
 					     would open their popovers together, as they share one open state -->
 					{#if !agentRowHidden && !deviceStore.isMobile && contextStatsStore.activeModelId}
-						<ChatFormContextGauge class="size-6" />
+						<!-- stays during the group fade, so the model beside it does not move -->
+						<div out:agentItemFade={{ held: true, leaving: true }} class="flex">
+							<ChatFormContextGauge class="size-6" />
+						</div>
 					{/if}
 				</div>
 			</div>

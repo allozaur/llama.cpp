@@ -402,6 +402,27 @@ static void test_context_overflow() {
     CHECK(h.last()["message"] == "too long");
 }
 
+static void test_cancel_before_delivery() {
+    fake_host h({});
+    h.sess = push_msg(h.c, AGENT_EV_INP_TYPE_SESS_NEW, 0, 0, {{"config", h.cfg}});
+    int id = h.add("first");
+    h.push(AGENT_EV_INP_TYPE_SESS_CANCEL, 0, NO_JSON);
+    h.drive();
+    CHECK(h.requests.empty());
+    CHECK(h.of_type("inbox_delivered").size() == 1);
+    CHECK(h.of_type("inbox_delivered").front()["id"] == id);
+    CHECK(h.last()["type"] == "done" && h.last()["reason"] == "aborted");
+
+    h.push(AGENT_EV_INP_TYPE_SESS_CANCEL, 0, NO_JSON);
+    h.drive();
+    CHECK(h.of_type("done").size() == 1);
+    h.responses.push_back({delta({{"content", "ok"}}, "stop")});
+    h.add("second");
+    h.drive();
+    const auto & messages = h.requests.at(0)["messages"];
+    CHECK(messages.size() == 2 && messages[0]["content"] == "first" && messages[1]["content"] == "second");
+}
+
 static void test_cancel() {
     fake_host h({});
     h.stall = true;
@@ -410,10 +431,16 @@ static void test_cancel() {
     CHECK(h.text() == "partial");
     CHECK(h.closed.empty());
 
+    int queued = h.add("follow-up", "queue");
     h.push(AGENT_EV_INP_TYPE_SESS_CANCEL, 0, NO_JSON);
     h.drive();
     CHECK(h.closed.size() == 1);
+    CHECK(h.of_type("inbox_delivered").empty());
     CHECK(h.last()["type"] == "done" && h.last()["reason"] == "aborted");
+
+    h.push(AGENT_EV_INP_TYPE_INBOX_CANCEL, queued, NO_JSON);
+    h.drive();
+    CHECK(h.last()["type"] == "inbox_cancelled");
 
     // the session can run again
     h.stall = false;
@@ -459,6 +486,46 @@ static void test_duplicate_tool() {
     h.sess = push_msg(h.c, AGENT_EV_INP_TYPE_SESS_NEW, 0, 0, {{"config", h.cfg}});
     h.drive();
     CHECK(h.errors.size() == 1 && h.requests.empty());
+}
+
+static void test_parallel_subagents() {
+    fake_host h({{"tools", {tool("subagent", false)}}, {"ask_permission", true}});
+    h.responses.push_back({
+        tool_call_delta(0, "c1", "subagent", R"({"prompt":"one"})"),
+        tool_call_delta(1, "c2", "subagent", R"({"prompt":"two"})"),
+    });
+    h.start(USER_MSG);
+
+    std::vector<json> reqs;
+    while (const auto * out = agent_tick(h.c)) {
+        json m = to_json(out);
+        if (out->type == AGENT_EV_OUT_TYPE_TOOL_REQ) {
+            reqs.push_back(m);
+            continue;
+        }
+        CHECK(h.on_message(m));
+    }
+    CHECK(reqs.size() == 2);
+    CHECK(reqs[0]["request"]["tool_call_id"] == "c1" && reqs[1]["request"]["tool_call_id"] == "c2");
+
+    // finish second subagent before first: no tool_result emitted until both finish
+    const std::string second = "second done";
+    const std::string first = "first done";
+    h.push(AGENT_EV_INP_TYPE_TOOL_END, reqs[1]["id"].get<int>(), {{"is_error", false}}, &second);
+    while (const auto * out = agent_tick(h.c)) {
+        CHECK(h.on_message(to_json(out)));
+    }
+    CHECK(h.of_type("tool_result").empty());
+
+    h.responses.push_back({delta({{"content", "all done"}}, "stop")});
+    h.push(AGENT_EV_INP_TYPE_TOOL_END, reqs[0]["id"].get<int>(), {{"is_error", false}}, &first);
+    h.drive();
+
+    auto res = h.of_type("tool_result");
+    CHECK(res.size() == 2);
+    CHECK(res[0]["tool_call"]["id"] == "c1" && res[0]["result"]["content"] == "first done");
+    CHECK(res[1]["tool_call"]["id"] == "c2" && res[1]["result"]["content"] == "second done");
+    CHECK(h.last()["reason"] == "complete");
 }
 
 static void test_cancel_tool_history() {
@@ -600,8 +667,10 @@ int main() {
     test_inbox();
     test_inbox_idle();
     test_context_overflow();
+    test_cancel_before_delivery();
     test_cancel();
     test_cancel_tool_history();
+    test_parallel_subagents();
     test_remembered_permission();
     test_duplicate_tool();
     test_two_sessions();

@@ -1,10 +1,15 @@
 import { CHAT_INPUT_FOCUS_SELECTOR } from '#lib/constants/index.ts';
-import { deviceStore, modelsStore, serverStore, uiStore } from '#lib/stores/index.ts';
+import { agentInference } from '#lib/stores/agent-inference.svelte.ts';
+import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
+import { agentServers } from '#lib/stores/agent-servers.svelte.ts';
+import { deviceStore, modelsStore, serverStore, uiStore, voiceStore } from '#lib/stores/index.ts';
 import type { ModelOption } from '#lib/types/models.js';
 import {
 	filterModelOptions,
 	groupModelOptions,
+	isTranscriptionOnlyModel,
 	type ModelItem,
+	modelServerId,
 	optionsByRepo
 } from '#lib/utils/index.ts';
 import { nameOf, repoOf } from '#lib/utils/model-names.ts';
@@ -22,6 +27,10 @@ export interface UseModelsSelectorOptions {
 
 export interface UseModelsSelectorReturn {
 	readonly options: ModelOption[];
+	readonly servers: { id: string; label: string }[];
+	readonly serverId: string;
+	readonly hasDownloads: boolean;
+	setServerId(id: string): void;
 	readonly loading: boolean;
 	readonly updating: boolean;
 	readonly activeId: string | null;
@@ -31,6 +40,7 @@ export interface UseModelsSelectorReturn {
 	readonly serverModel: string | null;
 	readonly isHighlightedCurrentModelActive: boolean;
 	readonly isCurrentModelInCache: boolean;
+	readonly unavailableModel: string | null;
 	readonly favoriteItems: ModelItem[];
 	readonly loadedItems: ModelItem[];
 	readonly filteredOptions: ModelOption[];
@@ -55,6 +65,7 @@ export interface UseModelsSelectorReturn {
 export function useModelsSelector(opts: UseModelsSelectorOptions): UseModelsSelectorReturn {
 	let isLoadingModel = $state(false);
 	let searchTerm = $state('');
+	let pickedServer = $state<string>();
 
 	const options = $derived(
 		modelsStore.models.filter((option) => {
@@ -91,8 +102,39 @@ export function useModelsSelector(opts: UseModelsSelectorOptions): UseModelsSele
 				(deviceStore.isMobile || !modelsStore.status.isDownloadInProgress(option.model))
 		)
 	);
-	// one filter pass feeds the favorites, the loaded rows and the sections alike
-	const filteredOptions = $derived(filterModelOptions(visibleOptions, searchTerm));
+	// Keep every source in reach even when the search matches only one of them.
+	const downloading = $derived(
+		!deviceStore.isMobile &&
+			modelsStore.status.getDownloadEntries().some((entry) => !entry.isPaused)
+	);
+	const servers = $derived.by(() => {
+		if (agentMode.server) return agentInference.sources;
+
+		if (!agentServers.list.length) return [];
+
+		const ids = new SvelteSet(visibleOptions.map((option) => modelServerId(option.model)));
+
+		if (downloading) ids.add('');
+
+		return [
+			{ id: '', label: agentServers.homeLabel },
+			...agentServers.list.map((server) => ({
+				id: agentServers.id(server),
+				label: agentServers.label(server)
+			}))
+		].filter((server) => ids.has(server.id));
+	});
+	const serverId = $derived.by(() => {
+		const preferred = pickedServer ?? modelServerId(currentModel ?? activeId);
+
+		return servers.some((server) => server.id === preferred) ? preferred : (servers[0]?.id ?? '');
+	});
+	const serverOptions = $derived(
+		servers.length > 1
+			? visibleOptions.filter((option) => modelServerId(option.model) === serverId)
+			: visibleOptions
+	);
+	const filteredOptions = $derived(filterModelOptions(serverOptions, searchTerm));
 	// a section takes a model with all the quants it has: one of them loaded, or a heart on any of
 	// them, places the whole family, so a model is never listed twice under two different heads
 	const repos = $derived(optionsByRepo(filteredOptions));
@@ -126,7 +168,15 @@ export function useModelsSelector(opts: UseModelsSelectorOptions): UseModelsSele
 	const isEmpty = $derived(
 		filteredOptions.length === 0 && favoriteItems.length === 0 && loadedItems.length === 0
 	);
-	const emptyMessage = $derived(searchTerm ? 'No models found.' : 'No models yet.');
+	const emptyMessage = $derived(
+		agentMode.server && agentInference.isLoading(serverId)
+			? 'Loading models...'
+			: agentMode.server && agentInference.errors.has(serverId)
+				? 'Could not load models. Check the server URL and API key.'
+				: searchTerm
+					? 'No models found.'
+					: 'No models yet.'
+	);
 
 	onMount(() => {
 		modelsStore.fetch().catch((error) => {
@@ -147,8 +197,15 @@ export function useModelsSelector(opts: UseModelsSelectorOptions): UseModelsSele
 
 		searchTerm = '';
 
+		if (open) pickedServer = undefined;
+
 		if (open && isRouter) {
 			modelsStore.props.fetchModalitiesForLoadedModels();
+
+			// an added server has no status feed here: its list is asked for when it is looked at
+			if (agentMode.server) {
+				void agentInference.refresh().then(() => agentInference.load(serverId, true));
+			} else void agentServers.refreshAll();
 		}
 
 		opts.onOpenChange?.(open);
@@ -158,6 +215,13 @@ export function useModelsSelector(opts: UseModelsSelectorOptions): UseModelsSele
 		const option = options.find((opt) => opt.id === modelId);
 
 		if (!option) return;
+
+		if (isTranscriptionOnlyModel(option.model)) {
+			voiceStore.useForDictation(option.model);
+			handleOpenChange(false);
+
+			return;
+		}
 
 		let shouldCloseMenu = true;
 
@@ -186,6 +250,7 @@ export function useModelsSelector(opts: UseModelsSelectorOptions): UseModelsSele
 		if (
 			!onModelChange &&
 			isRouter &&
+			(!agentMode.server || (serverStore.isHomeRouter && !modelServerId(option.model))) &&
 			!modelsStore.isModelLoaded(option.model) &&
 			!modelsStore.isModelLoading(option.model)
 		) {
@@ -260,6 +325,10 @@ export function useModelsSelector(opts: UseModelsSelectorOptions): UseModelsSele
 
 		handleSelect,
 
+		get hasDownloads() {
+			return !serverId && downloading;
+		},
+
 		get isCurrentModelInCache() {
 			return isCurrentModelInCache;
 		},
@@ -304,12 +373,40 @@ export function useModelsSelector(opts: UseModelsSelectorOptions): UseModelsSele
 			return searchTerm;
 		},
 
+		get serverId() {
+			return serverId;
+		},
+
 		get serverModel() {
 			return serverModel;
 		},
 
+		get servers() {
+			return servers;
+		},
+
 		setSearchTerm(value: string) {
 			searchTerm = value;
+		},
+
+		setServerId(id: string) {
+			pickedServer = id;
+
+			if (agentMode.server) void agentInference.load(id);
+		},
+
+		get unavailableModel() {
+			if (
+				!currentModel ||
+				(agentMode.server && agentInference.isLoading(serverId)) ||
+				isCurrentModelInCache ||
+				(servers.length > 1 && modelServerId(currentModel) !== serverId)
+			)
+				return null;
+
+			return !deviceStore.isMobile && modelsStore.status.isDownloadInProgress(currentModel)
+				? null
+				: currentModel;
 		},
 
 		get updating() {

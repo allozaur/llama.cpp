@@ -6,6 +6,8 @@
 	interface Props {
 		/** Extra classes for the sticky search header. */
 		headerClass?: string;
+		/** Filters below the search field can scroll the new results back to the top. */
+		filters?: Snippet<[HTMLElement | null]>;
 		placeholder?: string;
 		searchValue?: string;
 		onSearchChange?: (value: string) => void;
@@ -36,6 +38,7 @@
 		children,
 		contentClass = '',
 		emptyMessage = 'No items found',
+		filters,
 		footer,
 		headerClass = '',
 		isEmpty = false,
@@ -49,6 +52,7 @@
 
 	// the search height is published so list headers can stick right below it
 	let stickyHeaderHeight = $state(0);
+	let scrollEl = $state<HTMLElement | null>(null);
 </script>
 
 {#snippet body()}
@@ -63,6 +67,8 @@
 			onKeyDown={onSearchKeyDown}
 			{placeholder}
 		/>
+
+		{@render filters?.(scrollEl)}
 	</div>
 
 	<div class={contentClass}>
@@ -78,7 +84,7 @@
 {/snippet}
 
 {#if scrollport}
-	<div class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+	<div bind:this={scrollEl} class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
 		{@render body()}
 	</div>
 {:else}

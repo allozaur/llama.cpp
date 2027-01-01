@@ -91,24 +91,22 @@ describe('model picker drawer on a phone', () => {
 		await expect.element(sheet.getByText('Q4_K_M')).toBeVisible();
 	});
 
-	it('keeps reasoning beside the model button and closes it when the model picker opens', async () => {
+	it('opens one sheet with the current model and reasoning from the chat form', async () => {
 		const screen = render(ModelsSelector, { showReasoning: true });
 
 		await expect.element(screen.getByRole('button', { name: /Q4_K_M/ })).toBeVisible();
-		await expect.element(screen.getByRole('button', { name: 'Reasoning effort' })).toBeVisible();
+		await expect
+			.element(screen.getByRole('button', { name: 'Reasoning effort' }))
+			.not.toBeInTheDocument();
 
-		await screen.getByRole('button', { name: 'Reasoning effort' }).click();
-
-		await expect.element(screen.getByRole('dialog')).toBeVisible();
-
-		// The modal drawer blocks clicks on the model button. Open the picker as the chat form does.
 		screen.component.open();
 
+		const sheet = screen.getByRole('dialog');
+
 		await expect
-			.element(screen.getByRole('heading', { name: MODELS_SHEET_TEXT.SELECT_MODEL }))
+			.element(sheet.getByRole('heading', { name: MODELS_SHEET_TEXT.SELECT_MODEL }))
 			.toBeVisible();
-		await expect
-			.poll(() => screen.getByRole('heading', { name: 'Reasoning effort' }).query())
-			.toBeNull();
+		await expect.element(sheet.getByText('Q4_K_M')).toBeVisible();
+		await expect.element(sheet.getByRole('button', { name: /Reasoning effort/ })).toBeVisible();
 	});
 });

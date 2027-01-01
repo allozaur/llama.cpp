@@ -3,6 +3,8 @@
 	import {
 		Archive,
 		ArchiveRestore,
+		ArrowUpLeft,
+		CornerDownRight,
 		Download,
 		FolderInput,
 		ListChecks,
@@ -21,7 +23,6 @@
 		SHORTCUT_EXPORT_CONVERSATION
 	} from '#lib/constants/index.ts';
 	import type { MenuKind } from '#lib/enums/index.ts';
-	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import {
 		conversationsStore,
 		groupsStore,
@@ -86,16 +87,30 @@
 					}
 				]
 			: []),
-		...(agentMode.server
-			? []
-			: [
+		...(conversation.server
+			? [
 					{
-						icon: conversation.pinned ? PinOff : Pin,
-						label: conversation.pinned ? 'Unpin' : 'Pin',
-						onclick: run(() => void conversationsStore.toggleConversationPin(conversation.id)),
-						separator: canOpenInNewTab
+						icon: CornerDownRight,
+						label: 'New sub-session',
+						onclick: run(() => void conversationsStore.createSubsession(conversation.id))
 					}
-				]),
+				]
+			: []),
+		...(conversation.parentSessionId
+			? [
+					{
+						icon: ArrowUpLeft,
+						label: 'Move to top level',
+						onclick: run(() => void conversationsStore.detachSubsession(conversation.id))
+					}
+				]
+			: []),
+		{
+			icon: conversation.pinned ? PinOff : Pin,
+			label: conversation.pinned ? 'Unpin' : 'Pin',
+			onclick: run(() => void conversationsStore.toggleConversationPin(conversation.id)),
+			separator: canOpenInNewTab || Boolean(conversation.server)
+		},
 		// a filed-away chat rests out of the sidebar's sections; its menu, and the
 		// search dialog that finds it, are how it comes back
 		{
@@ -119,40 +134,32 @@
 			shortcut: isActive ? SHORTCUT_EDIT_CONVERSATION : undefined
 		},
 		// the picker stands in for the submenu where a phone's menu shows no flyouts
-		...(agentMode.server
-			? []
-			: [
+		{
+			icon: FolderInput,
+			label: MOVE_TO_GROUP_LABEL,
+			onclick: run(() => uiStore.openGroupPicker({ currentGroupId: groupId, onSelect: setGroup })),
+			submenu: groupSubmenu
+		},
+		...(groupId
+			? [{ icon: Unlink, label: 'Remove from group', onclick: run(() => setGroup(null)) }]
+			: []),
+		{
+			icon: Download,
+			label: 'Export',
+			onclick: run(() => void conversationsStore.downloadConversation(conversation.id)),
+			shortcut: isActive ? SHORTCUT_EXPORT_CONVERSATION : undefined
+		},
+		...(HUGGING_FACE_ENABLED
+			? [
 					{
-						icon: FolderInput,
-						label: MOVE_TO_GROUP_LABEL,
-						onclick: run(() =>
-							uiStore.openGroupPicker({ currentGroupId: groupId, onSelect: setGroup })
-						),
-						submenu: groupSubmenu
-					},
-					...(groupId
-						? [{ icon: Unlink, label: 'Remove from group', onclick: run(() => setGroup(null)) }]
-						: []),
-					{
-						icon: Download,
-						label: 'Export',
-						onclick: run(() => void conversationsStore.downloadConversation(conversation.id)),
-						shortcut: isActive ? SHORTCUT_EXPORT_CONVERSATION : undefined
-					},
-					...(HUGGING_FACE_ENABLED
-						? [
-								{
-									...SHARE_ACTION,
-									onclick: run(() =>
-										uiStore.openConversationShare({ conversationId: conversation.id })
-									)
-								}
-							]
-						: []),
-					...(onEnterSelectionMode
-						? [{ icon: ListChecks, label: 'Select', onclick: run(onEnterSelectionMode) }]
-						: [])
-				]),
+						...SHARE_ACTION,
+						onclick: run(() => uiStore.openConversationShare({ conversationId: conversation.id }))
+					}
+				]
+			: []),
+		...(onEnterSelectionMode
+			? [{ icon: ListChecks, label: 'Select', onclick: run(onEnterSelectionMode) }]
+			: []),
 		{
 			icon: Trash2,
 			label: 'Delete',

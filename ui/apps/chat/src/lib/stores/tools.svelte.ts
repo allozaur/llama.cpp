@@ -10,16 +10,20 @@
 import {
 	DISABLED_TOOL_CATEGORIES_LOCALSTORAGE_KEY,
 	DISABLED_TOOL_KEYS_LOCALSTORAGE_KEY,
+	HOME_TILDE,
 	SEARCH_CHATS_TOOL_KEY,
-	TOOL_GROUP_LABELS
+	TOOL_GROUP_LABELS,
+	TOOLS_CALL_METHOD
 } from '#lib/constants/index.ts';
-import { BuiltInTool, ServerToolType, ToolSource } from '#lib/enums/index.ts';
+import { BuiltInTool, GlobSearchType, ServerToolType, ToolSource } from '#lib/enums/index.ts';
 import {
 	extensions,
 	type ToolGroupIdentityProps,
 	type ToolProvider
 } from '#lib/extensions/index.ts';
+import { ToolsService } from '#lib/services/tools.service.ts';
 import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
+import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 import type {
 	OpenAIToolDefinition,
 	ServerToolInfo,
@@ -33,17 +37,63 @@ import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 /** Stable selection identity for a tool, shared by the disabled set and the permission store */
 
 class ToolsStore {
+	// every tool the server-side agent lists; a browser agent has none of the server's
+	private _serverToolInfos: ServerToolInfo[] = $derived(
+		agentMode.server ? (serverSessions.tools ?? []) : []
+	);
+	/**
+	 * The tools the server-side agent runs, its MCP servers' in a group each: a server a provider
+	 * has too (one added in the MCP settings) is listed as that provider's.
+	 */
+	serverAgentTools: ToolEntry[] = $derived(
+		this._serverToolInfos.map((info) => {
+			const name = info.mcp_server;
+			const label = name ? info.display_name : undefined;
+
+			for (const provider of name ? extensions.contributions('tools') : []) {
+				const group = provider.agentGroup?.(name as string);
+
+				if (!group) continue;
+
+				return {
+					definition: info.definition,
+					key: this.getToolKey(provider.source, info.tool, group.id),
+					label,
+					serverId: group.id,
+					serverName: group.label,
+					source: provider.source
+				};
+			}
+
+			return {
+				definition: info.definition,
+				key: this.getToolKey(ToolSource.SERVER, info.tool, info.mcp_server),
+				label,
+				serverId: info.mcp_server,
+				serverName: info.mcp_server,
+				source: ToolSource.SERVER
+			};
+		})
+	);
 	// default disabled tool categories, seeded into newly created conversations;
 	// the per-conversation policy lives on the conversation row
 	private _disabledToolCategories = $state(new SvelteSet<ToolSource>());
 	private _disabledTools = $state(new SvelteSet<string>());
-	private _serverHome = $state<string | null | undefined>(undefined);
-	// every tool of the `/tools` listing, the ones an extension lists in place of the core included
-	private _serverToolInfos = $state<ServerToolInfo[]>([]);
-	private _serverTools = $state<OpenAIToolDefinition[]>([]);
-	// server tools that resolve their paths against the working directory,
-	// as declared by the server in its `/tools` listing
-	private cwdAwareTools = $state(new SvelteSet<string>());
+
+	private _serverHome = $state<{ environment: string; path: string | null }>();
+
+	/** The home folder asked for, and the environment it is asked of: another's answer is dropped. */
+	private _serverHomeRequest: { environment: string; promise: Promise<string | null> } | null =
+		null;
+
+	private _serverTools: OpenAIToolDefinition[] = $derived(
+		this._serverToolInfos.map((info) => info.definition)
+	);
+
+	// server tools that resolve their paths against the working directory, as the server declares
+	private cwdAwareTools: ReadonlySet<string> = $derived(
+		new Set(this._serverToolInfos.filter((info) => info.uses_cwd).map((info) => info.tool))
+	);
 
 	get allToolDefinitions(): OpenAIToolDefinition[] {
 		return this.allTools.map((t) => t.definition);
@@ -51,6 +101,8 @@ class ToolsStore {
 
 	/** Canonical flat list of tool entries with source metadata and stable keys, deduped by key */
 	get allTools(): ToolEntry[] {
+		if (agentMode.server) return this.serverAgentTools;
+
 		if (!agentMode.enabled) return [];
 
 		const entries: ToolEntry[] = [];
@@ -105,7 +157,9 @@ class ToolsStore {
 	}
 
 	get serverHome(): string | null {
-		return this._serverHome ?? null;
+		return this._serverHome?.environment === serverSessions.environment
+			? this._serverHome.path
+			: null;
 	}
 
 	/**
@@ -148,6 +202,21 @@ class ToolsStore {
 		}
 
 		return groups;
+	}
+
+	/** The tools a turn of the server-side agent may call; undefined while every tool is on, so the server offers all. */
+	enabledServerAgentTools(
+		disabledTools: ReadonlySet<string> = this._disabledTools,
+		disabledCategories: ReadonlySet<ToolSource> = this._disabledToolCategories
+	): string[] | undefined {
+		const all = this.serverAgentTools;
+		const enabled = all.filter((entry) =>
+			this.isEntryEnabled(entry, disabledTools, disabledCategories)
+		);
+
+		return enabled.length === all.length
+			? undefined
+			: enabled.map((entry) => entry.definition.function.name);
 	}
 
 	/** Enable several tools or tool groups by key, in one write */
@@ -243,6 +312,10 @@ class ToolsStore {
 		if (source === ToolSource.BROWSER && name === BuiltInTool.BROWSER_SEARCH_CHATS && !groupId)
 			return SEARCH_CHATS_TOOL_KEY;
 
+		// Keep the stored opt-out from before the tool was renamed.
+		if (source === ToolSource.SERVER && name === 'search_sessions' && !groupId)
+			return 'server:search_chat';
+
 		return groupId ? `${source}-${groupId}:${name}` : `${source}:${name}`;
 	}
 
@@ -269,6 +342,14 @@ class ToolsStore {
 		disabledTools: ReadonlySet<string> = this._disabledTools,
 		disabledCategories: ReadonlySet<ToolSource> = this._disabledToolCategories
 	): boolean {
+		if (agentMode.server) {
+			return this.serverAgentTools.some(
+				(entry) =>
+					this.cwdAwareTools.has(entry.definition.function.name) &&
+					this.isEntryEnabled(entry, disabledTools, disabledCategories)
+			);
+		}
+
 		if (disabledCategories.has(ToolSource.SERVER)) return false;
 
 		return this.serverTools.some((def) => {
@@ -296,6 +377,30 @@ class ToolsStore {
 	initialize(): void {
 		// browser-only init: skip on SSR to avoid localStorage/fetch side effects
 		if (!browser) return;
+
+		ToolsService.setSocketToolCall(() =>
+			agentMode.server
+				? (tool, params, cwd) =>
+						serverSessions.client.call<Record<string, unknown>>(TOOLS_CALL_METHOD, {
+							cwd,
+							params,
+							tool
+						})
+				: null
+		);
+
+		// the home folder anchors the folder search, so it is asked for once the tools are listed
+		$effect.root(() => {
+			$effect(() => {
+				const canSearch = this.hasServerTool(BuiltInTool.SERVER_FILE_GLOB_SEARCH);
+
+				// between two environments the tools listed are still the last one's
+				if (!serverSessions.connected) return;
+
+				if (canSearch) void this.resolveServerHome();
+				else this._serverHome = undefined;
+			});
+		});
 
 		try {
 			const stored = localStorage.getItem(DISABLED_TOOL_KEYS_LOCALSTORAGE_KEY);
@@ -356,7 +461,12 @@ class ToolsStore {
 
 	/** Whether a source's provider is there and switched on, e.g. MCP under Enable MCP. */
 	isSourceEnabled(source: ToolSource): boolean {
-		return this.enabledProviders.some((provider) => provider.source === source);
+		// with a server's agent the tab runs no tools, but a provider's switch still keeps its pages (the MCP servers) in reach
+		const providers = agentMode.server ? extensions.contributions('tools') : this.providers;
+
+		return providers.some(
+			(provider) => provider.source === source && (provider.enabled?.() ?? true)
+		);
 	}
 
 	isToolEnabled(key: string): boolean {
@@ -365,7 +475,33 @@ class ToolsStore {
 
 	/** The provider of a source, the one that lists and runs its tools */
 	providerFor(source: ToolSource): ToolProvider | undefined {
-		return this.providers.find((provider) => provider.source === source);
+		// with a server's agent the tab runs no tools, but a provider still draws its groups
+		const providers = agentMode.server ? extensions.contributions('tools') : this.providers;
+
+		return providers.find((provider) => provider.source === source);
+	}
+
+	/** The server's absolute home folder, from file_glob_search's `base` (the server expands `~`); null when it cannot be asked. */
+	resolveServerHome(): Promise<string | null> {
+		// Shared environments use the same socket URL, but each has its own home folder.
+		const environment = serverSessions.environment;
+
+		if (this._serverHome?.environment === environment)
+			return Promise.resolve(this._serverHome.path);
+
+		if (!this.hasServerTool(BuiltInTool.SERVER_FILE_GLOB_SEARCH)) return Promise.resolve(null);
+
+		// callers at the same time share one request, of the environment the app is on
+		if (this._serverHomeRequest?.environment !== environment) {
+			const request = { environment, promise: this.requestServerHome(environment) };
+
+			this._serverHomeRequest = request;
+			void request.promise.finally(() => {
+				if (this._serverHomeRequest === request) this._serverHomeRequest = null;
+			});
+		}
+
+		return this._serverHomeRequest.promise;
 	}
 
 	/** llama-server's tools of one `/tools` type, for the provider that takes them over */
@@ -462,6 +598,27 @@ class ToolsStore {
 		} catch {
 			// ignore storage errors
 		}
+	}
+
+	private async requestServerHome(environment: string): Promise<string | null> {
+		try {
+			const res = await ToolsService.executeToolRaw(BuiltInTool.SERVER_FILE_GLOB_SEARCH, {
+				limit: 1,
+				max_depth: 1,
+				path: HOME_TILDE,
+				type: GlobSearchType.DIR
+			});
+
+			// the app moved to another environment meanwhile: this is not its home folder
+			if (serverSessions.environment !== environment) return null;
+
+			this._serverHome = { environment, path: typeof res.base === 'string' ? res.base : null };
+		} catch {
+			// left unresolved, so the next caller asks again; searches still work with a literal `~`
+			return null;
+		}
+
+		return this._serverHome.path;
 	}
 }
 

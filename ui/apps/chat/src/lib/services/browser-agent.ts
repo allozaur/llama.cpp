@@ -29,7 +29,7 @@ function totals(previous: Partial<LlmTotals> = {}, current: LlmTimings = {}): Ll
 
 type BrowserOptions = RunOptions & {
 	approve(call: ToolCall): Promise<boolean>;
-	exploreTool?(name: string): boolean;
+	subagentSystem?: Message[];
 };
 
 async function runSubagent(
@@ -48,12 +48,9 @@ async function runSubagent(
 	const selected = tools.filter(({ definition }) => {
 		const name = definition.function.name;
 
-		return name !== BuiltInTool.SUBAGENT && (type === 'general' || options.exploreTool?.(name));
+		return name !== BuiltInTool.SUBAGENT && name !== BuiltInTool.BROWSER_UPDATE_SESSION;
 	});
-	const history: Message[] = [
-		...messages.filter((message) => message.role === 'system'),
-		{ content: prompt, role: 'user' }
-	];
+	const history: Message[] = [...messages, { content: prompt, role: 'user' }];
 	const core = await createAgentCore();
 
 	let answer = '';
@@ -108,8 +105,10 @@ export async function* runBrowserAgent(
 	let history = [...messages];
 	let last: LlmTimings | undefined;
 	let turn: TurnStats;
-	let started = 0;
-	let result: ToolResult | undefined;
+
+	const startedByCall = new Map<string, number>();
+	const resultsByCall = new Map<string, ToolResult>();
+
 	let failure: Error | undefined;
 	let sess = 0;
 
@@ -196,6 +195,7 @@ export async function* runBrowserAgent(
 		const tool = tools.find((t) => t.definition.function.name === call.function.name);
 
 		let previous = '';
+		let callResult: ToolResult;
 
 		try {
 			if (!tool) throw new Error(`Unknown tool: ${call.function.name}`);
@@ -210,18 +210,19 @@ export async function* runBrowserAgent(
 				}
 			};
 
-			result =
-				call.function.name === BuiltInTool.SUBAGENT && options.exploreTool
-					? await runSubagent(client, history, tools, options, call, context)
+			callResult =
+				call.function.name === BuiltInTool.SUBAGENT && options.subagentSystem
+					? await runSubagent(client, options.subagentSystem, tools, options, call, context)
 					: await tool.execute(call, context);
 		} catch (error) {
-			result = { content: String(error), isError: true };
+			callResult = { content: String(error), isError: true };
 		}
 		inputs.push(() => {
+			resultsByCall.set(call.id, callResult);
 			interrupt();
 			core.push(Input.TOOL_END, {
-				json: { is_error: !!result?.isError },
-				raw: result?.content,
+				json: { is_error: !!callResult.isError },
+				raw: callResult.content,
 				re
 			});
 		});
@@ -331,8 +332,8 @@ export async function* runBrowserAgent(
 						break;
 					case Output.TOOL_CALL:
 						call = json.tool_call;
-						started = Date.now();
-						result = undefined;
+						startedByCall.set(call.id, Date.now());
+						resultsByCall.delete(call.id);
 						yield { toolCall: call, type: 'tool_call' };
 
 						break;
@@ -341,11 +342,17 @@ export async function* runBrowserAgent(
 
 						break;
 					case Output.TOOL_RESULT: {
+						const toolCall: ToolCall = json.tool_call;
+						const started = startedByCall.get(toolCall.id) ?? Date.now();
+						const callResult = resultsByCall.get(toolCall.id);
+
+						startedByCall.delete(toolCall.id);
+						resultsByCall.delete(toolCall.id);
+
 						if (signal?.aborted) break;
 
-						const toolCall: ToolCall = json.tool_call;
 						const value: ToolResult = {
-							...(!json.skipped && result),
+							...(!json.skipped && callResult),
 							content: json.result.content,
 							isError: json.result.is_error
 						};

@@ -29,6 +29,9 @@
 		onConfirm
 	}: Props = $props();
 
+	// a session's messages are on its server, so no count is shown
+	const MESSAGE_COUNT_UNKNOWN = '-';
+
 	const search = useConversationSearch(() => conversations);
 	let selectedIds = $state.raw<SvelteSet<string>>(getInitialSelectedIds());
 
@@ -159,7 +162,7 @@
 								</td>
 
 								<td class="p-3 text-body-sm text-muted-foreground">
-									{messageCountMap.get(conv.id) ?? 0}
+									{messageCountMap.get(conv.id) ?? MESSAGE_COUNT_UNKNOWN}
 								</td>
 							</tr>
 						{/each}

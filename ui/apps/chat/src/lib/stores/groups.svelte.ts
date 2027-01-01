@@ -7,28 +7,56 @@
  */
 
 import { GROUP_NAME_MAX_LENGTH, SIDEBAR_SECTION_IDS } from '#lib/constants/index.ts';
+import { SessionMethod } from '#lib/enums/index.ts';
 import { DatabaseService } from '#lib/services/database.service.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
+import { environmentSessions } from '#lib/stores/environment-sessions.svelte.ts';
 import { uiStore } from '#lib/stores/ui.svelte.ts';
 import type { DatabaseConversation, Group } from '#lib/types/index.ts';
 import { uuid } from '#lib/utils/index.ts';
 import { browser } from '$app/env';
+import { toast } from 'svelte-sonner';
 
 function normalizeName(name: string): string {
 	return name.trim().slice(0, GROUP_NAME_MAX_LENGTH);
 }
 
-class GroupsStore {
-	/** All groups, newest first. */
-	groups = $state<Group[]>([]);
+/** A group only the server's sessions carry: their name for it, which is its id too, with no dates. */
+function serverGroup(name: string): Group {
+	return { createdAt: 0, id: name, name, updatedAt: 0 };
+}
 
+class GroupsStore {
 	/** Whether the list was read from the database at least once. */
 	isInitialized = $state(false);
+
+	/** The browser's own groups, newest first. */
+	private local = $state<Group[]>([]);
+
+	private byName = $derived(new Map(this.local.map((group) => [group.name, group])));
+
+	/** Sessions carry their group by name: a name no browser group has becomes a group of its own, after them by name. */
+	private all = $derived.by(() => {
+		const names: string[] = [];
+
+		for (const { groupId } of environmentSessions.all) {
+			if (groupId && !this.byName.has(groupId) && !names.includes(groupId)) names.push(groupId);
+		}
+
+		if (names.length === 0) return this.local;
+
+		return [...this.local, ...names.sort((a, b) => a.localeCompare(b)).map(serverGroup)];
+	});
 
 	private byId = $derived(new Map(this.groups.map((group) => [group.id, group])));
 
 	private initPromise: Promise<void> | null = null;
+
+	/** All groups: the browser's own, newest first, then the ones only the server's sessions carry. */
+	get groups(): Group[] {
+		return this.all;
+	}
 
 	/**
 	 * Creates a group and puts it at the top of the list.
@@ -52,7 +80,7 @@ class GroupsStore {
 			return undefined;
 		}
 
-		this.groups = [group, ...this.groups];
+		this.local = [group, ...this.local];
 
 		return group;
 	}
@@ -62,10 +90,15 @@ class GroupsStore {
 	}
 
 	/** The group a conversation is in, null when it is in none or its group is gone. */
-	groupIdOf(conversation: Pick<DatabaseConversation, 'groupId'>): string | null {
-		const { groupId } = conversation;
+	groupIdOf(conversation: Pick<DatabaseConversation, 'groupId' | 'server'>): string | null {
+		const { groupId, server } = conversation;
 
-		return groupId && this.byId.has(groupId) ? groupId : null;
+		if (!groupId) return null;
+
+		// a session carries its group's name
+		const id = server ? (this.byName.get(groupId)?.id ?? groupId) : groupId;
+
+		return this.byId.has(id) ? id : null;
 	}
 
 	/**
@@ -91,9 +124,18 @@ class GroupsStore {
 		return this.initPromise;
 	}
 
+	/** The browser's group for an id; a group only the server's sessions carry becomes a new browser group of that name. */
+	async localIdOf(id: string): Promise<string | undefined> {
+		if (this.local.some((group) => group.id === id)) return id;
+
+		const group = this.get(id);
+
+		return group ? (await this.create(group.name))?.id : undefined;
+	}
+
 	/** Reads the groups again, e.g. after an import added some. */
 	async reload(): Promise<void> {
-		this.groups = await DatabaseService.getAllGroups();
+		this.local = await DatabaseService.getAllGroups();
 	}
 
 	/**
@@ -102,6 +144,18 @@ class GroupsStore {
 	 * @param id - Group ID
 	 */
 	async remove(id: string): Promise<void> {
+		const group = this.get(id);
+
+		if (!group) return;
+
+		await this.moveSessions(group.name, null);
+
+		if (!this.local.includes(group)) {
+			uiStore.forgetSidebarSection(`${SIDEBAR_SECTION_IDS.GROUP_PREFIX}${id}`);
+
+			return;
+		}
+
 		try {
 			await DatabaseService.deleteGroup(id);
 		} catch (error) {
@@ -110,7 +164,7 @@ class GroupsStore {
 			return;
 		}
 
-		this.groups = this.groups.filter((group) => group.id !== id);
+		this.local = this.local.filter((group) => group.id !== id);
 		uiStore.forgetSidebarSection(`${SIDEBAR_SECTION_IDS.GROUP_PREFIX}${id}`);
 
 		for (const conversation of conversationsStore.conversations) {
@@ -128,8 +182,17 @@ class GroupsStore {
 	 */
 	async rename(id: string, name: string): Promise<void> {
 		const trimmed = normalizeName(name);
+		const group = this.get(id);
 
-		if (!trimmed || !this.get(id)) return;
+		if (!trimmed || !group) return;
+
+		await this.moveSessions(group.name, trimmed);
+
+		if (!this.local.includes(group)) {
+			uiStore.forgetSidebarSection(`${SIDEBAR_SECTION_IDS.GROUP_PREFIX}${id}`);
+
+			return;
+		}
 
 		const changes = { name: trimmed, updatedAt: Date.now() };
 
@@ -141,7 +204,27 @@ class GroupsStore {
 			return;
 		}
 
-		this.groups = this.groups.map((group) => (group.id === id ? { ...group, ...changes } : group));
+		this.local = this.local.map((item) => (item.id === id ? { ...item, ...changes } : item));
+	}
+
+	/** Moves the server's sessions of a group to its new name, or out of it with null. */
+	private async moveSessions(name: string, to: string | null): Promise<void> {
+		if (to === name) return;
+
+		const members = environmentSessions.all.filter((c) => c.groupId === name);
+		const results = await Promise.allSettled(
+			members.map((c) =>
+				environmentSessions
+					.client(c.id)
+					?.request(SessionMethod.UPDATE, { group: to ?? '', session: c.id })
+			)
+		);
+		const failed = results.filter((result) => result.status === 'rejected');
+
+		if (failed.length > 0) {
+			console.error('Failed to update group:', failed[0].reason);
+			toast.error(`Failed to move ${failed.length} session${failed.length === 1 ? '' : 's'}`);
+		}
 	}
 }
 

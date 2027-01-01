@@ -320,7 +320,7 @@ static bool server_setup_features(
     const bool loopback_only = std::all_of(params.hostnames.begin(), params.hostnames.end(), [](const std::string & h) {
         return string_ends_with(h, ".sock") || h == "localhost" || h == "::1" || h == "[::1]" || string_starts_with(h, "127.");
     });
-    ui_settings.setup(params, loopback_only || !params.api_keys.empty());
+    ui_settings.setup(loopback_only || !params.api_keys.empty());
     ctx_http.get ("/storage/settings", ex_wrapper(ui_settings.handle_get));
     ctx_http.post("/storage/settings", ex_wrapper(ui_settings.handle_post));
 
@@ -971,7 +971,9 @@ static int server_run(common_params & params, int argc, char ** argv, server_rol
     std::unique_ptr<common_file_lock> agent_lock;
     if (params.server_agent && (role_type == SERVER_ROLE_ROUTER || role_type == SERVER_ROLE_INSTANCE)) {
         try {
-            const auto path = (fs_get_config_directory() / "agent.lock").string();
+            std::error_code ec;
+            common_create_directories(server_agent_dir(), ec);
+            const auto path = (server_agent_dir() / "agent.lock").string();
             agent_lock = std::make_unique<common_file_lock>(path);
             if (!agent_lock->acquire([] { return false; })) {
                 throw std::runtime_error("cannot acquire " + path + " (another agent may be running)");

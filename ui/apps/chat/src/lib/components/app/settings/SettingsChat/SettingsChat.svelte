@@ -1,5 +1,5 @@
 <script lang="ts">
-	import SettingsAgentPairing from './SettingsAgentPairing.svelte';
+	import SettingsRemoteControlTab from './SettingsRemoteControlTab.svelte';
 	import { DIVIDER_CLASS } from '@ggml-org/llama-ui/constants';
 	import { Button } from '@ggml-org/llama-ui/ui/button';
 	import { ChevronRight, RefreshCw } from '@lucide/svelte';
@@ -31,9 +31,9 @@
 	} from '#lib/constants/index.ts';
 	import { SettingsFieldType } from '#lib/enums/settings.enums.ts';
 	import { useSettingsForm } from '#lib/hooks/use-settings-form.svelte.ts';
+	import { agentInference } from '#lib/stores/agent-inference.svelte.ts';
 	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import { deviceStore, modelsStore, serverStore, settingsStore } from '#lib/stores/index.ts';
-	import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 	import { settingsReverts } from '#lib/stores/settings-reverts.svelte.ts';
 	import type { SettingsSection, SettingsSectionTitle } from '#lib/types/index.ts';
 	import { isSettingShownOn, revealSetting } from '#lib/utils/index.ts';
@@ -49,6 +49,8 @@
 		initialKey?: string;
 		/** Where the phone's section tabs pin, see SettingsChatMobileHeader */
 		mobileHeaderClass?: string;
+		/** Closes the host settings dialog when an action requires leaving settings (e.g. disconnecting a remote client). */
+		onClose?: () => void;
 		/** Reports whether the section menu is on offer, so the dialog sizes itself around it. */
 		onMenuVisibilityChange?: (shown: boolean) => void;
 		onSectionChange?: (section: SettingsSectionTitle) => void;
@@ -58,6 +60,7 @@
 		initialKey,
 		initialSection,
 		mobileHeaderClass,
+		onClose,
 		onMenuVisibilityChange,
 		onSectionChange
 	}: Props = $props();
@@ -105,7 +108,7 @@
 	// every other setting, in sections by topic with a menu beside them; the agent's only on a
 	// server that runs agents
 	const advancedSections = $derived(
-		settingsAdvancedSections(agentMode.fromServer).map((section) => ({
+		settingsAdvancedSections(agentMode.fromServer, agentMode.home).map((section) => ({
 			...section,
 			groups: section.groups.map(form.shownOnThisDevice).filter(hasFields)
 		}))
@@ -449,10 +452,6 @@
 			{#if activeSection.slug === SETTINGS_SECTION_SLUGS.GENERAL}
 				{@render essentials(displayFields)}
 
-				{#if agentMode.server && serverSessions.connected}
-					<SettingsAgentPairing />
-				{/if}
-
 				{#if form.apiKeyRequired}
 					<SettingsChatFields
 						fields={SETTINGS_API_KEY_FIELDS}
@@ -479,7 +478,27 @@
 						{@render groups(activeGroups, section)}
 					{/snippet}
 				</SettingsChatMcpServersTab>
+			{:else if activeSection.slug === SETTINGS_SECTION_SLUGS.REMOTE_CONTROL}
+				<SettingsRemoteControlTab onDisconnect={onClose} />
 			{:else}
+				{#if activeSection.slug === SETTINGS_SECTION_SLUGS.MODELS && agentMode.server}
+					<SettingsGroup title="Providers">
+						<div class="flex items-center justify-between gap-4">
+							<div class="min-w-0">
+								<p>Inference providers</p>
+
+								<p class="text-body-sm text-muted-foreground">
+									Connect the agent to OpenAI-compatible servers.
+								</p>
+							</div>
+
+							<Button onclick={() => (agentInference.dialog = '')} variant="secondary">
+								{agentInference.servers.length ? 'Manage providers' : 'Add provider'}
+							</Button>
+						</div>
+					</SettingsGroup>
+				{/if}
+
 				{@render groups(activeGroups, activeSection)}
 
 				{#if activeSection.slug === SETTINGS_SECTION_SLUGS.DEVELOPER}

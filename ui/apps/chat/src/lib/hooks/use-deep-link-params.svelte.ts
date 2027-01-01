@@ -1,6 +1,7 @@
 import { URL_PARAMS } from '#lib/constants/index.ts';
 import { modelsStore, serverStore, uiStore } from '#lib/stores/index.ts';
 import { goto } from '#lib/utils/navigation.ts';
+import { isTranscriptionOnlyModel } from '#lib/utils/voice-mode.ts';
 import { page } from '$app/state';
 import { SvelteURL } from 'svelte/reactivity';
 
@@ -21,7 +22,7 @@ export function useDeepLinkParams(onQuery: (query: string) => Promise<void>) {
 	const queryParam = $derived(page.url.searchParams.get(URL_PARAMS.QUERY));
 	const modelParam = $derived(page.url.searchParams.get(URL_PARAMS.MODEL));
 	const loadParam = $derived(page.url.searchParams.get(URL_PARAMS.LOAD));
-	const availableModelNames = $derived(modelsStore.models.map((m) => m.model));
+	const availableModelNames = $derived(modelsStore.getChatModels().map((m) => m.model));
 
 	function clearUrlParams() {
 		const url = new SvelteURL(page.url.href);
@@ -58,7 +59,8 @@ export function useDeepLinkParams(onQuery: (query: string) => Promise<void>) {
 		if (modelParam) {
 			const model = modelsStore.findModelByName(modelParam);
 
-			if (!model) return reportModelNotAvailable(modelParam);
+			if (!model || isTranscriptionOnlyModel(model.model))
+				return reportModelNotAvailable(modelParam);
 
 			try {
 				await modelsStore.selectModelById(model.id);

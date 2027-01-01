@@ -1,6 +1,7 @@
 <script lang="ts">
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
 	import ChatForm from '#lib/components/app/chat/ChatForm/ChatForm.svelte';
+	import DialogAgentServerAdd from '#lib/components/app/dialogs/DialogAgentServerAdd.svelte';
 	import { untrack } from 'svelte';
 
 	interface Props {
@@ -33,4 +34,6 @@
 
 <Tooltip.Provider>
 	<ChatForm bind:this={form} bind:value {expandable} {isLoading} {onStop} {onSubmit} {systemMode} />
+
+	<DialogAgentServerAdd />
 </Tooltip.Provider>

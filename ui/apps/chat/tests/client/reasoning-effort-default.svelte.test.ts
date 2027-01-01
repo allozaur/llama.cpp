@@ -1,3 +1,5 @@
+// Initialize the stores before constructing isolated preferences.
+import '#lib/stores/index.ts';
 import { REASONING_EFFORT_DEFAULT_LOCALSTORAGE_KEY } from '#lib/constants/index.ts';
 import { ReasoningEffort, ServerRole } from '#lib/enums/index.ts';
 import { ConversationPreferences } from '#lib/stores/conversations/preferences.svelte.ts';

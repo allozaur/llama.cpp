@@ -54,6 +54,7 @@ struct server_http_req {
     std::string body;
     std::map<std::string, uploaded_file> files; // used for file uploads (form data)
     const std::function<bool()> & should_stop;
+    bool from_loopback = false;
 
     std::string get_param(const std::string & key, const std::string & def = "") const {
         auto it = params.find(key);
@@ -63,6 +64,13 @@ struct server_http_req {
         return def;
     }
 };
+
+// a page of another origin sent the request: Origin names another host than Host
+bool server_http_is_cross_origin(const std::string & origin, const std::string & host);
+
+// the credential of an agent request: the Authorization header, else a `token` query parameter as a bearer token
+// a browser cannot set headers on a WebSocket
+std::string server_http_agent_bearer(const std::string & authorization, const std::string & token);
 
 struct server_http_context {
     class Impl;

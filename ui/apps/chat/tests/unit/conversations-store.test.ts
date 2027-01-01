@@ -15,7 +15,10 @@ vi.mock('#lib/services/database.service.ts', () => ({
 }));
 
 import { DatabaseService } from '#lib/services/database.service.ts';
+import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
+import { groupsStore } from '#lib/stores/groups.svelte.ts';
+import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 import type { DatabaseConversation, DatabaseMessage } from '#lib/types/database.js';
 
 const getConversationMock = vi.mocked(DatabaseService.getConversation);
@@ -112,4 +115,31 @@ describe('active conversation identity', () => {
 		expect(conversationsStore.activeConversation).toBe(before);
 		expect(conversationsStore.activeConversation?.lastModified).toBeGreaterThan(1000);
 	});
+});
+
+vi.mock('#lib/utils/navigation.ts', () => ({ goto: vi.fn() }));
+
+it('carries the group into the first session creation and clears it for the next chat', async () => {
+	vi.spyOn(agentMode, 'server', 'get').mockReturnValue(true);
+	vi.spyOn(groupsStore, 'get').mockImplementation((id) =>
+		id === 'g1' ? { createdAt: 0, id, name: 'Research', updatedAt: 0 } : undefined
+	);
+	const create = vi.spyOn(serverSessions, 'create').mockResolvedValue('new-session');
+
+	vi.spyOn(serverSessions, 'setToolPolicy').mockImplementation(() => {});
+
+	try {
+		await conversationsStore.openNewChat({ groupId: 'g1', inNewTab: true });
+		conversationsStore.clearActiveConversation();
+		await conversationsStore.createConversation('First message');
+		expect(create.mock.calls[0]?.[3]?.group).toBe('Research');
+		expect(conversationsStore.preferences.pendingGroupId).toBeNull();
+
+		await conversationsStore.openNewChat({ groupId: 'g1' });
+		await conversationsStore.openNewChat();
+		await conversationsStore.createConversation('Another message');
+		expect(create.mock.calls[1]?.[3]?.group).toBeUndefined();
+	} finally {
+		vi.restoreAllMocks();
+	}
 });

@@ -1,3 +1,4 @@
+import { AGENT_DEFAULT_SYSTEM_PROMPT } from './agent-mode.constants';
 import { DEFAULT_AGENTIC_CONFIG } from './agentic.constants';
 import { CLI_FLAGS } from './cli-flags.constants';
 import { COMPACTION } from './compaction.constants';
@@ -53,6 +54,7 @@ export const SETTINGS_SECTIONS = {
 	IMPORT_EXPORT: { slug: 'import-export', title: 'Data' },
 	MESSAGES: { slug: 'messages', title: 'Messages' },
 	MODELS: { slug: 'models', title: 'Models' },
+	REMOTE_CONTROL: { slug: 'remote-control', title: 'Remote Control' },
 	SAMPLING_PENALTIES: { slug: 'sampling-penalties', title: 'Sampling & Penalties' },
 	TOOLS: { slug: 'tools', title: 'Tools' },
 	VOICE: { slug: 'voice', title: 'Voice' }
@@ -69,6 +71,7 @@ export const SETTINGS_SECTION_SLUGS = {
 	IMPORT_EXPORT: SETTINGS_SECTIONS.IMPORT_EXPORT.slug,
 	MESSAGES: SETTINGS_SECTIONS.MESSAGES.slug,
 	MODELS: SETTINGS_SECTIONS.MODELS.slug,
+	REMOTE_CONTROL: SETTINGS_SECTIONS.REMOTE_CONTROL.slug,
 	SAMPLING_PENALTIES: SETTINGS_SECTIONS.SAMPLING_PENALTIES.slug,
 	TOOLS: SETTINGS_SECTIONS.TOOLS.slug,
 	VOICE: SETTINGS_SECTIONS.VOICE.slug
@@ -85,6 +88,7 @@ export const SETTINGS_SECTION_TITLES = {
 	IMPORT_EXPORT: SETTINGS_SECTIONS.IMPORT_EXPORT.title,
 	MESSAGES: SETTINGS_SECTIONS.MESSAGES.title,
 	MODELS: SETTINGS_SECTIONS.MODELS.title,
+	REMOTE_CONTROL: SETTINGS_SECTIONS.REMOTE_CONTROL.title,
 	SAMPLING_PENALTIES: SETTINGS_SECTIONS.SAMPLING_PENALTIES.title,
 	TOOLS: SETTINGS_SECTIONS.TOOLS.title,
 	VOICE: SETTINGS_SECTIONS.VOICE.title
@@ -143,8 +147,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 				isEssential: true,
 				key: SETTINGS_KEYS.SYSTEM_MESSAGE,
 				label: 'System message',
-				placeholder:
-					'You are a helpful assistant. Answer briefly and ask when something is unclear.',
+				placeholder: AGENT_DEFAULT_SYSTEM_PROMPT,
 				type: SettingsFieldType.TEXTAREA
 			},
 			{
@@ -369,7 +372,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
 			{
 				defaultValue: VOICE_TRANSCRIPTION_MODEL_AUTO,
 				details:
-					'Automatic prefers a loaded speech-to-text model, then the active audio chat model, then another loaded audio model. Only models with audio input are listed. A model you pick is loaded when you dictate, alongside the chat model; a server that keeps one model at a time (--models-max 1) unloads the chat model to do it.',
+					'Automatic prefers a loaded speech-to-text model, then the active audio chat model, then another loaded audio model. If none is loaded, Automatic picks a speech-to-text model to load when you dictate. A model you pick is loaded when you dictate, alongside the chat model; a server that keeps one model at a time (--models-max 1) unloads the chat model to do it.',
 				help: 'Choose which model turns speech into text. Voice messages still go to the chat model.',
 				key: SETTINGS_KEYS.VOICE_TRANSCRIPTION_MODEL,
 				label: 'Transcription model',

@@ -30,6 +30,8 @@
 	const computerOn = $derived(
 		!!toolsPanel.computerGroup && toolsPanel.isGroupChecked(toolsPanel.computerGroup)
 	);
+	// in an environment the folder has its own key under the form
+	const folderInMenu = $derived(computerOn && !agentMode.server);
 
 	let dropdownOpen = $state(false);
 	// the trigger's box: the tooltip around the trigger keeps its ref to itself
@@ -144,7 +146,7 @@
 				<span>{ATTACHMENT_MENU_TEXT.SYSTEM_MESSAGE}</span>
 			</DropdownMenu.Item>
 
-			{#if computerOn && chatFormActions.onWorkingDirectoryClick}
+			{#if folderInMenu && chatFormActions.onWorkingDirectoryClick}
 				<DropdownMenu.Item
 					class="flex cursor-pointer items-center gap-2"
 					onclick={() => {
@@ -162,7 +164,7 @@
 			<!-- what the chat can call: every tool, the MCP servers' too. The servers themselves are
 			     a click away in the sidebar; the Computer is on with `--agent`, and a chat switches
 			     its tools off in Tools -->
-			{#if agentMode.enabled}
+			{#if agentMode.enabled || agentMode.server}
 				<ChatFormActionAddToolsRow
 					onTools={() => {
 						// the panel takes the focus, not the menu's trigger

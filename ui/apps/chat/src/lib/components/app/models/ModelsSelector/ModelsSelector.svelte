@@ -1,6 +1,6 @@
 <script lang="ts">
 	import ModelLoadHighlight from '../ModelLoadHighlight.svelte';
-	import { buttonVariants } from '@ggml-org/llama-ui/ui/button';
+	import { Button, buttonVariants } from '@ggml-org/llama-ui/ui/button';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
 	import { Loader2 } from '@lucide/svelte';
 	import {
@@ -10,6 +10,7 @@
 		ModelsSelectorSheet
 	} from '#lib/components/app/index.ts';
 	import {
+		AGENT_SERVER_ICON,
 		CHAT_FORM_CONTROL_TEXT_CLASS,
 		CHAT_FORM_KEY_SURFACE_CLASS,
 		DROPDOWN_MENU_CONTENT_SEARCH_SELECTOR,
@@ -22,7 +23,9 @@
 	} from '#lib/constants/index.ts';
 	import { KeyboardKey, ModelNameStyle, ServerModelStatus } from '#lib/enums/index.ts';
 	import { useChatFormModel } from '#lib/hooks/use-chat-form-model.svelte.ts';
+	import { homeMode } from '#lib/hooks/use-environments.svelte.ts';
 	import { useModelsSelector } from '#lib/hooks/use-models-selector.svelte.ts';
+	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import {
 		deviceStore,
 		modelsStore,
@@ -40,8 +43,10 @@
 		disabled?: boolean;
 		forceForegroundText?: boolean;
 		onModelChange?: (modelId: string, modelName: string) => Promise<boolean> | boolean | void;
-		/** The chat's reasoning effort beside the selector. */
+		/** Show the chat's reasoning effort with the model. */
 		showReasoning?: boolean;
+		/** The tool permission mode in a phone's sheet, which has no key for it under the chat form. */
+		showPermissionMode?: boolean;
 		/** The trigger's look: clear under the chat form, a secondary button beside a message. */
 		triggerVariant?: 'ghost' | 'secondary';
 		useGlobalSelection?: boolean;
@@ -52,6 +57,7 @@
 		disabled = false,
 		forceForegroundText = false,
 		onModelChange,
+		showPermissionMode = false,
 		showReasoning = false,
 		triggerVariant = 'ghost',
 		useGlobalSelection = false
@@ -60,8 +66,6 @@
 	// a phone opens the picker in a drawer, a desktop keeps the anchored dropdown
 	let isMobile = $derived(deviceStore.isMobile);
 
-	// clear means no fill and no blur at rest, so it shows the colour behind it; in a phone's chat
-	// form the trigger is a key like the + beside it
 	const triggerClass = $derived(
 		buttonVariants({
 			class: [
@@ -74,7 +78,7 @@
 						: MODEL_TRIGGER_CLEAR_CLASS
 			],
 			size: 'xs',
-			variant: triggerVariant
+			variant: isMobile ? 'ghost' : triggerVariant
 		})
 	);
 
@@ -96,7 +100,7 @@
 		// as a key of the chat form it is as tall and as round as the keys beside it
 		triggerVariant === 'ghost'
 			? 'max-md:h-9 max-md:rounded-full max-md:px-3.5'
-			: 'max-md:h-8 max-md:px-2.25'
+			: 'max-md:h-8 max-md:px-0 max-md:text-muted-foreground'
 	]);
 
 	let isOpen = $state(false);
@@ -134,11 +138,12 @@
 	});
 
 	const selectedOption = $derived(ms.getDisplayOption());
+	const home = homeMode();
 
 	// the models in reach on a phone: the chat's, the dictation's, the loaded ones, favorites,
 	// then the recently picked
-	let quickItems = $derived(
-		pickQuickModels({
+	const quickItems = $derived.by(() => {
+		const items = pickQuickModels({
 			activeId: ms.activeId,
 			dictationModel: voiceStore.dictationModel,
 			favoriteIds: modelsStore.favoriteRepoIds,
@@ -150,10 +155,14 @@
 					.filter((item) => modelsStore.isModelLoaded(item.option.model))
 					.map((item) => item.option.id)
 			),
-			options: ms.options.filter((option) => !modelsStore.isHidden(option.id)),
+			options: ms.filteredOptions,
 			recentIds: modelsStore.recentModelIds
-		})
-	);
+		});
+
+		if (items.length || (!agentMode.server && ms.servers.length < 2)) return items;
+
+		return ms.filteredOptions.slice(0, MODELS_SHEET_QUICK_COUNT).map((option) => ({ option }));
+	});
 	const triggerModel = $derived(selectedOption?.model ?? null);
 
 	let triggerStatus = $derived(
@@ -174,6 +183,7 @@
 
 	$effect(() => {
 		void ms.searchTerm;
+		void ms.serverId;
 		highlightedId = null;
 	});
 
@@ -181,9 +191,16 @@
 	let visualOrder = $derived.by(() => {
 		const order: string[] = [];
 
+		for (const item of ms.loadedItems) order.push(item.option.id);
 		for (const item of ms.favoriteItems) order.push(item.option.id);
 		for (const group of ms.groupedFilteredOptions.available) {
 			for (const item of group.items) order.push(item.option.id);
+		}
+
+		if (!isMobile && selectedOption) {
+			const index = order.indexOf(selectedOption.id);
+
+			if (index > 0) order.unshift(...order.splice(index, 1));
 		}
 
 		return order;
@@ -221,7 +238,7 @@
 
 		const status = modelsStore.getModelStatus(modelId);
 
-		if (status === ServerModelStatus.LOADING) return;
+		if (!modelsStore.canManage(modelId) || status === ServerModelStatus.LOADING) return;
 
 		await modelsStore.status.unload(modelId);
 	}
@@ -281,8 +298,39 @@
 	}
 </script>
 
+{#snippet serverChips(scrollEl: HTMLElement | null)}
+	<div aria-label="Model server" class="flex flex-wrap gap-1 pt-2.5 pb-1" role="group">
+		{#each ms.servers as server (server.id)}
+			{@const active = ms.serverId === server.id}
+			{@const Icon = server.id ? AGENT_SERVER_ICON : home.icon}
+
+			<Button
+				aria-pressed={active}
+				class={['max-w-full rounded-full', !active && 'text-muted-foreground']}
+				onclick={() => {
+					ms.setServerId(server.id);
+					scrollEl?.scrollTo({ top: 0 });
+				}}
+				onmousedown={(event) => event.preventDefault()}
+				size="xs"
+				title={server.label}
+				variant={active ? 'secondary' : 'ghost'}
+			>
+				<Icon class="size-icon-sm" />
+
+				<span class="max-w-48 truncate">{server.label}</span>
+			</Button>
+		{/each}
+	</div>
+{/snippet}
+
 {#snippet selectorTriggerInner()}
-	<span class="{MODEL_TRIGGER_CONTENT_CLASS} flex min-w-0 items-center gap-0.5">
+	<span
+		class={[
+			'flex min-w-0 items-center gap-0.5',
+			triggerVariant === 'ghost' && MODEL_TRIGGER_CONTENT_CLASS
+		]}
+	>
 		{#if selectedOption}
 			<ModelId
 				class="min-w-0 overflow-hidden"
@@ -297,8 +345,6 @@
 			<span class="min-w-0 font-medium">Select model</span>
 		{/if}
 	</span>
-
-	<!-- just the model's name: the chat form shows its loading spinner where the context gauge sits -->
 
 	{#if triggerLoading}
 		<ModelLoadHighlight percent={triggerLoadPercent} />
@@ -318,13 +364,13 @@
 
 		Connecting...
 	</div>
-{:else if ms.loading && ms.options.length === 0 && ms.isMultiModel}
+{:else if ms.loading && ms.options.length === 0 && ms.isMultiModel && !agentMode.server}
 	<div class="flex items-center gap-2 text-caption text-muted-foreground">
 		<Loader2 class="size-icon-sm animate-spin" />
 
 		Loading models...
 	</div>
-{:else if ms.options.length === 0 && ms.isMultiModel}
+{:else if ms.options.length === 0 && ms.isMultiModel && !agentMode.server}
 	{#if displayModel}
 		<span
 			class="inline-flex items-center gap-1.5 rounded-sm bg-muted-foreground/10 px-1.5 py-1 text-caption text-muted-foreground"
@@ -335,79 +381,31 @@
 	{:else}
 		<span class="text-caption text-muted-foreground">No models yet.</span>
 	{/if}
-{:else if ms.isMultiModel}
-	{#if isMobile}
-		<button
-			class={[triggerClass, MODEL_TRIGGER_PHONE_CLASS]}
-			disabled={disabled || ms.updating}
-			onclick={() => ms.handleOpenChange(true)}
-			style="max-width: min(calc(100vw-4rem), 32rem)"
-			type="button"
-		>
-			{@render selectorTriggerInner()}
-		</button>
-
-		{@render reasoningTrigger()}
-
-		<ModelsSelectorSheet
-			bind:open={isOpen}
-			activeId={ms.activeId}
-			emptyMessage={ms.emptyMessage}
-			favoriteItems={ms.favoriteItems}
-			groups={ms.groupedFilteredOptions}
-			hideOrgName={!showOrgName}
-			{highlightedId}
-			isEmpty={ms.isEmpty && ms.isCurrentModelInCache}
-			loadedItems={ms.loadedItems}
-			onOpenChange={ms.handleOpenChange}
-			onSearchChange={(v) => ms.setSearchTerm(v)}
-			onSearchKeyDown={handleSearchKeyDown}
-			onSelect={ms.handleSelect}
-			{quickItems}
-			searchTerm={ms.searchTerm}
-			unavailableModel={ms.isCurrentModelInCache ? null : displayModel}
-		/>
-	{:else}
-		<ModelsSelectorDropdown
-			bind:open={isOpen}
-			currentModel={displayModel}
-			disabled={disabled || isOffline}
-			{highlightedId}
-			{ms}
-			onHighlight={(id) => (highlightedId = id)}
-			onModelKeyAction={(id, unload) => void handleModelKeyAction(id, unload)}
-			onSearchKeyDown={handleSearchKeyDown}
-			{showOrgName}
-			{showTriggerBadges}
-			{triggerVariant}
-		/>
-
-		{@render reasoningTrigger()}
-	{/if}
 {:else if isMobile}
 	<!-- a phone has no manager: the single model still gets the drawer, so its
 	     load control, actions and information stay reachable -->
 	<button
+		aria-expanded={isOpen}
+		aria-haspopup="dialog"
 		class={[triggerClass, MODEL_TRIGGER_PHONE_CLASS]}
 		disabled={disabled || ms.updating}
 		onclick={() => ms.handleOpenChange(true)}
-		style="max-width: min(calc(100vw-4rem), 32rem)"
+		style="max-width: min(100%, calc(100vw - 4rem), 32rem)"
 		type="button"
 	>
 		{@render selectorTriggerInner()}
 	</button>
-
-	{@render reasoningTrigger()}
 
 	<ModelsSelectorSheet
 		bind:open={isOpen}
 		activeId={ms.activeId}
 		emptyMessage={ms.emptyMessage}
 		favoriteItems={ms.favoriteItems}
+		filters={ms.servers.length > 1 ? serverChips : undefined}
 		groups={ms.groupedFilteredOptions}
 		hideOrgName={!showOrgName}
 		{highlightedId}
-		isEmpty={ms.isEmpty && ms.isCurrentModelInCache}
+		isEmpty={ms.isEmpty && !ms.unavailableModel}
 		loadedItems={ms.loadedItems}
 		onOpenChange={ms.handleOpenChange}
 		onSearchChange={(v) => ms.setSearchTerm(v)}
@@ -415,8 +413,27 @@
 		onSelect={ms.handleSelect}
 		{quickItems}
 		searchTerm={ms.searchTerm}
-		unavailableModel={ms.isCurrentModelInCache ? null : displayModel}
+		{showPermissionMode}
+		{showReasoning}
+		unavailableModel={ms.unavailableModel}
 	/>
+{:else if ms.isMultiModel}
+	<ModelsSelectorDropdown
+		bind:open={isOpen}
+		currentModel={displayModel}
+		disabled={disabled || isOffline}
+		filters={ms.servers.length > 1 ? serverChips : undefined}
+		{highlightedId}
+		{ms}
+		onHighlight={(id) => (highlightedId = id)}
+		onModelKeyAction={(id, unload) => void handleModelKeyAction(id, unload)}
+		onSearchKeyDown={handleSearchKeyDown}
+		{showOrgName}
+		{showTriggerBadges}
+		{triggerVariant}
+	/>
+
+	{@render reasoningTrigger()}
 {:else}
 	<!-- a lone llama.cpp server has nothing to choose from: the trigger opens the
 	     manager instead, so the button is its own affordance. With the manager hidden

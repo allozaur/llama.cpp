@@ -45,7 +45,7 @@
 
 	{#snippet actions()}
 		<!-- Always ask keeps no approvals: there is only this call to allow -->
-		{#if !agentMode.server && conversationsStore.preferences.permissionMode() === ToolPermissionMode.ASK}
+		{#if conversationsStore.preferences.permissionMode() === ToolPermissionMode.ASK}
 			{@render allowOnce()}
 		{:else}
 			<DropdownMenu.Root>

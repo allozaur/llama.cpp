@@ -13,15 +13,17 @@ def server(tmp_path, monkeypatch):
     return ServerPreset.router()
 
 
-def test_ui_settings_off_with_open_cors(server, tmp_path):
+def test_ui_settings_off_on_the_network(server, tmp_path):
+    server.server_host = "0.0.0.0"
     server.start()
     assert server.make_request("GET", URL).body == {"writable": False}
     assert server.make_request("POST", URL, data={"theme": "dark"}).status_code == 403
-    assert not (tmp_path / "llama").exists()
+    assert not (tmp_path / "llama" / "ui.json").exists()
 
 
-def test_ui_settings_file(server, tmp_path):
-    server.cors_origins = "localhost"
+@pytest.mark.parametrize("cors_origins", [None, "*", "localhost"])
+def test_ui_settings_file(server, tmp_path, cors_origins):
+    server.cors_origins = cors_origins
     server.start()
     file = tmp_path / "llama" / "ui.json"
     assert server.make_request("GET", URL).body == {"writable": True, "path": str(file), "settings": None}
@@ -37,7 +39,9 @@ def test_ui_settings_file(server, tmp_path):
 
     for body in (["theme"], {"theme": {"nested": True}}, {"theme": []}):
         assert server.make_request("POST", URL, data=body).status_code == 400
-    assert server.make_request("POST", URL, data=settings, headers={"Origin": "https://example.com"}).status_code == 403
+    for headers in ({"Origin": "https://example.com"}, {"Host": "example.com"}):
+        assert server.make_request("GET", URL, headers=headers).status_code == 403
+        assert server.make_request("POST", URL, data=settings, headers=headers).status_code == 403
     assert json.loads(file.read_text()) == {"theme": "light"}
 
 

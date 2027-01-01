@@ -46,6 +46,15 @@ export function modelItemGroups(items: ModelItem[]): ModelItemGroup[] {
 	return [...byRepo.values()];
 }
 
+/** Like `modelItemGroups`, with each file once: the first time an id comes is the one kept. */
+export function uniqueModelItemGroups(items: ModelItem[]): ModelItemGroup[] {
+	const seen = new Set<string>();
+
+	return modelItemGroups(
+		items.filter((item) => !seen.has(item.option.id) && !!seen.add(item.option.id))
+	);
+}
+
 export interface OrgGroup {
 	orgName: string | null;
 	items: ModelItem[];

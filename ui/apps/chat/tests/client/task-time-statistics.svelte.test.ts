@@ -19,6 +19,10 @@ function agentic(totalMs?: number): ChatMessageAgenticTimings {
 	return { llm: LLM, toolCallsCount: 1, toolsMs: 300, totalMs, turns: 2 };
 }
 
+function stats(container: Element) {
+	return Array.from(container.querySelectorAll('button'), (button) => button.textContent.trim());
+}
+
 describe('task time statistics', () => {
 	it('ticks from the task start while the reply runs', async () => {
 		const { container } = render(ChatMessageStatistics, {
@@ -29,7 +33,7 @@ describe('task time statistics', () => {
 
 		await tick();
 
-		expect(container.textContent).toMatch(/\b5s\b/);
+		expect(stats(container).at(-1)).toBe('5s');
 	});
 
 	it('shows the recorded total once the reply is done', async () => {
@@ -40,7 +44,12 @@ describe('task time statistics', () => {
 
 		await tick();
 
-		expect(container.textContent).toMatch(/\b12s\b/);
+		expect(stats(container)).toEqual([
+			expect.stringContaining('tk/s'),
+			'100 tokens',
+			'2.0s',
+			'12s'
+		]);
 	});
 
 	it('shows no task time when none was recorded', async () => {
@@ -51,8 +60,7 @@ describe('task time statistics', () => {
 
 		await tick();
 
-		// tokens, generation time and speed only
-		expect(container.textContent).not.toContain('2.8s');
+		expect(stats(container)).toEqual([expect.stringContaining('tk/s'), '100 tokens', '2.0s']);
 		expect(container.querySelectorAll('svg.lucide-hourglass')).toHaveLength(0);
 	});
 });

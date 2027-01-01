@@ -168,6 +168,7 @@
 				{isDownloadPaused}
 				{isLoaded}
 				isLoading={status === ServerModelStatus.LOADING}
+				model={option.model}
 				onRequestCancelDownload={() => (cancelDownloadOpen = true)}
 				onSeeInDiscover={isDownload
 					? () => uiStore.openModelsDiscover(repoOf(option.model))

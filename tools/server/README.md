@@ -210,7 +210,7 @@ For the full list of features, please refer to [server's changelog](https://gith
 | `--ui-config-file, --webui-config-file PATH` | JSON file that provides default UI settings (overrides UI defaults)<br/>(env: LLAMA_ARG_UI_CONFIG_FILE) |
 | `--ui-mcp-proxy, --webui-mcp-proxy, --no-ui-mcp-proxy, --no-webui-mcp-proxy` | experimental: whether to enable MCP CORS proxy, for Llama Chat to reach public MCP servers without CORS headers; local and private addresses are refused unless --ui-mcp-proxy-allow-private-urls is set - do not enable in untrusted environments (default: disabled)<br/>note: for security reasons, this will limit --cors-origins to localhost by default<br/>(env: LLAMA_ARG_UI_MCP_PROXY) |
 | `--ui-mcp-proxy-allow-private-urls` | allow the MCP CORS proxy to reach local or private addresses (e.g. MCP servers on localhost or LAN) - anyone who can reach the proxy can then reach your local network (default: disabled, only public addresses)<br/>note: only has effect with --ui-mcp-proxy<br/>(env: LLAMA_ARG_UI_MCP_PROXY_ALLOW_PRIVATE_URLS) |
-| `--tools TOOL1,TOOL2,...` | experimental: select built-in tools for the server-side agent (default: all, use "none" to disable built-ins)<br/>available tools: read_file, file_glob_search, grep_search, exec_shell_command, background_task, write_file, edit_file, get_info, get_datetime, search_chat, subagent<br/>(env: LLAMA_ARG_TOOLS) |
+| `--tools TOOL1,TOOL2,...` | experimental: select built-in tools for the server-side agent (default: all, use "none" to disable built-ins)<br/>available tools: read_file, file_glob_search, grep_search, exec_shell_command, background_task, write_file, edit_file, get_info, get_datetime, search_sessions, subagent, update_session, create_subsession, fork_session, suggest_task, ask_user, report_parent, render_html<br/>(env: LLAMA_ARG_TOOLS) |
 | `--tools-runtime OPTION` | experimental: run tools in a separate runtime environment (default: none, use host environment)<br/>available options:<br/>  'docker:<image>', 'podman:<image>': start a container per active agent session and remove it when the session is unloaded<br/>  'docker-container:<id>', 'podman-container:<id>': use an existing container by ID, won't stop on server exit<br/>  'ssh:<target>': run tools on a remote POSIX host over SSH, key-based auth and a trusted host key are required<br/><br/>(env: LLAMA_ARG_TOOLS_RUNTIME) |
 | `--allow-unauthenticated-tools` | allow MCP proxy on a non-loopback address without an API key - only for trusted networks (default: disabled)<br/>(env: LLAMA_ARG_ALLOW_UNAUTHENTICATED_TOOLS) |
 | `--mcp-servers-config PATH` | experimental: path to JSON file with MCP server definitions (Cursor-compatible format) - do not enable in untrusted environments (default: none)<br/>(env: LLAMA_ARG_MCP_SERVERS_CONFIG) |
@@ -400,21 +400,27 @@ See [the agent architecture](../agent/README.md) for the differences between bro
 
 Only one server per llama.cpp config directory can run the agent. At startup it takes `agent.lock` until the process exits. If the lock is unavailable, the server warns and continues without the agent, unless you explicitly requested `--agent`, in which case startup fails. Restart the second server after the first exits to enable the agent, or use a separate config directory.
 
-Paired clients share the server's tools and conversation history under `sessions` in the llama.cpp config directory. Agent authentication is required even on localhost. `--api-key` protects inference and the optional MCP proxy separately.
+Paired clients share the server's tools and conversation history under `agent/sessions` in llama's data directory, `~/.llama` (or `$LLAMA_HOME`). Agent authentication is required even on localhost. `--api-key` protects inference and the optional MCP proxy separately.
 
-Run `llama agent` to print a single-use pairing link. It starts the background service if needed and uses the same port as `llama serve` (default: `9931`). Open the link within 5 minutes. Run the command again for another browser. The service does not print pairing links in its log.
+The agent UI is at `/agent`. Llama Chat at `/` stays a plain chat and never pairs.
+
+Run `llama agent` to print a single-use pairing link to `/agent`. It starts the background service if needed and uses the same port as `llama serve` (default: `9931`). A new chat from the link works in the folder you ran the command in. Open the link within 5 minutes, or paste the link or its code into the pairing dialog at `/agent`. Run the command again for another browser. When the service listens on your network (`llama service restart --agent --host 0.0.0.0`), the command also prints the link on the machine's network address, and in a terminal a QR code of it to scan with your phone. The service does not print pairing links in its log.
 
 Run `llama agent --reset` to disconnect all paired browsers and invalidate pending links. This keeps your conversations and the CLI agent key. Run `llama agent` again to pair.
 
-Standalone `llama-server` prints one link at startup. Restart it for a fresh link if the first expires. In either mode, a paired browser can share a link, code or QR code from Settings > General > Pair another device.
+Standalone `llama-server` prints one link at startup. With `--host 0.0.0.0` it also prints the link for each network address of the machine, for other devices on the LAN or tailnet, and in a terminal a QR code of the first one for your phone. Restart it for a fresh link if the first expires.
+
+You don't need the terminal to pair another device. In a paired browser, open Settings > General > Pair another device for a link, code or QR code. To open the agent on your phone, use Open on your phone in a conversation's Environment card: its QR code pairs the phone and opens that conversation, with all your other conversations there too.
 
 Each paired browser gets a cookie valid for 366 days across server restarts. Use the [devices API](./README-dev.md#authentication) to list or revoke browser access. Changing the agent key only affects bearer authentication. To connect a remote CLI, set `LLAMA_ARG_AGENT_KEY` or `--agent-key` to the same secret on both sides. Use HTTPS for remote access.
 
 The agent enables all built-in tools by default. Use `--tools read_file,grep_search` to select tools or `--tools none` to disable all built-ins. `--tools-runtime` selects where they run. The MCP CORS proxy is a separate option (`--ui-mcp-proxy`).
 
+By default the agent asks this server for inference. It can also ask other OpenAI-compatible servers, e.g. a machine that only serves models. Clients add them with [`inference.servers.save`](./README-dev.md#agent-sessions), and a session asks one with a model named `<name>::<model>`. The agent keeps them with their API keys in `agent/inference.json` in llama's data directory and calls their chat completions endpoint itself, so the server that runs the agent needs no model.
+
 ### MCP servers
 
-Besides the built-in tools, the server can expose tools coming from MCP servers, added in [#26062](https://github.com/ggml-org/llama.cpp/pull/26062). Only the stdio transport is supported: such a server is a child process reading JSON-RPC messages on its stdin and writing replies on its stdout, so nothing has to be started or maintained outside `llama-server`.
+Besides the built-in tools, the server can expose tools coming from MCP servers, added in [#26062](https://github.com/ggml-org/llama.cpp/pull/26062). A server is either a child process reading JSON-RPC messages on its stdin and writing replies on its stdout (stdio), or a remote server reached by URL (Streamable HTTP).
 
 Servers are declared in a Cursor-compatible JSON file:
 
@@ -439,6 +445,10 @@ The same JSON can be passed inline with `--mcp-servers-json`. Each entry under `
 | `env` | object merged over the parent environment |
 | `cwd` | working directory of the child process |
 | `timeout_ms` | per-tool-call timeout (default: 30000) |
+| `url` | a remote server's URL, in place of `command` |
+| `headers` | object of HTTP headers sent to `url`, e.g. `Authorization` |
+
+The agent also reads the MCP servers of `${XDG_CONFIG_HOME:-~/.config}/llama/mcp.json` (`%APPDATA%\llama\mcp.json` on Windows). A paired client can add and remove URL servers in it with [`mcp.servers.save` and `mcp.servers.remove`](./README-dev.md#websocket-protocol), and the agent runs them in each session it loads after the change. The file is readable by its owner only, as headers can hold tokens. Servers that run a command can be added to it by hand.
 
 The agent discovers MCP tools when it loads a session. `session.tools` lists them as `<server>_<tool>` alongside the built-in tools. A name colliding with an already registered tool is skipped. MCP servers can be the only tools available.
 
@@ -455,13 +465,13 @@ Llama Chat keeps its settings in `${XDG_CONFIG_HOME:-~/.config}/llama/ui.json` (
 - `GET /storage/settings`: `{"writable", "path", "settings"}`, with `settings` null until the file exists.
 - `POST /storage/settings` with the settings object: replaces the file.
 
-The file is read and written only with `--cors-origins` other than `*` and on a loopback address or with `--api-key`. Elsewhere `GET` answers `{"writable": false}` and the settings stay in each browser.
+The file is read and written only on a loopback address or with `--api-key`. Elsewhere `GET` answers `{"writable": false}` and the settings stay in each browser.
 
 ### CORS
 
 By default the server reflects any `Origin` header back with credentials allowed. This matches the old, always-on `*` behavior and is fine as long as the server only exposes stateless, read-only endpoints.
 
-The `/agent/` endpoints, including the WebSocket, accept only same-origin browser requests by default, even with `--cors-origins '*'`. To allow a separately hosted UI, list its origin explicitly. Browser pairing also requires the browser to send the `SameSite=Strict` cookie.
+The `/agent/` endpoints, including the WebSocket, and `/storage/settings` accept only same-origin browser requests by default, even with `--cors-origins '*'`. To allow a separately hosted UI, list its origin explicitly. Browser pairing also requires the browser to send the `SameSite=Strict` cookie.
 
 Enabling `--ui-mcp-proxy` changes the default `--cors-origins` to `localhost` for the rest of the server. Configuring native tools or stdio MCP servers does not.
 

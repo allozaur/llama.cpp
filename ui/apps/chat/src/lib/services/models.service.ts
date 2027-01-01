@@ -14,6 +14,7 @@ import {
 	apiDelete,
 	apiFetch,
 	apiPost,
+	bareModel,
 	extractSseDataPayload,
 	isAuxSidecar,
 	normalizeModelName,
@@ -154,13 +155,13 @@ export class ModelsService {
 	 * @returns Load response from the server
 	 */
 	static async load(modelId: string, extraArgs?: string[]): Promise<ApiModelsLoadResponse> {
-		const payload: { model: string; extra_args?: string[] } = { model: modelId };
+		const payload: { model: string; extra_args?: string[] } = { model: bareModel(modelId) };
 
 		if (extraArgs && extraArgs.length > 0) {
 			payload.extra_args = extraArgs;
 		}
 
-		return apiPost<ApiModelsLoadResponse>(API_MODELS.LOAD, payload);
+		return apiPost<ApiModelsLoadResponse>(API_MODELS.LOAD, payload, { model: modelId });
 	}
 
 	/**
@@ -187,7 +188,10 @@ export class ModelsService {
 
 		// strip directory path and weight extension so a bare `-m /path/file.gguf`
 		// parses like a clean repo id; the HF `org/model` form is preserved
-		let source = normalizeModelName(modelId).replace(MODEL_ID.WEIGHT_EXTENSION_REGEX, '');
+		let source = normalizeModelName(bareModel(modelId)).replace(
+			MODEL_ID.WEIGHT_EXTENSION_REGEX,
+			''
+		);
 
 		// 0. Detect sidecar prefix (mtp-, dflash-, mmproj-) before any other
 		//    splitting so the inner id parses cleanly.
@@ -343,7 +347,11 @@ export class ModelsService {
 	 * @returns Unload response from the server
 	 */
 	static async unload(modelId: string): Promise<ApiModelsUnloadResponse> {
-		return apiPost<ApiModelsUnloadResponse>(API_MODELS.UNLOAD, { model: modelId });
+		return apiPost<ApiModelsUnloadResponse>(
+			API_MODELS.UNLOAD,
+			{ model: bareModel(modelId) },
+			{ model: modelId }
+		);
 	}
 
 	/**

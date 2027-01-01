@@ -8,6 +8,7 @@ import {
 	type HfTracePreviewLine
 } from '@ggml-org/llama-huggingface';
 import { MessageRole, MessageType } from '#lib/enums/index.ts';
+import type { DatabaseMessage, ExportedConversation } from '#lib/types/index.ts';
 import { filterByLeafNodeId } from '#lib/utils/branching.ts';
 
 const WHITESPACE = /\s+/g;
@@ -84,4 +85,52 @@ export function buildTracePreview(trace: ExportedConversation): HfTracePreviewLi
 	}
 
 	return lines;
+}
+
+/** Session records are stored parent first. Imported timestamps need not follow that order. */
+function sessionBranch(records: readonly DatabaseMessage[], leaf: string): DatabaseMessage[] {
+	const byId = new Map(records.map((row) => [row.id, row]));
+	const path: DatabaseMessage[] = [];
+
+	let id: string | null = leaf;
+
+	while (id) {
+		const row = byId.get(id);
+
+		if (!row || path.length >= records.length) return [];
+
+		path.push(row);
+		id = row.parent;
+	}
+
+	return path.reverse();
+}
+
+/** A session share contains only visible dialogue. Reconnect the path across omitted tool and system records. */
+export function sessionShareTrace(data: ExportedConversation, leaf: string): ExportedConversation {
+	const { id, lastModified, name } = data.conv;
+	const messages: DatabaseMessage[] = [];
+
+	for (const row of sessionBranch(data.messages, leaf)) {
+		if (row.isSynthetic || row.type !== MessageType.TEXT || !row.content.trim()) continue;
+
+		if (row.role !== MessageRole.USER && row.role !== MessageRole.ASSISTANT) continue;
+
+		const previous = messages.at(-1);
+
+		if (previous) previous.children.push(row.id);
+
+		messages.push({
+			children: [],
+			content: row.content,
+			convId: id,
+			id: row.id,
+			parent: previous?.id ?? null,
+			role: row.role,
+			timestamp: row.timestamp,
+			type: row.type
+		});
+	}
+
+	return { conv: { currNode: messages.at(-1)?.id ?? null, id, lastModified, name }, messages };
 }

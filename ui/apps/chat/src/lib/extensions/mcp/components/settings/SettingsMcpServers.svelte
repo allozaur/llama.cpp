@@ -11,6 +11,8 @@
 	import McpLlamaServerCard from '#lib/extensions/mcp/components/McpLlamaServerCard.svelte';
 	import McpLlamaServerDetails from '#lib/extensions/mcp/components/McpLlamaServerDetails.svelte';
 	import McpServerDetails from '#lib/extensions/mcp/components/McpServerCard/McpServerDetails.svelte';
+	import { mcpConfigFile } from '#lib/extensions/mcp/config-file.svelte.ts';
+	import { MCP_CONFIG_FILE_TEXT } from '#lib/extensions/mcp/constants/index.ts';
 	import { HealthCheckStatus } from '#lib/extensions/mcp/enums.ts';
 	import { llamaServerMcpServers } from '#lib/extensions/mcp/llama-server.ts';
 	import { mcpStore } from '#lib/extensions/mcp/stores/index.svelte.ts';
@@ -31,8 +33,12 @@
 	let { class: className, footer }: Props = $props();
 
 	let servers = $derived(mcpStore.getServers());
-	// the servers llama-server runs from its config file, read-only here
-	let llamaServers = $derived(llamaServerMcpServers());
+	// the servers llama-server runs from its config file, read-only here; those added here have their own card
+	let llamaServers = $derived(
+		llamaServerMcpServers().filter(
+			(server) => !servers.some((entry) => entry.configName === server.name)
+		)
+	);
 
 	let isAddingServer = $state(false);
 	let isResourcesDialogOpen = $state(false);
@@ -194,5 +200,11 @@
 				</Empty.Content>
 			</Empty.Root>
 		</div>
+	{/if}
+
+	{#if mcpConfigFile.file?.path}
+		<p class="mt-3 text-caption text-muted-foreground">
+			{MCP_CONFIG_FILE_TEXT.savedIn(mcpConfigFile.file.path)}
+		</p>
 	{/if}
 {/snippet}

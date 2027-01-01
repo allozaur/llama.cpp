@@ -1,6 +1,6 @@
 <script lang="ts">
 	// The chip under the chat form that counts the commands llama-server keeps running for this
-	// conversation (dev servers, watchers, builds), and the dialog it opens to read and stop them.
+	// session (dev servers, watchers, builds), and the dialog it opens to read and stop them.
 	import ChatFormBackgroundTaskRow from './ChatFormBackgroundTaskRow.svelte';
 	import { Button, buttonVariants } from '@ggml-org/llama-ui/ui/button';
 	import * as Dialog from '@ggml-org/llama-ui/ui/dialog';
@@ -13,24 +13,18 @@
 		BACKGROUND_TASKS_STOP_ALL_LABEL,
 		CHAT_FORM_CONTROL_TEXT_CLASS
 	} from '#lib/constants/index.ts';
-	import { backgroundTasksStore as store, conversationsStore } from '#lib/stores/index.ts';
-
-	// a hidden tab lets go of its event stream: a browser only opens a few connections to one
-	// server, across all of its tabs
-	let hidden = $state(globalThis.document?.hidden ?? false);
-
-	// derived, so the stream is opened again only when one of the two really changes
-	const conversationId = $derived(conversationsStore.activeConversation?.id ?? '');
-	const follow = $derived(store.available && !hidden);
-
-	$effect(() => store.watch(conversationId, follow));
+	import { ChatSidePanel } from '#lib/enums/index.ts';
+	import { backgroundTasksStore as store, chatSidePanelStore } from '#lib/stores/index.ts';
 
 	const count = $derived(store.tasks.length);
+	const inPanel = $derived(
+		chatSidePanelStore.hasRoom &&
+			chatSidePanelStore.isOpen &&
+			chatSidePanelStore.isDocked(ChatSidePanel.BACKGROUND_TASKS)
+	);
 </script>
 
-<svelte:document onvisibilitychange={() => (hidden = document.hidden)} />
-
-{#if store.available && count > 0}
+{#if store.available && count > 0 && !inPanel}
 	<!-- one of the controls under the chat form, dressed as the working directory beside it -->
 	<div class="grid">
 		<button

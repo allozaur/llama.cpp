@@ -130,6 +130,7 @@
 			{isDownloadPaused}
 			{isLoaded}
 			{isLoading}
+			model={option.model}
 			{onRequestCancelDownload}
 			{onSeeInDiscover}
 			{onToggleDownload}

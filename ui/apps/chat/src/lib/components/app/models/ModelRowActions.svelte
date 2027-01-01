@@ -36,7 +36,11 @@ The model's details are not among these actions - the row's right-click menu
 
 	// the favorite heart stays visible; the microphone and the rest come with the row's hover
 	// any router model that hears can be the one that transcribes dictation
-	let canDictate = $derived(serverStore.isRouterMode && voiceStore.roleOf(option.model) !== null);
+	let canDictate = $derived(
+		!voiceStore.recordingUnavailableReason &&
+			serverStore.isRouterMode &&
+			voiceStore.roleOf(option.model) !== null
+	);
 	let dictates = $derived(voiceStore.isDictationModel(option.model));
 	// the model this conversation chose for dictation, rather than the one Automatic picked
 	let chosen = $derived(dictates && !voiceStore.dictationIsAutomatic);

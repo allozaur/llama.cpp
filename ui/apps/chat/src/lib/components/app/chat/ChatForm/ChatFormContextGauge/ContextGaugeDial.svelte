@@ -6,7 +6,6 @@
 	interface Props {
 		percent: number | null;
 		level: ColorLevel;
-		/** sm inline, md a phone's inline touch target, key the icon of a phone's corner key */
 		size?: keyof typeof CONTEXT_GAUGE_DIAL_SIZES;
 		/** The model is loading: a short arc runs round the track, the dial's own size and stroke. */
 		loading?: boolean;

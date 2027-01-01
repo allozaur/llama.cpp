@@ -9,9 +9,21 @@ In Llama Chat, we use the same C++17 code for the agent loop (`agent-core`) in t
 | Tools | Browser tools, JavaScript and browser MCP extensions | Native tools and stdio MCP |
 | Closing the tab | Stops the loop | Disconnects the client. The run continues. |
 
-If `/props` returns `agent_enabled: true`, Llama Chat defaults to server mode. You can switch between the two modes in the sidebar. Each has its own list of conversations. We don't copy conversations from one to the other.
+Llama Chat at `/` runs the agent in the browser. The agent UI at `/agent` uses the server's sessions, when `/props` returns `agent_enabled: true`. Each has its own list of conversations. We don't copy conversations from one to the other.
 
 `llama-cli` defaults to server-side agent sessions, even when the CLI starts its own `llama-server`. Use `--no-agent` for plain chat.
+
+## HTML visuals
+
+The server-side `render_html` tool displays a self-contained HTML or SVG fragment in chat or in the canvas. Give it `html` (up to 65536 bytes) and an optional accessible `title`. Use a table with inline SVG, `<details>` for expandable rows or `<div class="carousel">` for horizontally scrolling items. The client sanitizes the fragment and renders it in a script-free frame with external resources disabled. The tool returns `{"display":"html"}` so clients can reuse the saved arguments without repeating the markup in the model context.
+
+By default, `placement: "inline"` embeds the visual in the reply with an **Open in canvas** action. Choose **Full screen** on an artifact card, above an inline visual or in the canvas toolbar to fill the app window. Use **Exit full screen** to return. Use `placement: "canvas"` for standalone artifacts. A new result opens a tab beside chat on desktop or in a drawer on mobile. Its card in chat reopens that version on demand, including after reloading the session.
+
+```json
+{"placement":"canvas","artifact_id":"report","title":"Build report","html":"<h2>Build report</h2><p>All checks passed.</p>"}
+```
+
+Reuse the optional `artifact_id` (1 to 128 bytes) with the full updated HTML to replace the contents of the same tab in this session. Without an ID each result gets its own tab.
 
 ## Overall architecture
 
@@ -59,10 +71,7 @@ The model can call `subagent` to delegate a task. For example:
 
 The host starts another session with the same model and system instructions, but only the delegated prompt as input. The parent waits for the child's final answer. Child tool calls show up as progress, not as messages in the parent's history.
 
-- `explore` can use enabled read-only built-ins. In the browser these are `get_datetime` and `search_chat`. Native agents can also read files, search paths and file contents, and inspect the runtime.
-- `general` can use the tools enabled for the parent request, with the same permission checks. Both modes exclude `subagent` itself.
-
-The child gets at most 12 turns. Cancelling the parent stops the child. The host discards the child history when the task ends.
+Both modes inherit the working tools enabled on the parent request, with the same permission checks. Choose explore for investigation and general for implementation. The parent keeps delegation, session management, questions and reports. The native host stores the subagent as a hidden session and the browser discards its temporary history after the turn. Each subagent gets at most 12 turns. Cancelling the parent stops the child.
 
 ## Browser mode
 
@@ -75,7 +84,7 @@ flowchart LR
 
 Here, both browsers use the same `llama-server` for inference. Each runs its own copy of [agent-core in WASM](../../ui/apps/chat/src/lib/services/agent-core.ts) and keeps its own history.
 
-The [TypeScript host](../../ui/apps/chat/src/lib/services/browser-agent.ts) provides `get_datetime`, `search_chat` and `run_javascript` by default. In the example above, we'd need to provide `read_file` separately, e.g. via an MCP server. The browser has no direct access to files on the machine running `llama-server`. The optional MCP proxy is independent of the agent API.
+The [TypeScript host](../../ui/apps/chat/src/lib/services/browser-agent.ts) provides `get_datetime`, `search_sessions` and `run_javascript` by default. In the example above, we'd need to provide `read_file` separately, e.g. via an MCP server. The browser has no direct access to files on the machine running `llama-server`. The optional MCP proxy is independent of the agent API.
 
 ## Server mode
 
@@ -95,7 +104,7 @@ flowchart TB
 
 In router mode, **only the router runs the agent**. We can load and unload model instances without losing the agent session. The instances themselves can't enable agent mode or accept agent connections.
 
-With a single model, `llama-server` can run the agent directly. In both cases, the native host uses the server's own chat completions endpoint for inference.
+With a single model, `llama-server` can run the agent directly. In both cases, the native host uses the server's own chat completions endpoint for inference, or the one of another server when the session's model is named `<name>::<model>`.
 
 - [server-agent.cpp](../server/server-agent.cpp) handles pairing and `/agent/ws` on the same port as the UI. One WebSocket per tab is enough for all sessions.
 - [agent-native-sessions](agent-native-sessions.h) manages conversations without knowing anything about WebSockets. Each conversation has an append-only `history.jsonl`, `metadata.json` and optional attachments. We use parent IDs for branching and sequence numbers to replay missed messages.
@@ -121,11 +130,11 @@ By default, `llama-server` generates a random 256-bit agent key at startup. Brow
 2. Llama Chat immediately removes the code from the address bar and exchanges it via `POST /agent/auth` for an `HttpOnly` cookie scoped to `/agent/`.
 3. The browser sends the cookie when opening `/agent/ws`. The cookie expires 366 days after pairing.
 
-Each pairing creates `devices/<id>.json` in the config directory. It stores a SHA-256 hash of the random browser secret, the user agent and timestamps. The server updates `last_seen` at most once every five minutes. Revoking a device through the [devices API](../server/README-dev.md#authentication) removes its file and closes its WebSockets. Conversation history stays in `sessions/`.
+Each pairing creates `agent/devices/<id>.json` in llama's data directory, `~/.llama` (or `$LLAMA_HOME`). It stores a SHA-256 hash of the random browser secret, the user agent and timestamps. The server updates `last_seen` at most once every five minutes. Revoking a device through the [devices API](../server/README-dev.md#authentication) removes its file and closes its WebSockets. Conversation history stays in `agent/sessions/`.
 
 The link is valid for 5 minutes. Run `llama agent` again for a fresh link. Standalone `llama-server` prints one link at startup.
 
-To pair another device, open **Settings > General > Pair another device** in a paired browser. You can share a link, copy the code or scan the QR code. If you lose access to all paired browsers on a standalone server, restart `llama-server` for a fresh terminal link.
+To pair another device without the terminal, open **Settings > General > Pair another device** in a paired browser. You can share a link, copy the code or scan the QR code. **Open on your phone** in a conversation's Environment card gives a QR code that pairs a phone and opens that conversation. A paired device sees all conversations. If you lose access to all paired browsers on a standalone server, restart `llama-server` for a fresh terminal link.
 
 **What about `llama-cli --agent`?** The embedded server and CLI share the key in memory. With `--server-base`, set the same agent key on both sides. The CLI sends it as a bearer token. Use HTTPS for remote access.
 

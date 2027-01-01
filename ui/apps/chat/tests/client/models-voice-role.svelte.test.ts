@@ -11,10 +11,11 @@ import {
 	VOICE_DICTATION_UNLINK_TEXT,
 	VOICE_TRANSCRIPTION_MODEL_AUTO
 } from '#lib/constants/index.ts';
-import { ServerModelStatus, ServerRole } from '#lib/enums/index.ts';
+import { ServerModelStatus, ServerRole, VoiceMode } from '#lib/enums/index.ts';
 import { serverStore } from '#lib/stores/llama-server.svelte.ts';
 import { modelsStore } from '#lib/stores/models/index.svelte.ts';
 import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
+import { voiceStore } from '#lib/stores/voice.svelte.ts';
 import type { ApiModelDataEntry, ModelOption } from '#lib/types/index.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
@@ -234,8 +235,54 @@ describe('voice roles in the model picker', () => {
 		).toBeDefined();
 	});
 
+	it('keeps a speech-only row for dictation when pressed', async () => {
+		useTranscriptionModel(VOICE_TRANSCRIPTION_MODEL_AUTO);
+		const selected: string[] = [];
+		const screen = renderList(CHAT.model, (modelId) => selected.push(modelId));
+
+		branch(screen.container)?.querySelector<HTMLElement>('[role="option"]')?.click();
+		await expect
+			.poll(() => settingsStore.config[SETTINGS_KEYS.VOICE_TRANSCRIPTION_MODEL])
+			.toBe(ASR.model);
+		expect(selected).toEqual([]);
+	});
+
+	it('ignores a loaded or loading speech model when choosing a chat model', async () => {
+		modelsStore.clearSelection();
+		modelsStore.models = [ASR, CHAT, OMNI];
+		modelsStore.routerModels = [loadedEntry(ASR.model)];
+		vi.spyOn(modelsStore, 'isFavorite').mockImplementation((id) => id === OMNI.model);
+
+		await modelsStore.ensureFirstModelSelected();
+		expect(modelsStore.activeModelId).toBe(OMNI.model);
+		vi.spyOn(modelsStore, 'isModelLoading').mockImplementation((id) => id === ASR.model);
+		expect(modelsStore.getLoadingModelToPreselect()).toBeNull();
+		await modelsStore.selectModelById(ASR.id);
+		expect(modelsStore.activeModelId).toBe(OMNI.model);
+		modelsStore.clearSelection();
+	});
+
+	it('recovers a stale speech selection using the loaded chat model', async () => {
+		modelsStore.models = [ASR, OMNI, CHAT];
+		modelsStore.selectedModelId = ASR.id;
+		modelsStore.selectedModelName = ASR.model;
+		vi.spyOn(modelsStore.props, 'fetchModelProps').mockImplementation(async () => null);
+
+		await modelsStore.ensureFirstModelSelected();
+		expect(modelsStore.activeModelId).toBe(CHAT.model);
+		expect(voiceStore.loadedAudioModel).toBe(ASR.model);
+		modelsStore.clearSelection();
+	});
+
+	it('leaves chat unselected with only speech models available', async () => {
+		modelsStore.clearSelection();
+		modelsStore.models = [ASR];
+		await modelsStore.selectModelById(ASR.id);
+		expect(modelsStore.activeModelId).toBeNull();
+	});
+
 	it('asks before the conversation switches to the model it dictates with', async () => {
-		useTranscriptionModel(ASR.model);
+		useTranscriptionModel(OMNI.model);
 
 		const selected: string[] = [];
 		const screen = renderList(CHAT.model, (modelId) => selected.push(modelId));
@@ -246,15 +293,15 @@ describe('voice roles in the model picker', () => {
 		expect(selected).toEqual([]);
 		await expect
 			.poll(() => document.body.textContent)
-			.toContain(VOICE_DICTATION_SWITCH_TEXT.BODY(ASR.model));
+			.toContain(VOICE_DICTATION_SWITCH_TEXT.BODY(OMNI.model));
 
 		await page.getByRole('button', { name: VOICE_DICTATION_SWITCH_TEXT.CONFIRM }).click();
 
-		expect(selected).toEqual([ASR.model]);
+		expect(selected).toEqual([OMNI.model]);
 	});
 
 	it('leaves everything as it was when the switch is refused', async () => {
-		useTranscriptionModel(ASR.model);
+		useTranscriptionModel(OMNI.model);
 
 		const selected: string[] = [];
 		const screen = renderList(CHAT.model, (modelId) => selected.push(modelId));
@@ -264,7 +311,7 @@ describe('voice roles in the model picker', () => {
 		await page.getByRole('button', { name: VOICE_DICTATION_SWITCH_TEXT.CANCEL }).click();
 
 		expect(selected).toEqual([]);
-		expect(settingsStore.config[SETTINGS_KEYS.VOICE_TRANSCRIPTION_MODEL]).toBe(ASR.model);
+		expect(settingsStore.config[SETTINGS_KEYS.VOICE_TRANSCRIPTION_MODEL]).toBe(OMNI.model);
 	});
 
 	it('keeps the conversation model with the chat models, even when it dictates', () => {
@@ -273,6 +320,33 @@ describe('voice roles in the model picker', () => {
 		const screen = renderList(ASR.model);
 
 		expect(branch(screen.container)).toBeNull();
+	});
+
+	it('preselects speech input on a cold start without loading it or changing Automatic', () => {
+		useTranscriptionModel(VOICE_TRANSCRIPTION_MODEL_AUTO);
+		modelsStore.routerModels = [];
+		const load = vi.spyOn(modelsStore.status, 'load');
+
+		expect(voiceStore.dictationModel).toBe(ASR.model);
+		expect(voiceStore.resolution).toMatchObject({
+			mode: VoiceMode.DICTATION,
+			separateModel: true,
+			transcriptionModel: ASR.model
+		});
+		expect(voiceStore.dictationIsAutomatic).toBe(true);
+		expect(load).not.toHaveBeenCalled();
+
+		modelsStore.routerModels = [loadedEntry(OMNI.model)];
+		expect(voiceStore.dictationModel).toBe(OMNI.model);
+		useTranscriptionModel(ASR.model);
+		expect(voiceStore.dictationModel).toBe(ASR.model);
+	});
+
+	it('does not start an unloaded general audio model when speech models are hidden', () => {
+		useTranscriptionModel(VOICE_TRANSCRIPTION_MODEL_AUTO);
+		modelsStore.routerModels = [];
+		vi.spyOn(modelsStore, 'isHidden').mockImplementation((id) => id === ASR.id);
+		expect(voiceStore.dictationModel).toBeNull();
 	});
 
 	it('on Automatic, gives dictation to the loaded model that hears', () => {

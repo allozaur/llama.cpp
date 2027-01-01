@@ -58,6 +58,7 @@
 				currentIndex: currentSiblingInfo.siblingIds.indexOf(siblingId)
 			};
 		},
+		readOnly: false,
 		requestDelete: () => {
 			deleteDialogOpen = true;
 		},

@@ -50,7 +50,8 @@ export function resolveVoiceMode(input: VoiceModeInput): VoiceModeResolution {
 	const preferSeparate =
 		transcriptionModel &&
 		(input.transcriptionModel.trim() !== VOICE_TRANSCRIPTION_MODEL_AUTO ||
-			isTranscriptionOnlyModel(transcriptionModel));
+			(transcriptionModel === input.loadedAudioModel &&
+				isTranscriptionOnlyModel(transcriptionModel)));
 
 	if (chatModelHasAudio && !preferSeparate) {
 		return { mode: VoiceMode.DICTATION, separateModel: false, transcriptionModel: chatModel };
@@ -62,10 +63,10 @@ export function resolveVoiceMode(input: VoiceModeInput): VoiceModeResolution {
 	if (transcriptionModel) {
 		return {
 			mode: VoiceMode.DICTATION,
-			// on Automatic it is already loaded, so transcribing swaps no model in or out
 			separateModel:
-				input.transcriptionModel.trim() !== VOICE_TRANSCRIPTION_MODEL_AUTO &&
-				transcriptionModel !== chatModel,
+				transcriptionModel !== chatModel &&
+				(input.transcriptionModel.trim() !== VOICE_TRANSCRIPTION_MODEL_AUTO ||
+					!input.loadedAudioModel),
 			transcriptionModel
 		};
 	}
@@ -104,6 +105,8 @@ export interface DictationModelInput {
 	transcriptionModelHasAudio: boolean;
 	/** Router mode: a loaded model with audio input, which Automatic falls back to. */
 	loadedAudioModel?: string | null;
+	/** An available speech-to-text model to load on first use. */
+	standbyModel?: string | null;
 	/** Single-model mode: the server's model, and whether it hears. */
 	singleModel?: string | null;
 	singleModelHasAudio?: boolean;
@@ -112,7 +115,7 @@ export interface DictationModelInput {
 /**
  * The model that transcribes dictation for chat models that cannot hear, as
  * resolveVoiceMode() picks it, or null when none can: the chosen transcription model, or on
- * Automatic a loaded model with audio input; a single-model server's model when it hears.
+ * Automatic a loaded audio model or a speech-to-text model on demand; a single-model server's model when it hears.
  */
 export function dictationModelFor(input: DictationModelInput): string | null {
 	if (!input.isRouter) return input.singleModelHasAudio ? (input.singleModel ?? null) : null;
@@ -123,7 +126,7 @@ export function dictationModelFor(input: DictationModelInput): string | null {
 		return input.transcriptionModelHasAudio ? chosen : null;
 	}
 
-	return input.loadedAudioModel ?? null;
+	return input.loadedAudioModel ?? input.standbyModel ?? null;
 }
 
 /**

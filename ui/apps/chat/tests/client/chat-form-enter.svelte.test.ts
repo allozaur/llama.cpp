@@ -9,12 +9,18 @@ import { deviceStore } from '#lib/stores/index.ts';
 import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
 import { tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 async function renderForm({ expanded = false } = {}) {
+	await page.viewport(expanded ? 1280 : 390, 844);
+
 	const onSubmit = vi.fn();
-	const { container } = render(ChatFormTestWrapper, { expandable: true, onSubmit });
+	const { container } = render(ChatFormTestWrapper, {
+		expandable: true,
+		initialValue: expanded ? 'draft\ntext' : '',
+		onSubmit
+	});
 
 	await tick();
 
@@ -31,6 +37,8 @@ async function renderForm({ expanded = false } = {}) {
 	if (!editor) throw new Error('editor not rendered');
 
 	await userEvent.click(editor.contentDOM);
+
+	if (expanded) editor.dispatch({ selection: { anchor: 0, head: editor.state.doc.length } });
 
 	return { editor, onSubmit };
 }
@@ -83,7 +91,7 @@ describe('ChatForm Enter', () => {
 	it('adds a line on Enter with a touch screen', async () => {
 		vi.spyOn(deviceStore, 'isTouch', 'get').mockReturnValue(true);
 
-		const { editor, onSubmit } = await renderForm({ expanded: true });
+		const { editor, onSubmit } = await renderForm();
 
 		await userEvent.keyboard('hello{Enter}world');
 		await tick();

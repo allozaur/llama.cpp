@@ -252,6 +252,9 @@ export function useProcessingState(): UseProcessingStateReturn {
 		const { cache, processed, total } = processingState.promptProgress;
 		const actualProcessed = processed - cache;
 		const actualTotal = total - cache;
+
+		if (actualTotal <= 0) return null;
+
 		const percent = Math.round((actualProcessed / actualTotal) * 100);
 		const eta = getETASecs(actualProcessed, actualTotal, processingState.promptProgress.time_ms);
 

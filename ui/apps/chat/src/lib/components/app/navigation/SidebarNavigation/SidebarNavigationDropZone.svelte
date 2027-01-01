@@ -17,6 +17,8 @@
 		sectionId: string;
 		/** Whether the chat is in this section already; dropping it here would change nothing. */
 		holds: (convId: string) => boolean;
+		/** Places a dropped chat under `aboveId`, or first when it is null. */
+		onPlace: (convId: string, aboveId: string | null) => Promise<void> | void;
 		/** Keeps the section tinted while its menu is open, which takes the pointer off its heading. */
 		highlighted?: boolean;
 		/** Keeps the section's surface at all times, as Pinned does: the tint the others take under the pointer. */
@@ -32,11 +34,12 @@
 		highlighted = false,
 		holds,
 		onDrop,
+		onPlace,
 		sectionId,
 		tinted = false
 	}: Props = $props();
 
-	$effect(() => sidebarDragStore.registerZone(sectionId, { holds, onDrop }));
+	$effect(() => sidebarDragStore.registerZone(sectionId, { holds, onDrop, onPlace }));
 
 	let isOver = $derived(sidebarDragStore.targetSectionId === sectionId);
 	// the section being moved follows the pointer, marked like a section a chat is dragged over

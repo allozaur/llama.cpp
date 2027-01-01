@@ -19,18 +19,21 @@
 </script>
 
 <Tooltip.Root>
-	<Tooltip.Trigger class="w-full">
-		<Button
-			class="file-upload-button bg-background size-9 rounded-full p-0 shadow-(--elevation-key) md:size-8 dark:bg-muted-foreground/15"
-			{disabled}
-			{onclick}
-			type="button"
-			variant="ghost"
-		>
-			<span class="sr-only">{attachmentTooltipText(agentMode.enabled, isMcpOn)}</span>
+	<Tooltip.Trigger>
+		{#snippet child({ props })}
+			<Button
+				{...props}
+				class="file-upload-button bg-background size-9 rounded-full p-0 shadow-(--elevation-key) md:size-8 dark:bg-muted-foreground/15"
+				{disabled}
+				{onclick}
+				type="button"
+				variant="ghost"
+			>
+				<span class="sr-only">{attachmentTooltipText(agentMode.enabled, isMcpOn)}</span>
 
-			<Plus class={ICON_CLASS_DEFAULT} />
-		</Button>
+				<Plus class={ICON_CLASS_DEFAULT} />
+			</Button>
+		{/snippet}
 	</Tooltip.Trigger>
 
 	<Tooltip.Content>

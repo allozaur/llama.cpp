@@ -8,22 +8,53 @@
  * microphone which one transcribes dictation (isDictationModel), and picks it.
  */
 
+import { microphoneUnavailableReason, VOICE_MICROPHONE_MESSAGE } from '@ggml-org/llama-voice';
 import {
 	SETTINGS_KEYS,
 	VOICE_DICTATION_MODEL_LABEL,
 	VOICE_TRANSCRIPTION_MODEL_AUTO
 } from '#lib/constants/index.ts';
 import { VoiceInputMode, VoiceModelRole } from '#lib/enums/index.ts';
+import { agentInference } from '#lib/stores/agent-inference.svelte.ts';
 import { serverStore } from '#lib/stores/llama-server.svelte.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { modelsStore } from '#lib/stores/models/index.svelte.ts';
 import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
+import { modelServerId } from '#lib/utils/model-server.ts';
 import {
 	dictationModelFor,
+	isTranscriptionOnlyModel,
 	preferredAudioModel,
 	resolveVoiceMode,
 	voiceModelRole
 } from '#lib/utils/voice-mode.ts';
+import { createSubscriber } from 'svelte/reactivity';
+
+let permission: PermissionStatus | undefined;
+
+const trackPermission = createSubscriber((update) => {
+	let active = true;
+
+	// Querying permission never opens the microphone. Some browsers don't support this query.
+	void navigator.permissions
+		?.query({ name: 'microphone' as PermissionName })
+		.then((status) => {
+			if (!active) return;
+
+			permission = status;
+			status.onchange = update;
+			update();
+		})
+		.catch(() => {});
+
+	return () => {
+		active = false;
+
+		if (permission) permission.onchange = null;
+
+		permission = undefined;
+	};
+});
 
 class VoiceStore {
 	/** A router with a model that hears: the microphone stays, so it can say where to pick one. */
@@ -34,8 +65,8 @@ class VoiceStore {
 			serverStore.isRouterMode && modelsStore.models.some((option) => this.hasAudio(option.model))
 		);
 	});
-	private readonly config = $derived(settingsStore.config);
 
+	private readonly config = $derived(settingsStore.config);
 	private readonly transcriptionSetting = $derived(
 		String(this.config[SETTINGS_KEYS.VOICE_TRANSCRIPTION_MODEL] ?? VOICE_TRANSCRIPTION_MODEL_AUTO)
 	);
@@ -59,8 +90,27 @@ class VoiceStore {
 		);
 	});
 
+	/** Only preselect a dedicated speech model. Loading it waits for the first transcription. */
+	private readonly standbyModel = $derived.by(() => {
+		if (!serverStore.isRouterMode || !this.dictationIsAutomatic || this.loadedAudioModel)
+			return null;
+
+		return (
+			modelsStore
+				.getVisibleModels()
+				.find(
+					({ model }) =>
+						modelServerId(model) === agentInference.ownId &&
+						isTranscriptionOnlyModel(model) &&
+						this.hasAudio(model)
+				)?.model ?? null
+		);
+	});
+
 	/** The model that transcribes dictation for chat models that can't hear, null when none can. */
 	readonly dictationModel = $derived.by(() => {
+		if (this.recordingUnavailableReason) return null;
+
 		const singleModel = serverStore.isRouterMode ? null : modelsStore.activeModelId;
 
 		return dictationModelFor({
@@ -68,6 +118,7 @@ class VoiceStore {
 			loadedAudioModel: this.loadedAudioModel,
 			singleModel,
 			singleModelHasAudio: this.hasAudio(singleModel),
+			standbyModel: this.standbyModel,
 			transcriptionModel: this.transcriptionSetting,
 			transcriptionModelHasAudio: this.hasAudio(this.transcriptionSetting || null)
 		});
@@ -83,6 +134,7 @@ class VoiceStore {
 			isRouter: serverStore.isRouterMode,
 			loadedAudioModel: this.loadedAudioModel,
 			setting: String(this.config[SETTINGS_KEYS.VOICE_INPUT_MODE] ?? VoiceInputMode.AUTO),
+			standbyModel: this.standbyModel,
 			transcriptionModel: this.transcriptionSetting,
 			transcriptionModelHasAudio: this.hasAudio(this.transcriptionSetting || null)
 		});
@@ -107,6 +159,16 @@ class VoiceStore {
 	/** The conversation's own model cannot hear, so another model has to transcribe for it. */
 	get dictationIsNeeded(): boolean {
 		return !this.hasAudio(modelsStore.activeModelId);
+	}
+
+	get recordingUnavailableReason(): string | null {
+		const reason = microphoneUnavailableReason();
+
+		if (reason || typeof navigator === 'undefined') return reason;
+
+		trackPermission();
+
+		return permission?.state === 'denied' ? VOICE_MICROPHONE_MESSAGE.denied : null;
 	}
 
 	/**
@@ -141,6 +203,8 @@ class VoiceStore {
 	 * so the link loads it too.
 	 */
 	linkDictation(model: string): void {
+		if (this.recordingUnavailableReason) return;
+
 		this.useForDictation(model);
 
 		if (this.dictationIsNeeded && !modelsStore.isModelLoaded(model)) {
@@ -171,6 +235,8 @@ class VoiceStore {
 
 	/** Makes a model the one that transcribes dictation (Settings > Voice > Transcription model). */
 	useForDictation(model: string): void {
+		if (this.recordingUnavailableReason) return;
+
 		settingsStore.updateConfig(SETTINGS_KEYS.VOICE_TRANSCRIPTION_MODEL, model);
 	}
 

@@ -1,18 +1,23 @@
 <script lang="ts">
 	import ChatScreenActionScrollDown from './ChatScreenActionScrollDown.svelte';
+	import ChatScreenContextKey from './ChatScreenContextKey.svelte';
 	import ChatScreenDialogsAndAlerts from './ChatScreenDialogsAndAlerts.svelte';
+	import ChatScreenEnvironmentKey from './ChatScreenEnvironmentKey.svelte';
 	import ChatScreenGreeting from './ChatScreenGreeting.svelte';
 	import ChatScreenMobileHeader from './ChatScreenMobileHeader.svelte';
+	import { PanelRight, SquareTerminal } from '@lucide/svelte';
+	import GlassKey from '#lib/components/app/actions/GlassKey.svelte';
 	import {
-		ChatFormContextGauge,
 		ChatMessages,
 		ChatScreenDeepLinkPrompt,
 		ChatScreenDragOverlay,
 		ChatScreenForm,
+		ChatScreenReadOnlyStatus,
 		ChatScreenServerError,
 		ChatScreenStreamResumeStatus
 	} from '#lib/components/app/index.ts';
 	import {
+		BACKGROUND_TASKS_RUNNING_LABEL,
 		CHAT_FORM_BOTTOM_OFFSET,
 		CHAT_FORM_CHROME_FADE_MS,
 		CHAT_FORM_EASE_OUT,
@@ -30,10 +35,12 @@
 	import { useChatScreenActiveModel } from '#lib/hooks/use-chat-screen-active-model.svelte.ts';
 	import { useChatScreenDragAndDrop } from '#lib/hooks/use-chat-screen-drag-and-drop.svelte.ts';
 	import { useChatScreenFileUpload } from '#lib/hooks/use-chat-screen-file-upload.svelte.ts';
-	import { useShowContextGauge } from '#lib/hooks/use-context-gauge.svelte.ts';
 	import { useKeyboardShortcuts } from '#lib/hooks/use-keyboard-shortcuts.svelte.ts';
 	import { createStickToBottom } from '#lib/hooks/use-stick-to-bottom.svelte.ts';
+	import { agentMode } from '#lib/stores/agent-mode.svelte.ts';
 	import {
+		backgroundTasksStore,
+		chatCanvasStore,
 		chatStore,
 		conversationsStore,
 		deviceStore,
@@ -41,6 +48,7 @@
 		settingsStore,
 		uiStore
 	} from '#lib/stores/index.ts';
+	import { serverSessions } from '#lib/stores/server-sessions.svelte.ts';
 	import type { DatabaseMessageExtra } from '#lib/types/index.ts';
 	import { parseFilesToMessageExtras } from '#lib/utils/browser-only.ts';
 	import { disableScrollHandling, onNavigate } from '$app/navigation';
@@ -78,24 +86,25 @@
 	let chatScreenForm: ChatScreenForm | undefined = $state();
 	let activeErrorDialog = $derived(chatStore.errorDialogState);
 	let hasPropsError = $derived(!!serverStore.error && !serverStore.isConnecting);
+	// a session whose environment does not answer shows the last state this browser saw
+	let isReadOnly = $derived(agentMode.server && serverSessions.readOnly);
 	let isCurrentConversationLoading = $derived(chatStore.isLoading || chatStore.isStreaming());
 	let chatFormBottomPosition = $derived.by(() => {
 		if (!deviceStore.isMobile) return CHAT_FORM_BOTTOM_OFFSET.desktop;
 
 		if (deviceStore.isStandalone) return CHAT_FORM_BOTTOM_OFFSET.installedApp;
 
-		if (deviceStore.isIOSSafari) return CHAT_FORM_BOTTOM_OFFSET.iosSafari;
-
 		return CHAT_FORM_BOTTOM_OFFSET.phoneBrowser;
 	});
 	// how far the form floats in from the screen's sides on a phone (its wrapper's
 	// left and right below); the expanded sheet insets its content by as much
-	let chatFormSideInset = $derived(deviceStore.isStandalone ? '1rem' : '0.5rem');
+	let chatFormSideInset = $derived(
+		deviceStore.isStandalone ? '1rem' : CHAT_FORM_BOTTOM_OFFSET.phoneBrowser
+	);
 
 	// The page is the scroller: it follows new content while the reader sits at
 	// the bottom, and otherwise leaves their position alone.
 	const stick = createStickToBottom();
-	const showContextGauge = useShowContextGauge();
 	let stickPin: HTMLDivElement | undefined = $state();
 	const activeModel = useChatScreenActiveModel();
 	const fileUpload = useChatScreenFileUpload({
@@ -341,7 +350,7 @@
 	style:--chat-form-bottom-position={chatFormBottomPosition}
 	style:--chat-form-side-inset={chatFormSideInset}
 	class={[
-		'chat-screen flex grow flex-col min-h-[calc(100dvh-1rem)] md:min-h-[calc(100dvh-var(--titlebar-area-height)-var(--chat-tabs-offset,0px))] px-4 md:py-0 pt-(--page-top) pb-48',
+		'chat-screen flex grow flex-col min-h-[calc(100dvh-1rem)] md:min-h-[calc(100dvh-var(--titlebar-area-height)-var(--chat-tabs-offset,0px))] md:px-4 md:py-0 pt-(--page-top) pb-48',
 		// a chat's form row reaches the window's bottom (it pads itself, see ChatForm). By where
 		// the form is drawn, not by the route: that changes while the form is still in view
 		isFormCentered ? 'md:pb-4' : 'md:pb-0',
@@ -355,14 +364,37 @@
 	ondrop={dragAndDrop.dragHandlers.drop}
 	role="main"
 >
-	<!-- a phone pins the gauge to the top right, across from the menu toggle; like the toggle,
-		     it steps aside while the expanded chat form covers the screen and its collapse key -->
-	{#if deviceStore.isMobile && showContextGauge.current && !uiStore.isComposerExpanded}
+	{#if deviceStore.isMobile && !uiStore.isComposerExpanded}
 		<div transition:fade={{ duration: CHAT_FORM_CHROME_FADE_MS }}>
-			<ChatFormContextGauge
-				class="sidebar-reveal-pin-top fixed top-(--corner-control-top) right-4 z-20"
-				corner
-			/>
+			{#if agentMode.server}
+				<ChatScreenEnvironmentKey
+					class="sidebar-reveal-pin-top fixed top-(--corner-control-top) right-4 z-20"
+				/>
+			{/if}
+
+			<ChatScreenContextKey belowEnvironment={agentMode.server} />
+
+			{#if chatCanvasStore.tabs.length && !chatCanvasStore.open}
+				<GlassKey
+					aria-haspopup="dialog"
+					class={`sidebar-reveal-pin-top fixed top-(--corner-control-top) right-4 z-20 ${backgroundTasksStore.tasks.length ? 'mt-39' : 'mt-26'}`}
+					icon={PanelRight}
+					iconClass="size-5"
+					label="Show canvas"
+					onclick={() => (chatCanvasStore.open = true)}
+				/>
+			{/if}
+
+			{#if agentMode.server && backgroundTasksStore.tasks.length}
+				<GlassKey
+					aria-haspopup="dialog"
+					class="sidebar-reveal-pin-top fixed top-(--corner-control-top) right-4 z-20 mt-26"
+					icon={SquareTerminal}
+					iconClass="size-5"
+					label={BACKGROUND_TASKS_RUNNING_LABEL(backgroundTasksStore.tasks.length)}
+					onclick={() => chatCanvasStore.openTasks(backgroundTasksStore.tasks)}
+				/>
+			{/if}
 		</div>
 	{/if}
 
@@ -384,7 +416,9 @@
 		/>
 
 		{#if deepLinkPrompt}
-			<ChatScreenDeepLinkPrompt prompt={deepLinkPrompt} />
+			<div class="max-md:px-4">
+				<ChatScreenDeepLinkPrompt prompt={deepLinkPrompt} />
+			</div>
 		{/if}
 	{/if}
 
@@ -408,9 +442,8 @@
 				? 'bottom-0 right-0 left-0'
 				: deviceStore.isStandalone
 					? 'bottom-6 right-4 left-4'
-					: deviceStore.isIOSSafari
-						? 'bottom-2 left-2 right-2'
-						: 'bottom-3 right-2 left-2',
+					: // The mobile form already reserves 8px below the card.
+						'max-md:bottom-0 left-2 right-2',
 			// Lifted on a new chat until the resting card's top edge is on the screen's middle,
 			// by its sticky bottom offset and not a translate, which a quick reversal starts a
 			// frame ahead of the card's height
@@ -430,6 +463,8 @@
 
 		{#if page.params.id}
 			<ChatScreenStreamResumeStatus />
+
+			<ChatScreenReadOnlyStatus />
 		{/if}
 
 		<div class="pointer-events-none flex flex-col gap-6 items-center w-full">
@@ -442,7 +477,7 @@
 			bind:this={chatScreenForm}
 			bind:uploadedFiles={fileUpload.uploadedFiles}
 			class="pointer-events-auto conversation-chat-form"
-			disabled={hasPropsError || chatStore.isEditing() || conversationsStore.switchingMode}
+			disabled={hasPropsError || chatStore.isEditing() || isReadOnly}
 			isAttaching={fileUpload.isReadingMention}
 			isLoading={isCurrentConversationLoading}
 			onFileMention={fileUpload.handleFileMention}

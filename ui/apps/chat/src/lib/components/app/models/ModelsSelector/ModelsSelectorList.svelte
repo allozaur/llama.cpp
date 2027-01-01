@@ -24,12 +24,15 @@
 		modelsUnderSharedFamilies,
 		NO_SHARED_FAMILY_MODELS,
 		repoOf,
+		uniqueModelItemGroups,
 		windowLocalGroups
 	} from '#lib/utils/index.ts';
+	import { isTranscriptionOnlyModel } from '#lib/utils/voice-mode.ts';
 	import { SvelteSet } from 'svelte/reactivity';
 
 	interface Props {
 		groups: GroupedModelOptions;
+		serverId?: string;
 		currentModel: string | null;
 		activeId: string | null;
 		onSelect: (modelId: string) => void;
@@ -54,6 +57,7 @@
 		loaded = [],
 		onSelect,
 		renderOption,
+		serverId = '',
 		showOrgName = false
 	}: Props = $props();
 	let render = $derived(renderOption ?? defaultOption);
@@ -96,15 +100,13 @@
 	// leave it out
 	// every model the lists hold, once each: the conversation's and the dictation's are found here
 	// wherever they would otherwise sit, loaded or not
-	const allGroups = $derived.by(() => {
-		const seen = new SvelteSet<string>();
-
-		return modelItemGroups(
-			[...loaded, ...favorites, ...groups.available.flatMap((group) => group.items)].filter(
-				(item) => !seen.has(item.option.id) && seen.add(item.option.id)
-			)
-		);
-	});
+	const allGroups = $derived(
+		uniqueModelItemGroups([
+			...loaded,
+			...favorites,
+			...groups.available.flatMap((group) => group.items)
+		])
+	);
 	const selectedGroup = $derived(
 		currentModel
 			? (allGroups.find((group) =>
@@ -194,7 +196,7 @@
 	// only a running download belongs in the selector; a paused one waits in the
 	// manager table, where its partial files are resumed or dropped
 	let downloadEntries = $derived(
-		modelsStore.status.getDownloadEntries().filter((entry) => !entry.isPaused)
+		serverId ? [] : modelsStore.status.getDownloadEntries().filter((entry) => !entry.isPaused)
 	);
 
 	const selectedDownload = $derived(
@@ -211,12 +213,17 @@
 		cancelOpen = true;
 	}
 
-	// a model that only transcribes is not an ordinary pick: the conversation changes what it is
-	// for, so the branch asks first. The target stays while the dialog closes, so its copy holds.
+	// Only a dictation model that can chat may switch roles.
 	let pendingDictation = $state<ModelItem | null>(null);
 	let dictationOpen = $state(false);
 
 	function requestDictationSwitch(item: ModelItem) {
+		if (isTranscriptionOnlyModel(item.option.model)) {
+			voiceStore.useForDictation(item.option.model);
+
+			return;
+		}
+
 		pendingDictation = item;
 		dictationOpen = true;
 	}
@@ -461,11 +468,11 @@
 	/>
 {/snippet}
 
-<!-- one list without headings, in the order of what matters now: the conversation's model, the
-     models that are up, the favorites, then the rest. Each part leaves out what one above shows -->
 {#if selectedDownload}
 	{@render downloadRow(selectedDownload)}
-{:else if selectedGroup}
+{/if}
+
+{#if !selectedDownload && selectedGroup}
 	{@render modelGroup(
 		selectedGroup,
 		dressOf(selectedGroup.base),
@@ -488,23 +495,17 @@
 	{/if}
 {/each}
 
-{#snippet localRows()}
+{#if groups.available.length > 0}
 	{@render listRows(
 		modelItemGroups(localGroups.available.flatMap((group) => group.items)).filter(
 			(group) => !isInSelected(group)
 		),
-		'local'
+		serverId ? `server-${serverId}` : 'local'
 	)}
 
 	{#if hasMoreLocal}
 		<div bind:this={sentinelEl} aria-hidden="true" class="h-px"></div>
 	{/if}
-{/snippet}
-
-<!-- the server's own models are listed as they are, since there is no other provider yet to tell
-     them from -->
-{#if groups.available.length > 0}
-	{@render localRows()}
 {/if}
 
 <DialogConfirmation

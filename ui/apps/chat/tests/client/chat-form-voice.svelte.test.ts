@@ -69,6 +69,33 @@ async function renderForm({ isLoading = false } = {}) {
 
 // the tooltip's trigger wraps the button and takes its name, so the button is the inner one
 describe('the microphone', () => {
+	it('shows Send in place of the microphone on an insecure page', async () => {
+		seed(true);
+		vi.stubGlobal('isSecureContext', false);
+		try {
+			const { editor, screen, type } = await renderForm();
+
+			expect(
+				screen.getByRole('button', { name: /Recording unavailable|Voice message|Dictate/i }).query()
+			).toBeNull();
+
+			const send = screen.getByRole('button', { exact: true, name: 'Send' });
+
+			await expect.element(send).toBeDisabled();
+			type(0, '   ');
+			await expect.element(send).toBeDisabled();
+			type(0, 'Hello');
+			await expect.element(send).toBeEnabled();
+			editor.dispatch({
+				changes: { from: 0, to: editor.state.doc.length },
+				userEvent: 'delete.backward'
+			});
+			await expect.element(send).toBeDisabled();
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it('sends a voice message to a model with audio input', async () => {
 		seed(true);
 
@@ -91,22 +118,18 @@ describe('the microphone', () => {
 		await expect.element(screen.getByText(VOICE_MENU_TEXT.ALWAYS_DICTATE)).toBeVisible();
 	});
 
-	it('stands before the send button on an empty message, a quieter button than it', async () => {
+	it('offers the microphone on an empty message before Send appears', async () => {
 		seed(true);
 
 		const { screen } = await renderForm();
-		// the send button keeps its place, waiting for a message
 		const send = screen.getByRole('button', { exact: true, name: 'Send' });
 
-		await expect.element(send).toBeDisabled();
+		expect(send.query()).toBeNull();
 
 		const mic = screen.getByRole('button', { name: VOICE_MODE_MESSAGE.voiceMessage }).last();
 
 		await expect.element(mic).toBeEnabled();
 		expect(mic.element().getAttribute('data-variant')).toBe('tertiary');
-		expect(
-			mic.element().compareDocumentPosition(send.element()) & Node.DOCUMENT_POSITION_FOLLOWING
-		).toBeTruthy();
 	});
 
 	it('dictates when the user always dictates', async () => {
@@ -157,12 +180,13 @@ describe('the microphone', () => {
 		await expect.poll(() => recorder.status).toBe(VoiceRecorderStatus.RECORDING);
 	});
 
-	it('leaves the send button on a single-model server without audio input', async () => {
+	it('shows Send after typing on a single-model server without audio input', async () => {
 		seed(false);
 
-		const { screen } = await renderForm();
+		const { screen, type } = await renderForm();
 
-		await expect.element(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument();
+		type(0, 'Hello');
+		await expect.element(screen.getByRole('button', { name: 'Send' })).toBeEnabled();
 		expect(screen.container.innerHTML).not.toContain(VOICE_MODE_MESSAGE.voiceMessage);
 	});
 
