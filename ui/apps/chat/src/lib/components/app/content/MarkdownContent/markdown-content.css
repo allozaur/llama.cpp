@@ -546,6 +546,14 @@ div.markdown-user-content :global(table) {
 	margin: 0;
 }
 
+:global(:is(.agent-trace-text, .assistant-response-text))
+	> .markdown-content
+	:global(.markdown-block > .table-wrapper) {
+	margin-inline: calc(-1 * var(--message-gutter, 0px));
+	padding-inline: var(--message-gutter, 0px);
+	max-width: none;
+}
+
 /* Responsive adjustments */
 @media (max-width: 640px) {
 	.markdown-content :global(h1) {

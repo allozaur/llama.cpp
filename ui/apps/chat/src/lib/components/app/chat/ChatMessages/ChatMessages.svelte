@@ -256,7 +256,7 @@
 					({ message }) => message.role === MessageRole.USER && !message.isSynthetic
 				)?.message
 			: undefined}
-	<div class="chat-messages">
+	<div class="chat-messages max-md:[--message-gutter:1rem] max-md:*:px-(--message-gutter)">
 		{#each displayMessages as { isLastAssistantMessage, isLastUserMessage, message, nextAssistantMessage, siblingInfo, toolMessages }, index (agentMode.server ? serverSessions.renderKeyOf(message.id) : message.id)}
 			{#if session && first === message && message.convId === session.id && !message.extra?.length && message.content && siblingInfo.totalSiblings <= 1}
 				<SessionHandoff {message} {session} />

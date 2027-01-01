@@ -199,7 +199,12 @@
 
 <!-- the view toggle and the numbers it switches between, with room between them: the row this
      sits in owns the spacing to anything else, so the numbers add no padding of their own -->
-<div class="inline-flex max-w-full min-w-0 items-center gap-1 text-caption text-muted-foreground">
+<div
+	class={[
+		'inline-flex max-w-full min-w-0 items-center gap-1 text-caption text-muted-foreground',
+		mode === ChatMessageStatisticsMode.GENERATION && 'max-md:max-w-none max-md:shrink-0'
+	]}
+>
 	{#if isSwitchable}
 		<div
 			class="inline-flex items-center gap-0.5 rounded-md bg-(--surface-muted) p-0.5 shadow-(--elevation-inset)"
@@ -244,18 +249,20 @@
 	<!-- the row this sits in owns the spacing, so the numbers add no padding of their own to the
 	     gap between them and the model's name beside them -->
 	<div
-		class="flex items-center gap-1 whitespace-nowrap max-md:gap-3 max-md:overflow-x-auto max-md:overscroll-x-contain max-md:pt-1 max-md:*:shrink-0 md:flex-wrap"
+		class={[
+			'flex items-center gap-1 whitespace-nowrap max-md:*:shrink-0 md:flex-wrap',
+			mode === ChatMessageStatisticsMode.GENERATION
+				? 'max-md:gap-3.5 max-md:*:px-0'
+				: 'max-md:gap-3 max-md:overflow-x-auto max-md:overscroll-x-contain max-md:pt-1'
+		]}
 	>
 		{#if activeView === ChatMessageStatsView.GENERATION && hasGenerationStats}
-			<!-- the whole task first, what the turn cost end to end, then the inference that cost it -->
-			{#if formattedTaskTime !== undefined}
-				<ChatMessageStatisticsBadge
-					class="bg-transparent"
-					icon={Hourglass}
-					tooltipLabel="Total task time, from the prompt to the answer"
-					value={formattedTaskTime}
-				/>
-			{/if}
+			<ChatMessageStatisticsBadge
+				class="bg-transparent"
+				icon={Gauge}
+				tooltipLabel="Decode speed"
+				value="{fixedFormatter.format(tokensPerSecond)} {STATS_UNITS.TOKENS_PER_SECOND}"
+			/>
 
 			<ChatMessageStatisticsBadge
 				class="bg-transparent"
@@ -271,12 +278,14 @@
 				value={formattedTime}
 			/>
 
-			<ChatMessageStatisticsBadge
-				class="bg-transparent"
-				icon={Gauge}
-				tooltipLabel="Decode speed"
-				value="{fixedFormatter.format(tokensPerSecond)} {STATS_UNITS.TOKENS_PER_SECOND}"
-			/>
+			{#if formattedTaskTime !== undefined}
+				<ChatMessageStatisticsBadge
+					class="bg-transparent"
+					icon={Hourglass}
+					tooltipLabel="Total task time, from the prompt to the answer"
+					value={formattedTaskTime}
+				/>
+			{/if}
 		{:else if activeView === ChatMessageStatsView.TOOLS && hasAgenticStats}
 			<ChatMessageStatisticsBadge
 				class="bg-transparent"

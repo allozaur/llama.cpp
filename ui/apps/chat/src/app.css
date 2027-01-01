@@ -17,9 +17,8 @@
 @import '../../../lib/ui/src/lib/styles/theme.css';
 @import './lib/styles/safe-area.css';
 
-/* Browser tabs keep the system font. Installed and embedded apps use the bundled face. */
-:root[data-app-window],
-:root[data-mobile-webview] {
+/* Agent uses the bundled face on every device. Chat keeps the system font. */
+:root[data-agent-ui] {
 	--chat-sans: 'Llama Sans', system-ui;
 }
 

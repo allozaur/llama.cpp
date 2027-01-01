@@ -114,8 +114,13 @@
 		);
 	});
 
-	const inlineModel = $derived(
-		deviceStore.isMobile && isRouter && displayedModel && message.timestamp && !editCtx.isEditing
+	const modelWithActions = $derived(
+		deviceStore.isMobile &&
+			isRouter &&
+			!currentConfig.showMessageStats &&
+			displayedModel &&
+			message.timestamp &&
+			!editCtx.isEditing
 	);
 
 	// What the server is doing while nothing is generated yet; null when this
@@ -298,18 +303,17 @@
 		/>
 	{/snippet}
 
-	{#if displayedModel}
+	{#if displayedModel && !modelWithActions}
 		<div
 			class={[
-				'info my-4 grid grid-cols-1 gap-4 tabular-nums',
-				inlineModel && 'mb-0 has-[>div:empty]:hidden',
+				'info my-4 grid grid-cols-1 gap-4 tabular-nums max-md:my-2',
 				hidesStatsUntilHover && 'message-meta'
 			]}
 		>
-			<div class="inline-flex flex-wrap items-start gap-2 text-caption text-muted-foreground">
-				{#if !inlineModel}
-					{@render modelSelector()}
-				{/if}
+			<div
+				class="inline-flex items-center gap-2 text-caption text-muted-foreground max-md:-mx-(--message-gutter) max-md:gap-3.5 max-md:overflow-x-auto max-md:overscroll-x-contain max-md:px-(--message-gutter) max-md:[&>button]:min-w-max md:flex-wrap md:items-start"
+			>
+				{@render modelSelector()}
 
 				<ChatMessageAssistantStatistics
 					isLoading={chatStore.isLoading}
@@ -325,7 +329,7 @@
 		<div
 			class={[
 				!isLastAssistantMessage && 'message-meta',
-				inlineModel && 'flex flex-wrap items-center justify-between gap-x-3'
+				modelWithActions && 'flex flex-wrap items-center justify-between gap-x-3'
 			]}
 		>
 			<ChatMessageActionIcons
@@ -338,8 +342,8 @@
 				showRawOutputSwitch={currentConfig.showRawOutputSwitch}
 			/>
 
-			{#if inlineModel}
-				<div class="mt-2 flex max-w-fit min-w-0 grow basis-24 text-muted-foreground">
+			{#if modelWithActions}
+				<div class="mt-2 flex max-w-fit min-w-0 grow basis-16 text-muted-foreground">
 					{@render modelSelector()}
 				</div>
 			{/if}

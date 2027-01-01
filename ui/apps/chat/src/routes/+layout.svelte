@@ -275,11 +275,6 @@
 
 	// an installed app replaces history on link clicks too, see #lib/utils/navigation.ts
 	$effect(() => {
-		document.documentElement.toggleAttribute(
-			'data-app-window',
-			deviceStore.isStandalone || deviceStore.isAppWindow
-		);
-
 		syncLinkHistoryMode();
 	});
 

@@ -8,7 +8,8 @@ import {
 	contextStatsStore,
 	conversationsStore,
 	modelsStore,
-	serverStore
+	serverStore,
+	settingsStore
 } from '#lib/stores/index.ts';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
@@ -129,9 +130,13 @@ it('keeps reasoning out of model pickers without the chat control', async () => 
 });
 
 it.each([320, 390])(
-	'keeps the assistant model at the right edge opposite the actions at %i px',
+	'keeps the assistant model beside the actions with statistics off at %i px',
 	async (width) => {
 		await page.viewport(width, 844);
+		vi.spyOn(settingsStore, 'config', 'get').mockReturnValue({
+			...settingsStore.config,
+			showMessageStats: false
+		});
 		const modelId = width === 320 ? 'org/Atlas-Long-Model-Name-35B-A3B:Q4_K_M' : currentModel;
 
 		modelsStore.models = [{ capabilities: [], id: modelId, model: modelId, name: modelId }];
@@ -175,6 +180,65 @@ it.each([320, 390])(
 		expect(rect.left - actions.right).toBeGreaterThanOrEqual(11.9);
 		expect(getComputedStyle(action.parentElement!).columnGap).toBe('10px');
 		expect(icon.right).toBeLessThanOrEqual(width);
+		await model.click();
+		await expect.element(page.getByRole('dialog')).toBeVisible();
+	}
+);
+
+it.each([320, 390, 430])(
+	'keeps the full model and generation stats in one scrollable row at %i px',
+	async (width) => {
+		await page.viewport(width, 844);
+		const modelId = 'unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF:Q8_K_XL';
+		const llm = { predicted_ms: 151000, predicted_n: 8516, prompt_ms: 1000, prompt_n: 50 };
+
+		modelsStore.models = [{ capabilities: [], id: modelId, model: modelId, name: modelId }];
+		const screen = render(ChatMessages, {
+			messages: [
+				{
+					children: [],
+					content: 'Hello',
+					convId: 'session',
+					id: 'reply',
+					model: modelId,
+					parent: null,
+					role: MessageRole.ASSISTANT,
+					timestamp: 1,
+					timings: {
+						...llm,
+						agentic: { llm, toolCallsCount: 1, toolsMs: 12000, totalMs: 164000, turns: 2 }
+					},
+					type: MessageType.TEXT
+				}
+			]
+		});
+		const model = screen.getByRole('button', { name: /NemoChonk/ });
+
+		await expect.element(model).toBeVisible();
+		const row = screen.container.querySelector('.info')!.firstElementChild!;
+		const stats = row.querySelectorAll('button[data-tooltip-trigger]');
+
+		let prev = model.element().getBoundingClientRect();
+
+		const name = model.getByText('NemoChonk-Nano').element();
+
+		expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
+		await expect.element(model.getByText('95B-A7B')).toBeVisible();
+		expect(prev.left).toBeCloseTo(16, 0);
+		expect(stats).toHaveLength(4);
+		for (const stat of stats) {
+			const rect = stat.getBoundingClientRect();
+
+			expect(rect.left - prev.right).toBeCloseTo(14, 0);
+			expect(rect.top + rect.height / 2).toBeCloseTo(prev.top + prev.height / 2, 0);
+			prev = rect;
+		}
+
+		expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
+		row.scrollLeft = row.scrollWidth;
+		expect(stats[3].getBoundingClientRect().right).toBeCloseTo(width - 16, 0);
+		row.scrollLeft = 0;
+		expect(document.documentElement.scrollWidth).toBe(width);
 		await model.click();
 		await expect.element(page.getByRole('dialog')).toBeVisible();
 	}
